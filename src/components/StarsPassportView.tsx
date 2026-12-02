@@ -1,0 +1,653 @@
+import React, { useMemo, useState } from 'react';
+import { motion } from 'motion/react';
+import {
+  Award,
+  BookOpen,
+  CheckCircle2,
+  Coins,
+  Compass,
+  Flame,
+  Gamepad2,
+  Lock,
+  Mic,
+  Play,
+  RotateCcw,
+  Star,
+  Trophy,
+  User,
+} from 'lucide-react';
+import {
+  GAME_CATALOG,
+  SANSKRIT_WORDS,
+  type GameId,
+  type WordCategory,
+} from '../data/sanskritData';
+import { computeDailyStreak } from '../utils/dailyChallenge';
+import {
+  getCompletedLearningLevels,
+  getCurrentLearningLevelInfo,
+  getEarnedStarsForGame,
+  isLevelCompleted,
+  LEARNING_LEVELS,
+  STICKER_BADGES,
+  type LearningLevel,
+  type PlayerProgress,
+} from '../utils/progress';
+import { playPop } from '../utils/sound';
+import { CertificateModal } from './CertificateModal';
+import {
+  ARCADE_TILE_SPRING,
+  EarnedStarsRow,
+  GAME_TILE_THEMES,
+  MINI_TILE_SPRING,
+  PALETTE_STYLES,
+  TileProgressBar,
+} from './ArcadeTileElements';
+
+interface StarsPassportViewProps {
+  progress: PlayerProgress;
+  onLaunchGame: (id: GameId) => void;
+  onUpdateStudentName: (name: string) => void;
+  onOpenSpeak: () => void;
+  onOpenMap: () => void;
+  onResetProgress: () => void;
+}
+
+const DASHBOARD_TOPICS: WordCategory[] = [
+  'Animals & Birds',
+  'Food & Fruits',
+  'Plants & Nature',
+  'Colors & Adjectives',
+  'Numbers & Fractions',
+  'Plural Words',
+  'Body Parts',
+  'House & Utensils',
+];
+
+export const StarsPassportView: React.FC<StarsPassportViewProps> = ({
+  progress,
+  onLaunchGame,
+  onUpdateStudentName,
+  onOpenSpeak,
+  onOpenMap,
+  onResetProgress,
+}) => {
+  const [selectedCertificate, setSelectedCertificate] = useState<LearningLevel | null>(null);
+  const [nameDraft, setNameDraft] = useState(progress.studentName);
+
+  const unlockedCount = STICKER_BADGES.filter((b) => b.check(progress)).length;
+  const dailyStreak = computeDailyStreak(progress.completedDailyDates);
+  const levelInfo = useMemo(() => getCurrentLearningLevelInfo(progress), [progress]);
+  const completedLevels = useMemo(() => getCompletedLearningLevels(progress), [progress]);
+
+  const topicMastery = useMemo(() => {
+    const masteredSet = new Set([
+      ...progress.learnedWordIds,
+      ...progress.practicedPronunciationIds,
+    ]);
+    return DASHBOARD_TOPICS.map((cat) => {
+      const words = SANSKRIT_WORDS.filter((w) => w.category === cat);
+      const done = words.filter((w) => masteredSet.has(w.id)).length;
+      return { category: cat, done, total: words.length };
+    });
+  }, [progress.learnedWordIds, progress.practicedPronunciationIds]);
+
+  const handleSaveName = (e: React.FormEvent) => {
+    e.preventDefault();
+    playPop();
+    onUpdateStudentName(nameDraft.trim());
+  };
+
+  return (
+    <section className="space-y-10">
+      <CertificateModal
+        level={selectedCertificate}
+        studentName={progress.studentName}
+        progress={progress}
+        onClose={() => setSelectedCertificate(null)}
+      />
+
+      {/* Dashboard Header + Student Name Card for Certificates */}
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+        <div>
+          <p className="text-sm font-bold text-amber-700">
+            छात्र-प्रगति-पत्रम् <span aria-hidden="true">·</span> {completedLevels.length} of{' '}
+            {LEARNING_LEVELS.length} certificates earned <span aria-hidden="true">·</span>{' '}
+            {unlockedCount} of {STICKER_BADGES.length} stickers
+          </p>
+          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 mt-1">
+            Student Progress Dashboard
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <form onSubmit={handleSaveName} className="flex items-center gap-2">
+            <label htmlFor="student-name-input" className="sr-only">
+              Student Name for Certificates
+            </label>
+            <div className="relative">
+              <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="student-name-input"
+                type="text"
+                maxLength={36}
+                value={nameDraft}
+                onChange={(e) => setNameDraft(e.target.value)}
+                onBlur={() => onUpdateStudentName(nameDraft.trim())}
+                placeholder="Your name for certificates..."
+                className="pl-9 pr-3 py-2 bg-white border-2 border-slate-200 focus:border-sky-500 rounded-xl text-xs sm:text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none w-56"
+              />
+            </div>
+            <button
+              type="submit"
+              className="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+            >
+              Save
+            </button>
+          </form>
+
+          {(progress.stars > 0 || progress.learnedWordIds.length > 0 || progress.coins > 0) && (
+            <button
+              type="button"
+              onClick={onResetProgress}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-rose-700 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Reset
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Progressive Learning Level Banner */}
+      <div className="rounded-[28px] border-2 border-sky-200 bg-gradient-to-br from-sky-50 via-white to-emerald-50/70 p-6 sm:p-7 shadow-[0_6px_0_#0284C7,0_14px_26px_-10px_rgba(2,132,199,0.2)] space-y-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-16 h-16 rounded-2xl bg-white border-2 border-sky-200 shadow-sm flex items-center justify-center text-4xl shrink-0">
+              {levelInfo.current.emoji}
+            </div>
+            <div>
+              <div className="text-xs font-bold text-sky-700">
+                Current Learning Level <span aria-hidden="true">·</span> {levelInfo.xp} Total XP
+              </div>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight">
+                Level {levelInfo.current.level}:{' '}
+                <span className="font-devanagari text-sky-800">{levelInfo.current.sanskritTitle}</span>{' '}
+                <span className="text-slate-500 text-lg sm:text-xl font-bold">
+                  ({levelInfo.current.englishTitle})
+                </span>
+              </h2>
+              <p className="text-sm text-slate-600 mt-0.5">{levelInfo.current.description}</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenMap}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl shadow-[0_3px_0_#047857] cursor-pointer"
+            >
+              <Compass className="w-4 h-4" />
+              Adventure Map
+            </button>
+            <button
+              type="button"
+              onClick={onOpenSpeak}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold rounded-xl shadow-[0_3px_0_#BE123C] cursor-pointer"
+            >
+              <Mic className="w-4 h-4" />
+              Practice Speaking
+            </button>
+          </div>
+        </div>
+
+        <TileProgressBar
+          current={levelInfo.progressPct}
+          target={100}
+          trackClass="bg-sky-100"
+          fillClass="bg-gradient-to-r from-sky-500 via-teal-500 to-emerald-500"
+          statusText={
+            levelInfo.next
+              ? `Next Milestone: Level ${levelInfo.next.level} · ${levelInfo.next.sanskritTitle} (${levelInfo.next.englishTitle})`
+              : 'Top Learning Level Reached!'
+          }
+          rightText={`${levelInfo.progressPct}%`}
+        />
+      </div>
+
+      {/* 5-Metric 3D Arcade Summary KPIs */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="rounded-[22px] border-2 border-amber-300 bg-gradient-to-b from-amber-50 via-white to-orange-50/50 p-4 shadow-[0_5px_0_#D97706] flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-amber-900">Stars</span>
+            <Star className="w-4 h-4 fill-amber-400 text-amber-600" />
+          </div>
+          <div className="font-display text-3xl font-extrabold text-amber-600 tabular-nums">
+            {progress.stars}
+          </div>
+        </div>
+
+        <div className="rounded-[22px] border-2 border-orange-300 bg-gradient-to-b from-orange-50 via-white to-amber-50/50 p-4 shadow-[0_5px_0_#EA580C] flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-orange-900">Gold Coins</span>
+            <Coins className="w-4 h-4 text-orange-600" />
+          </div>
+          <div className="font-display text-3xl font-extrabold text-orange-600 tabular-nums">
+            {progress.coins}
+          </div>
+        </div>
+
+        <div className="rounded-[22px] border-2 border-sky-300 bg-gradient-to-b from-sky-50 via-white to-cyan-50/50 p-4 shadow-[0_5px_0_#0284C7] flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-sky-900">Daily Streak</span>
+            <Flame className="w-4 h-4 text-orange-500" />
+          </div>
+          <div className="font-display text-3xl font-extrabold text-sky-700 tabular-nums">
+            {dailyStreak}{' '}
+            <span className="text-sm font-bold text-slate-400">
+              {dailyStreak === 1 ? 'day' : 'days'}
+            </span>
+          </div>
+        </div>
+
+        <div className="rounded-[22px] border-2 border-emerald-300 bg-gradient-to-b from-emerald-50 via-white to-teal-50/50 p-4 shadow-[0_5px_0_#059669] flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-emerald-900">Words Learned</span>
+            <BookOpen className="w-4 h-4 text-emerald-600" />
+          </div>
+          <div className="font-display text-3xl font-extrabold text-emerald-700 tabular-nums">
+            {progress.learnedWordIds.length}
+            <span className="text-xs font-bold text-slate-400 ml-1">/ {SANSKRIT_WORDS.length}</span>
+          </div>
+        </div>
+
+        <div className="col-span-2 lg:col-span-1 rounded-[22px] border-2 border-rose-300 bg-gradient-to-b from-rose-50 via-white to-pink-50/50 p-4 shadow-[0_5px_0_#E11D48] flex flex-col justify-between gap-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-rose-900">Spoken Clearly</span>
+            <Mic className="w-4 h-4 text-rose-600" />
+          </div>
+          <div className="font-display text-3xl font-extrabold text-rose-700 tabular-nums">
+            {progress.practicedPronunciationIds.length}
+            <span className="text-xs font-bold text-slate-400 ml-1">words</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Official Sanskrit Level Completion Certificates */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <h2 className="font-display text-2xl font-extrabold text-slate-900">
+              Official Level Certificates{' '}
+              <span className="font-devanagari text-lg font-bold text-amber-700 ml-1">
+                प्रशस्ति-पत्राणि
+              </span>
+            </h2>
+            <p className="text-sm text-slate-600 mt-0.5">
+              Complete each progressive learning level to unlock a printable, downloadable PNG Sanskrit Achievement Certificate!
+            </p>
+          </div>
+          <span className="text-xs font-bold text-slate-500 tabular-nums">
+            {completedLevels.length} / {LEARNING_LEVELS.length} unlocked
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {LEARNING_LEVELS.map((lvl) => {
+            const earned = isLevelCompleted(progress, lvl);
+            const style = PALETTE_STYLES[lvl.accent];
+
+            return (
+              <motion.div
+                key={lvl.level}
+                whileHover={earned ? { y: -4, scale: 1.015 } : undefined}
+                transition={MINI_TILE_SPRING}
+                className={`rounded-[24px] border-2 p-5 flex flex-col justify-between gap-4 ${
+                  earned
+                    ? `${style.surface} ${style.border} ${style.shadow3D}`
+                    : 'bg-slate-50 border-slate-200 shadow-[0_4px_0_#CBD5E1]'
+                }`}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-slate-500">
+                      Level {lvl.level} Certificate
+                    </span>
+                    {earned ? (
+                      <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        Earned
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-400">
+                        <Lock className="w-3.5 h-3.5" />
+                        Locked
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`w-14 h-14 rounded-2xl border-2 flex items-center justify-center text-3xl shrink-0 ${
+                        earned ? style.medallion : 'bg-slate-200/70 border-slate-300 grayscale opacity-50'
+                      }`}
+                    >
+                      {lvl.emoji}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-devanagari text-xl font-extrabold text-slate-900">
+                        {lvl.sanskritTitle}
+                      </div>
+                      <div className="font-display text-sm font-bold text-slate-700">
+                        {lvl.englishTitle}
+                      </div>
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-slate-600 leading-relaxed">{lvl.description}</p>
+                </div>
+
+                {earned ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playPop();
+                      setSelectedCertificate(lvl);
+                    }}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-b from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs font-extrabold rounded-xl shadow-[0_3px_0_#C2410C] cursor-pointer"
+                  >
+                    <Award className="w-4 h-4" />
+                    View & Download Certificate
+                  </button>
+                ) : (
+                  <TileProgressBar
+                    current={progress.stars}
+                    target={lvl.minStarsToComplete}
+                    trackClass="bg-slate-200"
+                    fillClass="bg-amber-400"
+                    statusText={`Earn ${lvl.minStarsToComplete} ⭐ or ${lvl.minXpToComplete} XP`}
+                    rightText={`${Math.min(progress.stars, lvl.minStarsToComplete)}/${lvl.minStarsToComplete} ⭐`}
+                  />
+                )}
+              </motion.div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Topic Mastery + Recent Activity Two-Column Section */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Topic Mastery Progress */}
+        <div className="lg:col-span-7 bg-white border-2 border-slate-200 rounded-[24px] p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-xl font-extrabold text-slate-900">
+              Topic Mastery Progress
+            </h2>
+            <span className="text-xs font-bold text-slate-500">Learned + Spoken</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {topicMastery.map((item) => (
+              <TileProgressBar
+                key={item.category}
+                current={item.done}
+                target={item.total}
+                trackClass="bg-slate-100"
+                fillClass="bg-gradient-to-r from-sky-400 to-emerald-500"
+                statusText={item.category}
+                rightText={`${item.done}/${item.total}`}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Recent Learning Activity Log */}
+        <div className="lg:col-span-5 bg-white border-2 border-slate-200 rounded-[24px] p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-xl font-extrabold text-slate-900">
+              Recent Activity
+            </h2>
+            <Gamepad2 className="w-4 h-4 text-slate-400" />
+          </div>
+
+          {progress.activityHistory.length === 0 ? (
+            <div className="rounded-2xl bg-slate-50 border border-slate-200 p-5 text-center space-y-3">
+              <p className="text-sm font-semibold text-slate-600">
+                Play any Sanskrit game or speak a word to start your learning log!
+              </p>
+              <button
+                type="button"
+                onClick={() => onLaunchGame('manduka-hop')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl cursor-pointer"
+              >
+                <Play className="w-3.5 h-3.5 fill-current" />
+                Start First Game
+              </button>
+            </div>
+          ) : (
+            <ul className="space-y-2.5 max-h-[290px] overflow-y-auto pr-1">
+              {progress.activityHistory.slice(0, 8).map((entry) => (
+                <li
+                  key={entry.id}
+                  className="rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5 flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-bold text-slate-900 truncate">
+                      {entry.title}
+                    </div>
+                    <div className="text-[11px] font-semibold text-slate-500">
+                      {new Date(entry.timestamp).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                      })}
+                      {entry.score !== undefined ? ` · Score ${entry.score}` : ''}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0 text-xs font-extrabold tabular-nums">
+                    {entry.starsEarned > 0 && (
+                      <span className="text-amber-600 mr-2">+{entry.starsEarned}⭐</span>
+                    )}
+                    {entry.coinsEarned > 0 && (
+                      <span className="text-orange-600">+{entry.coinsEarned}🪙</span>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      {/* Collectible Sticker Book — Unlocked (Starred) vs Locked */}
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-display text-2xl font-extrabold text-slate-900">
+            Collectible Achievements & Stickers
+          </h2>
+          <span className="text-xs font-bold text-slate-500 tabular-nums">
+            {unlockedCount} / {STICKER_BADGES.length} earned
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {STICKER_BADGES.map((badge) => {
+            const unlocked = badge.check(progress);
+            const prog = badge.getProgress(progress);
+            const style = PALETTE_STYLES[badge.accent];
+
+            return (
+              <motion.div
+                key={badge.id}
+                whileHover={unlocked ? { y: -5, scale: 1.018 } : { y: -2 }}
+                transition={MINI_TILE_SPRING}
+                className={`relative h-full rounded-[24px] border-2 p-5 flex flex-col justify-between gap-4 transition-shadow ${
+                  unlocked
+                    ? `${style.surface} ${style.border} ${style.shadow3D}`
+                    : 'bg-gradient-to-b from-slate-100/90 via-slate-50 to-white border-slate-300/90 shadow-[0_5px_0_#94A3B8,0_10px_18px_-8px_rgba(15,23,42,0.12)]'
+                }`}
+              >
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="relative">
+                      <div
+                        className={`w-16 h-16 rounded-2xl border-2 flex items-center justify-center shadow-sm ${
+                          unlocked ? style.medallion : 'bg-slate-200/80 border-slate-300'
+                        }`}
+                      >
+                        <span
+                          className={`text-4xl leading-none ${unlocked ? '' : 'grayscale opacity-35'}`}
+                          role="img"
+                          aria-label={badge.title}
+                        >
+                          {badge.emoji}
+                        </span>
+                      </div>
+
+                      {!unlocked && (
+                        <div
+                          aria-label="Locked sticker"
+                          className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-xl bg-slate-700 text-white border-2 border-white shadow-sm flex items-center justify-center"
+                        >
+                          <Lock className="w-3.5 h-3.5" />
+                        </div>
+                      )}
+                    </div>
+
+                    {unlocked ? (
+                      <div className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700">
+                        <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
+                        Unlocked
+                      </div>
+                    ) : (
+                      <div className="inline-flex items-center gap-1 text-xs font-bold text-slate-500">
+                        <Lock className="w-3.5 h-3.5 text-slate-400" />
+                        Locked
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <h3
+                      className={`font-display text-lg font-extrabold leading-snug ${
+                        unlocked ? 'text-slate-900' : 'text-slate-600'
+                      }`}
+                    >
+                      {badge.title}
+                    </h3>
+                    <div
+                      className={`font-devanagari text-xs font-bold ${
+                        unlocked ? style.accentText : 'text-slate-400'
+                      }`}
+                    >
+                      {badge.sanskritName}
+                    </div>
+                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
+                      {badge.description}
+                    </p>
+                  </div>
+                </div>
+
+                <TileProgressBar
+                  current={prog.current}
+                  target={prog.target}
+                  trackClass={unlocked ? style.progressTrack : 'bg-slate-200'}
+                  fillClass={unlocked ? style.progressFill : 'bg-slate-400'}
+                  statusText={unlocked ? 'Sticker earned!' : 'Progress'}
+                  rightText={prog.label}
+                />
+              </motion.div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Best Scores by Game — Clickable 3D Arcade Trophy Tiles */}
+      <div className="space-y-4">
+        <h2 className="font-display text-2xl font-extrabold text-slate-900">Arcade High Scores</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {GAME_CATALOG.map((game) => {
+            const theme = GAME_TILE_THEMES[game.id];
+            const best = progress.bestScores[game.id];
+            const isCompleted =
+              progress.gamesPlayedIds.includes(game.id) || best !== undefined;
+            const earnedStars = getEarnedStarsForGame(progress, game.id);
+
+            return (
+              <motion.button
+                key={game.id}
+                type="button"
+                onClick={() => onLaunchGame(game.id)}
+                whileHover={{ y: -5, scale: 1.018 }}
+                whileTap={{ y: 3, scale: 0.985 }}
+                transition={ARCADE_TILE_SPRING}
+                className={`group relative text-left h-full rounded-[24px] border-2 p-5 flex flex-col justify-between gap-4 cursor-pointer transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${theme.surface} ${theme.border} ${theme.shadow3D}`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className={`w-12 h-12 rounded-2xl border-2 flex items-center justify-center text-2xl shrink-0 shadow-sm group-hover:scale-110 transition-transform ${theme.medallionBg}`}
+                    >
+                      {theme.mascotEmoji}
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="font-display text-lg font-extrabold text-slate-900 truncate">
+                        {game.title}
+                      </h3>
+                      <div className={`font-devanagari text-xs font-bold ${theme.sanskritText}`}>
+                        {game.sanskritTitle}
+                      </div>
+                      <p className="text-[11px] font-semibold text-slate-500 mt-0.5 truncate">
+                        {game.skillFocus} <span aria-hidden="true">·</span> {game.ageRange}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70">
+                    <div>
+                      <div className="text-[11px] font-bold text-slate-400">Best Score</div>
+                      <div className="font-display text-xl font-extrabold text-slate-900 tabular-nums flex items-center gap-1.5">
+                        {best !== undefined ? (
+                          <>
+                            <Trophy className="w-4 h-4 text-amber-500" />
+                            {best}
+                          </>
+                        ) : (
+                          <span className="text-slate-400 text-sm font-bold">Not played yet</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="text-right">
+                      <EarnedStarsRow earned={earnedStars} size="sm" />
+                      <div className="text-[11px] font-bold text-slate-500 mt-1">
+                        {isCompleted ? (
+                          <span className="inline-flex items-center gap-1 text-emerald-700">
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Completed
+                          </span>
+                        ) : (
+                          'Ready to play'
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold rounded-xl transition-transform group-hover:scale-[1.03] whitespace-nowrap ${theme.ctaButton}`}
+                    >
+                      <Play className="w-3.5 h-3.5 fill-current" />
+                      {isCompleted ? 'Play Again' : 'Play Game'}
+                    </span>
+                  </div>
+                </div>
+              </motion.button>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+};

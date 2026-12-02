@@ -1,0 +1,6 @@
+{
+  "name": "ShabdaFun",
+  "description": "A playful kids learning arcade for exploring and playing with Sanskrit words through interactive games, Sandhi puzzles, and an audio picture wordbook.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
