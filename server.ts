@@ -14,15 +14,17 @@ import {
   resetLoginRateLimit,
   revokeAdminBearerToken,
   verifyAdminPasscode,
-} from './server/adminAuth.js';
-import { AudioLibraryStore } from './server/audioLibraryStore.js';
+} from './server/adminAuth.ts';
+import { AudioLibraryStore } from './server/audioLibraryStore.ts';
+import { AbhyasaStore } from './server/abhyasaStore.ts';
 import {
   getMimeForFormat,
   type AudioPriority,
   type SpeechLanguage,
   type StudioVoiceName,
   type TtsKind,
-} from './server/audioTypes.js';
+} from './server/audioTypes.ts';
+import type { AbhyasaQuestion, AyanamImportEntry } from './shared/abhyasaTypes.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -310,6 +312,7 @@ const VALID_TTS_KINDS = new Set<TtsKind>([
 async function startServer() {
   const app = express();
   const audioStore = new AudioLibraryStore(__dirname);
+  const abhyasaStore = new AbhyasaStore(__dirname);
 
   // Serve pre-generated static audio assets directly (frog croaks + verified companion clips)
   app.use(
@@ -726,6 +729,136 @@ async function startServer() {
         settings: updated,
         providerQuota: audioStore.getProviderQuotaStatus(),
       });
+    },
+  );
+
+  // =========================================================================
+  // Visual Sanskrit Abhyāsa Public & Administrator Routes
+  // =========================================================================
+
+  app.get('/api/abhyasa/exercises', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.json({ exercises: abhyasaStore.listPublicExercises() });
+  });
+
+  app.get('/api/abhyasa/media/:filename', (req, res) => {
+    const filePath = abhyasaStore.resolveMediaFilePath(String(req.params.filename || ''));
+    if (!filePath) {
+      res.status(404).json({ error: 'Media asset not found.' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.sendFile(filePath);
+  });
+
+  app.get('/api/admin/abhyasa/exercises', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ items: abhyasaStore.listExercisesWithValidation() });
+  });
+
+  app.get('/api/admin/abhyasa/assets', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ assets: abhyasaStore.listAssets() });
+  });
+
+  app.post(
+    '/api/admin/abhyasa/assets/upload',
+    requireAdminAuth,
+    express.json({ limit: '36mb' }),
+    (req, res) => {
+      const base64Data = typeof req.body?.base64Data === 'string' ? req.body.base64Data : '';
+      const label = typeof req.body?.label === 'string' ? req.body.label : undefined;
+      const result = abhyasaStore.uploadMediaAsset({ base64Data, label });
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      res.status(201).json({ ok: true, asset: result.asset });
+    },
+  );
+
+  app.put(
+    '/api/admin/abhyasa/exercises/:exerciseId/questions/:questionId',
+    requireAdminAuth,
+    express.json({ limit: '256kb' }),
+    (req, res) => {
+      const exerciseId = String(req.params.exerciseId || '');
+      const questionId = String(req.params.questionId || '');
+      const question = req.body?.question as AbhyasaQuestion;
+      const result = abhyasaStore.upsertQuestion(exerciseId, questionId, question);
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      res.json({ ok: true, exercise: result.exercise, validation: result.validation });
+    },
+  );
+
+  app.delete(
+    '/api/admin/abhyasa/exercises/:exerciseId/questions/:questionId',
+    requireAdminAuth,
+    (req, res) => {
+      const exerciseId = String(req.params.exerciseId || '');
+      const questionId = String(req.params.questionId || '');
+      const result = abhyasaStore.deleteQuestion(exerciseId, questionId);
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      res.json({ ok: true, exercise: result.exercise, validation: result.validation });
+    },
+  );
+
+  app.post(
+    '/api/admin/abhyasa/exercises/:exerciseId/reorder',
+    requireAdminAuth,
+    express.json({ limit: '64kb' }),
+    (req, res) => {
+      const exerciseId = String(req.params.exerciseId || '');
+      const orderedIds = Array.isArray(req.body?.orderedIds)
+        ? req.body.orderedIds.filter((id: unknown): id is string => typeof id === 'string')
+        : [];
+      const result = abhyasaStore.reorderQuestions(exerciseId, orderedIds);
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      res.json({ ok: true, exercise: result.exercise, validation: result.validation });
+    },
+  );
+
+  app.post(
+    '/api/admin/abhyasa/exercises/:exerciseId/import-ayanam',
+    requireAdminAuth,
+    express.json({ limit: '512kb' }),
+    (req, res) => {
+      const exerciseId = String(req.params.exerciseId || '');
+      const entries = Array.isArray(req.body?.entries)
+        ? (req.body.entries as AyanamImportEntry[])
+        : [];
+      const sourceNote = typeof req.body?.sourceNote === 'string' ? req.body.sourceNote : undefined;
+      const result = abhyasaStore.importAyanamLesson(exerciseId, entries, sourceNote);
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      res.json({ ok: true, exercise: result.exercise, validation: result.validation });
+    },
+  );
+
+  app.post(
+    '/api/admin/abhyasa/exercises/:exerciseId/publish',
+    requireAdminAuth,
+    express.json({ limit: '16kb' }),
+    (req, res) => {
+      const exerciseId = String(req.params.exerciseId || '');
+      const publish = Boolean(req.body?.publish);
+      const result = abhyasaStore.setPublishStatus(exerciseId, publish);
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error, validation: result.validation });
+        return;
+      }
+      res.json({ ok: true, exercise: result.exercise, validation: result.validation });
     },
   );
 

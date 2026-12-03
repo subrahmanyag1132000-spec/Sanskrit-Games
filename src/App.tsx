@@ -3,6 +3,7 @@ import { motion, MotionConfig } from 'motion/react';
 import {
   ArrowLeft,
   BookOpen,
+  BookOpenCheck,
   Calendar,
   CheckCircle2,
   Coins,
@@ -21,8 +22,10 @@ import {
   type GameId,
   type SanskritWord,
 } from './data/sanskritData';
+import type { AbhyasaExercise } from '../shared/abhyasaTypes';
 import { Header, type ActiveView } from './components/Header';
 import { SafeImage } from './components/SafeImage';
+import { AbhyasaHubView } from './components/abhyasa/AbhyasaHubView';
 import { MandukaHopGame } from './components/games/MandukaHopGame';
 import {
   ChitraDragMatchGame,
@@ -88,11 +91,13 @@ import {
 } from './utils/sound';
 
 const HERO_IMAGE = '/src/assets/images/hero_sanskrit_playground_1795848750213.jpg';
+const ABHYASA_FEATURE_IMAGE = '/src/assets/images/abhyasa_distant_scene_1796215792081.jpg';
 
 const FEATURED_COUSIN_IDS = ['tara', 'mata', 'nama', 'sharkara', 'bhrata', 'trini'];
 
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>('home');
+  const [adminInitialTab, setAdminInitialTab] = useState<'audio' | 'abhyasa'>('audio');
   const [activeGameId, setActiveGameId] = useState<GameId | null>(null);
   const [chitraMode, setChitraMode] = useState<ChitraMatchMode>('picture-match');
   const [activeRealmId, setActiveRealmId] = useState<string | null>(null);
@@ -440,6 +445,40 @@ export default function App() {
     setProgress(DEFAULT_PROGRESS);
   }, []);
 
+  const handleAbhyasaReward = useCallback(
+    (exercise: AbhyasaExercise, score: number, total: number) => {
+      const pct = total > 0 ? Math.round((score / total) * 100) : 0;
+      const starsEarned = pct >= 85 ? 3 : pct >= 60 ? 2 : 1;
+      const coinsEarned = starsEarned * 25 + score * 4;
+
+      setCelebration({
+        id: Date.now(),
+        starsEarned,
+        title: `अभ्यासः ${exercise.number}: ${exercise.titleDevanagari}`,
+        subtitle: `${score}/${total} Correct · +${coinsEarned} Coins`,
+      });
+
+      setProgress((prev) => {
+        const nextState: PlayerProgress = {
+          ...prev,
+          stars: prev.stars + starsEarned,
+          coins: prev.coins + coinsEarned,
+          gamesCompleted: prev.gamesCompleted + 1,
+          activityHistory: appendActivity(prev.activityHistory, {
+            title: `अभ्यासः ${exercise.number}: ${exercise.titleDevanagari} (${score}/${total})`,
+            kind: 'game',
+            score,
+            starsEarned,
+            coinsEarned,
+          }),
+        };
+        nextState.xp = computePlayerXp(nextState);
+        return nextState;
+      });
+    },
+    [],
+  );
+
   const filteredGames = useMemo(() => {
     if (levelFilter === 'all') return GAME_CATALOG;
     return GAME_CATALOG.filter((g) => g.levels.includes(levelFilter));
@@ -476,7 +515,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex flex-col bg-[#F6F9FC] text-slate-900">
+      <div className="min-h-screen flex flex-col bg-[#F2F2F7] dark:bg-[#0B0F17] text-slate-900 dark:text-[#F5F5F7] mb-tabbar-safe transition-colors">
         <StarConfettiOverlay event={celebration} onDone={() => setCelebration(null)} />
         <DailyWordToast
           word={dailyToastWord}
@@ -492,10 +531,10 @@ export default function App() {
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-4 left-4 z-40 max-w-sm bg-white/95 backdrop-blur-xs border border-slate-200 shadow-md rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 text-left"
+            className="fixed bottom-[74px] md:bottom-4 left-4 z-40 max-w-sm bg-white/95 dark:bg-[#1C1C1E]/95 backdrop-blur-md border border-slate-200 dark:border-white/12 shadow-md rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 text-left"
           >
             <VolumeX className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-            <p className="text-xs font-medium text-slate-600 flex-1 leading-snug">
+            <p className="text-xs font-medium text-slate-600 dark:text-zinc-300 flex-1 leading-snug">
               {voiceNotice.code === 'AUDIO_PENDING'
                 ? 'Audio for this word is being prepared — keep playing!'
                 : 'Audio is resting right now — you can keep playing!'}
@@ -504,7 +543,7 @@ export default function App() {
               type="button"
               onClick={() => setVoiceNotice(null)}
               aria-label="Dismiss audio notice"
-              className="text-xs font-bold text-slate-400 hover:text-slate-700 px-1 py-0.5 cursor-pointer"
+              className="text-xs font-bold text-slate-400 hover:text-slate-700 dark:hover:text-white px-1 py-0.5 cursor-pointer"
             >
               ✕
             </button>
@@ -527,27 +566,39 @@ export default function App() {
           }}
         />
 
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-10">
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-9">
           {activeView === 'home' && (
-            <div className="space-y-12">
+            <div className="space-y-10 sm:space-y-12">
               {/* Hero Spotlight Split — items-stretch for crisp desktop symmetry */}
-              <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
-                <div className="lg:col-span-5 flex flex-col justify-between bg-white border border-slate-200 rounded-2xl p-6 sm:p-8">
+              <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-stretch">
+                <div className="lg:col-span-5 flex flex-col justify-between bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-3xl p-6 sm:p-8 shadow-xs">
                   <div className="space-y-4">
-                    <p className="text-sm font-semibold text-sky-700">
-                      Sanskrit Learning Arcade <span aria-hidden="true">·</span> Ages 8–14{' '}
-                      <span aria-hidden="true">·</span> एकवचनम् & बहुवचनम्
+                    <p className="text-sm font-semibold text-[#007AFF] dark:text-[#0A84FF]">
+                      Sanskrit Learning Arcade <span aria-hidden="true">·</span> Ages 5–14{' '}
+                      <span aria-hidden="true">·</span> एकवचनम् &amp; बहुवचनम्
                     </p>
-                    <h1 className="font-display text-4xl sm:text-[2.7rem] font-extrabold text-slate-900 leading-[1.1] tracking-tight text-balance">
-                      Play, speak, and explore Sanskrit with Manduka.
+                    <h1 className="font-display text-3xl sm:text-[2.6rem] font-extrabold text-slate-900 dark:text-white leading-[1.1] tracking-tight text-balance">
+                      Play, speak, and practice visual Sanskrit with Manduka.
                     </h1>
-                    <p className="text-base text-slate-600 leading-relaxed">
-                      Master {SANSKRIT_WORDS.length} verified Sanskrit words, drag-and-drop picture puzzles, microphone pronunciation practice, adventure realms, Pāṇini Sandhi, and official level certificates!
+                    <p className="text-sm sm:text-base text-slate-600 dark:text-zinc-400 leading-relaxed">
+                      Explore visual अभ्यासः picture &amp; video practice, {SANSKRIT_WORDS.length} verified Sanskrit words, drag-and-drop puzzles, microphone speaking studio, and adventure realms!
                     </p>
                   </div>
 
                   <div className="pt-6 space-y-4">
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playPop();
+                          setActiveView('abhyasa');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="inline-flex items-center gap-2 min-h-[46px] px-5 py-3 bg-[#007AFF] hover:bg-[#0066D6] active:scale-[0.98] text-white text-sm font-bold rounded-2xl transition-all cursor-pointer whitespace-nowrap shadow-[0_3px_0_#0051A8]"
+                      >
+                        <BookOpenCheck className="w-4 h-4" />
+                        अभ्यासः Practice
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -555,7 +606,7 @@ export default function App() {
                           setActiveView('map');
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         }}
-                        className="inline-flex items-center gap-2 px-5 py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-sm font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shadow-[0_3px_0_#047857]"
+                        className="inline-flex items-center gap-2 min-h-[46px] px-4 py-3 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-sm font-bold rounded-2xl transition-all cursor-pointer whitespace-nowrap shadow-[0_3px_0_#047857]"
                       >
                         <Compass className="w-4 h-4" />
                         Adventure Map
@@ -563,30 +614,18 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => launchGame('chitra-match')}
-                        className="inline-flex items-center gap-2 px-5 py-3 bg-sky-600 hover:bg-sky-700 active:scale-[0.98] text-white text-sm font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shadow-[0_3px_0_#0369A1]"
+                        className="inline-flex items-center gap-1.5 min-h-[46px] px-4 py-3 bg-slate-100 dark:bg-[#2C2C2E] hover:bg-slate-200 dark:hover:bg-[#3A3A3C] text-slate-800 dark:text-zinc-100 text-sm font-bold rounded-2xl transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <Play className="w-4 h-4 fill-current" />
                         Play Arcade
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playPop();
-                          setActiveView('speak');
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="inline-flex items-center gap-1.5 px-4 py-3 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-sm font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        <Mic className="w-4 h-4" />
-                        Speak Sanskrit
-                      </button>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-slate-500 pt-3 border-t border-slate-100 tabular-nums">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-slate-500 dark:text-zinc-400 pt-3 border-t border-slate-100 dark:border-white/10 tabular-nums">
                       <button
                         type="button"
                         onClick={() => setActiveView('stars')}
-                        className="text-sky-700 hover:underline cursor-pointer"
+                        className="text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer"
                       >
                         Lvl {levelInfo.current.level} · {levelInfo.current.sanskritTitle}
                       </button>
@@ -594,7 +633,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setActiveView('stars')}
-                        className="text-amber-700 hover:underline cursor-pointer"
+                        className="text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
                       >
                         {progress.stars} ⭐
                       </button>
@@ -602,7 +641,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setActiveView('map')}
-                        className="text-orange-700 hover:underline cursor-pointer"
+                        className="text-orange-600 dark:text-orange-400 hover:underline cursor-pointer"
                       >
                         {progress.coins} Coins
                       </button>
@@ -613,7 +652,7 @@ export default function App() {
                 </div>
 
                 {/* Hero Illustrated Storybook Canvas with Measured Scrim & Interactive Word Card */}
-                <div className="lg:col-span-7 relative rounded-2xl overflow-hidden border border-slate-200 min-h-[320px] sm:min-h-[380px]">
+                <div className="lg:col-span-7 relative rounded-3xl overflow-hidden border border-slate-200/90 dark:border-white/10 min-h-[320px] sm:min-h-[380px] shadow-xs">
                   <SafeImage
                     src={HERO_IMAGE}
                     alt="ShabdaFun playful Sanskrit world with frog, elephant, peacock, and lotus pond"
@@ -648,9 +687,9 @@ export default function App() {
                         onClick={() =>
                           speakSanskrit(currentSpotlight.devanagari, currentSpotlight.phonetic)
                         }
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white text-slate-900 hover:bg-sky-50 text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 bg-white text-slate-900 hover:bg-sky-50 text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        <Volume2 className="w-4 h-4 text-sky-700" />
+                        <Volume2 className="w-4 h-4 text-[#007AFF]" />
                         Listen
                       </button>
                       <button
@@ -659,13 +698,76 @@ export default function App() {
                           playPop();
                           setSpotlightIndex((i) => i + 1);
                         }}
-                        className="px-3.5 py-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 text-xs font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                        className="min-h-[40px] px-3.5 py-2 bg-white/15 hover:bg-white/25 text-white border border-white/25 text-xs font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
                       >
                         Next Word
                       </button>
                     </div>
                   </div>
                 </div>
+              </section>
+
+              {/* Featured Visual Sanskrit Abhyāsa System Banner (7 Exercises × 25 Visual Questions) */}
+              <section aria-label="Visual Sanskrit Abhyāsa Practice">
+                <motion.div
+                  whileHover={{ y: -3 }}
+                  transition={ARCADE_TILE_SPRING}
+                  className="grid grid-cols-1 lg:grid-cols-12 overflow-hidden rounded-[28px] border-2 border-sky-300/90 dark:border-sky-500/35 bg-gradient-to-br from-sky-50 via-white to-indigo-50/70 dark:from-[#132232] dark:via-[#1C1C1E] dark:to-[#1C1A2B] shadow-[0_7px_0_#007AFF,0_16px_30px_-10px_rgba(0,122,255,0.22)]"
+                >
+                  <div className="lg:col-span-5 relative min-h-[210px] sm:min-h-[240px] overflow-hidden">
+                    <SafeImage
+                      src={ABHYASA_FEATURE_IMAGE}
+                      alt="Visual Sanskrit Abhyāsa interactive storybook scene"
+                      fallbackTitle="अभ्यासः — Visual Sanskrit Practice"
+                      fallbackAccent="#007AFF"
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
+                    <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-white">
+                      <span className="font-devanagari text-lg font-extrabold drop-shadow-sm">
+                        अभ्यासः · 7 Topics
+                      </span>
+                      <span className="text-xs font-bold bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-lg">
+                        Pictures &amp; Video
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-7 p-6 sm:p-7 flex flex-col justify-between gap-4">
+                    <div className="space-y-2">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#007AFF] dark:text-[#0A84FF]">
+                        Complete Visual Sanskrit Practice · Ages 5–14
+                      </p>
+                      <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white leading-tight">
+                        Understand Sanskrit Through Pictures, Videos &amp; Full Sentences
+                      </h2>
+                      <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">
+                        Every question and all 4 answer cards feature distinct illustrations or videos with complete Sanskrit sentences: मम नाम / भवतः नाम, सः कः?, सा का?, तत् किम्?, एषः/एषा/एतत्, and अक्षराभ्यासः.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-sky-200/60 dark:border-white/10">
+                      <span className="text-xs font-bold text-slate-600 dark:text-zinc-300 tabular-nums">
+                        125 published questions ready · Manduka voice feedback
+                      </span>
+                      <motion.button
+                        type="button"
+                        whileHover={{ y: -2, scale: 1.02 }}
+                        whileTap={{ y: 2, scale: 0.97 }}
+                        transition={MINI_TILE_SPRING}
+                        onClick={() => {
+                          playPop();
+                          setActiveView('abhyasa');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="inline-flex items-center gap-2 min-h-[46px] px-5 py-3 bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-extrabold rounded-2xl shadow-[0_4px_0_#0051A8] transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        <BookOpenCheck className="w-4 h-4" />
+                        Open Visual अभ्यासः
+                      </motion.button>
+                    </div>
+                  </div>
+                </motion.div>
               </section>
 
               {/* Daily Sanskrit Challenge + Top 5 Daily Leaderboard */}
@@ -678,8 +780,8 @@ export default function App() {
                   transition={ARCADE_TILE_SPRING}
                   className={`lg:col-span-7 relative overflow-hidden rounded-[28px] border-2 p-6 sm:p-7 flex flex-col justify-between gap-5 transition-shadow ${
                     isDailyDoneToday
-                      ? 'bg-gradient-to-br from-emerald-50 via-white to-teal-50/80 border-emerald-300 shadow-[0_7px_0_#059669,0_16px_30px_-10px_rgba(5,150,105,0.26)]'
-                      : 'bg-gradient-to-br from-amber-50 via-white to-orange-50/85 border-amber-300 shadow-[0_7px_0_#EA580C,0_16px_30px_-10px_rgba(234,88,12,0.28)] ring-4 ring-amber-200/60'
+                      ? 'bg-gradient-to-br from-emerald-50 via-white to-teal-50/80 dark:from-[#152822] dark:via-[#1C1C1E] dark:to-[#172421] border-emerald-300 dark:border-emerald-500/35 shadow-[0_7px_0_#059669,0_16px_30px_-10px_rgba(5,150,105,0.26)]'
+                      : 'bg-gradient-to-br from-amber-50 via-white to-orange-50/85 dark:from-[#292014] dark:via-[#1C1C1E] dark:to-[#241B13] border-amber-300 dark:border-amber-500/35 shadow-[0_7px_0_#EA580C,0_16px_30px_-10px_rgba(234,88,12,0.28)] ring-4 ring-amber-200/60 dark:ring-amber-500/20'
                   }`}
                 >
                   <div
@@ -698,14 +800,14 @@ export default function App() {
                         <MilestoneStreakFlame streak={dailyStreak} />
                       </div>
                       <div className="flex items-baseline gap-2.5 flex-wrap">
-                        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
+                        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
                           Daily Sanskrit Challenge
                         </h2>
-                        <span className="font-devanagari text-base font-bold text-orange-700">
+                        <span className="font-devanagari text-base font-bold text-orange-700 dark:text-orange-300">
                           दैनिक आव्हानम्
                         </span>
                       </div>
-                      <p className="text-sm text-slate-600 leading-relaxed max-w-xl">
+                      <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed max-w-xl">
                         {isDailyDoneToday && todayDailyRecord
                           ? `Completed today (${todayDailyRecord.score}/${todayDailyRecord.total}) · +${todayDailyRecord.bonusStarsEarned} bonus stars added to your dashboard! Come back tomorrow for 5 fresh words.`
                           : `Play today’s quick 5-question quiz drawn fresh from all ${SANSKRIT_WORDS.length} verified Sanskrit words, earn bonus stars & gold coins, and post your score to today’s Top 5 Leaderboard!`}
@@ -814,10 +916,10 @@ export default function App() {
               <section id="arcade" className="space-y-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div>
-                    <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
+                    <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
                       Sanskrit Word Arcade
                     </h2>
-                    <p className="text-sm text-slate-600 mt-1">
+                    <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
                       6 interactive games covering spoken vocabulary, picture drag-and-drop, एकवचनम्/बहुवचनम्, syllables, and Pāṇini Sandhi.
                     </p>
                   </div>
@@ -826,7 +928,7 @@ export default function App() {
                     <div
                       role="group"
                       aria-label="Filter games by age level"
-                      className="inline-flex items-center p-1 bg-slate-200/70 rounded-xl gap-1"
+                      className="inline-flex items-center p-1 bg-slate-200/70 dark:bg-[#2C2C2E] rounded-xl gap-1"
                     >
                       {(
                         [
@@ -845,8 +947,8 @@ export default function App() {
                           }}
                           className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                             levelFilter === tab.id
-                              ? 'bg-white text-slate-900 shadow-sm'
-                              : 'text-slate-600 hover:text-slate-900'
+                              ? 'bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-white shadow-sm'
+                              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
                           }`}
                         >
                           {tab.label}
@@ -858,7 +960,7 @@ export default function App() {
                       aria-label="Studio female voice style"
                       value={studioVoice}
                       onChange={(e) => handleStudioVoiceChange(e.target.value as StudioVoiceStyle)}
-                      className="px-3 py-2 bg-white border border-slate-200 hover:border-slate-300 text-xs font-semibold text-slate-700 rounded-xl transition-colors cursor-pointer"
+                      className="px-3 py-2 bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/12 hover:border-slate-300 text-xs font-semibold text-slate-700 dark:text-zinc-200 rounded-xl transition-colors cursor-pointer"
                     >
                       <option value="Kore">Studio Voice: Warm (Kore)</option>
                       <option value="Zephyr">Studio Voice: Bright (Zephyr)</option>
@@ -867,13 +969,13 @@ export default function App() {
                     <button
                       type="button"
                       onClick={toggleMute}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 bg-white border border-slate-200 hover:border-slate-300 text-xs font-semibold text-slate-700 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/12 hover:border-slate-300 text-xs font-semibold text-slate-700 dark:text-zinc-200 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
                       aria-pressed={muted}
                     >
                       {muted ? (
                         <VolumeX className="w-4 h-4 text-slate-400" />
                       ) : (
-                        <Volume2 className="w-4 h-4 text-sky-600" />
+                        <Volume2 className="w-4 h-4 text-[#007AFF] dark:text-[#0A84FF]" />
                       )}
                       {muted ? 'Sound Off' : 'Sound On'}
                     </button>
@@ -962,7 +1064,7 @@ export default function App() {
                             </div>
 
                             <div className="flex items-baseline justify-between gap-2">
-                              <h3 className="font-display text-xl font-extrabold text-slate-900 group-hover:text-slate-950 transition-colors leading-tight">
+                              <h3 className="font-display text-xl font-extrabold text-slate-900 dark:text-white group-hover:text-slate-950 dark:group-hover:text-white transition-colors leading-tight">
                                 {game.title}
                               </h3>
                               <span
@@ -972,7 +1074,7 @@ export default function App() {
                               </span>
                             </div>
 
-                            <p className="text-sm text-slate-600 leading-relaxed line-clamp-2">
+                            <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed line-clamp-2">
                               {game.tagline}
                             </p>
                           </div>
@@ -1017,10 +1119,10 @@ export default function App() {
               {/* 3-Column Learning Hubs Row: Adventure Map · Speaking Studio · Picture Wordbook */}
               <section aria-label="Sanskrit Learning Studios" className="space-y-4">
                 <div>
-                  <h2 className="font-display text-2xl font-extrabold text-slate-900">
-                    Explore, Speak & Collect Certificates
+                  <h2 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
+                    Explore, Speak &amp; Collect Certificates
                   </h2>
-                  <p className="text-sm text-slate-600 mt-0.5">
+                  <p className="text-sm text-slate-600 dark:text-zinc-400 mt-0.5">
                     Travel through 6 learning realms, practice speaking with your microphone, or browse the full illustrated Sanskrit Wordbook.
                   </p>
                 </div>
@@ -1182,13 +1284,13 @@ export default function App() {
               </section>
 
               {/* Interactive "Did You Know?" Sanskrit Word Cousins Strip */}
-              <section className="bg-gradient-to-b from-white to-sky-50/40 border-2 border-slate-200/90 rounded-[28px] p-6 sm:p-8 shadow-[0_6px_0_rgba(148,163,184,0.22),0_14px_26px_-10px_rgba(15,23,42,0.06)] space-y-6">
+              <section className="bg-gradient-to-b from-white to-sky-50/40 dark:from-[#1C1C1E] dark:to-[#181B22] border-2 border-slate-200/90 dark:border-white/10 rounded-[28px] p-6 sm:p-8 shadow-[0_6px_0_rgba(148,163,184,0.22),0_14px_26px_-10px_rgba(15,23,42,0.06)] space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
                   <div>
-                    <h2 className="font-display text-2xl font-extrabold text-slate-900">
+                    <h2 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
                       Surprising Sanskrit Word Cousins
                     </h2>
-                    <p className="text-sm text-slate-600 mt-1">
+                    <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
                       Tap any colourful tile to hear how ancient Sanskrit words sound just like English words you already know!
                     </p>
                   </div>
@@ -1198,7 +1300,7 @@ export default function App() {
                       playPop();
                       setActiveView('wordbook');
                     }}
-                    className="text-sm font-bold text-sky-700 hover:underline cursor-pointer self-start sm:self-auto whitespace-nowrap"
+                    className="text-sm font-bold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer self-start sm:self-auto whitespace-nowrap"
                   >
                     See all {SANSKRIT_WORDS.length} words →
                   </button>
@@ -1224,7 +1326,7 @@ export default function App() {
                       >
                         <div
                           aria-hidden="true"
-                          className="pointer-events-none absolute inset-x-4 top-1 h-2 rounded-full bg-white/75 blur-[1px]"
+                          className="pointer-events-none absolute inset-x-4 top-1 h-2 rounded-full bg-white/75 dark:bg-white/5 blur-[1px]"
                         />
 
                         <div className="flex items-center justify-between gap-3">
@@ -1234,7 +1336,7 @@ export default function App() {
                             >
                               <WordVisual word={word} size="sm" />
                             </span>
-                            <span className="font-devanagari text-2xl sm:text-[1.7rem] font-extrabold text-slate-900 truncate">
+                            <span className="font-devanagari text-2xl sm:text-[1.7rem] font-extrabold text-slate-900 dark:text-white truncate">
                               {word.devanagari}
                             </span>
                           </div>
@@ -1249,7 +1351,7 @@ export default function App() {
                           <div className={`text-sm font-extrabold ${style.accentText}`}>
                             {word.phonetic} → {word.english}
                           </div>
-                          <p className="text-xs text-slate-600 leading-relaxed">{word.funFact}</p>
+                          <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">{word.funFact}</p>
                         </div>
                       </motion.button>
                     );
@@ -1257,6 +1359,19 @@ export default function App() {
                 </div>
               </section>
             </div>
+          )}
+
+          {/* Complete Visual Sanskrit Abhyāsa View (7 Exercises × 25 Visual Questions) */}
+          {activeView === 'abhyasa' && (
+            <AbhyasaHubView
+              onExerciseReward={handleAbhyasaReward}
+              onOpenAdmin={() => {
+                playPop();
+                setAdminInitialTab('abhyasa');
+                setActiveView('admin-audio');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
           )}
 
           {/* Adventure Map View */}
@@ -1483,9 +1598,10 @@ export default function App() {
               onResetProgress={handleResetProgress}
             />
           )}
-          {/* Administrator Audio Management View */}
+          {/* Administrator Audio & Abhyāsa Management View */}
           {activeView === 'admin-audio' && (
             <AdminAudioDashboard
+              initialTab={adminInitialTab}
               onBackHome={() => {
                 setActiveView('home');
                 setActiveGameId(null);
@@ -1495,12 +1611,12 @@ export default function App() {
           )}
         </main>
 
-        <footer className="border-t border-slate-200 bg-white mt-12">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-            <div className="font-semibold text-slate-700">
+        <footer className="border-t border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#1C1C1E] mt-12">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-zinc-400">
+            <div className="font-semibold text-slate-700 dark:text-zinc-200">
               ShabdaFun{' '}
-              <span className="font-normal text-slate-400">
-                · Interactive Sanskrit Learning Arcade (एकवचनम् & बहुवचनम्)
+              <span className="font-normal text-slate-400 dark:text-zinc-500">
+                · Interactive Sanskrit Learning Arcade &amp; Visual अभ्यासः (एकवचनम् &amp; बहुवचनम्)
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-5">
@@ -1510,9 +1626,20 @@ export default function App() {
                   setActiveView('home');
                   setActiveGameId(null);
                 }}
-                className="hover:text-slate-900 cursor-pointer"
+                className="hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 Arcade
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveView('abhyasa');
+                  setActiveGameId(null);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              >
+                Abhyāsa
               </button>
               <button
                 type="button"
@@ -1520,7 +1647,7 @@ export default function App() {
                   setActiveView('map');
                   setActiveGameId(null);
                 }}
-                className="hover:text-slate-900 cursor-pointer"
+                className="hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 Adventure Map
               </button>
@@ -1530,34 +1657,35 @@ export default function App() {
                   setActiveView('speak');
                   setActiveGameId(null);
                 }}
-                className="hover:text-slate-900 cursor-pointer"
+                className="hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 Speak Studio
               </button>
               <button
                 type="button"
                 onClick={() => setActiveView('wordbook')}
-                className="hover:text-slate-900 cursor-pointer"
+                className="hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 Wordbook
               </button>
               <button
                 type="button"
                 onClick={() => setActiveView('stars')}
-                className="hover:text-slate-900 cursor-pointer"
+                className="hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 Dashboard
               </button>
               <button
                 type="button"
                 onClick={() => {
+                  setAdminInitialTab('audio');
                   setActiveView('admin-audio');
                   setActiveGameId(null);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className="text-slate-400 hover:text-slate-800 cursor-pointer"
+                className="text-slate-400 dark:text-zinc-500 hover:text-slate-800 dark:hover:text-white cursor-pointer"
               >
-                Audio Admin
+                Admin Console
               </button>
             </div>
           </div>

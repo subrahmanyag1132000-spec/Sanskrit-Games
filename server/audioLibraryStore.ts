@@ -11,7 +11,7 @@ import type {
   SpeechLanguage,
   StudioVoiceName,
   TtsKind,
-} from './audioTypes.js';
+} from './audioTypes.ts';
 import {
   computeLegacyV3Hash,
   computeStableCacheKey,
@@ -20,8 +20,8 @@ import {
   getPronunciationProfile,
   normalizeSourceText,
   SEED_AUDIO_SPECS,
-} from './audioTypes.js';
-import { getTtsProviderAdapter } from './ttsProviderAdapter.js';
+} from './audioTypes.ts';
+import { getTtsProviderAdapter } from './ttsProviderAdapter.ts';
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB strict cap
 const MAX_TRANSIENT_RETRIES = 2;

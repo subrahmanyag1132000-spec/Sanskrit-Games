@@ -17,8 +17,10 @@ import {
   Square,
   Upload,
   XCircle,
+  BookOpenCheck,
 } from 'lucide-react';
 import { clearClientTtsCache } from '../utils/sound';
+import { AdminAbhyasaManager } from './abhyasa/AdminAbhyasaManager';
 
 type TtsKind =
   | 'sanskrit'
@@ -132,6 +134,7 @@ interface AdminOverview {
 
 interface AdminAudioDashboardProps {
   onBackHome: () => void;
+  initialTab?: 'audio' | 'abhyasa';
 }
 
 function readFileAsBase64(file: File): Promise<string> {
@@ -154,7 +157,15 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({ onBackHome }) => {
+export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
+  onBackHome,
+  initialTab = 'audio',
+}) => {
+  const [adminTab, setAdminTab] = useState<'audio' | 'abhyasa'>(initialTab);
+  useEffect(() => {
+    setAdminTab(initialTab);
+  }, [initialTab]);
+
   // Bearer token stays strictly in React memory (never persisted to localStorage/sessionStorage)
   const [token, setToken] = useState<string | null>(null);
   const [authStatus, setAuthStatus] = useState<{
@@ -639,25 +650,25 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({ onBack
         <button
           type="button"
           onClick={onBackHome}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to ShabdaFun
         </button>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
+        <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/12 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
           <div className="flex items-start gap-3">
-            <div className="w-11 h-11 rounded-xl bg-sky-50 border border-sky-200 flex items-center justify-center shrink-0">
-              <Lock className="w-5 h-5 text-sky-700" />
+            <div className="w-11 h-11 rounded-xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 flex items-center justify-center shrink-0">
+              <Lock className="w-5 h-5 text-sky-700 dark:text-sky-400" />
             </div>
             <div>
-              <h1 className="font-display text-2xl font-extrabold text-slate-900">
-                Audio Library Admin
+              <h1 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
+                ShabdaFun Admin Console
               </h1>
-              <p className="text-sm text-slate-600 mt-1">
+              <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1">
                 {isSetup
-                  ? 'First-time setup: choose an administrator passcode to protect audio uploads, approvals, and ₹0 quota controls.'
-                  : 'Sign in with your administrator passcode to manage pre-generated Sanskrit audio and free-tier quotas.'}
+                  ? 'First-time setup: choose an administrator passcode to protect Sanskrit Audio Library, ₹0 quotas, and Abhyāsa (7×25) visual content.'
+                  : 'Sign in with your administrator passcode to manage pre-generated Sanskrit audio, ₹0 quotas, and Abhyāsa (7×25) exercises.'}
               </p>
             </div>
           </div>
@@ -748,63 +759,118 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({ onBack
           <button
             type="button"
             onClick={onBackHome}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Back to Arcade
+            Back to ShabdaFun
           </button>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">
-            Sanskrit Audio Library & ₹0 Budget Console
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+            {adminTab === 'audio'
+              ? 'Sanskrit Audio Library & ₹0 Budget Console'
+              : 'Visual Abhyāsa Content Manager (7×25)'}
           </h1>
-          <p className="text-sm text-slate-600">
-            Cache-first playback, pre-generated library management, human pronunciation approval, and strict ₹0 monthly spending protection.
+          <p className="text-sm text-slate-600 dark:text-zinc-400">
+            {adminTab === 'audio'
+              ? 'Cache-first playback, pre-generated library management, human pronunciation approval, and strict ₹0 monthly spending protection.'
+              : 'Manage all 7 visual Abhyāsa topics, upload MP4/image assets, import authentic Ayanam lessons, preview, validate, and publish.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowNewUpload((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-xs font-semibold cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Upload New Audio
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleExportMissing('csv')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            Export Missing (CSV)
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleExportMissing('json')}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
-          >
-            <Download className="w-4 h-4" />
-            JSON
-          </button>
-          <button
-            type="button"
-            onClick={() => void fetchDashboardData()}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
+          {adminTab === 'audio' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowNewUpload((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-semibold cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Upload New Audio
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleExportMissing('csv')}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-[#2C2C2E] border border-slate-300 dark:border-white/12 hover:bg-slate-50 dark:hover:bg-[#3A3A3C] text-slate-700 dark:text-zinc-200 text-xs font-semibold cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                Export Missing (CSV)
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleExportMissing('json')}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-[#2C2C2E] border border-slate-300 dark:border-white/12 hover:bg-slate-50 dark:hover:bg-[#3A3A3C] text-slate-700 dark:text-zinc-200 text-xs font-semibold cursor-pointer"
+              >
+                <Download className="w-4 h-4" />
+                JSON
+              </button>
+              <button
+                type="button"
+                onClick={() => void fetchDashboardData()}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-[#2C2C2E] border border-slate-300 dark:border-white/12 hover:bg-slate-50 dark:hover:bg-[#3A3A3C] text-slate-700 dark:text-zinc-200 text-xs font-semibold cursor-pointer"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                Refresh
+              </button>
+            </>
+          )}
           <button
             type="button"
             onClick={() => void handleLogout()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] hover:bg-slate-200 dark:hover:bg-[#3A3A3C] text-slate-700 dark:text-zinc-200 text-xs font-semibold cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             Sign Out
           </button>
         </div>
       </div>
+
+      {/* Console Mode Switcher: Audio Library | Visual Abhyāsa (7×25) */}
+      <div
+        role="tablist"
+        aria-label="Admin console sections"
+        className="inline-flex items-center p-1 rounded-2xl bg-slate-200/80 dark:bg-[#2C2C2E] gap-1"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={adminTab === 'audio'}
+          onClick={() => setAdminTab('audio')}
+          className={`inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            adminTab === 'audio'
+              ? 'bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <FileAudio className="w-4 h-4" />
+          Audio Library (₹0 Budget)
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={adminTab === 'abhyasa'}
+          onClick={() => setAdminTab('abhyasa')}
+          className={`inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            adminTab === 'abhyasa'
+              ? 'bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <BookOpenCheck className="w-4 h-4" />
+          Abhyāsa Content (7×25)
+        </button>
+      </div>
+
+      {adminTab === 'abhyasa' ? (
+        <AdminAbhyasaManager
+          token={token}
+          onSessionExpired={() => {
+            setToken(null);
+            setAuthError('Session expired. Please sign in again.');
+          }}
+        />
+      ) : (
+        <div className="space-y-6">
 
       {banner && (
         <div
@@ -1499,6 +1565,8 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({ onBack
               </button>
             </div>
           </form>
+        </div>
+      )}
         </div>
       )}
     </div>

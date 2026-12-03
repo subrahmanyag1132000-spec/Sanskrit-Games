@@ -1,9 +1,10 @@
 import React from 'react';
-import { BookOpen, Compass, Gamepad2, Mic, Trophy } from 'lucide-react';
+import { BookOpen, BookOpenCheck, Gamepad2, Mic, Trophy } from 'lucide-react';
 import { AtmosphericAudioPanel } from './AtmosphericAudioPanel';
 
 export type ActiveView =
   | 'home'
+  | 'abhyasa'
   | 'map'
   | 'speak'
   | 'daily'
@@ -18,12 +19,12 @@ interface HeaderProps {
 }
 
 const MOBILE_TABS: {
-  id: 'home' | 'map' | 'speak' | 'wordbook' | 'stars';
+  id: 'home' | 'abhyasa' | 'speak' | 'wordbook' | 'stars';
   label: string;
   Icon: React.FC<{ className?: string; strokeWidth?: number }>;
 }[] = [
   { id: 'home', label: 'Arcade', Icon: Gamepad2 },
-  { id: 'map', label: 'Map', Icon: Compass },
+  { id: 'abhyasa', label: 'अभ्यासः', Icon: BookOpenCheck },
   { id: 'speak', label: 'Speak', Icon: Mic },
   { id: 'wordbook', label: 'Words', Icon: BookOpen },
   { id: 'stars', label: 'Stats', Icon: Trophy },
@@ -36,7 +37,7 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate }) => {
     <>
       {/* Translucent Apple HIG Top Navigation Bar (52px mobile, 60px tablet/desktop) */}
       <header className="sticky top-0 z-40 apple-chrome border-b border-slate-900/[0.08] dark:border-white/[0.11] pt-safe">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-[52px] md:h-[60px] flex items-center justify-between gap-4 md:gap-8">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-[52px] md:h-[60px] flex items-center justify-between gap-3 md:gap-6">
           {/* Zone 1: Single-line Wordmark */}
           <button
             type="button"
@@ -46,10 +47,10 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate }) => {
             ShabdaFun
           </button>
 
-          {/* Zone 2: 5 clean single-line text nav links (Tablet & Desktop >= 768px) */}
+          {/* Zone 2: Clean single-line text nav links (Tablet & Desktop >= 768px) */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-6 lg:gap-7 text-sm font-semibold text-slate-600 dark:text-zinc-400"
+            className="hidden md:flex items-center gap-5 lg:gap-7 text-sm font-semibold text-slate-600 dark:text-zinc-400"
           >
             <button
               type="button"
@@ -65,6 +66,21 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate }) => {
             </button>
             <button
               type="button"
+              aria-current={activeView === 'abhyasa' ? 'page' : undefined}
+              onClick={() => onNavigate('abhyasa')}
+              className={`min-h-[44px] flex items-center gap-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeView === 'abhyasa'
+                  ? 'border-[#007AFF] dark:border-[#0A84FF] text-slate-900 dark:text-[#F5F5F7]'
+                  : 'border-transparent hover:text-slate-900 dark:hover:text-white hover:border-slate-300 dark:hover:border-zinc-700'
+              }`}
+            >
+              <span>Abhyāsa</span>
+              <span className="font-devanagari text-xs font-bold text-[#007AFF] dark:text-[#0A84FF]">
+                अभ्यासः
+              </span>
+            </button>
+            <button
+              type="button"
               aria-current={activeView === 'map' ? 'page' : undefined}
               onClick={() => onNavigate('map')}
               className={`min-h-[44px] flex items-center border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
@@ -73,7 +89,7 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate }) => {
                   : 'border-transparent hover:text-slate-900 dark:hover:text-white hover:border-slate-300 dark:hover:border-zinc-700'
               }`}
             >
-              Adventure Map
+              Map
             </button>
             <button
               type="button"
@@ -119,7 +135,7 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate }) => {
             <button
               type="button"
               onClick={() => onNavigate('daily')}
-              className={`min-h-[40px] md:min-h-[40px] px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] ${
+              className={`min-h-[40px] px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] ${
                 activeView === 'daily'
                   ? 'bg-[#FF9500] dark:bg-[#FF9F0A] text-white shadow-sm'
                   : 'bg-[#007AFF] hover:bg-[#0066D6] dark:bg-[#0A84FF] dark:hover:bg-[#389BFF] text-white shadow-xs'
@@ -154,8 +170,8 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate }) => {
                 <Icon className="w-[21px] h-[21px]" strokeWidth={active ? 2.4 : 1.9} />
                 <span
                   className={`text-[10.5px] leading-none whitespace-nowrap ${
-                    active ? 'font-bold' : 'font-medium'
-                  }`}
+                    id === 'abhyasa' ? 'font-devanagari ' : ''
+                  }${active ? 'font-bold' : 'font-medium'}`}
                 >
                   {label}
                 </span>

@@ -7,8 +7,8 @@ import type {
   SpeechLanguage,
   StudioVoiceName,
   TtsKind,
-} from './audioTypes.js';
-import { normalizeSourceText } from './audioTypes.js';
+} from './audioTypes.ts';
+import { normalizeSourceText } from './audioTypes.ts';
 
 export interface TtsSynthesizeRequest {
   sourceText: string;
