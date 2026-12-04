@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { BookOpen, Volume2, X } from 'lucide-react';
+import { BookOpen, X } from 'lucide-react';
 import type { SanskritWord } from '../data/sanskritData';
 import { getWordTopicLabel } from '../utils/quizOptions';
-import { playPop, speakSanskrit } from '../utils/sound';
+import { playPop } from '../utils/sound';
+import { AudioSpeakerButton } from './AudioSpeakerButton';
 import { WordVisual } from './WordVisual';
 
 interface DailyWordToastProps {
@@ -144,17 +145,16 @@ export const DailyWordToast: React.FC<DailyWordToastProps> = ({
 
             {/* Compact interactive actions */}
             <div className="flex items-center justify-between gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setRemainingMs(AUTO_DISMISS_MS);
-                  speakSanskrit(word.devanagari, word.phonetic);
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-[#007AFF] hover:bg-[#0066D6] active:scale-[0.98] rounded-xl shadow-[0_3px_0_#0051A8] transition-all cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF]"
-              >
-                <Volume2 className="w-3.5 h-3.5" />
-                Listen
-              </button>
+              <AudioSpeakerButton
+                text={word.devanagari}
+                phoneticHint={word.phonetic}
+                size="sm"
+                variant="solid-sky"
+                label="Listen"
+                ariaLabel={`Listen to ${word.devanagari}`}
+                onBeforePlay={() => setRemainingMs(AUTO_DISMISS_MS)}
+                className="shadow-[0_3px_0_#0051A8]"
+              />
 
               <button
                 type="button"

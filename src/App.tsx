@@ -22,10 +22,13 @@ import {
   type GameId,
   type SanskritWord,
 } from './data/sanskritData';
-import type { AbhyasaExercise } from '../shared/abhyasaTypes';
+import type { AbhyasaExercise, AbhyasaTopicId } from '../shared/abhyasaTypes';
 import { Header, type ActiveView } from './components/Header';
 import { SafeImage } from './components/SafeImage';
 import { AbhyasaHubView } from './components/abhyasa/AbhyasaHubView';
+import { LearnerAuthModal } from './components/auth/LearnerAuthModal';
+import { MamaAdhyayanamDashboard } from './components/dashboard/MamaAdhyayanamDashboard';
+import { LeaderboardChallengeView } from './components/leaderboard/LeaderboardChallengeView';
 import { MandukaHopGame } from './components/games/MandukaHopGame';
 import {
   ChitraDragMatchGame,
@@ -46,6 +49,7 @@ import { StarConfettiOverlay, type CelebrationEvent } from './components/StarCon
 import { DailyWordToast } from './components/DailyWordToast';
 import { MilestoneStreakFlame } from './components/MilestoneStreakFlame';
 import { WordVisual } from './components/WordVisual';
+import { AudioSpeakerButton } from './components/AudioSpeakerButton';
 import { MandukaFrog } from './components/MandukaFrog';
 import {
   ARCADE_TILE_SPRING,
@@ -97,7 +101,10 @@ const FEATURED_COUSIN_IDS = ['tara', 'mata', 'nama', 'sharkara', 'bhrata', 'trin
 
 export default function App() {
   const [activeView, setActiveView] = useState<ActiveView>('home');
-  const [adminInitialTab, setAdminInitialTab] = useState<'audio' | 'abhyasa'>('audio');
+  const [adminInitialTab, setAdminInitialTab] = useState<'audio' | 'abhyasa' | 'learners'>('audio');
+  const [abhyasaInitialExerciseId, setAbhyasaInitialExerciseId] =
+    useState<AbhyasaTopicId | null>(null);
+  const [dashboardSubTab, setDashboardSubTab] = useState<'study' | 'passport'>('study');
   const [activeGameId, setActiveGameId] = useState<GameId | null>(null);
   const [chitraMode, setChitraMode] = useState<ChitraMatchMode>('picture-match');
   const [activeRealmId, setActiveRealmId] = useState<string | null>(null);
@@ -516,6 +523,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen flex flex-col bg-[#F2F2F7] dark:bg-[#0B0F17] text-slate-900 dark:text-[#F5F5F7] mb-tabbar-safe transition-colors">
+        <LearnerAuthModal />
         <StarConfettiOverlay event={celebration} onDone={() => setCelebration(null)} />
         <DailyWordToast
           word={dailyToastWord}
@@ -682,16 +690,14 @@ export default function App() {
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          speakSanskrit(currentSpotlight.devanagari, currentSpotlight.phonetic)
-                        }
-                        className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 bg-white text-slate-900 hover:bg-sky-50 text-xs font-bold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-                      >
-                        <Volume2 className="w-4 h-4 text-[#007AFF]" />
-                        Listen
-                      </button>
+                      <AudioSpeakerButton
+                        text={currentSpotlight.devanagari}
+                        phoneticHint={currentSpotlight.phonetic}
+                        size="md"
+                        variant="white"
+                        label="Listen"
+                        ariaLabel={`Listen to ${currentSpotlight.devanagari}`}
+                      />
                       <button
                         type="button"
                         onClick={() => {
@@ -725,7 +731,7 @@ export default function App() {
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
                     <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-white">
                       <span className="font-devanagari text-lg font-extrabold drop-shadow-sm">
-                        अभ्यासः · 7 Topics
+                        अभ्यासः · 4 Sections · 24 Topics
                       </span>
                       <span className="text-xs font-bold bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-lg">
                         Pictures &amp; Video
@@ -742,13 +748,13 @@ export default function App() {
                         Understand Sanskrit Through Pictures, Videos &amp; Full Sentences
                       </h2>
                       <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">
-                        Every question and all 4 answer cards feature distinct illustrations or videos with complete Sanskrit sentences: मम नाम / भवतः नाम, सः कः?, सा का?, तत् किम्?, एषः/एषा/एतत्, and अक्षराभ्यासः.
+                        Every question and all 4 answer cards feature distinct visual scenes with complete Sanskrit sentences across Sections 1–4: परिचयः, सर्वनामानि, वस्तूनि &amp; षष्ठी, क्रियापदानि (लट्/लोट्/उत्तमपुरुषः), लिङ्गभेदः, and बहुवचनम्.
                       </p>
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-sky-200/60 dark:border-white/10">
                       <span className="text-xs font-bold text-slate-600 dark:text-zinc-300 tabular-nums">
-                        125 published questions ready · Manduka voice feedback
+                        581 published questions across 4 sections · Manduka voice feedback
                       </span>
                       <motion.button
                         type="button"
@@ -1364,11 +1370,35 @@ export default function App() {
           {/* Complete Visual Sanskrit Abhyāsa View (7 Exercises × 25 Visual Questions) */}
           {activeView === 'abhyasa' && (
             <AbhyasaHubView
+              initialExerciseId={abhyasaInitialExerciseId}
+              onClearInitialExercise={() => setAbhyasaInitialExerciseId(null)}
               onExerciseReward={handleAbhyasaReward}
+              onOpenDashboard={() => {
+                playPop();
+                setDashboardSubTab('study');
+                setActiveView('stars');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               onOpenAdmin={() => {
                 playPop();
                 setAdminInitialTab('abhyasa');
                 setActiveView('admin-audio');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          )}
+
+          {/* Global Leaderboard & Challenge Arena View */}
+          {activeView === 'leaderboard' && (
+            <LeaderboardChallengeView
+              onOpenAbhyasa={(exerciseId) => {
+                setAbhyasaInitialExerciseId(exerciseId ?? null);
+                setActiveView('abhyasa');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onOpenDashboard={() => {
+                setDashboardSubTab('study');
+                setActiveView('stars');
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
             />
@@ -1579,24 +1609,88 @@ export default function App() {
             />
           )}
 
-          {/* Student Progress Dashboard & Certificates View */}
+          {/* मम अध्ययनम् (Personal Learner Progress Dashboard) + Arcade Passport */}
           {activeView === 'stars' && (
-            <StarsPassportView
-              progress={progress}
-              onLaunchGame={(id) => launchGame(id)}
-              onUpdateStudentName={handleUpdateStudentName}
-              onOpenSpeak={() => {
-                playPop();
-                setActiveView('speak');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              onOpenMap={() => {
-                playPop();
-                setActiveView('map');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              onResetProgress={handleResetProgress}
-            />
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div
+                  role="tablist"
+                  aria-label="Learner dashboard mode"
+                  className="inline-flex p-1 rounded-2xl bg-slate-200/80 dark:bg-[#2C2C2E] gap-1"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={dashboardSubTab === 'study'}
+                    onClick={() => {
+                      playPop();
+                      setDashboardSubTab('study');
+                    }}
+                    className={`min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                      dashboardSubTab === 'study'
+                        ? 'bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    <span className="font-devanagari">मम अध्ययनम्</span> · Cloud Progress
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={dashboardSubTab === 'passport'}
+                    onClick={() => {
+                      playPop();
+                      setDashboardSubTab('passport');
+                    }}
+                    className={`min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                      dashboardSubTab === 'passport'
+                        ? 'bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    Arcade Passport &amp; Certificates
+                  </button>
+                </div>
+              </div>
+
+              {dashboardSubTab === 'study' ? (
+                <MamaAdhyayanamDashboard
+                  onOpenExercise={(exerciseId) => {
+                    playPop();
+                    setAbhyasaInitialExerciseId(exerciseId);
+                    setActiveView('abhyasa');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  onOpenLeaderboard={() => {
+                    playPop();
+                    setActiveView('leaderboard');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  onOpenArcadePassport={() => {
+                    playPop();
+                    setDashboardSubTab('passport');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                />
+              ) : (
+                <StarsPassportView
+                  progress={progress}
+                  onLaunchGame={(id) => launchGame(id)}
+                  onUpdateStudentName={handleUpdateStudentName}
+                  onOpenSpeak={() => {
+                    playPop();
+                    setActiveView('speak');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  onOpenMap={() => {
+                    playPop();
+                    setActiveView('map');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  onResetProgress={handleResetProgress}
+                />
+              )}
+            </div>
           )}
           {/* Administrator Audio & Abhyāsa Management View */}
           {activeView === 'admin-audio' && (
@@ -1670,15 +1764,30 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveView('stars')}
+                onClick={() => {
+                  setActiveView('leaderboard');
+                  setActiveGameId(null);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
                 className="hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
-                Dashboard
+                Leaderboard &amp; Challenges
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  setAdminInitialTab('audio');
+                  setDashboardSubTab('study');
+                  setActiveView('stars');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                className="hover:text-slate-900 dark:hover:text-white cursor-pointer"
+              >
+                मम अध्ययनम्
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAdminInitialTab('learners');
                   setActiveView('admin-audio');
                   setActiveGameId(null);
                   window.scrollTo({ top: 0, behavior: 'smooth' });

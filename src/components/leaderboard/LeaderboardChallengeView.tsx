@@ -1,0 +1,1537 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  Award,
+  BookOpenCheck,
+  Calendar,
+  Check,
+  Clock,
+  Crown,
+  EyeOff,
+  Flame,
+  Medal,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Star,
+  Swords,
+  Trophy,
+  UserCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import { createSeedAbhyasaExercises } from '../../../shared/abhyasaSeedData';
+import type { AbhyasaExercise, AbhyasaTopicId } from '../../../shared/abhyasaTypes';
+import {
+  AGE_GROUP_LABELS,
+  getUtcDayKey,
+  getUtcWeekKey,
+  type ChallengeMatchRecord,
+  type LeaderboardEntryRecord,
+  type LearnerAgeGroup,
+} from '../../../shared/learnerTypes';
+import { useLearnerAuth } from '../../contexts/LearnerAuthContext';
+import {
+  createChallengeInvitation,
+  fetchGlobalLeaderboard,
+  fetchMyChallengeMatches,
+  respondToChallengeInvitation,
+  type LeaderboardCategory,
+  type LeaderboardTimeframe,
+} from '../../services/learnerCloudService';
+import { AbhyasaExercisePlayer } from '../abhyasa/AbhyasaExercisePlayer';
+import { MandukaFrog } from '../MandukaFrog';
+import { playPop, playVictory } from '../../utils/sound';
+
+const AVATAR_EMBLEMS = ['🐸', '🪷', '☀️', '🦚', '🐘', '🌙', '⭐', '📚'];
+
+const PAGE_SIZE = 10;
+
+interface LeaderboardChallengeViewProps {
+  onOpenAbhyasa: (exerciseId?: AbhyasaTopicId) => void;
+  onOpenDashboard: () => void;
+}
+
+function getMetricValue(
+  entry: LeaderboardEntryRecord,
+  timeframe: LeaderboardTimeframe,
+  category: LeaderboardCategory,
+  todayKey: string,
+  weekKey: string,
+): number {
+  if (category !== 'overall') {
+    return entry.exerciseBestScores?.[category] ?? 0;
+  }
+  if (timeframe === 'daily') {
+    return entry.dailyKey === todayKey ? entry.dailyPoints : 0;
+  }
+  if (timeframe === 'weekly') {
+    return entry.weekKey === weekKey ? entry.weeklyPoints : 0;
+  }
+  return entry.totalPoints;
+}
+
+function formatDuration(sec?: number): string {
+  if (typeof sec !== 'number' || !Number.isFinite(sec)) return '—';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  return `${m}m ${s}s`;
+}
+
+export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> = ({
+  onOpenAbhyasa,
+  onOpenDashboard,
+}) => {
+  const { firebaseUser, profile, openAuthModal, refreshLearnerData } = useLearnerAuth();
+
+  const [exercises, setExercises] = useState<AbhyasaExercise[]>(() => createSeedAbhyasaExercises());
+  const [activeTab, setActiveTab] = useState<'leaderboard' | 'challenges'>('leaderboard');
+
+  // Leaderboard filters — default to learner's own age group for fair comparison
+  const [timeframe, setTimeframe] = useState<LeaderboardTimeframe>('all-time');
+  const [category, setCategory] = useState<LeaderboardCategory>('overall');
+  const [categorySection, setCategorySection] = useState<'all' | 1 | 2 | 3 | 4>('all');
+  const [ageGroupFilter, setAgeGroupFilter] = useState<LearnerAgeGroup | 'all'>(
+    () => profile?.ageGroup ?? '8-10',
+  );
+  const [userChangedAgeFilter, setUserChangedAgeFilter] = useState(false);
+
+  useEffect(() => {
+    if (profile && !userChangedAgeFilter) {
+      setAgeGroupFilter(profile.ageGroup);
+    }
+  }, [profile, userChangedAgeFilter]);
+
+  // Leaderboard state
+  const [entries, setEntries] = useState<LeaderboardEntryRecord[]>([]);
+  const [loadingBoard, setLoadingBoard] = useState(false);
+  const [boardError, setBoardError] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  // Challenges state
+  const [matches, setMatches] = useState<ChallengeMatchRecord[]>([]);
+  const [loadingMatches, setLoadingMatches] = useState(false);
+  const [matchError, setMatchError] = useState<string | null>(null);
+  const [busyMatchId, setBusyMatchId] = useState<string | null>(null);
+
+  // Challenge composer modal state
+  const [challengeModalOpen, setChallengeModalOpen] = useState(false);
+  const [selectedOpponent, setSelectedOpponent] = useState<LeaderboardEntryRecord | null>(null);
+  const [selectedExerciseId, setSelectedExerciseId] = useState<AbhyasaTopicId>('sah-kah');
+  const [selectedQuestionCount, setSelectedQuestionCount] = useState<6 | 10 | 25>(10);
+  const [creatingChallenge, setCreatingChallenge] = useState(false);
+  const [challengeNotice, setChallengeNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(
+    null,
+  );
+
+  // Active challenge gameplay
+  const [playingMatch, setPlayingMatch] = useState<ChallengeMatchRecord | null>(null);
+
+  const todayKey = useMemo(() => getUtcDayKey(), []);
+  const weekKey = useMemo(() => getUtcWeekKey(), []);
+
+  useEffect(() => {
+    let mounted = true;
+    fetch('/api/abhyasa/exercises')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { exercises?: AbhyasaExercise[] } | null) => {
+        if (mounted && data?.exercises && data.exercises.length > 0) {
+          setExercises(data.exercises);
+        }
+      })
+      .catch(() => {
+        // Seed exercises already loaded
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const publishedExercises = useMemo(
+    () => exercises.filter((ex) => ex.status === 'published' && ex.questions.length > 0),
+    [exercises],
+  );
+
+  const visibleCategoryExercises = useMemo(
+    () =>
+      categorySection === 'all'
+        ? publishedExercises
+        : publishedExercises.filter((ex) => ex.section === categorySection),
+    [publishedExercises, categorySection],
+  );
+
+  const selectedChallengeExercise = useMemo(
+    () => publishedExercises.find((ex) => ex.id === selectedExerciseId) ?? publishedExercises[0] ?? null,
+    [publishedExercises, selectedExerciseId],
+  );
+
+  const selectedCategoryExercise = useMemo(
+    () => (category === 'overall' ? null : exercises.find((ex) => ex.id === category) ?? null),
+    [category, exercises],
+  );
+
+  const categoryMaxScore = selectedCategoryExercise
+    ? Math.max(1, selectedCategoryExercise.questions.length || selectedCategoryExercise.targetQuestionCount || 25)
+    : 25;
+
+  const loadLeaderboard = useCallback(async () => {
+    setLoadingBoard(true);
+    setBoardError(null);
+    try {
+      const list = await fetchGlobalLeaderboard({
+        ageGroupFilter,
+        timeframe,
+        category,
+      });
+      setEntries(list);
+      setVisibleCount(PAGE_SIZE);
+    } catch (err) {
+      setBoardError(err instanceof Error ? err.message : 'Could not load leaderboard right now.');
+    } finally {
+      setLoadingBoard(false);
+    }
+  }, [ageGroupFilter, timeframe, category]);
+
+  const loadChallenges = useCallback(async () => {
+    if (!profile) {
+      setMatches([]);
+      return;
+    }
+    setLoadingMatches(true);
+    setMatchError(null);
+    try {
+      const list = await fetchMyChallengeMatches(profile.uid);
+      setMatches(list);
+    } catch (err) {
+      setMatchError(err instanceof Error ? err.message : 'Could not load challenges right now.');
+    } finally {
+      setLoadingMatches(false);
+    }
+  }, [profile]);
+
+  useEffect(() => {
+    void loadLeaderboard();
+  }, [loadLeaderboard]);
+
+  useEffect(() => {
+    void loadChallenges();
+  }, [loadChallenges]);
+
+  const incomingInvites = useMemo(
+    () =>
+      matches.filter(
+        (m) => m.status === 'pending' && profile && m.opponentUid === profile.uid,
+      ),
+    [matches, profile],
+  );
+
+  const outgoingInvites = useMemo(
+    () =>
+      matches.filter(
+        (m) => m.status === 'pending' && profile && m.challengerUid === profile.uid,
+      ),
+    [matches, profile],
+  );
+
+  const activeAcceptedMatches = useMemo(
+    () => matches.filter((m) => m.status === 'accepted'),
+    [matches],
+  );
+
+  const completedMatches = useMemo(
+    () => matches.filter((m) => m.status === 'completed' || m.status === 'declined'),
+    [matches],
+  );
+
+  const myRankIndex = useMemo(() => {
+    if (!profile) return -1;
+    return entries.findIndex((e) => e.uid === profile.uid);
+  }, [entries, profile]);
+
+  const myEntry = myRankIndex >= 0 ? entries[myRankIndex] : null;
+  const topThree = entries.slice(0, 3);
+  const visibleEntries = entries.slice(0, visibleCount);
+  const hasMore = visibleCount < entries.length;
+
+  const eligibleOpponents = useMemo(
+    () => entries.filter((e) => !profile || e.uid !== profile.uid),
+    [entries, profile],
+  );
+
+  const openChallengeModalFor = (opponent: LeaderboardEntryRecord | null) => {
+    if (!profile) {
+      openAuthModal('login');
+      return;
+    }
+    playPop();
+    setSelectedOpponent(opponent ?? eligibleOpponents[0] ?? null);
+    const defaultEx =
+      publishedExercises.find((ex) => ex.questions.length >= 10) ?? publishedExercises[0];
+    setSelectedExerciseId(defaultEx?.id ?? 'sah-kah');
+    setSelectedQuestionCount(defaultEx && defaultEx.questions.length < 10 ? 6 : 10);
+    setChallengeNotice(null);
+    setChallengeModalOpen(true);
+  };
+
+  const handleSendChallenge = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile || !selectedOpponent) return;
+    setCreatingChallenge(true);
+    setChallengeNotice(null);
+    try {
+      await createChallengeInvitation({
+        challenger: profile,
+        opponent: selectedOpponent,
+        exerciseId: selectedExerciseId,
+        questionCount: selectedQuestionCount,
+      });
+      playVictory();
+      setChallengeModalOpen(false);
+      setActiveTab('challenges');
+      setChallengeNotice({
+        kind: 'success',
+        text: `Challenge sent to ${selectedOpponent.nickname}! Both of you will get the exact same ${selectedQuestionCount} questions.`,
+      });
+      await loadChallenges();
+    } catch (err) {
+      setChallengeNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Could not send challenge invitation.',
+      });
+    } finally {
+      setCreatingChallenge(false);
+    }
+  };
+
+  const handleRespondInvite = async (matchId: string, action: 'accepted' | 'declined') => {
+    setBusyMatchId(matchId);
+    setChallengeNotice(null);
+    try {
+      playPop();
+      await respondToChallengeInvitation(matchId, action);
+      setChallengeNotice({
+        kind: 'success',
+        text:
+          action === 'accepted'
+            ? 'Challenge accepted! Tap Play Challenge whenever you are ready.'
+            : 'Challenge invitation declined.',
+      });
+      await loadChallenges();
+    } catch (err) {
+      setChallengeNotice({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'Could not update challenge.',
+      });
+    } finally {
+      setBusyMatchId(null);
+    }
+  };
+
+  // ===========================================================================
+  // Active Challenge Match Gameplay Overlay
+  // ===========================================================================
+  if (playingMatch) {
+    const matchedExercise =
+      exercises.find((ex) => ex.id === playingMatch.exerciseId) ?? exercises[0];
+    return (
+      <AbhyasaExercisePlayer
+        exercise={matchedExercise}
+        challengeMatch={playingMatch}
+        onExit={() => {
+          setPlayingMatch(null);
+          void loadChallenges();
+          void loadLeaderboard();
+          void refreshLearnerData();
+        }}
+        onOpenDashboard={onOpenDashboard}
+        onChallengeCompleted={() => {
+          void loadChallenges();
+          void loadLeaderboard();
+          void refreshLearnerData();
+        }}
+      />
+    );
+  }
+
+  const metricLabel =
+    category === 'overall'
+      ? timeframe === 'daily'
+        ? 'Today Pts'
+        : timeframe === 'weekly'
+          ? 'Week Pts'
+          : 'Total Pts'
+      : `Best / ${categoryMaxScore}`;
+
+  return (
+    <div className="space-y-7">
+      {/* Top Arena Header */}
+      <section className="relative overflow-hidden rounded-[30px] border-2 border-amber-300/80 dark:border-amber-500/35 bg-gradient-to-br from-amber-50 via-white to-sky-50/80 dark:from-[#241D12] dark:via-[#1C1C1E] dark:to-[#132030] p-6 sm:p-8 shadow-[0_7px_0_#D97706,0_18px_36px_-12px_rgba(217,119,6,0.25)]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2.5 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+              <Trophy className="w-4 h-4" />
+              <span>अग्रसूची &amp; संस्कृतस्पर्धा · Verified Rankings</span>
+            </div>
+            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
+              Global Leaderboard &amp; Challenge Arena
+            </h1>
+            <p className="text-sm sm:text-base text-slate-600 dark:text-zinc-300 leading-relaxed">
+              Compete fairly within your age group using server-verified अभ्यासः scores, climb the
+              3D podium, or challenge another Sanskrit learner on the exact same visual question set.
+            </p>
+          </div>
+
+          {/* Mode Switcher */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+            <div
+              role="tablist"
+              aria-label="Leaderboard and Challenge views"
+              className="inline-flex p-1.5 rounded-2xl bg-white/90 dark:bg-[#2C2C2E] border border-slate-200 dark:border-white/10 shadow-xs gap-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'leaderboard'}
+                onClick={() => {
+                  playPop();
+                  setActiveTab('leaderboard');
+                }}
+                className={`inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-xl text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === 'leaderboard'
+                    ? 'bg-gradient-to-b from-amber-500 to-orange-500 text-white shadow-[0_3px_0_#B45309]'
+                    : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Trophy className="w-4 h-4" />
+                Leaderboard
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'challenges'}
+                onClick={() => {
+                  playPop();
+                  setActiveTab('challenges');
+                }}
+                className={`relative inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-xl text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                  activeTab === 'challenges'
+                    ? 'bg-gradient-to-b from-[#007AFF] to-indigo-600 text-white shadow-[0_3px_0_#1D4ED8]'
+                    : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <Swords className="w-4 h-4" />
+                Challenges
+                {incomingInvites.length > 0 && (
+                  <span className="ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-black">
+                    {incomingInvites.length}
+                  </span>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {challengeNotice && (
+        <div
+          role="status"
+          className={`rounded-2xl px-4 py-3 text-sm font-bold flex items-center justify-between gap-3 border ${
+            challengeNotice.kind === 'success'
+              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200'
+              : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-700 text-rose-800 dark:text-rose-200'
+          }`}
+        >
+          <span>{challengeNotice.text}</span>
+          <button
+            type="button"
+            onClick={() => setChallengeNotice(null)}
+            className="text-xs font-extrabold opacity-75 hover:opacity-100 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 1: GLOBAL 3D LEADERBOARD                                          */}
+      {/* ===================================================================== */}
+      {activeTab === 'leaderboard' && (
+        <div className="space-y-6">
+          {/* Controls Bar: Age Group, Timeframe, Refresh */}
+          <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 rounded-3xl p-4 sm:p-5 space-y-4 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {/* Age Group Fairness Filter */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-zinc-400 mr-1">
+                  Age Group:
+                </span>
+                {(
+                  [
+                    { id: '5-7', label: 'Ages 5–7' },
+                    { id: '8-10', label: 'Ages 8–10' },
+                    { id: '11-14', label: 'Ages 11–14' },
+                    { id: 'all', label: 'All Ages (Overall)' },
+                  ] as const
+                ).map((group) => (
+                  <button
+                    key={group.id}
+                    type="button"
+                    onClick={() => {
+                      playPop();
+                      setUserChangedAgeFilter(true);
+                      setAgeGroupFilter(group.id);
+                    }}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      ageGroupFilter === group.id
+                        ? 'bg-[#007AFF] text-white shadow-xs'
+                        : 'bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-[#3A3A3C]'
+                    }`}
+                  >
+                    {group.label}
+                    {profile?.ageGroup === group.id && ' (Yours)'}
+                  </button>
+                ))}
+              </div>
+
+              {/* Timeframe Switch (for Overall Points) */}
+              <div className="flex items-center gap-2">
+                <div
+                  role="group"
+                  aria-label="Leaderboard timeframe"
+                  className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] gap-1"
+                >
+                  {(
+                    [
+                      { id: 'daily', label: 'Daily' },
+                      { id: 'weekly', label: 'Weekly' },
+                      { id: 'all-time', label: 'All-Time' },
+                    ] as const
+                  ).map((tf) => (
+                    <button
+                      key={tf.id}
+                      type="button"
+                      disabled={category !== 'overall'}
+                      onClick={() => {
+                        playPop();
+                        setTimeframe(tf.id);
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                        timeframe === tf.id && category === 'overall'
+                          ? 'bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {tf.label}
+                    </button>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void loadLeaderboard()}
+                  disabled={loadingBoard}
+                  aria-label="Refresh leaderboard"
+                  className="min-h-[36px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] hover:bg-slate-200 dark:hover:bg-[#3A3A3C] text-slate-700 dark:text-zinc-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingBoard ? 'animate-spin' : ''}`} />
+                  Refresh
+                </button>
+              </div>
+            </div>
+
+            {/* Category Selector: Overall + Published Abhyāsas across Sections 1–4 */}
+            <div className="pt-3 border-t border-slate-100 dark:border-white/10 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-400 dark:text-zinc-500 mr-1">
+                  Topic Filter:
+                </span>
+                {(
+                  [
+                    { id: 'all', label: `All Published (${publishedExercises.length})` },
+                    { id: 1, label: 'Sec 1' },
+                    { id: 2, label: 'Sec 2' },
+                    { id: 3, label: 'Sec 3' },
+                    { id: 4, label: 'Sec 4' },
+                  ] as const
+                ).map((sec) => (
+                  <button
+                    key={String(sec.id)}
+                    type="button"
+                    onClick={() => {
+                      playPop();
+                      setCategorySection(sec.id);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                      categorySection === sec.id
+                        ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                        : 'bg-slate-100 dark:bg-[#2C2C2E] text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-[#3A3A3C]'
+                    }`}
+                  >
+                    {sec.label}
+                  </button>
+                ))}
+              </div>
+              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPop();
+                    setCategory('overall');
+                  }}
+                  className={`shrink-0 min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                    category === 'overall'
+                      ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                      : 'bg-white dark:bg-[#2C2C2E] border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-300 hover:border-amber-300'
+                  }`}
+                >
+                  Overall Points
+                </button>
+                {visibleCategoryExercises.map((ex) => (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    onClick={() => {
+                      playPop();
+                      setCategory(ex.id);
+                    }}
+                    className={`shrink-0 min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                      category === ex.id
+                        ? 'bg-[#007AFF] text-white border-[#007AFF] shadow-xs'
+                        : 'bg-white dark:bg-[#2C2C2E] border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-300 hover:border-sky-300'
+                    }`}
+                  >
+                    <span>{ex.code}</span>
+                    <span className="font-devanagari">{ex.titleDevanagari}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Logged-in Learner's Own Rank Banner (Shown even if outside Top 10) */}
+          {firebaseUser && profile ? (
+            profile.leaderboardOptIn ? (
+              <div className="rounded-2xl border-2 border-sky-300/90 dark:border-sky-500/40 bg-gradient-to-r from-sky-50 via-white to-indigo-50/70 dark:from-[#132234] dark:via-[#1C1C1E] dark:to-[#1B1830] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-12 h-12 rounded-2xl bg-sky-100 dark:bg-sky-900/50 border-2 border-sky-200 dark:border-sky-700 flex items-center justify-center text-2xl shrink-0">
+                    {AVATAR_EMBLEMS[profile.avatarSeed % AVATAR_EMBLEMS.length]}
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-[#007AFF] dark:text-[#0A84FF]">
+                        Your Current Standing
+                      </span>
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200">
+                        {AGE_GROUP_LABELS[profile.ageGroup].label}
+                      </span>
+                    </div>
+                    <p className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
+                      {profile.nickname}{' '}
+                      <span className="text-sm font-bold text-slate-500 dark:text-zinc-400">
+                        {myRankIndex >= 0
+                          ? `· Rank #${myRankIndex + 1} of ${entries.length}`
+                          : '· Complete an अभ्यासः to enter this ranking'}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-4 text-sm font-extrabold tabular-nums">
+                  <div className="text-center px-3 py-1.5 rounded-xl bg-white dark:bg-[#2C2C2E] border border-slate-200 dark:border-white/10">
+                    <div className="text-[10px] font-bold uppercase text-slate-400">{metricLabel}</div>
+                    <div className="text-base text-amber-600 dark:text-amber-400">
+                      {myEntry
+                        ? getMetricValue(myEntry, timeframe, category, todayKey, weekKey)
+                        : category === 'overall'
+                          ? profile.totalPoints
+                          : profile.exerciseSummaries?.[category]?.bestScore ?? 0}
+                    </div>
+                  </div>
+                  <div className="text-center px-3 py-1.5 rounded-xl bg-white dark:bg-[#2C2C2E] border border-slate-200 dark:border-white/10">
+                    <div className="text-[10px] font-bold uppercase text-slate-400">Stars</div>
+                    <div className="text-base text-slate-900 dark:text-white">{profile.totalStars} ⭐</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openChallengeModalFor(null)}
+                    disabled={eligibleOpponents.length === 0}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] disabled:opacity-45 text-white text-xs font-extrabold shadow-[0_3px_0_#0051A8] cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    <Swords className="w-4 h-4" />
+                    Challenge a Learner
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1C1C1E] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] flex items-center justify-center shrink-0">
+                    <EyeOff className="w-5 h-5 text-slate-500" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                      Private Mode Active — You are hidden from the public leaderboard
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                      Your scores are permanently saved in मम अध्ययनम्. You can opt in anytime using only your safe nickname.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('settings')}
+                  className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-extrabold cursor-pointer"
+                >
+                  Privacy Settings
+                </button>
+              </div>
+            )
+          ) : (
+            <div className="rounded-2xl border-2 border-dashed border-sky-300 dark:border-sky-600/50 bg-sky-50/70 dark:bg-sky-950/30 p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <UserCheck className="w-6 h-6 text-[#007AFF] shrink-0" />
+                <div>
+                  <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Sign in to save your permanent rank &amp; challenge other learners
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-zinc-400">
+                    Only your chosen Sanskrit nickname and age group ever appear on the leaderboard — never your email or real name.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => openAuthModal('login')}
+                className="px-4 py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-extrabold shadow-[0_3px_0_#0051A8] cursor-pointer"
+              >
+                Sign In / Create Account
+              </button>
+            </div>
+          )}
+
+          {boardError && (
+            <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-700 p-4 text-sm font-semibold text-rose-700 dark:text-rose-200">
+              {boardError}
+            </div>
+          )}
+
+          {/* Loading State */}
+          {loadingBoard ? (
+            <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 rounded-3xl p-12 text-center space-y-3">
+              <RefreshCw className="w-7 h-7 text-[#007AFF] animate-spin mx-auto" />
+              <p className="text-sm font-bold text-slate-600 dark:text-zinc-400">
+                Loading verified Sanskrit rankings...
+              </p>
+            </div>
+          ) : entries.length === 0 ? (
+            /* Honest Empty State — Zero Mock Learners */
+            <div className="bg-white dark:bg-[#1C1C1E] border-2 border-slate-200 dark:border-white/10 rounded-[28px] p-8 sm:p-12 text-center space-y-5">
+              <div className="w-24 h-24 rounded-3xl bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-200 dark:border-amber-700/40 mx-auto flex items-center justify-center">
+                <MandukaFrog pose="happy" className="w-16 h-14" />
+              </div>
+              <div className="space-y-1.5 max-w-md mx-auto">
+                <h2 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
+                  Be the First on This Podium!
+                </h2>
+                <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">
+                  No opted-in learners have recorded a verified score in this filter yet. Complete
+                  any visual अभ्यासः while signed in to claim the Gold Trophy!
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPop();
+                    onOpenAbhyasa(category === 'overall' ? undefined : category);
+                  }}
+                  className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-2xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-extrabold shadow-[0_4px_0_#0051A8] cursor-pointer"
+                >
+                  <BookOpenCheck className="w-4 h-4" />
+                  Start अभ्यासः Now
+                </button>
+                {ageGroupFilter !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setUserChangedAgeFilter(true);
+                      setAgeGroupFilter('all');
+                    }}
+                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-zinc-200 text-sm font-bold cursor-pointer"
+                  >
+                    <Users className="w-4 h-4" />
+                    Check All Ages
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* 3D Animated Top 3 Podium (Gold / Silver / Bronze) */}
+              <section aria-label="Top 3 Sanskrit Learners Podium" className="pt-2">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+                  {/* Re-order visually on desktop: 2nd (left), 1st (center elevated), 3rd (right) */}
+                  {[
+                    { rank: 2, entry: topThree[1], orderClass: 'order-2 md:order-1' },
+                    { rank: 1, entry: topThree[0], orderClass: 'order-1 md:order-2' },
+                    { rank: 3, entry: topThree[2], orderClass: 'order-3 md:order-3' },
+                  ].map(({ rank, entry, orderClass }) => {
+                    if (!entry) {
+                      return (
+                        <div
+                          key={`empty-${rank}`}
+                          className={`${orderClass} hidden md:flex flex-col items-center justify-center rounded-[26px] border-2 border-dashed border-slate-200 dark:border-white/10 p-6 min-h-[190px] text-slate-400 dark:text-zinc-500 text-xs font-bold`}
+                        >
+                          <Medal className="w-6 h-6 mb-2 opacity-40" />
+                          Rank #{rank} Open
+                        </div>
+                      );
+                    }
+                    const scoreVal = getMetricValue(entry, timeframe, category, todayKey, weekKey);
+                    const isMe = profile?.uid === entry.uid;
+
+                    const styles =
+                      rank === 1
+                        ? {
+                            card: 'bg-gradient-to-b from-amber-50 via-yellow-50/80 to-white dark:from-[#332710] dark:via-[#261E11] dark:to-[#1C1C1E] border-amber-400 dark:border-amber-500/70 shadow-[0_8px_0_#D97706,0_20px_32px_-12px_rgba(217,119,6,0.35)] md:min-h-[260px]',
+                            badge: 'bg-amber-500 text-white',
+                            trophyColor: 'text-amber-500',
+                            label: '1st · Gold Trophy',
+                          }
+                        : rank === 2
+                          ? {
+                              card: 'bg-gradient-to-b from-slate-100 via-slate-50 to-white dark:from-[#262930] dark:via-[#202228] dark:to-[#1C1C1E] border-slate-300 dark:border-slate-500/60 shadow-[0_6px_0_#64748B,0_16px_26px_-12px_rgba(100,116,139,0.28)] md:min-h-[224px]',
+                              badge: 'bg-slate-500 text-white',
+                              trophyColor: 'text-slate-400',
+                              label: '2nd · Silver Trophy',
+                            }
+                          : {
+                              card: 'bg-gradient-to-b from-orange-50 via-amber-50/40 to-white dark:from-[#2C1E15] dark:via-[#231A14] dark:to-[#1C1C1E] border-orange-300 dark:border-orange-500/50 shadow-[0_6px_0_#C2410C,0_16px_26px_-12px_rgba(194,65,12,0.25)] md:min-h-[208px]',
+                              badge: 'bg-orange-600 text-white',
+                              trophyColor: 'text-orange-500',
+                              label: '3rd · Bronze Trophy',
+                            };
+
+                    return (
+                      <motion.div
+                        key={entry.uid}
+                        initial={{ opacity: 0, y: 14 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: rank * 0.06 }}
+                        whileHover={{ y: -4 }}
+                        className={`${orderClass} relative rounded-[28px] border-2 p-5 flex flex-col items-center justify-between text-center gap-3 ${styles.card} ${
+                          isMe ? 'ring-4 ring-sky-400/50' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          {rank === 1 ? (
+                            <Crown className={`w-5 h-5 ${styles.trophyColor}`} />
+                          ) : (
+                            <Trophy className={`w-4 h-4 ${styles.trophyColor}`} />
+                          )}
+                          <span
+                            className={`text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full ${styles.badge}`}
+                          >
+                            {styles.label}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <div className="w-16 h-16 mx-auto rounded-2xl bg-white dark:bg-[#2C2C2E] border-2 border-slate-200 dark:border-white/15 flex items-center justify-center text-3xl shadow-sm">
+                            {AVATAR_EMBLEMS[entry.avatarSeed % AVATAR_EMBLEMS.length]}
+                          </div>
+                          <h3 className="font-display text-lg font-extrabold text-slate-900 dark:text-white truncate max-w-[200px]">
+                            {entry.nickname}
+                            {isMe && (
+                              <span className="ml-1.5 text-[11px] font-bold text-[#007AFF]">(You)</span>
+                            )}
+                          </h3>
+                          <p className="text-[11px] font-bold text-slate-500 dark:text-zinc-400">
+                            {AGE_GROUP_LABELS[entry.ageGroup].label}
+                          </p>
+                        </div>
+
+                        <div className="w-full pt-2 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between text-xs font-extrabold tabular-nums">
+                          <span className="text-amber-600 dark:text-amber-400 text-base">
+                            {scoreVal}{' '}
+                            <span className="text-[11px] font-bold text-slate-500 dark:text-zinc-400">
+                              {category === 'overall' ? 'pts' : `/${categoryMaxScore}`}
+                            </span>
+                          </span>
+                          <span className="text-slate-600 dark:text-zinc-300">
+                            {entry.totalStars} ⭐ · {entry.challengeWins}W
+                          </span>
+                        </div>
+
+                        {profile && !isMe && (
+                          <button
+                            type="button"
+                            onClick={() => openChallengeModalFor(entry)}
+                            className="w-full min-h-[36px] py-1.5 px-3 rounded-xl bg-white/90 dark:bg-[#2C2C2E] hover:bg-[#007AFF] hover:text-white border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <Swords className="w-3.5 h-3.5" />
+                            Challenge
+                          </button>
+                        )}
+                      </motion.div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Full Ranked List with Load More Pagination */}
+              <section className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 rounded-3xl overflow-hidden shadow-xs">
+                <div className="px-5 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between gap-3">
+                  <h2 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
+                    Verified Learner Standings ({entries.length})
+                  </h2>
+                  <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
+                    {metricLabel} · Server-Verified
+                  </span>
+                </div>
+
+                <div className="divide-y divide-slate-100 dark:divide-white/10">
+                  {visibleEntries.map((entry, idx) => {
+                    const rank = idx + 1;
+                    const scoreVal = getMetricValue(entry, timeframe, category, todayKey, weekKey);
+                    const isMe = profile?.uid === entry.uid;
+
+                    return (
+                      <div
+                        key={entry.uid}
+                        className={`px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 transition-colors ${
+                          isMe
+                            ? 'bg-sky-50/90 dark:bg-sky-950/40'
+                            : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.03]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                          <div
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-black tabular-nums shrink-0 ${
+                              rank === 1
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+                                : rank === 2
+                                  ? 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100'
+                                  : rank === 3
+                                    ? 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300'
+                                    : 'bg-slate-100 text-slate-600 dark:bg-[#2C2C2E] dark:text-zinc-300'
+                            }`}
+                          >
+                            #{rank}
+                          </div>
+
+                          <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] flex items-center justify-center text-xl shrink-0">
+                            {AVATAR_EMBLEMS[entry.avatarSeed % AVATAR_EMBLEMS.length]}
+                          </div>
+
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
+                                {entry.nickname}
+                              </span>
+                              {isMe && (
+                                <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-[#007AFF] text-white">
+                                  You
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs font-semibold text-slate-500 dark:text-zinc-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              <span>{AGE_GROUP_LABELS[entry.ageGroup].label}</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{entry.exercisesCompleted} completed</span>
+                              <span aria-hidden="true">·</span>
+                              <span>{entry.challengeWins} challenge wins</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+                          <div className="text-right tabular-nums">
+                            <div className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                              {scoreVal}
+                              <span className="text-xs font-bold text-slate-400 ml-1">
+                                {category === 'overall' ? 'pts' : `/${categoryMaxScore}`}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                              {entry.totalStars} ⭐
+                            </div>
+                          </div>
+
+                          {profile && !isMe && (
+                            <button
+                              type="button"
+                              onClick={() => openChallengeModalFor(entry)}
+                              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 hover:bg-[#007AFF] text-[#007AFF] dark:text-sky-300 hover:text-white border border-sky-200 dark:border-sky-800 text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <Swords className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">Challenge</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {hasMore && (
+                  <div className="p-4 border-t border-slate-100 dark:border-white/10 text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playPop();
+                        setVisibleCount((c) => c + PAGE_SIZE);
+                      }}
+                      className="min-h-[40px] px-5 py-2 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] hover:bg-slate-200 dark:hover:bg-[#3A3A3C] text-slate-800 dark:text-zinc-100 text-xs font-extrabold cursor-pointer"
+                    >
+                      Load More Learners ({entries.length - visibleCount} remaining)
+                    </button>
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 2: CHALLENGE MODE (संस्कृतस्पर्धा)                                  */}
+      {/* ===================================================================== */}
+      {activeTab === 'challenges' && (
+        <div className="space-y-6">
+          {!firebaseUser || !profile ? (
+            <div className="bg-white dark:bg-[#1C1C1E] border-2 border-slate-200 dark:border-white/10 rounded-[28px] p-8 sm:p-12 text-center space-y-4">
+              <Swords className="w-10 h-10 text-[#007AFF] mx-auto" />
+              <h2 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
+                Sign In to Challenge Other Sanskrit Learners
+              </h2>
+              <p className="text-sm text-slate-600 dark:text-zinc-400 max-w-md mx-auto">
+                Both learners receive the exact same server-seeded visual questions and equal time
+                limit. Results, winners, and challenge points are permanently saved.
+              </p>
+              <button
+                type="button"
+                onClick={() => openAuthModal('login')}
+                className="min-h-[44px] px-5 py-2.5 rounded-2xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-extrabold shadow-[0_4px_0_#0051A8] cursor-pointer"
+              >
+                Sign In / Create Learner Account
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* Challenge Action Bar */}
+              <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 flex items-center justify-center shrink-0">
+                    <Swords className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
+                  </div>
+                  <div>
+                    <h2 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
+                      Your Challenge Record: {profile.challengeWins} Wins · {profile.challengePlayed} Played
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                      Challenge Points: <strong className="text-indigo-600 dark:text-indigo-300">{profile.challengePoints} pts</strong> · Equal question sets · Server-verified scoring
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => void loadChallenges()}
+                    disabled={loadingMatches}
+                    className="min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-zinc-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${loadingMatches ? 'animate-spin' : ''}`} />
+                    Refresh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openChallengeModalFor(null)}
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-extrabold shadow-[0_3px_0_#0051A8] inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Swords className="w-4 h-4" />
+                    New Challenge
+                  </button>
+                </div>
+              </div>
+
+              {matchError && (
+                <div className="rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-700 p-4 text-sm font-semibold text-rose-700 dark:text-rose-200">
+                  {matchError}
+                </div>
+              )}
+
+              {/* Incoming Invitations */}
+              {incomingInvites.length > 0 && (
+                <section className="space-y-3">
+                  <h3 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <Flame className="w-4 h-4 text-rose-500" />
+                    Incoming Challenge Invitations ({incomingInvites.length})
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {incomingInvites.map((m) => (
+                      <div
+                        key={m.matchId}
+                        className="rounded-2xl border-2 border-amber-300 dark:border-amber-600/60 bg-amber-50/70 dark:bg-amber-950/25 p-5 space-y-3.5"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <span className="text-[11px] font-black uppercase text-amber-700 dark:text-amber-300">
+                              Challenged You!
+                            </span>
+                            <h4 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
+                              {m.challengerNickname}
+                            </h4>
+                            <p className="font-devanagari text-sm font-bold text-[#007AFF] dark:text-[#0A84FF]">
+                              {m.exerciseTitle}
+                            </p>
+                          </div>
+                          <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white dark:bg-[#2C2C2E] border border-amber-200 dark:border-white/10 tabular-nums">
+                            {m.questionIds.length} Q · {Math.round(m.timeLimitSec / 60)}m
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2.5">
+                          <button
+                            type="button"
+                            disabled={busyMatchId === m.matchId}
+                            onClick={() => void handleRespondInvite(m.matchId, 'accepted')}
+                            className="flex-1 min-h-[40px] py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-[0_3px_0_#047857] cursor-pointer disabled:opacity-50"
+                          >
+                            <Check className="w-4 h-4" />
+                            Accept Challenge
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyMatchId === m.matchId}
+                            onClick={() => void handleRespondInvite(m.matchId, 'declined')}
+                            className="min-h-[40px] py-2 px-3.5 rounded-xl bg-white dark:bg-[#2C2C2E] border border-slate-300 dark:border-white/12 text-slate-700 dark:text-zinc-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          >
+                            <X className="w-4 h-4" />
+                            Decline
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Active Accepted Challenges */}
+              <section className="space-y-3">
+                <h3 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-[#007AFF]" />
+                  Active Challenges ({activeAcceptedMatches.length})
+                </h3>
+
+                {activeAcceptedMatches.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1C1C1E] p-6 text-center text-sm text-slate-500 dark:text-zinc-400">
+                    No active challenges right now. Pick a learner from the Leaderboard or tap{' '}
+                    <strong>New Challenge</strong> above!
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {activeAcceptedMatches.map((m) => {
+                      const amChallenger = m.challengerUid === profile.uid;
+                      const myDone = amChallenger ? m.challengerSubmitted : m.opponentSubmitted;
+                      const otherName = amChallenger ? m.opponentNickname : m.challengerNickname;
+                      const otherDone = amChallenger ? m.opponentSubmitted : m.challengerSubmitted;
+
+                      return (
+                        <div
+                          key={m.matchId}
+                          className="rounded-2xl border-2 border-sky-200 dark:border-sky-600/40 bg-white dark:bg-[#1C1C1E] p-5 space-y-4 shadow-xs"
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <span className="text-[11px] font-black uppercase text-[#007AFF]">
+                                Head-to-Head Match
+                              </span>
+                              <h4 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
+                                You vs. {otherName}
+                              </h4>
+                              <p className="font-devanagari text-sm font-bold text-slate-600 dark:text-zinc-300">
+                                {m.exerciseTitle}
+                              </p>
+                            </div>
+                            <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 tabular-nums">
+                              {m.questionIds.length} Q · {Math.round(m.timeLimitSec / 60)}m
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 text-xs font-bold">
+                            <div className="rounded-xl bg-slate-50 dark:bg-[#2C2C2E] p-2.5">
+                              <div className="text-slate-400">Your Turn</div>
+                              <div className={myDone ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
+                                {myDone ? 'Submitted ✓' : 'Ready to Play'}
+                              </div>
+                            </div>
+                            <div className="rounded-xl bg-slate-50 dark:bg-[#2C2C2E] p-2.5">
+                              <div className="text-slate-400">{otherName}</div>
+                              <div className={otherDone ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-zinc-400'}>
+                                {otherDone ? 'Submitted ✓' : 'Waiting...'}
+                              </div>
+                            </div>
+                          </div>
+
+                          {!myDone ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playPop();
+                                setPlayingMatch(m);
+                              }}
+                              className="w-full min-h-[42px] py-2.5 px-4 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-extrabold shadow-[0_3px_0_#0051A8] inline-flex items-center justify-center gap-2 cursor-pointer"
+                            >
+                              <Play className="w-4 h-4 fill-current" />
+                              Play Challenge Now
+                            </button>
+                          ) : (
+                            <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3.5 py-2.5 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                              <Clock className="w-4 h-4 shrink-0" />
+                              Your verified score is locked! Waiting for {otherName} to complete their turn.
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+
+              {/* Outgoing Pending Invites */}
+              {outgoingInvites.length > 0 && (
+                <section className="space-y-3">
+                  <h3 className="font-display text-base font-extrabold text-slate-900 dark:text-white">
+                    Sent Invitations Waiting for Response ({outgoingInvites.length})
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {outgoingInvites.map((m) => (
+                      <div
+                        key={m.matchId}
+                        className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1C1C1E] p-4 flex items-center justify-between gap-3"
+                      >
+                        <div>
+                          <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                            Waiting for {m.opponentNickname}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-zinc-400">
+                            <span className="font-devanagari">{m.exerciseTitle}</span> · {m.questionIds.length} Q
+                          </div>
+                        </div>
+                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-600 dark:text-zinc-300">
+                          Pending
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* Completed Challenge History (Permanently Stored) */}
+              <section className="space-y-3">
+                <h3 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Award className="w-4 h-4 text-amber-500" />
+                  Completed Challenge Results ({completedMatches.length})
+                </h3>
+
+                {completedMatches.length === 0 ? (
+                  <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1C1C1E] p-6 text-center text-sm text-slate-500 dark:text-zinc-400">
+                    Completed challenge results and trophies will be permanently saved here.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {completedMatches.map((m) => {
+                      if (m.status === 'declined') {
+                        return (
+                          <div
+                            key={m.matchId}
+                            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-[#1C1C1E] p-4 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400"
+                          >
+                            <span>
+                              {m.challengerNickname} vs. {m.opponentNickname} (<span className="font-devanagari">{m.exerciseTitle}</span>)
+                            </span>
+                            <span className="font-bold">Declined</span>
+                          </div>
+                        );
+                      }
+
+                      const iWon = m.winnerUid === profile.uid;
+                      const isDraw = m.winnerUid === 'draw';
+                      const winnerName =
+                        m.winnerUid === m.challengerUid
+                          ? m.challengerNickname
+                          : m.winnerUid === m.opponentUid
+                            ? m.opponentNickname
+                            : 'Draw';
+
+                      return (
+                        <div
+                          key={m.matchId}
+                          className={`rounded-2xl border-2 p-5 space-y-4 ${
+                            iWon
+                              ? 'border-amber-300 dark:border-amber-600/60 bg-gradient-to-r from-amber-50/80 via-white to-emerald-50/60 dark:from-[#2A2212] dark:via-[#1C1C1E] dark:to-[#13241D]'
+                              : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#1C1C1E]'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <span
+                                className={`inline-flex items-center gap-1 text-xs font-black uppercase px-2.5 py-0.5 rounded-full ${
+                                  iWon
+                                    ? 'bg-amber-500 text-white'
+                                    : isDraw
+                                      ? 'bg-sky-500 text-white'
+                                      : 'bg-slate-200 dark:bg-[#2C2C2E] text-slate-700 dark:text-zinc-300'
+                                }`}
+                              >
+                                <Trophy className="w-3.5 h-3.5" />
+                                {iWon
+                                  ? 'Victory · उत्तमम्!'
+                                  : isDraw
+                                    ? 'Friendly Draw'
+                                    : `Winner: ${winnerName}`}
+                              </span>
+                              <p className="font-devanagari text-sm font-bold text-slate-700 dark:text-zinc-200 mt-1">
+                                {m.exerciseTitle} · {m.questionIds.length} Questions
+                              </p>
+                            </div>
+                            <span className="text-xs font-bold text-slate-400">
+                              <Calendar className="w-3.5 h-3.5 inline mr-1" />
+                              {new Date(m.completedAtIso || m.updatedAtIso).toLocaleDateString()}
+                            </span>
+                          </div>
+
+                          {/* Side-by-side verified scores */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 tabular-nums">
+                            {[
+                              {
+                                uid: m.challengerUid,
+                                name: m.challengerNickname,
+                                score: m.challengerScore,
+                                acc: m.challengerAccuracy,
+                                dur: m.challengerDurationSec,
+                              },
+                              {
+                                uid: m.opponentUid,
+                                name: m.opponentNickname,
+                                score: m.opponentScore,
+                                acc: m.opponentAccuracy,
+                                dur: m.opponentDurationSec,
+                              },
+                            ].map((p) => {
+                              const isWinnerRow = m.winnerUid === p.uid;
+                              return (
+                                <div
+                                  key={p.uid}
+                                  className={`rounded-xl p-3.5 border flex items-center justify-between ${
+                                    isWinnerRow
+                                      ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700'
+                                      : 'bg-slate-50 dark:bg-[#2C2C2E] border-slate-200 dark:border-white/10'
+                                  }`}
+                                >
+                                  <div>
+                                    <div className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                      {isWinnerRow && <Crown className="w-4 h-4 text-amber-500" />}
+                                      {p.name}
+                                      {p.uid === profile.uid && (
+                                        <span className="text-[10px] font-bold text-[#007AFF]">(You)</span>
+                                      )}
+                                    </div>
+                                    <div className="text-xs text-slate-500 dark:text-zinc-400">
+                                      Accuracy: {p.acc ?? 0}% · Time: {formatDuration(p.dur)}
+                                    </div>
+                                  </div>
+                                  <div className="text-lg font-black text-slate-900 dark:text-white">
+                                    {p.score ?? 0}/{m.questionIds.length}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* CREATE CHALLENGE MODAL                                                */}
+      {/* ===================================================================== */}
+      <AnimatePresence>
+        {challengeModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-lg rounded-3xl bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/12 p-6 shadow-2xl space-y-5"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#007AFF]">
+                    Fair Head-to-Head Match
+                  </span>
+                  <h3 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
+                    Send a Sanskrit Challenge
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setChallengeModalOpen(false)}
+                  aria-label="Close challenge modal"
+                  className="p-2 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {eligibleOpponents.length === 0 ? (
+                <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-700 p-4 text-sm text-amber-900 dark:text-amber-200 space-y-2">
+                  <p className="font-bold">No other opted-in learners found in this age filter yet.</p>
+                  <p className="text-xs">
+                    Try switching the Leaderboard Age Group filter to <strong>All Ages</strong> or
+                    invite a classmate to sign in and opt into the leaderboard!
+                  </p>
+                </div>
+              ) : (
+                <form onSubmit={handleSendChallenge} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-zinc-400 mb-1.5">
+                      Choose Opponent
+                    </label>
+                    <select
+                      value={selectedOpponent?.uid ?? ''}
+                      onChange={(e) => {
+                        const found =
+                          eligibleOpponents.find((op) => op.uid === e.target.value) ?? null;
+                        setSelectedOpponent(found);
+                      }}
+                      required
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#2C2C2E] text-sm font-bold text-slate-900 dark:text-white"
+                    >
+                      {eligibleOpponents.map((op) => (
+                        <option key={op.uid} value={op.uid}>
+                          {op.nickname} ({AGE_GROUP_LABELS[op.ageGroup].label} · {op.totalPoints} pts)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-zinc-400 mb-1.5">
+                      Choose अभ्यासः Topic
+                    </label>
+                    <select
+                      value={selectedExerciseId}
+                      onChange={(e) => {
+                        const nextId = e.target.value as AbhyasaTopicId;
+                        setSelectedExerciseId(nextId);
+                        const nextEx = publishedExercises.find((ex) => ex.id === nextId);
+                        if (nextEx && nextEx.questions.length < 10) {
+                          setSelectedQuestionCount(6);
+                        } else if (selectedQuestionCount === 6) {
+                          setSelectedQuestionCount(10);
+                        }
+                      }}
+                      required
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#2C2C2E] text-sm font-bold text-slate-900 dark:text-white font-devanagari"
+                    >
+                      {([1, 2, 3, 4] as const).map((sec) => {
+                        const secItems = publishedExercises.filter((ex) => ex.section === sec);
+                        if (secItems.length === 0) return null;
+                        return (
+                          <optgroup key={sec} label={`Section ${sec}`}>
+                            {secItems.map((ex) => (
+                              <option key={ex.id} value={ex.id}>
+                                {ex.code} · {ex.titleDevanagari} ({ex.questions.length} Q)
+                              </option>
+                            ))}
+                          </optgroup>
+                        );
+                      })}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-zinc-400 mb-1.5">
+                      Match Length (Equal Rules &amp; Timer)
+                    </label>
+                    {selectedChallengeExercise && selectedChallengeExercise.questions.length < 10 ? (
+                      <div className="p-3 rounded-xl border-2 border-[#007AFF] bg-sky-50 dark:bg-sky-950/50">
+                        <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                          Full Topic Duel
+                        </div>
+                        <div className="text-xs text-slate-500 dark:text-zinc-400">
+                          {selectedChallengeExercise.questions.length} Questions · 3 min
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {(
+                          [
+                            { count: 10 as const, title: 'Quick Duel', sub: '10 Questions · 5 min' },
+                            { count: 25 as const, title: 'Full Abhyāsa', sub: '25 Questions · 12.5 min' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.count}
+                            type="button"
+                            onClick={() => setSelectedQuestionCount(opt.count)}
+                            className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
+                              selectedQuestionCount === opt.count
+                                ? 'border-[#007AFF] bg-sky-50 dark:bg-sky-950/50'
+                                : 'border-slate-200 dark:border-white/12 bg-white dark:bg-[#2C2C2E]'
+                            }`}
+                          >
+                            <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                              {opt.title}
+                            </div>
+                            <div className="text-xs text-slate-500 dark:text-zinc-400">{opt.sub}</div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="rounded-xl bg-slate-50 dark:bg-[#2C2C2E] px-3.5 py-2.5 text-xs text-slate-600 dark:text-zinc-300 flex items-start gap-2">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span>
+                      The server generates one fair random question set so both learners answer the
+                      exact same visual Sanskrit questions under identical rules.
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setChallengeModalOpen(false)}
+                      className="min-h-[42px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-zinc-200 text-sm font-bold cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={creatingChallenge || !selectedOpponent}
+                      className="min-h-[42px] px-5 py-2 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] disabled:opacity-50 text-white text-sm font-extrabold shadow-[0_3px_0_#0051A8] inline-flex items-center gap-2 cursor-pointer"
+                    >
+                      <Swords className="w-4 h-4" />
+                      {creatingChallenge ? 'Sending...' : 'Send Challenge Invite'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};

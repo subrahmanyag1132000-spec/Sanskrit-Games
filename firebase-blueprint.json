@@ -1,0 +1,713 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private learner profile and aggregated Abhyāsa progress metrics (no public exposure).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "ageGroup": {
+          "type": "string",
+          "enum": ["5-7", "8-10", "11-14"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["learner", "admin"]
+        },
+        "avatarSeed": {
+          "type": "number"
+        },
+        "parentConsentConfirmed": {
+          "type": "boolean"
+        },
+        "leaderboardOptIn": {
+          "type": "boolean"
+        },
+        "totalExercisesCompleted": {
+          "type": "number"
+        },
+        "totalQuestionsAttempted": {
+          "type": "number"
+        },
+        "totalCorrectAnswers": {
+          "type": "number"
+        },
+        "totalIncorrectAnswers": {
+          "type": "number"
+        },
+        "overallAccuracy": {
+          "type": "number"
+        },
+        "totalStars": {
+          "type": "number"
+        },
+        "totalCoins": {
+          "type": "number"
+        },
+        "practicePoints": {
+          "type": "number"
+        },
+        "challengePoints": {
+          "type": "number"
+        },
+        "totalPoints": {
+          "type": "number"
+        },
+        "challengeWins": {
+          "type": "number"
+        },
+        "challengePlayed": {
+          "type": "number"
+        },
+        "dailyPoints": {
+          "type": "number"
+        },
+        "dailyKey": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "weeklyPoints": {
+          "type": "number"
+        },
+        "weekKey": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "exerciseSummaries": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastActivityAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "ageGroup",
+        "role",
+        "avatarSeed",
+        "parentConsentConfirmed",
+        "leaderboardOptIn",
+        "totalExercisesCompleted",
+        "totalQuestionsAttempted",
+        "totalCorrectAnswers",
+        "totalIncorrectAnswers",
+        "overallAccuracy",
+        "totalStars",
+        "totalCoins",
+        "practicePoints",
+        "challengePoints",
+        "totalPoints",
+        "challengeWins",
+        "challengePlayed",
+        "dailyPoints",
+        "dailyKey",
+        "weeklyPoints",
+        "weekKey",
+        "exerciseSummaries",
+        "createdAt",
+        "updatedAt",
+        "lastActivityAt"
+      ]
+    },
+    "PrivateAccountInfo": {
+      "title": "PrivateAccountInfo",
+      "description": "Strictly isolated PII document storing optional email/parental confirmation timestamp (owner or admin only).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "parentConsentAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "updatedAt"]
+    },
+    "ExerciseAttempt": {
+      "title": "ExerciseAttempt",
+      "description": "Individual attempt record for an Abhyāsa exercise (practice or challenge). Immutable once completed.",
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "exerciseId": {
+          "type": "string",
+          "enum": [
+            "intro-names",
+            "sah-kah",
+            "saa-kaa",
+            "tat-kim",
+            "eshah-eshaa-etat",
+            "aham-bhavan-bhavati",
+            "aam-na-vaa",
+            "vastunam-namani",
+            "asti-nasti",
+            "atra-tatra-kutra",
+            "tasya-etasya-kasya",
+            "tasyah-etasyah-kasyah",
+            "ramah-ramasya-pustakam-pustakasya",
+            "sita-sitayah-janani-jananyah",
+            "kriyapadani-vartamana",
+            "kriyapadani-adeshatmaka",
+            "kriyapadani-uttamapurusha",
+            "gacchami-gacchatu",
+            "vastunam-lingabhedah",
+            "vastunam-bahuvachanapathah",
+            "sah-te-ke",
+            "eshah-ete-ke",
+            "saa-taah-kaah",
+            "tat-tani-kani"
+          ]
+        },
+        "exerciseTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "attemptNumber": {
+          "type": "number"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["practice", "challenge"]
+        },
+        "challengeMatchId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "totalQuestions": {
+          "type": "number"
+        },
+        "answeredCount": {
+          "type": "number"
+        },
+        "correctCount": {
+          "type": "number"
+        },
+        "incorrectCount": {
+          "type": "number"
+        },
+        "retriesCount": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        },
+        "accuracy": {
+          "type": "number"
+        },
+        "earnedStars": {
+          "type": "number"
+        },
+        "pointsAwarded": {
+          "type": "number"
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "currentQuestionIndex": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_progress", "completed", "abandoned"]
+        },
+        "verificationToken": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "attemptId",
+        "userId",
+        "exerciseId",
+        "exerciseTitle",
+        "attemptNumber",
+        "mode",
+        "totalQuestions",
+        "answeredCount",
+        "correctCount",
+        "incorrectCount",
+        "retriesCount",
+        "score",
+        "accuracy",
+        "earnedStars",
+        "pointsAwarded",
+        "durationSec",
+        "currentQuestionIndex",
+        "status",
+        "startedAt",
+        "updatedAt"
+      ]
+    },
+    "QuestionResponse": {
+      "title": "QuestionResponse",
+      "description": "Question-level response stored inside an ExerciseAttempt subcollection. Unique per questionId within an attempt.",
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "exerciseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "questionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "questionOrder": {
+          "type": "number"
+        },
+        "selectedAnswerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "firstSelectedAnswerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "correctAnswerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "isCorrect": {
+          "type": "boolean"
+        },
+        "firstTryCorrect": {
+          "type": "boolean"
+        },
+        "attemptsCount": {
+          "type": "number"
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "answeredAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "attemptId",
+        "userId",
+        "exerciseId",
+        "questionId",
+        "questionOrder",
+        "selectedAnswerId",
+        "firstSelectedAnswerId",
+        "correctAnswerId",
+        "isCorrect",
+        "firstTryCorrect",
+        "attemptsCount",
+        "completed",
+        "answeredAt"
+      ]
+    },
+    "LearnerReward": {
+      "title": "LearnerReward",
+      "description": "Permanent reward or Sanskrit achievement badge earned by a learner.",
+      "type": "object",
+      "properties": {
+        "rewardId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "rewardType": {
+          "type": "string",
+          "enum": ["stars", "badge", "challenge_win"]
+        },
+        "badgeCode": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "titleSanskrit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "titleEnglish": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "rewardValue": {
+          "type": "number"
+        },
+        "exerciseId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "attemptId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "earnedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "rewardId",
+        "userId",
+        "rewardType",
+        "titleSanskrit",
+        "titleEnglish",
+        "rewardValue",
+        "earnedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Child-safe public ranking record containing only nickname, age group, and verified scores (never PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "ageGroup": {
+          "type": "string",
+          "enum": ["5-7", "8-10", "11-14"]
+        },
+        "avatarSeed": {
+          "type": "number"
+        },
+        "isPublic": {
+          "type": "boolean"
+        },
+        "totalPoints": {
+          "type": "number"
+        },
+        "practicePoints": {
+          "type": "number"
+        },
+        "challengePoints": {
+          "type": "number"
+        },
+        "dailyPoints": {
+          "type": "number"
+        },
+        "dailyKey": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "weeklyPoints": {
+          "type": "number"
+        },
+        "weekKey": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "totalStars": {
+          "type": "number"
+        },
+        "exercisesCompleted": {
+          "type": "number"
+        },
+        "challengeWins": {
+          "type": "number"
+        },
+        "exerciseBestScores": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "nickname",
+        "ageGroup",
+        "avatarSeed",
+        "isPublic",
+        "totalPoints",
+        "practicePoints",
+        "challengePoints",
+        "dailyPoints",
+        "dailyKey",
+        "weeklyPoints",
+        "weekKey",
+        "totalStars",
+        "exercisesCompleted",
+        "challengeWins",
+        "exerciseBestScores",
+        "updatedAt"
+      ]
+    },
+    "ChallengeMatch": {
+      "title": "ChallengeMatch",
+      "description": "Head-to-head Abhyāsa challenge invitation, equal question set, and permanently locked verified outcome.",
+      "type": "object",
+      "properties": {
+        "matchId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "exerciseId": {
+          "type": "string",
+          "enum": [
+            "intro-names",
+            "sah-kah",
+            "saa-kaa",
+            "tat-kim",
+            "eshah-eshaa-etat",
+            "aham-bhavan-bhavati",
+            "aam-na-vaa",
+            "vastunam-namani",
+            "asti-nasti",
+            "atra-tatra-kutra",
+            "tasya-etasya-kasya",
+            "tasyah-etasyah-kasyah",
+            "ramah-ramasya-pustakam-pustakasya",
+            "sita-sitayah-janani-jananyah",
+            "kriyapadani-vartamana",
+            "kriyapadani-adeshatmaka",
+            "kriyapadani-uttamapurusha",
+            "gacchami-gacchatu",
+            "vastunam-lingabhedah",
+            "vastunam-bahuvachanapathah",
+            "sah-te-ke",
+            "eshah-ete-ke",
+            "saa-taah-kaah",
+            "tat-tani-kani"
+          ]
+        },
+        "exerciseTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ageGroup": {
+          "type": "string",
+          "enum": ["5-7", "8-10", "11-14"]
+        },
+        "questionIds": {
+          "type": "array"
+        },
+        "timeLimitSec": {
+          "type": "number"
+        },
+        "challengerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "challengerNickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "opponentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "opponentNickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "participantUids": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined", "completed", "expired"]
+        },
+        "challengerSubmitted": {
+          "type": "boolean"
+        },
+        "challengerScore": {
+          "type": "number"
+        },
+        "challengerAccuracy": {
+          "type": "number"
+        },
+        "challengerDurationSec": {
+          "type": "number"
+        },
+        "challengerAttemptId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "opponentSubmitted": {
+          "type": "boolean"
+        },
+        "opponentScore": {
+          "type": "number"
+        },
+        "opponentAccuracy": {
+          "type": "number"
+        },
+        "opponentDurationSec": {
+          "type": "number"
+        },
+        "opponentAttemptId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "winnerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "pointsAwarded": {
+          "type": "number"
+        },
+        "seedToken": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "matchId",
+        "exerciseId",
+        "exerciseTitle",
+        "ageGroup",
+        "questionIds",
+        "timeLimitSec",
+        "challengerUid",
+        "challengerNickname",
+        "opponentUid",
+        "opponentNickname",
+        "participantUids",
+        "status",
+        "challengerSubmitted",
+        "opponentSubmitted",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private learner profile and aggregated educational progress."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateAccountInfo" },
+      "description": "Strictly isolated private account info (email/consent metadata)."
+    },
+    "/exerciseAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ExerciseAttempt" },
+      "description": "Permanent record of every Abhyāsa attempt (in-progress or completed)."
+    },
+    "/exerciseAttempts/{attemptId}/responses/{questionId}": {
+      "schema": { "$ref": "#/entities/QuestionResponse" },
+      "description": "Question-level response inside an exercise attempt (unique per questionId)."
+    },
+    "/learnerRewards/{rewardId}": {
+      "schema": { "$ref": "#/entities/LearnerReward" },
+      "description": "Immutable stars, challenge wins, and Sanskrit achievement badges earned by learners."
+    },
+    "/leaderboardEntries/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Privacy-safe opted-in leaderboard ranking entry containing nickname, ageGroup, and verified points only."
+    },
+    "/challengeMatches/{matchId}": {
+      "schema": { "$ref": "#/entities/ChallengeMatch" },
+      "description": "Head-to-head Abhyāsa challenge invitation, shared question set, and verified match outcome."
+    }
+  }
+}

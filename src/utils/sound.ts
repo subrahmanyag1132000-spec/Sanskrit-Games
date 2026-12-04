@@ -996,6 +996,9 @@ async function playStudioWavBuffer(
       activeSpeechCleanup = null;
     }
     releaseVoiceAudioSlot();
+    if (reqId === speechRequestId) {
+      setSpeechPlaybackState({ ...IDLE_SPEECH_PLAYBACK_STATE });
+    }
     onSpeechState?.({ speaking: false, mouthOpen: 0 });
 
     // Play the realistic frog croak cleanly AFTER the spoken word finishes (never overlapping!)
@@ -1037,12 +1040,107 @@ async function playStudioWavBuffer(
     activeMouthRaf = window.requestAnimationFrame(tickLipSync);
   }
 
+  // Transition playback state to 'playing' the moment audio starts
+  if (reqId === speechRequestId) {
+    setSpeechPlaybackState({
+      ...speechPlaybackState,
+      status: 'playing',
+    });
+  }
+
   source.start(0);
 
   const maxMs = Math.max(1200, Math.ceil(audioBuffer.duration * 1000) + 500);
   activeSpeechSafetyTimer = window.setTimeout(() => {
     finishPlayback(true);
   }, maxMs);
+}
+
+export interface SpeechPlaybackState {
+  status: 'idle' | 'loading' | 'playing';
+  activeText: string | null;
+  activeControlId: string | null;
+  language: SpeechLanguage | null;
+}
+
+const IDLE_SPEECH_PLAYBACK_STATE: SpeechPlaybackState = {
+  status: 'idle',
+  activeText: null,
+  activeControlId: null,
+  language: null,
+};
+
+let speechPlaybackState: SpeechPlaybackState = { ...IDLE_SPEECH_PLAYBACK_STATE };
+const speechPlaybackListeners = new Set<(state: SpeechPlaybackState) => void>();
+const mediaVideoSilencers = new Set<() => void>();
+
+function setSpeechPlaybackState(next: SpeechPlaybackState): void {
+  if (
+    speechPlaybackState.status === next.status &&
+    speechPlaybackState.activeText === next.activeText &&
+    speechPlaybackState.activeControlId === next.activeControlId &&
+    speechPlaybackState.language === next.language
+  ) {
+    return;
+  }
+  speechPlaybackState = next;
+  speechPlaybackListeners.forEach((cb) => {
+    try {
+      cb(speechPlaybackState);
+    } catch {
+      // Ignore subscriber errors
+    }
+  });
+}
+
+export function getSpeechPlaybackState(): SpeechPlaybackState {
+  return speechPlaybackState;
+}
+
+export function subscribeSpeechPlaybackState(
+  listener: (state: SpeechPlaybackState) => void,
+): () => void {
+  speechPlaybackListeners.add(listener);
+  listener(speechPlaybackState);
+  return () => {
+    speechPlaybackListeners.delete(listener);
+  };
+}
+
+/**
+ * Registers an active HTML <video> controller so starting voice narration immediately
+ * silences/pauses video sound, guaranteeing zero overlapping audio.
+ */
+export function registerMediaVideoController(silenceVideo: () => void): () => void {
+  mediaVideoSilencers.add(silenceVideo);
+  return () => {
+    mediaVideoSilencers.delete(silenceVideo);
+  };
+}
+
+function silenceActiveMediaVideos(): void {
+  mediaVideoSilencers.forEach((fn) => {
+    try {
+      fn();
+    } catch {
+      // Ignore video control errors
+    }
+  });
+}
+
+/**
+ * Public helper to cleanly stop any currently loading or playing voice narration.
+ */
+export function stopActiveSpeech(): void {
+  cancelActiveSpeech();
+  setSpeechPlaybackState({ ...IDLE_SPEECH_PLAYBACK_STATE });
+}
+
+/**
+ * Call when an unmuted video starts playing so voice narration stops immediately (zero overlap).
+ */
+export function notifyExternalMediaAudioStarted(): void {
+  stopActiveSpeech();
 }
 
 /**
@@ -1053,6 +1151,7 @@ function scheduleNonOverlappingVoice(
   waitForSfx: boolean,
   runSpeech: (reqId: number) => void,
 ): void {
+  silenceActiveMediaVideos();
   cancelActiveSpeech();
   const reqId = speechRequestId;
 
@@ -1156,26 +1255,42 @@ export function speakSanskrit(
   devanagari: string,
   _phoneticFallback?: string,
   kind: SanskritSpeechKind = 'sanskrit',
+  controlId?: string,
 ): void {
   if (audioMix.voiceMuted || audioMix.voiceVolume <= 0 || typeof window === 'undefined') {
     return;
   }
 
-  const cleanText = devanagari.trim();
+  const cleanText = devanagari
+    .normalize('NFC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
   if (!cleanText) return;
 
   const effectiveKind: SanskritSpeechKind =
-    kind === 'sanskrit' && /[।॥]/.test(cleanText)
-      ? 'shloka'
+    kind === 'sanskrit'
+      ? /॥|\n/.test(cleanText)
+        ? 'shloka'
+        : /[।?]/.test(cleanText)
+          ? 'sentence'
+          : 'sanskrit'
       : kind;
 
   const voice = studioVoiceStyle;
   const wavPromise = fetchStudioWav(cleanText, effectiveKind, voice, 'sa');
 
   scheduleNonOverlappingVoice(false, (reqId) => {
+    setSpeechPlaybackState({
+      status: 'loading',
+      activeText: cleanText,
+      activeControlId: controlId ?? null,
+      language: 'sa',
+    });
+
     const finishSilently = () => {
       if (reqId === speechRequestId) {
         releaseVoiceAudioSlot();
+        setSpeechPlaybackState({ ...IDLE_SPEECH_PLAYBACK_STATE });
       }
     };
 
@@ -1199,7 +1314,11 @@ export function speakSanskrit(
  * Speaks non-Sanskrit instructions (English, Kannada, or Hindi) using separate language-aware
  * voice routing so Sanskrit pronunciation rules are never mixed with other languages.
  */
-export function speakInstruction(text: string, language: Exclude<SpeechLanguage, 'sa'> = 'en'): void {
+export function speakInstruction(
+  text: string,
+  language: Exclude<SpeechLanguage, 'sa'> = 'en',
+  controlId?: string,
+): void {
   if (audioMix.voiceMuted || audioMix.voiceVolume <= 0 || typeof window === 'undefined') {
     return;
   }
@@ -1211,9 +1330,17 @@ export function speakInstruction(text: string, language: Exclude<SpeechLanguage,
   const wavPromise = fetchStudioWav(cleanText, 'instruction', voice, language);
 
   scheduleNonOverlappingVoice(false, (reqId) => {
+    setSpeechPlaybackState({
+      status: 'loading',
+      activeText: cleanText,
+      activeControlId: controlId ?? null,
+      language,
+    });
+
     const finishSilently = () => {
       if (reqId === speechRequestId) {
         releaseVoiceAudioSlot();
+        setSpeechPlaybackState({ ...IDLE_SPEECH_PLAYBACK_STATE });
       }
     };
 

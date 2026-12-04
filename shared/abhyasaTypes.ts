@@ -4,8 +4,52 @@ export type AbhyasaTopicId =
   | 'saa-kaa'
   | 'tat-kim'
   | 'eshah-eshaa-etat'
-  | 'akshara-1-2'
-  | 'akshara-4-5';
+  | 'aham-bhavan-bhavati'
+  | 'aam-na-vaa'
+  | 'vastunam-namani'
+  | 'asti-nasti'
+  | 'atra-tatra-kutra'
+  | 'tasya-etasya-kasya'
+  | 'tasyah-etasyah-kasyah'
+  | 'ramah-ramasya-pustakam-pustakasya'
+  | 'sita-sitayah-janani-jananyah'
+  | 'kriyapadani-vartamana'
+  | 'kriyapadani-adeshatmaka'
+  | 'kriyapadani-uttamapurusha'
+  | 'gacchami-gacchatu'
+  | 'vastunam-lingabhedah'
+  | 'vastunam-bahuvachanapathah'
+  | 'sah-te-ke'
+  | 'eshah-ete-ke'
+  | 'saa-taah-kaah'
+  | 'tat-tani-kani';
+
+export const ABHYASA_TOPIC_IDS: readonly AbhyasaTopicId[] = [
+  'intro-names',
+  'sah-kah',
+  'saa-kaa',
+  'tat-kim',
+  'eshah-eshaa-etat',
+  'aham-bhavan-bhavati',
+  'aam-na-vaa',
+  'vastunam-namani',
+  'asti-nasti',
+  'atra-tatra-kutra',
+  'tasya-etasya-kasya',
+  'tasyah-etasyah-kasyah',
+  'ramah-ramasya-pustakam-pustakasya',
+  'sita-sitayah-janani-jananyah',
+  'kriyapadani-vartamana',
+  'kriyapadani-adeshatmaka',
+  'kriyapadani-uttamapurusha',
+  'gacchami-gacchatu',
+  'vastunam-lingabhedah',
+  'vastunam-bahuvachanapathah',
+  'sah-te-ke',
+  'eshah-ete-ke',
+  'saa-taah-kaah',
+  'tat-tani-kani',
+] as const;
 
 export type AbhyasaSpatialMode =
   | 'distant'
@@ -13,7 +57,40 @@ export type AbhyasaSpatialMode =
   | 'dialogue'
   | 'portrait'
   | 'letter-card'
+  | 'confirm-yes'
+  | 'confirm-no'
+  | 'confirm-ask'
+  | 'presence-yes'
+  | 'presence-no'
+  | 'location-here'
+  | 'location-there'
+  | 'location-where'
+  | 'location-elsewhere'
+  | 'location-everywhere'
+  | 'possession'
+  | 'possession-ask'
+  | 'action-present'
+  | 'action-imperative'
+  | 'action-self'
+  | 'gender-badge'
+  | 'plural-distant'
+  | 'plural-nearby'
+  | 'plural-compare'
   | 'video';
+
+export type AbhyasaActionVerb =
+  | 'go'
+  | 'come'
+  | 'read'
+  | 'write'
+  | 'eat'
+  | 'drink'
+  | 'stand'
+  | 'sit'
+  | 'play'
+  | 'run';
+
+export type AbhyasaGenderTag = 'masculine' | 'feminine' | 'neuter';
 
 export type AbhyasaBackdropId =
   | 'garden'
@@ -25,19 +102,48 @@ export type AbhyasaBackdropId =
   | 'park'
   | 'classroom';
 
+export type AbhyasaContainerId =
+  | 'table'
+  | 'bowl'
+  | 'basket'
+  | 'pond'
+  | 'bag'
+  | 'room'
+  | 'tree'
+  | 'hand';
+
 export interface AbhyasaMediaRef {
   type: 'illustration' | 'image' | 'video';
-  /** High-level visual mode (distant pointing, nearby presenting, two-person dialogue, portrait, letter card, video) */
+  /** High-level visual mode */
   spatialMode?: AbhyasaSpatialMode;
   /** Unique visual subject ID rendered by AbhyasaVisualScene */
   subjectId?: string;
+  /** Secondary claimed/thought-bubble subject ID used for आम् / न / वा comparison scenes */
+  claimedSubjectId?: string;
+  /** Owner character/object ID for genitive/possession visual scenes (3.4–3.7) */
+  ownerId?: string;
+  /** Container/surface ID for अस्ति / नास्ति visual scenes (3.2) */
+  containerId?: AbhyasaContainerId;
+  /** Proximity indicator for possession scenes: near (एतस्य/एतस्याः), far (तस्य/तस्याः), pair (रामः–रामस्य) */
+  proximity?: 'near' | 'far' | 'pair';
+  /** Visual verb action for Section 4 क्रियापदानि exercises (4.1A, 4.1B, 4.1C, 4.2) */
+  actionVerb?: AbhyasaActionVerb;
+  /** Grammatical gender visual color/icon cue for 4.3 वस्तूनां लिङ्गभेदः */
+  genderTag?: AbhyasaGenderTag;
   /** Varied illustrated backdrop for distant/nearby/dialogue scenes */
   settingId?: AbhyasaBackdropId;
-  /** Dialogue visual roles (for Topic 1 conversations) */
+  /** Dialogue visual roles (for Topic 1.1 & 2.6 conversations) */
   speakerRole?: 'boy' | 'girl';
   addresseeRole?: 'boy' | 'girl';
-  /** Dialogue pose: 'self-intro' | 'ask-male' | 'ask-female' | 'reply' */
-  dialoguePose?: 'self-intro' | 'ask-male' | 'ask-female' | 'reply';
+  /** Dialogue pose: 'self-intro' | 'ask-male' | 'ask-female' | 'reply' | 'self-role' | 'address-male' | 'address-female' */
+  dialoguePose?:
+    | 'self-intro'
+    | 'ask-male'
+    | 'ask-female'
+    | 'reply'
+    | 'self-role'
+    | 'address-male'
+    | 'address-female';
   /** Distinct visual badge/color seed for character appearance variation */
   characterVariant?: number;
   /** For Akṣarābhyāsa visual letter cards */
@@ -77,20 +183,25 @@ export interface AbhyasaQuestion {
   options: [AbhyasaOption, AbhyasaOption, AbhyasaOption, AbhyasaOption];
   correctIndex: 0 | 1 | 2 | 3;
   grammarNote?: string;
-  /** True only for clearly marked Akṣarābhyāsa preview templates awaiting Ayanam source content */
+  /** True only for draft sample template questions awaiting final content */
   isSampleTemplate?: boolean;
 }
 
 export interface AbhyasaExercise {
   id: AbhyasaTopicId;
+  /** Global sequential display index (1–24) */
   number: number;
+  /** Curriculum section number (1, 2, 3, or 4) */
+  section: 1 | 2 | 3 | 4;
+  /** Structured topic code (1.1–1.5, 2.1–2.2, 3.1–3.7, 4.1A–4.7) */
+  code: string;
   titleDevanagari: string;
   titleEnglish: string;
   subtitle: string;
   coverImageUrl: string;
   accentTheme: 'sky' | 'emerald' | 'rose' | 'amber' | 'violet' | 'teal' | 'orange';
   status: 'published' | 'draft';
-  targetQuestionCount: 25;
+  targetQuestionCount: number;
   sourceNote?: string;
   questions: AbhyasaQuestion[];
   updatedAt: string;
@@ -120,26 +231,28 @@ export interface AbhyasaValidationReport {
   issues: AbhyasaValidationIssue[];
 }
 
-export interface AyanamImportEntry {
-  letter: string;
-  wordDevanagari: string;
-  meaningEn?: string;
-  sentenceDevanagari?: string;
-  subjectId?: string;
-  mediaUrl?: string;
-}
-
 const DVIVACHANA_PATTERNS = [
   /द्विवचन/,
-  /\bतौ\b/,
-  /\bएतौ\b/,
-  /\bते\s+के\?/,
+  /(^|\s)तौ(\s|[।॥?!]|$)/,
+  /(^|\s)एतौ(\s|[।॥?!]|$)/,
+  /(^|\s)आवाम्(\s|[।॥?!]|$)/,
+  /(^|\s)युवाम्(\s|[।॥?!]|$)/,
+  /(^|\s)भवन्तौ(\s|[।॥?!]|$)/,
+  /(^|\s)भवत्यौ(\s|[।॥?!]|$)/,
+  /(^|\s)तयोः(\s|[।॥?!]|$)/,
+  /(^|\s)एतयोः(\s|[।॥?!]|$)/,
+  /(^|\s)कयोः(\s|[।॥?!]|$)/,
+  /(^|\s)स्तः(\s|[।॥?!]|$)/,
   /कौ\?/,
   /बालकौ/,
   /बालिके/,
   /पुस्तके/,
   /फले/,
   /पुष्पे/,
+  /रामयोः/,
+  /पुस्तकयोः/,
+  /सीतयोः/,
+  /जनन्योः/,
 ];
 
 /**
@@ -186,7 +299,9 @@ export function isSafeMediaUrl(rawUrl: string): boolean {
 function hasValidMedia(media: AbhyasaMediaRef | undefined): boolean {
   if (!media) return false;
   if (media.type === 'illustration') {
-    return Boolean(media.subjectId || media.letterGlyph || media.dialoguePose);
+    return Boolean(
+      media.subjectId || media.letterGlyph || media.dialoguePose || media.ownerId || media.actionVerb,
+    );
   }
   if (media.type === 'image' || media.type === 'video') {
     return Boolean(media.url && isSafeMediaUrl(media.url));
@@ -300,7 +415,7 @@ export function validateAbhyasaExercise(exercise: AbhyasaExercise): AbhyasaValid
 
       const mediaKey =
         opt.media.type === 'illustration'
-          ? `${opt.media.spatialMode ?? ''}|${opt.media.subjectId ?? ''}|${opt.media.dialoguePose ?? ''}|${opt.media.speakerRole ?? ''}|${opt.media.addresseeRole ?? ''}|${opt.media.letterGlyph ?? ''}|${opt.media.characterVariant ?? 0}`
+          ? `${opt.media.spatialMode ?? ''}|${opt.media.subjectId ?? ''}|${opt.media.claimedSubjectId ?? ''}|${opt.media.ownerId ?? ''}|${opt.media.containerId ?? ''}|${opt.media.proximity ?? ''}|${opt.media.actionVerb ?? ''}|${opt.media.genderTag ?? ''}|${opt.media.dialoguePose ?? ''}|${opt.media.speakerRole ?? ''}|${opt.media.addresseeRole ?? ''}|${opt.media.letterGlyph ?? ''}|${opt.media.characterVariant ?? 0}`
           : `${opt.media.type}|${opt.media.url ?? ''}`;
       if (mediaKeySet.has(mediaKey)) {
         issues.push({
@@ -371,9 +486,185 @@ export function validateAbhyasaExercise(exercise: AbhyasaExercise): AbhyasaValid
           });
         }
       }
+      if (
+        exercise.id === 'aham-bhavan-bhavati' &&
+        !/^(अहम् |अहं |भवान् |भवती )/.test(correctOpt.sentence)
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer for "अहम्, भवान्, भवती" must begin with अहम्/अहं, भवान्, or भवती.`,
+        });
+      }
+      if (
+        exercise.id === 'aam-na-vaa' &&
+        !/(^आम्,|^न,|वा\?$)/.test(correctOpt.sentence.trim())
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer for "आम्, न, वा" must use आम्, न, or वा?.`,
+        });
+      }
+      if (
+        exercise.id === 'asti-nasti' &&
+        !/(अस्ति।|नास्ति।)$/.test(correctOpt.sentence.trim())
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer for "अस्ति, नास्ति" must end with अस्ति। or नास्ति।.`,
+        });
+      }
+      if (
+        exercise.id === 'atra-tatra-kutra' &&
+        !/(अत्र|तत्र|कुत्र|अन्यत्र|सर्वत्र)/.test(correctOpt.sentence)
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer must use अत्र, तत्र, कुत्र, अन्यत्र, or सर्वत्र.`,
+        });
+      }
+      if (
+        exercise.id === 'tasya-etasya-kasya' &&
+        !/(तस्य|एतस्य|कस्य)/.test(correctOpt.sentence)
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer must use तस्य, एतस्य, or कस्य.`,
+        });
+      }
+      if (
+        exercise.id === 'tasyah-etasyah-kasyah' &&
+        !/(तस्याः|एतस्याः|कस्याः)/.test(correctOpt.sentence)
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer must use तस्याः, एतस्याः, or कस्याः.`,
+        });
+      }
+      if (
+        exercise.id === 'ramah-ramasya-pustakam-pustakasya' &&
+        !/स्य\s/.test(correctOpt.sentence)
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer must contain a masculine/neuter genitive (-स्य) form.`,
+        });
+      }
+      if (
+        exercise.id === 'sita-sitayah-janani-jananyah' &&
+        !/(याः|्याः)\s/.test(correctOpt.sentence)
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer must contain a feminine genitive (-याः / -्याः) form.`,
+        });
+      }
+      if (
+        exercise.id === 'kriyapadani-vartamana' &&
+        !/(गच्छति|आगच्छति|पठति|लिखति|खादति|पिबति|उत्तिष्ठति|उपविशति|क्रीडति|धावति)/.test(
+          correctOpt.sentence,
+        )
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer must contain one of the 10 present-tense verbs (-ति).`,
+        });
+      }
+      if (
+        exercise.id === 'kriyapadani-adeshatmaka' &&
+        !/(गच्छतु|आगच्छतु|पठतु|लिखतु|खादतु|पिबतु|उत्तिष्ठतु|उपविशतु|क्रीडतु|धावतु)/.test(
+          correctOpt.sentence,
+        )
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer must contain one of the 10 imperative verbs (-तु).`,
+        });
+      }
+      if (
+        exercise.id === 'kriyapadani-uttamapurusha' &&
+        !/(गच्छामि|आगच्छामि|पठामि|लिखामि|खादामि|पिबामि|उत्तिष्ठामि|उपविशामि|क्रीडामि|धावामि)/.test(
+          correctOpt.sentence,
+        )
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer must contain one of the 10 first-person verbs (-मि).`,
+        });
+      }
+      if (
+        exercise.id === 'gacchami-gacchatu' &&
+        !/(गच्छामि|गच्छतु)/.test(correctOpt.sentence)
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer for "गच्छामि, गच्छतु" must contain गच्छामि or गच्छतु.`,
+        });
+      }
+      if (
+        exercise.id === 'vastunam-lingabhedah' &&
+        !/(पुल्लिङ्गम्|पुंल्लिङ्गम्|स्त्रीलिङ्गम्|नपुंसकलिङ्गम्)/.test(correctOpt.sentence)
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer must classify gender as पुल्लिङ्गम्, स्त्रीलिङ्गम्, or नपुंसकलिङ्गम्.`,
+        });
+      }
+      if (
+        exercise.id === 'sah-te-ke' &&
+        !/^(सः |ते )/.test(correctOpt.sentence)
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer for "सः – ते, के?" must begin with सः or ते.`,
+        });
+      }
+      if (
+        exercise.id === 'eshah-ete-ke' &&
+        !/^(एषः |एते )/.test(correctOpt.sentence)
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer for "एषः – एते, के?" must begin with एषः or एते.`,
+        });
+      }
+      if (
+        exercise.id === 'saa-taah-kaah' &&
+        !/^(सा |ताः )/.test(correctOpt.sentence)
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer for "सा – ताः, काः?" must begin with सा or ताः.`,
+        });
+      }
+      if (
+        exercise.id === 'tat-tani-kani' &&
+        !/^(तत् |तानि )/.test(correctOpt.sentence)
+      ) {
+        issues.push({
+          severity: 'error',
+          questionOrder: qNum,
+          message: `Q${qNum}: Correct answer for "तत् – तानि, कानि?" must begin with तत् or तानि.`,
+        });
+      }
     }
 
-    const qKey = `${q.questionSentence}|${q.questionMedia.subjectId ?? q.questionMedia.url ?? ''}|${q.questionMedia.dialoguePose ?? ''}|${q.questionMedia.characterVariant ?? 0}`;
+    const qKey = `${q.questionSentence}|${q.questionMedia.spatialMode ?? ''}|${q.questionMedia.subjectId ?? q.questionMedia.url ?? ''}|${q.questionMedia.ownerId ?? ''}|${q.questionMedia.containerId ?? ''}|${q.questionMedia.actionVerb ?? ''}|${q.questionMedia.genderTag ?? ''}|${q.questionMedia.dialoguePose ?? ''}|${q.questionMedia.characterVariant ?? 0}`;
     if (seenQuestionMediaKeys.has(qKey)) {
       issues.push({
         severity: 'warning',

@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { motion } from 'motion/react';
-import { RotateCcw, Trophy, Volume2, CheckCircle2 } from 'lucide-react';
+import { RotateCcw, Trophy, CheckCircle2 } from 'lucide-react';
 import {
   CATEGORIES,
   SANSKRIT_WORDS,
@@ -11,6 +11,7 @@ import { playCorrect, playPop, playVictory, playWrong, speakSanskrit } from '../
 import { WordVisual } from '../WordVisual';
 import { MINI_TILE_SPRING } from '../ArcadeTileElements';
 import { deduplicateWordsByMeaning } from '../../utils/quizOptions';
+import { AudioSpeakerButton } from '../AudioSpeakerButton';
 
 type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'GAME_OVER';
 type GridSize = 6 | 8 | 10;
@@ -376,14 +377,15 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
                 Matched! <span className="font-devanagari text-base">{lastMatch.devanagari}</span> ({lastMatch.phonetic}) ={' '}
                 {lastMatch.english}
               </span>
-              <button
-                type="button"
-                onClick={() => speakSanskrit(lastMatch.devanagari, lastMatch.phonetic)}
-                className="p-1 text-sky-700 hover:bg-sky-50 rounded cursor-pointer"
-                aria-label={`Hear ${lastMatch.english} in Sanskrit`}
-              >
-                <Volume2 className="w-4 h-4" />
-              </button>
+              <AudioSpeakerButton
+                text={lastMatch.devanagari}
+                phoneticHint={lastMatch.phonetic}
+                kind="sanskrit"
+                controlId={`smriti-match-${lastMatch.id}`}
+                size="xs"
+                variant="sky"
+                ariaLabel={`Hear ${lastMatch.english} in Sanskrit`}
+              />
             </div>
           )}
         </div>

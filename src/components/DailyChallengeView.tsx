@@ -12,7 +12,6 @@ import {
   RotateCcw,
   Star,
   Trophy,
-  Volume2,
   XCircle,
 } from 'lucide-react';
 import {
@@ -41,6 +40,7 @@ import {
   speakCompanionFeedback,
   speakSanskrit,
 } from '../utils/sound';
+import { AudioSpeakerButton } from './AudioSpeakerButton';
 import { DailyLeaderboard } from './DailyLeaderboard';
 import { FrogWordTrack } from './FrogWordTrack';
 import { WordVisual } from './WordVisual';
@@ -465,19 +465,14 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
                   <span className="font-devanagari text-4xl sm:text-5xl font-extrabold text-slate-900">
                     {currentQuestion.target.devanagari}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      speakSanskrit(
-                        currentQuestion.target.devanagari,
-                        currentQuestion.target.phonetic,
-                      )
-                    }
-                    className="w-11 h-11 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                    aria-label="Hear Sanskrit pronunciation"
-                  >
-                    <Volume2 className="w-5 h-5" />
-                  </button>
+                  <AudioSpeakerButton
+                    text={currentQuestion.target.devanagari}
+                    phoneticHint={currentQuestion.target.phonetic}
+                    size="lg"
+                    variant="sky"
+                    ariaLabel={`Hear Sanskrit pronunciation of ${currentQuestion.target.devanagari}`}
+                    className="w-11 h-11 p-0"
+                  />
                 </div>
                 <p className="text-base font-semibold text-slate-500">
                   {currentQuestion.target.phonetic}{' '}
@@ -508,19 +503,15 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
 
             {currentQuestion.kind === 'audio-match' && (
               <div className="space-y-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    speakSanskrit(
-                      currentQuestion.target.devanagari,
-                      currentQuestion.target.phonetic,
-                    )
-                  }
-                  className="inline-flex items-center gap-2.5 px-6 py-3.5 bg-sky-600 hover:bg-sky-700 active:scale-[0.98] text-white font-semibold rounded-xl transition-all cursor-pointer"
-                >
-                  <Volume2 className="w-5 h-5" />
-                  Play Sanskrit Word Again
-                </button>
+                <AudioSpeakerButton
+                  text={currentQuestion.target.devanagari}
+                  phoneticHint={currentQuestion.target.phonetic}
+                  size="lg"
+                  variant="solid-sky"
+                  label="Play Sanskrit Word Again"
+                  ariaLabel="Play Sanskrit audio word again"
+                  className="px-6 py-3.5"
+                />
                 <div>
                   {revealAudioHint || selectedWordId ? (
                     <p className="text-base font-semibold text-sky-800">
@@ -650,19 +641,14 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
 
             {selectedWordId !== null && (
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1 animate-pop">
-                <button
-                  type="button"
-                  onClick={() =>
-                    speakSanskrit(
-                      currentQuestion.target.devanagari,
-                      currentQuestion.target.phonetic,
-                    )
-                  }
-                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs sm:text-sm font-semibold rounded-xl transition-colors cursor-pointer"
-                >
-                  <Volume2 className="w-4 h-4" />
-                  Hear {currentQuestion.target.devanagari}
-                </button>
+                <AudioSpeakerButton
+                  text={currentQuestion.target.devanagari}
+                  phoneticHint={currentQuestion.target.phonetic}
+                  size="md"
+                  variant="sky"
+                  label={`Hear ${currentQuestion.target.devanagari}`}
+                  ariaLabel={`Listen to ${currentQuestion.target.devanagari}`}
+                />
 
                 <button
                   type="button"
@@ -913,14 +899,14 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => speakSanskrit(q.target.devanagari, q.target.phonetic)}
-                        className="w-9 h-9 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 flex items-center justify-center transition-colors cursor-pointer"
-                        aria-label={`Listen to ${q.target.english}`}
-                      >
-                        <Volume2 className="w-4 h-4" />
-                      </button>
+                      <AudioSpeakerButton
+                        text={q.target.devanagari}
+                        phoneticHint={q.target.phonetic}
+                        size="sm"
+                        variant="sky"
+                        ariaLabel={`Listen to ${q.target.english} (${q.target.devanagari})`}
+                        className="w-9 h-9 p-0"
+                      />
                       <button
                         type="button"
                         onClick={() => {

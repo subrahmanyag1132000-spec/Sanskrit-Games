@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
-  Volume2,
   RotateCcw,
   Trophy,
   Plus,
@@ -21,8 +20,8 @@ import {
   playPop,
   playVictory,
   speakCompanionFeedback,
-  speakSanskrit,
 } from '../../utils/sound';
+import { AudioSpeakerButton } from '../AudioSpeakerButton';
 import { FrogCompanionBanner, type CompanionMood } from '../FrogCompanionBanner';
 import { MINI_TILE_SPRING } from '../ArcadeTileElements';
 
@@ -334,16 +333,17 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
 
               <p className="text-xs text-slate-600 leading-relaxed">{s.simpleRule}</p>
 
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
                 <span className="font-devanagari font-bold text-slate-800 text-sm">{s.example}</span>
-                <button
-                  type="button"
-                  onClick={() => speakSanskrit(s.sutraDevanagari, s.sutraIast, 'sutra')}
-                  className="inline-flex items-center gap-1 font-semibold text-sky-700 hover:text-sky-900 cursor-pointer"
-                >
-                  <Volume2 className="w-3.5 h-3.5" />
-                  Hear Sūtra
-                </button>
+                <AudioSpeakerButton
+                  text={s.sutraDevanagari}
+                  phoneticHint={s.sutraIast}
+                  kind="sutra"
+                  size="xs"
+                  variant="violet"
+                  label="Hear Sūtra"
+                  ariaLabel={`Hear Pāṇini Sūtra ${s.sutraDevanagari}`}
+                />
               </div>
             </article>
           ))}
@@ -636,15 +636,16 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
                     </span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => speakSanskrit(currentSutra.sutraDevanagari, currentSutra.sutraIast, 'sutra')}
-                  className="p-1.5 text-violet-700 hover:bg-violet-100 rounded-lg transition-colors cursor-pointer"
-                  aria-label="Hear Pāṇini Sūtra"
+                <AudioSpeakerButton
+                  text={currentSutra.sutraDevanagari}
+                  phoneticHint={currentSutra.sutraIast}
+                  kind="sutra"
+                  size="sm"
+                  variant="violet"
+                  ariaLabel={`Hear Pāṇini Sūtra ${currentSutra.sutraDevanagari}`}
                   title="Hear Pāṇini Sūtra"
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
+                  className="w-9 h-9 p-0"
+                />
               </div>
             )}
           </div>
@@ -667,6 +668,16 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
               </div>
               <div className="text-xs font-semibold text-slate-500 mt-0.5">{currentPuzzle.partA.iast}</div>
               <div className="text-sm font-bold text-amber-900 mt-1">{currentPuzzle.partA.english}</div>
+              <div className="mt-2 flex justify-center">
+                <AudioSpeakerButton
+                  text={currentPuzzle.partA.devanagari}
+                  phoneticHint={currentPuzzle.partA.iast}
+                  size="xs"
+                  variant="amber"
+                  label="Listen"
+                  ariaLabel={`Hear first word ${currentPuzzle.partA.devanagari}`}
+                />
+              </div>
             </div>
 
             <div className="w-9 h-9 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
@@ -684,6 +695,16 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
                 </div>
                 <div className="text-xs font-semibold text-slate-500 mt-0.5">{currentPuzzle.partB.iast}</div>
                 <div className="text-sm font-bold text-sky-900 mt-1">{currentPuzzle.partB.english}</div>
+                <div className="mt-2 flex justify-center">
+                  <AudioSpeakerButton
+                    text={currentPuzzle.partB.devanagari}
+                    phoneticHint={currentPuzzle.partB.iast}
+                    size="xs"
+                    variant="sky"
+                    label="Listen"
+                    ariaLabel={`Hear second word ${currentPuzzle.partB.devanagari}`}
+                  />
+                </div>
               </div>
             ) : (
               <div className="w-full md:w-52 rounded-2xl bg-violet-50 border-2 border-dashed border-violet-300 p-4 text-center flex flex-col items-center justify-center min-h-[136px]">
@@ -712,14 +733,16 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
                 </div>
                 <div className="text-xs font-semibold text-slate-500 mt-0.5">{currentPuzzle.result.phonetic}</div>
                 <div className="text-sm font-bold text-emerald-900 mt-1">{currentPuzzle.result.english}</div>
-                <button
-                  type="button"
-                  onClick={() => speakSanskrit(currentPuzzle.result.devanagari, currentPuzzle.result.phonetic)}
-                  className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:text-sky-900 cursor-pointer"
-                >
-                  <Volume2 className="w-3.5 h-3.5" />
-                  Listen
-                </button>
+                <div className="mt-2 flex justify-center">
+                  <AudioSpeakerButton
+                    text={currentPuzzle.result.devanagari}
+                    phoneticHint={currentPuzzle.result.phonetic}
+                    size="xs"
+                    variant="emerald"
+                    label="Listen"
+                    ariaLabel={`Hear fused Sanskrit word ${currentPuzzle.result.devanagari}`}
+                  />
+                </div>
               </div>
             ) : (
               <div className="w-full md:w-56 rounded-2xl bg-violet-50 border-2 border-dashed border-violet-300 p-4 text-center flex flex-col items-center justify-center min-h-[136px]">

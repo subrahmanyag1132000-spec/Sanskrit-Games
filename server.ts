@@ -24,7 +24,18 @@ import {
   type StudioVoiceName,
   type TtsKind,
 } from './server/audioTypes.ts';
-import type { AbhyasaQuestion, AyanamImportEntry } from './shared/abhyasaTypes.ts';
+import type { AbhyasaQuestion } from './shared/abhyasaTypes.ts';
+import {
+  extractBearerFromRequest,
+  verifyFirebaseIdToken,
+  type VerifiedFirebaseUser,
+} from './server/firebaseTokenVerifier.ts';
+import {
+  createChallengeSeedOnServer,
+  finalizeAttemptOnServer,
+  validateSingleAnswerOnServer,
+  type SubmittedResponseInput,
+} from './server/learnerValidation.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -828,25 +839,6 @@ async function startServer() {
   );
 
   app.post(
-    '/api/admin/abhyasa/exercises/:exerciseId/import-ayanam',
-    requireAdminAuth,
-    express.json({ limit: '512kb' }),
-    (req, res) => {
-      const exerciseId = String(req.params.exerciseId || '');
-      const entries = Array.isArray(req.body?.entries)
-        ? (req.body.entries as AyanamImportEntry[])
-        : [];
-      const sourceNote = typeof req.body?.sourceNote === 'string' ? req.body.sourceNote : undefined;
-      const result = abhyasaStore.importAyanamLesson(exerciseId, entries, sourceNote);
-      if (!result.ok) {
-        res.status(result.status).json({ error: result.error });
-        return;
-      }
-      res.json({ ok: true, exercise: result.exercise, validation: result.validation });
-    },
-  );
-
-  app.post(
     '/api/admin/abhyasa/exercises/:exerciseId/publish',
     requireAdminAuth,
     express.json({ limit: '16kb' }),
@@ -859,6 +851,164 @@ async function startServer() {
         return;
       }
       res.json({ ok: true, exercise: result.exercise, validation: result.validation });
+    },
+  );
+
+  // =========================================================================
+  // Authoritative Server-Side Learner Scoring & Fair Challenge Validation
+  // =========================================================================
+
+  const requireLearnerFirebaseAuth = async (
+    req: express.Request,
+    res: express.Response,
+  ): Promise<VerifiedFirebaseUser | null> => {
+    const token = extractBearerFromRequest(req);
+    if (!token) {
+      res.status(401).json({ error: 'Please sign in to save verified scores.' });
+      return null;
+    }
+    try {
+      const verified = await verifyFirebaseIdToken(token, __dirname);
+      if (!verified) {
+        res.status(401).json({ error: 'Authentication token is invalid or expired.' });
+        return null;
+      }
+      return verified;
+    } catch {
+      res.status(401).json({ error: 'Could not verify authentication token.' });
+      return null;
+    }
+  };
+
+  app.post(
+    '/api/learner/abhyasa/validate-answer',
+    express.json({ limit: '32kb' }),
+    async (req, res) => {
+      const learner = await requireLearnerFirebaseAuth(req, res);
+      if (!learner) return;
+
+      const exerciseId = typeof req.body?.exerciseId === 'string' ? req.body.exerciseId.trim() : '';
+      const questionId = typeof req.body?.questionId === 'string' ? req.body.questionId.trim() : '';
+      const selectedOptionId =
+        typeof req.body?.selectedOptionId === 'string' ? req.body.selectedOptionId.trim() : '';
+
+      if (!exerciseId || !questionId || !selectedOptionId) {
+        res.status(400).json({ error: 'Missing exerciseId, questionId, or selectedOptionId.' });
+        return;
+      }
+
+      const outcome = validateSingleAnswerOnServer(abhyasaStore, learner.uid, {
+        exerciseId,
+        questionId,
+        selectedOptionId,
+      });
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(outcome);
+    },
+  );
+
+  app.post(
+    '/api/learner/abhyasa/finalize-attempt',
+    express.json({ limit: '128kb' }),
+    async (req, res) => {
+      const learner = await requireLearnerFirebaseAuth(req, res);
+      if (!learner) return;
+
+      const attemptId = typeof req.body?.attemptId === 'string' ? req.body.attemptId.trim() : '';
+      const exerciseId = typeof req.body?.exerciseId === 'string' ? req.body.exerciseId.trim() : '';
+      const mode = req.body?.mode === 'challenge' ? 'challenge' : 'practice';
+      const durationSec = Number(req.body?.durationSec ?? 1);
+      const previousBestScore = Number(req.body?.previousBestScore ?? 0);
+      const allowedQuestionIds = Array.isArray(req.body?.allowedQuestionIds)
+        ? req.body.allowedQuestionIds.filter((id: unknown): id is string => typeof id === 'string')
+        : undefined;
+      const responses = Array.isArray(req.body?.responses)
+        ? (req.body.responses as SubmittedResponseInput[])
+        : [];
+
+      const outcome = finalizeAttemptOnServer(abhyasaStore, learner.uid, {
+        attemptId,
+        exerciseId,
+        mode,
+        durationSec,
+        previousBestScore,
+        allowedQuestionIds,
+        responses,
+      });
+
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ ok: true, verified: outcome.result });
+    },
+  );
+
+  app.post(
+    '/api/learner/challenges/create-seed',
+    express.json({ limit: '32kb' }),
+    async (req, res) => {
+      const learner = await requireLearnerFirebaseAuth(req, res);
+      if (!learner) return;
+
+      const exerciseId = typeof req.body?.exerciseId === 'string' ? req.body.exerciseId.trim() : '';
+      const questionCount = Number(req.body?.questionCount ?? 10);
+      const outcome = createChallengeSeedOnServer(abhyasaStore, learner.uid, {
+        exerciseId,
+        questionCount,
+      });
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(outcome);
+    },
+  );
+
+  app.post(
+    '/api/learner/challenges/score-match',
+    express.json({ limit: '128kb' }),
+    async (req, res) => {
+      const learner = await requireLearnerFirebaseAuth(req, res);
+      if (!learner) return;
+
+      const attemptId = typeof req.body?.attemptId === 'string' ? req.body.attemptId.trim() : '';
+      const exerciseId = typeof req.body?.exerciseId === 'string' ? req.body.exerciseId.trim() : '';
+      const durationSec = Number(req.body?.durationSec ?? 1);
+      const timeLimitSec = Math.max(60, Math.min(1800, Number(req.body?.timeLimitSec ?? 300)));
+      const allowedQuestionIds = Array.isArray(req.body?.questionIds)
+        ? req.body.questionIds.filter((id: unknown): id is string => typeof id === 'string')
+        : [];
+      const responses = Array.isArray(req.body?.responses)
+        ? (req.body.responses as SubmittedResponseInput[])
+        : [];
+
+      if (allowedQuestionIds.length < 5 || allowedQuestionIds.length > 25) {
+        res.status(400).json({ error: 'Challenge questionIds must include between 5 and 25 valid IDs.' });
+        return;
+      }
+
+      const outcome = finalizeAttemptOnServer(abhyasaStore, learner.uid, {
+        attemptId,
+        exerciseId,
+        mode: 'challenge',
+        durationSec: Math.min(durationSec, timeLimitSec),
+        allowedQuestionIds,
+        responses,
+      });
+
+      if (!outcome.ok) {
+        res.status(outcome.status).json({ error: outcome.error });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ ok: true, verified: outcome.result });
     },
   );
 

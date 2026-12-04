@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Volume2, Search, CheckCircle2, Circle, Star, Mic } from 'lucide-react';
+import { Search, CheckCircle2, Circle, Star, Mic } from 'lucide-react';
 import {
   CATEGORIES,
   SANSKRIT_WORDS,
   type VachanaType,
   type WordCategory,
 } from '../data/sanskritData';
-import { playPop, speakSanskrit } from '../utils/sound';
+import { playPop } from '../utils/sound';
+import { AudioSpeakerButton } from './AudioSpeakerButton';
 import { WordVisual } from './WordVisual';
 import {
   getCategoryPalette,
@@ -34,25 +35,13 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
   const [vachanaFilter, setVachanaFilter] = useState<'all' | VachanaType>('all');
   const [query, setQuery] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-  const [speakingWordId, setSpeakingWordId] = useState<string | null>(null);
   const [justLearnedId, setJustLearnedId] = useState<string | null>(null);
-  const speakTimerRef = useRef<number | null>(null);
   const learnedTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
-      if (speakTimerRef.current !== null) window.clearTimeout(speakTimerRef.current);
       if (learnedTimerRef.current !== null) window.clearTimeout(learnedTimerRef.current);
     };
-  }, []);
-
-  const handleListenWord = useCallback((wordId: string, devanagari: string, phonetic: string) => {
-    speakSanskrit(devanagari, phonetic);
-    setSpeakingWordId(wordId);
-    if (speakTimerRef.current !== null) window.clearTimeout(speakTimerRef.current);
-    speakTimerRef.current = window.setTimeout(() => {
-      setSpeakingWordId(null);
-    }, 1250);
   }, []);
 
   const handleToggleWord = useCallback(
@@ -247,7 +236,6 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
             {visibleWords.map((word) => {
               const isLearned = learnedWordIds.includes(word.id);
               const isSpoken = practicedWordIds.includes(word.id);
-              const isSpeaking = speakingWordId === word.id;
               const isCelebrating = justLearnedId === word.id;
               const style = isLearned ? PALETTE_STYLES.emerald : getCategoryPalette(word.category);
 
@@ -257,7 +245,7 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                   whileHover={{ y: -5, scale: 1.015 }}
                   transition={MINI_TILE_SPRING}
                   className={`relative h-full rounded-[24px] border-2 p-5 flex flex-col justify-between gap-4 transition-shadow will-change-transform ${style.surface} ${style.border} ${style.shadow3D} ${
-                    isSpeaking || isCelebrating ? style.activeGlow : ''
+                    isCelebrating ? style.activeGlow : ''
                   }`}
                 >
                   {/* Glossy inner highlight */}
@@ -336,18 +324,15 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                       </div>
 
                       <div className="flex flex-col gap-2 shrink-0">
-                        <motion.button
-                          type="button"
-                          whileHover={{ scale: 1.08 }}
-                          whileTap={{ y: 2, scale: 0.94 }}
-                          transition={MINI_TILE_SPRING}
-                          onClick={() => handleListenWord(word.id, word.devanagari, word.phonetic)}
-                          className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${style.speakBtn}`}
-                          aria-label={`Listen to ${word.english} in Sanskrit`}
+                        <AudioSpeakerButton
+                          text={word.devanagari}
+                          phoneticHint={word.phonetic}
+                          size="md"
+                          variant="sky"
+                          ariaLabel={`Listen to ${word.english} (${word.devanagari}) in Sanskrit`}
                           title="Hear pronunciation"
-                        >
-                          <Volume2 className={`w-4 h-4 ${isSpeaking ? 'animate-pulse' : ''}`} />
-                        </motion.button>
+                          className="w-10 h-10 p-0"
+                        />
 
                         {onPracticeWord && (
                           <motion.button

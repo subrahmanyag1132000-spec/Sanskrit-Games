@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { Volume2, RotateCcw, Trophy, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
+import { RotateCcw, Trophy, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
 import {
   CATEGORIES,
   SANSKRIT_WORDS,
@@ -13,8 +13,8 @@ import {
   playPop,
   playVictory,
   speakCompanionFeedback,
-  speakSanskrit,
 } from '../../utils/sound';
+import { AudioSpeakerButton } from '../AudioSpeakerButton';
 import { MandukaFrog, type FrogPose } from '../MandukaFrog';
 import { WordVisual } from '../WordVisual';
 import {
@@ -784,14 +784,14 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
               </h3>
             </div>
             <div className="mt-3 flex justify-center">
-              <button
-                type="button"
-                onClick={() => speakSanskrit(currentRound.target.devanagari, currentRound.target.phonetic)}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 text-sm font-semibold text-sky-800 bg-sky-50 hover:bg-sky-100 rounded-lg transition-colors cursor-pointer"
-              >
-                <Volume2 className="w-4 h-4" />
-                Hear Sanskrit Clue
-              </button>
+              <AudioSpeakerButton
+                text={currentRound.target.devanagari}
+                phoneticHint={currentRound.target.phonetic}
+                size="md"
+                variant="sky"
+                label="Hear Sanskrit Clue"
+                ariaLabel={`Hear Sanskrit pronunciation clue for ${currentRound.target.english}`}
+              />
             </div>
           </motion.div>
         )}

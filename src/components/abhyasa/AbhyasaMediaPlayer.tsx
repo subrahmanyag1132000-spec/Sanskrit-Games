@@ -2,6 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play, RotateCcw, Volume2, VolumeX, CheckCircle2 } from 'lucide-react';
 import type { AbhyasaMediaRef } from '../../../shared/abhyasaTypes';
 import { AbhyasaVisualScene } from './AbhyasaVisualScene';
+import {
+  notifyExternalMediaAudioStarted,
+  registerMediaVideoController,
+} from '../../utils/sound';
 
 interface AbhyasaMediaPlayerProps {
   media: AbhyasaMediaRef;
@@ -15,7 +19,7 @@ interface AbhyasaMediaPlayerProps {
  * Unified responsive media renderer for Abhyāsa questions and answer cards.
  * Supports:
  * - Uploaded MP4 / verified HTTPS video with Play/Pause, Replay, mute toggle, poster thumbnail,
- *   zero unexpected sound autoplay, and completion tracking
+ *   zero unexpected sound autoplay, non-overlapping audio coordination, and completion tracking
  * - Uploaded / static images with lazy-loading and graceful fallback
  * - Layered 3D-styled AbhyasaVisualScene illustrations
  */
@@ -37,12 +41,32 @@ export const AbhyasaMediaPlayer: React.FC<AbhyasaMediaPlayerProps> = ({
     setImgFailed(false);
   }, [media.url, media.type, media.subjectId]);
 
+  // Coordinate video audio with ShabdaFun voice narration so they never overlap
+  useEffect(() => {
+    if (media.type !== 'video') return;
+    return registerMediaVideoController(() => {
+      const el = videoRef.current;
+      if (!el) return;
+      if (!el.muted) {
+        el.muted = true;
+        setIsMuted(true);
+      }
+      if (!el.paused) {
+        el.pause();
+        setIsPlaying(false);
+      }
+    });
+  }, [media.type]);
+
   if (media.type === 'video' && media.url) {
     const togglePlay = (e: React.MouseEvent) => {
       e.stopPropagation();
       const el = videoRef.current;
       if (!el) return;
       if (el.paused || el.ended) {
+        if (!el.muted) {
+          notifyExternalMediaAudioStarted();
+        }
         if (el.ended) el.currentTime = 0;
         setHasEnded(false);
         el.play()
@@ -58,6 +82,9 @@ export const AbhyasaMediaPlayer: React.FC<AbhyasaMediaPlayerProps> = ({
       e.stopPropagation();
       const el = videoRef.current;
       if (!el) return;
+      if (!el.muted) {
+        notifyExternalMediaAudioStarted();
+      }
       el.currentTime = 0;
       setHasEnded(false);
       el.play()
@@ -70,6 +97,9 @@ export const AbhyasaMediaPlayer: React.FC<AbhyasaMediaPlayerProps> = ({
       const el = videoRef.current;
       if (!el) return;
       const next = !isMuted;
+      if (!next) {
+        notifyExternalMediaAudioStarted();
+      }
       el.muted = next;
       setIsMuted(next);
     };
@@ -85,7 +115,12 @@ export const AbhyasaMediaPlayer: React.FC<AbhyasaMediaPlayerProps> = ({
           playsInline
           preload="metadata"
           muted={isMuted}
-          onPlay={() => setIsPlaying(true)}
+          onPlay={() => {
+            setIsPlaying(true);
+            if (videoRef.current && !videoRef.current.muted) {
+              notifyExternalMediaAudioStarted();
+            }
+          }}
           onPause={() => setIsPlaying(false)}
           onEnded={() => {
             setIsPlaying(false);

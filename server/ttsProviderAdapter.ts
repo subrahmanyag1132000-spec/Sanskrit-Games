@@ -59,7 +59,139 @@ export interface TtsProviderAdapter {
 }
 
 const SANSKRIT_PHONETIC_CORE =
-  'Speak ONLY in pure, authentic Indian Classical Sanskrit (संस्कृतम्) with a genuine native Indian Sanskrit scholar accent—NEVER an English or Western accent and NEVER modern Hindi schwa-deletion. Pronounce every Devanagari syllable faithfully: exact short vs long vowels (अ/आ, इ/ई, उ/ऊ, vocalic ऋ/ॠ, ए, ऐ, ओ, औ); clear unaspirated vs aspirated stops (क/ख, ग/घ, च/छ, ज/झ, ट/ठ, ड/ढ, त/थ, द/ध, प/फ, ब/भ); distinct dental (त थ द ध न) vs retroflex (ट ठ ड ढ ण) consonants; distinct palatal श, retroflex ष, and dental स; authentic anusvara (ं) and light, natural visarga (ः as a brief breathy echo of the preceding vowel, never an exaggerated "haa"); intact consonant clusters (संयुक्ताक्षर) and final short vowels; and exact word boundaries and Sanskrit sandhi. Read only the exact Devanagari text given without skipping, adding, or rewriting any syllable.';
+  'Speak in pure, authentic Indian Classical Sanskrit with a genuine native Indian Sanskrit scholar accent—never an English accent. Follow the exact supplied Devanagari text strictly: do not add, omit, lengthen, or alter any vowel, consonant, or syllable. Preserve exact short (one-beat) versus long (two-beat) vowel distinctions, unaspirated versus aspirated stops, dental versus retroflex consonants, distinct palatal, retroflex, and dental sibilants, and natural Sanskrit sandhi without artificial pauses.';
+
+export interface SanskritPhoneticProfile {
+  words: string[];
+  isSingleAkshara: boolean;
+  isSingleWord: boolean;
+  hasVisarga: boolean;
+  hasWordsWithoutVisarga: boolean;
+  hasShortAEnding: boolean;
+  hasLongAaEnding: boolean;
+  hasHalantEnding: boolean;
+  hasAnyLongAa: boolean;
+  hasAnusvaraOrAnunasika: boolean;
+  hasConjunct: boolean;
+  hasVedicAccents: boolean;
+  hasSentencePunctuation: boolean;
+}
+
+const DEVA_WORD_REGEX = /[\u0900-\u0963\u0970-\u097F\u1CDA]+/g;
+const DEVA_CONSONANT_END_REGEX = /[\u0915-\u0939\u0958-\u095F]$/;
+const DEVA_SINGLE_AKSHARA_REGEX =
+  /^(?:[\u0904-\u0914\u0960-\u0961]|[\u0915-\u0939\u0958-\u095F][\u093E-\u094D\u0962-\u0963]?)[\u0901-\u0903]?$/;
+
+/**
+ * Pure deterministic Unicode inspection of the exact Devanagari text supplied to TTS.
+ * Never modifies the spoken text; produces exact phonetic guardrails so the neural TTS
+ * model never hallucinates unwritten visarga or spurious long-aa / trailing vowels.
+ */
+export function analyzeSanskritPhonetics(exactDevanagari: string): SanskritPhoneticProfile {
+  const words = exactDevanagari.match(DEVA_WORD_REGEX) ?? [];
+  const hasSentencePunctuation = /[।॥?!]/.test(exactDevanagari);
+
+  let hasVisarga = false;
+  let hasWordsWithoutVisarga = false;
+  let hasShortAEnding = false;
+  let hasLongAaEnding = false;
+  let hasHalantEnding = false;
+
+  for (const rawWord of words) {
+    const cleanWord = rawWord.replace(/[\u0951\u0952\u1CDA]+$/g, '');
+    if (cleanWord.includes('\u0903')) {
+      hasVisarga = true;
+    } else {
+      hasWordsWithoutVisarga = true;
+    }
+
+    if (cleanWord.endsWith('\u094D')) {
+      hasHalantEnding = true;
+    } else if (cleanWord.endsWith('\u093E') || cleanWord === '\u0906') {
+      hasLongAaEnding = true;
+    } else if (cleanWord === '\u0905' || DEVA_CONSONANT_END_REGEX.test(cleanWord)) {
+      hasShortAEnding = true;
+    }
+  }
+
+  const isSingleWord = words.length === 1 && !hasSentencePunctuation;
+  const isSingleAkshara =
+    isSingleWord &&
+    !/\s/.test(exactDevanagari) &&
+    DEVA_SINGLE_AKSHARA_REGEX.test(words[0].replace(/[\u0951\u0952\u1CDA]+/g, ''));
+
+  return {
+    words,
+    isSingleAkshara,
+    isSingleWord,
+    hasVisarga,
+    hasWordsWithoutVisarga,
+    hasShortAEnding,
+    hasLongAaEnding,
+    hasHalantEnding,
+    hasAnyLongAa: /[\u0906\u093E]/.test(exactDevanagari),
+    hasAnusvaraOrAnunasika: /[\u0901\u0902]/.test(exactDevanagari),
+    hasConjunct: /[\u0915-\u0939\u0958-\u095F]\u094D[\u0915-\u0939\u0958-\u095F]/.test(exactDevanagari),
+    hasVedicAccents: /[\u0951\u0952\u1CDA]/.test(exactDevanagari),
+    hasSentencePunctuation,
+  };
+}
+
+function buildSanskritPhoneticGuardrails(profile: SanskritPhoneticProfile): string {
+  const rules: string[] = [];
+
+  if (!profile.hasVisarga) {
+    rules.push(
+      'There is NO visarga anywhere in this text—never add any trailing breathy h or visarga sound at the end of any word.',
+    );
+  } else if (profile.hasWordsWithoutVisarga) {
+    rules.push(
+      'Pronounce visarga lightly ONLY on the exact word(s) written with a visarga sign; never add a visarga or trailing breathy h to any word that is not written with one.',
+    );
+  } else {
+    rules.push(
+      'Pronounce the written visarga lightly as a brief, natural breathy release only where written, without stretching the preceding vowel or adding an extra syllable.',
+    );
+  }
+
+  if (profile.hasShortAEnding) {
+    rules.push(
+      'Keep every word-final short inherent a crisp, light, and strictly short (one beat)—never lengthen it into a long aa sound and never append an extra vowel or trailing breath.',
+    );
+  }
+
+  if (profile.hasHalantEnding) {
+    rules.push(
+      'Close every word-final halant consonant cleanly on the consonant itself—never append an extra a, aa, or breathy release after it.',
+    );
+  }
+
+  if (!profile.hasAnyLongAa) {
+    rules.push('There is no long aa vowel in this text—never stretch any vowel into a long aa sound.');
+  } else if (profile.hasLongAaEnding) {
+    rules.push(
+      'Hold written word-final long aa vowels smoothly for two clear beats without adding any trailing breath or visarga.',
+    );
+  }
+
+  if (profile.hasAnusvaraOrAnunasika) {
+    rules.push(
+      'Pronounce written anusvara and nasalized sounds naturally according to classical Sanskrit sandhi without adding extra syllables.',
+    );
+  }
+
+  if (profile.hasConjunct) {
+    rules.push(
+      'Articulate every written consonant cluster cleanly and cohesively without inserting extra vowels between consonants.',
+    );
+  }
+
+  if (profile.hasVedicAccents) {
+    rules.push('Respect the written Vedic accent marks naturally.');
+  }
+
+  return rules.join(' ');
+}
 
 type GeminiTtsModelName = 'gemini-3.8-flash-tts' | 'gemini-3.8-flash-lite-tts';
 
@@ -113,11 +245,11 @@ function parseRetryDelayMs(err: unknown): number {
   return 15 * 60 * 1000;
 }
 
-function buildSanskritAwarePrompt(req: TtsSynthesizeRequest): { spokenText: string; style: string } {
+export function buildSanskritAwarePrompt(req: TtsSynthesizeRequest): { spokenText: string; style: string } {
   const timbre =
     req.voiceName === 'Zephyr'
-      ? 'bright, warm, clear native Indian female Sanskrit scholar (अध्यापिका)'
-      : 'warm, calm, resonant native Indian female Sanskrit scholar (अध्यापिका)';
+      ? 'bright, warm, clear native Indian female Sanskrit scholar'
+      : 'warm, calm, resonant native Indian female Sanskrit scholar';
 
   if (req.kind === 'companion-correct') {
     return {
@@ -138,35 +270,40 @@ function buildSanskritAwarePrompt(req: TtsSynthesizeRequest): { spokenText: stri
 
   if (req.languageCode === 'sa') {
     const exactDevanagari = normalizeSourceText(req.sourceText);
-    const hasVedicAccents = /[\u0951\u0952\u1CDA]/.test(exactDevanagari);
-    const vedicDirective = hasVedicAccents
-      ? ' Respect the explicit Vedic accent marks (उदात्त/अनुदात्त/स्वरित) present in the text naturally.'
-      : '';
+    const profile = analyzeSanskritPhonetics(exactDevanagari);
+    const guardrails = buildSanskritPhoneticGuardrails(profile);
 
     if (req.kind === 'sutra') {
       return {
         spokenText: exactDevanagari,
-        style: `Authentic, unhurried Pāṇini Sūtra recitation by a ${timbre}. ${SANSKRIT_PHONETIC_CORE} Deliver the complete Sūtra smoothly as one cohesive traditional Sanskrit aphorism with crisp Sandhi, clear word boundaries, calm steady tempo, and zero singing or chanting.${vedicDirective}`,
+        style: `Authentic, unhurried Panini Sutra recitation by a ${timbre}. ${SANSKRIT_PHONETIC_CORE} ${guardrails} Deliver the complete Sutra smoothly as one cohesive traditional Sanskrit aphorism with crisp sandhi, clear word boundaries, calm steady tempo, and zero singing or chanting.`,
       };
     }
 
     if (req.kind === 'shloka' || req.kind === 'subhashita') {
       return {
         spokenText: exactDevanagari,
-        style: `Authentic Classical Sanskrit ${req.kind === 'shloka' ? 'Śloka' : 'Subhāṣita'} recitation by a ${timbre}. ${SANSKRIT_PHONETIC_CORE} Maintain dignified, natural Sanskrit prose-verse rhythm with a gentle breath pause at single danda (।) and a calm full pause at double danda (॥). Spoken clearly and naturally—do NOT invent singing, melody, or musical chanting.${vedicDirective}`,
+        style: `Authentic Classical Sanskrit ${req.kind === 'shloka' ? 'Shloka' : 'Subhashita'} recitation by a ${timbre}. ${SANSKRIT_PHONETIC_CORE} ${guardrails} Maintain dignified, natural Sanskrit verse cadence with a brief gentle pause at a single danda and a calm full pause at a double danda. Spoken clearly and naturally—never invent singing, melody, or musical chanting.`,
       };
     }
 
-    if (req.kind === 'sentence') {
+    if (profile.isSingleAkshara) {
       return {
         spokenText: exactDevanagari,
-        style: `Authentic Classical Sanskrit sentence spoken clearly by a ${timbre}. ${SANSKRIT_PHONETIC_CORE} Speak at a calm, unhurried teaching pace with natural word boundaries, smooth Sandhi, and clear pauses at punctuation.${vedicDirective}`,
+        style: `Authentic Classical Sanskrit single-letter pronunciation by a ${timbre} teaching children. ${SANSKRIT_PHONETIC_CORE} ${guardrails} Pronounce ONLY this single written syllable crisply and naturally with exact vowel length and zero added syllables.`,
+      };
+    }
+
+    if (req.kind === 'sentence' && !profile.isSingleWord) {
+      return {
+        spokenText: exactDevanagari,
+        style: `Authentic Classical Sanskrit sentence spoken clearly by a ${timbre}. ${SANSKRIT_PHONETIC_CORE} ${guardrails} Speak at a calm, natural teaching pace with smooth sandhi and clear intonation for questions and statements, without artificial pauses.`,
       };
     }
 
     return {
       spokenText: exactDevanagari,
-      style: `Authentic Classical Sanskrit vocabulary pronunciation by a ${timbre} teaching children. ${SANSKRIT_PHONETIC_CORE} Pronounce the word unhurriedly, clearly, and naturally with zero robotic artifacts and zero singing.${vedicDirective}`,
+      style: `Authentic Classical Sanskrit vocabulary pronunciation by a ${timbre} teaching children. ${SANSKRIT_PHONETIC_CORE} ${guardrails} Pronounce the word unhurriedly, clearly, and naturally with zero robotic artifacts and zero singing.`,
     };
   }
 

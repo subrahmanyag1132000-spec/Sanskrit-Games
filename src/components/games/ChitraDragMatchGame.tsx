@@ -6,7 +6,6 @@ import {
   RotateCcw,
   Sparkles,
   Star,
-  Volume2,
   ArrowRight,
 } from 'lucide-react';
 import {
@@ -32,6 +31,7 @@ import {
 import { FrogCompanionBanner, type CompanionMood } from '../FrogCompanionBanner';
 import { WordVisual } from '../WordVisual';
 import { EarnedStarsRow } from '../ArcadeTileElements';
+import { AudioSpeakerButton } from '../AudioSpeakerButton';
 
 export type ChitraMatchMode = 'picture-match' | 'vachana-match';
 
@@ -639,17 +639,15 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                               {item.tilePhonetic} · {item.tileMeaning}
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              speakSanskrit(item.tileDevanagari, item.tilePhonetic);
-                            }}
-                            className="w-10 h-10 rounded-xl bg-white text-emerald-700 hover:bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0 cursor-pointer transition-colors duration-200"
-                            aria-label={`Hear ${item.tileMeaning}`}
-                          >
-                            <Volume2 className="w-4 h-4" />
-                          </button>
+                          <AudioSpeakerButton
+                            text={item.tileDevanagari}
+                            phoneticHint={item.tilePhonetic}
+                            kind="sanskrit"
+                            controlId={`chitra-matched-${item.id}`}
+                            size="md"
+                            variant="emerald"
+                            ariaLabel={`Hear ${item.tileMeaning}`}
+                          />
                         </motion.div>
                       ) : (
                         <motion.div
@@ -774,23 +772,15 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        speakSanskrit(tile.tileDevanagari, tile.tilePhonetic);
-                      }}
-                      className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 transition-all duration-250 cursor-pointer ${
-                        isUsed
-                          ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-700'
-                          : isSelected
-                            ? 'bg-orange-500 hover:bg-orange-600 text-white shadow-[0_2px_0_#C2410C]'
-                            : 'bg-orange-100 hover:bg-orange-200 text-orange-800 shadow-[0_2px_0_#F97316]'
-                      }`}
-                      aria-label={`Listen to ${tile.tileDevanagari}`}
-                    >
-                      <Volume2 className="w-4 h-4" />
-                    </button>
+                    <AudioSpeakerButton
+                      text={tile.tileDevanagari}
+                      phoneticHint={tile.tilePhonetic}
+                      kind="sanskrit"
+                      controlId={`chitra-tile-${tile.id}`}
+                      size="lg"
+                      variant={isUsed ? 'emerald' : isSelected ? 'solid-sky' : 'amber'}
+                      ariaLabel={`Listen to ${tile.tileDevanagari}`}
+                    />
                   </motion.div>
                 );
               })}

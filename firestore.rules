@@ -1,0 +1,692 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 1: Default-deny global catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn()
+        && request.auth.token.email == 'subrahmanyag2000@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidAgeGroup(ageGroup) {
+      return ageGroup is string && (ageGroup == '5-7' || ageGroup == '8-10' || ageGroup == '11-14');
+    }
+
+    function isValidExerciseId(exerciseId) {
+      return exerciseId is string && (
+        exerciseId == 'intro-names'
+        || exerciseId == 'sah-kah'
+        || exerciseId == 'saa-kaa'
+        || exerciseId == 'tat-kim'
+        || exerciseId == 'eshah-eshaa-etat'
+        || exerciseId == 'aham-bhavan-bhavati'
+        || exerciseId == 'aam-na-vaa'
+        || exerciseId == 'vastunam-namani'
+        || exerciseId == 'asti-nasti'
+        || exerciseId == 'atra-tatra-kutra'
+        || exerciseId == 'tasya-etasya-kasya'
+        || exerciseId == 'tasyah-etasyah-kasyah'
+        || exerciseId == 'ramah-ramasya-pustakam-pustakasya'
+        || exerciseId == 'sita-sitayah-janani-jananyah'
+        || exerciseId == 'kriyapadani-vartamana'
+        || exerciseId == 'kriyapadani-adeshatmaka'
+        || exerciseId == 'kriyapadani-uttamapurusha'
+        || exerciseId == 'gacchami-gacchatu'
+        || exerciseId == 'vastunam-lingabhedah'
+        || exerciseId == 'vastunam-bahuvachanapathah'
+        || exerciseId == 'sah-te-ke'
+        || exerciseId == 'eshah-ete-ke'
+        || exerciseId == 'saa-taah-kaah'
+        || exerciseId == 'tat-tani-kani'
+      );
+    }
+
+    function isNonNegInt(val, maxVal) {
+      return val is number && val >= 0 && val <= maxVal;
+    }
+
+    // =========================================================================
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'nickname', 'ageGroup', 'role', 'avatarSeed',
+          'parentConsentConfirmed', 'leaderboardOptIn',
+          'totalExercisesCompleted', 'totalQuestionsAttempted',
+          'totalCorrectAnswers', 'totalIncorrectAnswers', 'overallAccuracy',
+          'totalStars', 'totalCoins', 'practicePoints', 'challengePoints',
+          'totalPoints', 'challengeWins', 'challengePlayed',
+          'dailyPoints', 'dailyKey', 'weeklyPoints', 'weekKey',
+          'exerciseSummaries', 'createdAt', 'updatedAt', 'lastActivityAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'nickname', 'ageGroup', 'role', 'avatarSeed',
+          'parentConsentConfirmed', 'leaderboardOptIn',
+          'totalExercisesCompleted', 'totalQuestionsAttempted',
+          'totalCorrectAnswers', 'totalIncorrectAnswers', 'overallAccuracy',
+          'totalStars', 'totalCoins', 'practicePoints', 'challengePoints',
+          'totalPoints', 'challengeWins', 'challengePlayed',
+          'dailyPoints', 'dailyKey', 'weeklyPoints', 'weekKey',
+          'exerciseSummaries', 'createdAt', 'updatedAt', 'lastActivityAt'
+        ])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.nickname is string && data.nickname.size() >= 2 && data.nickname.size() <= 32
+        && isValidAgeGroup(data.ageGroup)
+        && data.role is string && (data.role == 'learner' || data.role == 'admin')
+        && isNonNegInt(data.avatarSeed, 1000)
+        && data.parentConsentConfirmed is bool
+        && data.leaderboardOptIn is bool
+        && isNonNegInt(data.totalExercisesCompleted, 50000)
+        && isNonNegInt(data.totalQuestionsAttempted, 1000000)
+        && isNonNegInt(data.totalCorrectAnswers, 1000000)
+        && isNonNegInt(data.totalIncorrectAnswers, 1000000)
+        && isNonNegInt(data.overallAccuracy, 100)
+        && isNonNegInt(data.totalStars, 500000)
+        && isNonNegInt(data.totalCoins, 5000000)
+        && isNonNegInt(data.practicePoints, 5000000)
+        && isNonNegInt(data.challengePoints, 5000000)
+        && isNonNegInt(data.totalPoints, 10000000)
+        && isNonNegInt(data.challengeWins, 50000)
+        && isNonNegInt(data.challengePlayed, 50000)
+        && isNonNegInt(data.dailyPoints, 100000)
+        && data.dailyKey is string && data.dailyKey.size() >= 1 && data.dailyKey.size() <= 16
+        && isNonNegInt(data.weeklyPoints, 500000)
+        && data.weekKey is string && data.weekKey.size() >= 1 && data.weekKey.size() <= 16
+        && data.exerciseSummaries is map && data.exerciseSummaries.size() <= 24
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && data.lastActivityAt is timestamp;
+    }
+
+    function isValidPrivateAccount(data, uid) {
+      return data.keys().hasAll(['uid', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'parentConsentAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('parentConsentAt' in data) || data.parentConsentAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExerciseAttempt(data, attemptId) {
+      return data.keys().hasAll([
+          'attemptId', 'userId', 'exerciseId', 'exerciseTitle', 'attemptNumber',
+          'mode', 'totalQuestions', 'answeredCount', 'correctCount', 'incorrectCount',
+          'retriesCount', 'score', 'accuracy', 'earnedStars', 'pointsAwarded',
+          'durationSec', 'currentQuestionIndex', 'status', 'startedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'attemptId', 'userId', 'exerciseId', 'exerciseTitle', 'attemptNumber',
+          'mode', 'challengeMatchId', 'totalQuestions', 'answeredCount',
+          'correctCount', 'incorrectCount', 'retriesCount', 'score', 'accuracy',
+          'earnedStars', 'pointsAwarded', 'durationSec', 'currentQuestionIndex',
+          'status', 'verificationToken', 'startedAt', 'updatedAt', 'completedAt'
+        ])
+        && data.attemptId is string && data.attemptId == attemptId && isValidId(data.attemptId)
+        && data.userId is string && isValidId(data.userId)
+        && isValidExerciseId(data.exerciseId)
+        && data.exerciseTitle is string && data.exerciseTitle.size() >= 1 && data.exerciseTitle.size() <= 120
+        && isNonNegInt(data.attemptNumber, 10000) && data.attemptNumber >= 1
+        && data.mode is string && (data.mode == 'practice' || data.mode == 'challenge')
+        && (!('challengeMatchId' in data) || (data.challengeMatchId is string && data.challengeMatchId.size() <= 128))
+        && isNonNegInt(data.totalQuestions, 25) && data.totalQuestions >= 1
+        && isNonNegInt(data.answeredCount, 25)
+        && isNonNegInt(data.correctCount, 25)
+        && isNonNegInt(data.incorrectCount, 25)
+        && isNonNegInt(data.retriesCount, 200)
+        && isNonNegInt(data.score, 25)
+        && isNonNegInt(data.accuracy, 100)
+        && isNonNegInt(data.earnedStars, 10)
+        && isNonNegInt(data.pointsAwarded, 1000)
+        && isNonNegInt(data.durationSec, 14400)
+        && isNonNegInt(data.currentQuestionIndex, 25)
+        && data.status is string && (data.status == 'in_progress' || data.status == 'completed' || data.status == 'abandoned')
+        && (!('verificationToken' in data) || (data.verificationToken is string && data.verificationToken.size() <= 200))
+        && data.startedAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('completedAt' in data) || data.completedAt is timestamp);
+    }
+
+    function isValidQuestionResponse(data, attemptId, questionId) {
+      return data.keys().hasAll([
+          'attemptId', 'userId', 'exerciseId', 'questionId', 'questionOrder',
+          'selectedAnswerId', 'firstSelectedAnswerId', 'correctAnswerId',
+          'isCorrect', 'firstTryCorrect', 'attemptsCount', 'completed', 'answeredAt'
+        ])
+        && data.keys().hasOnly([
+          'attemptId', 'userId', 'exerciseId', 'questionId', 'questionOrder',
+          'selectedAnswerId', 'firstSelectedAnswerId', 'correctAnswerId',
+          'isCorrect', 'firstTryCorrect', 'attemptsCount', 'completed', 'answeredAt'
+        ])
+        && data.attemptId is string && data.attemptId == attemptId && isValidId(data.attemptId)
+        && data.userId is string && isValidId(data.userId)
+        && isValidExerciseId(data.exerciseId)
+        && data.questionId is string && data.questionId == questionId && isValidId(data.questionId)
+        && isNonNegInt(data.questionOrder, 25) && data.questionOrder >= 1
+        && data.selectedAnswerId is string && data.selectedAnswerId.size() >= 1 && data.selectedAnswerId.size() <= 128
+        && data.firstSelectedAnswerId is string && data.firstSelectedAnswerId.size() >= 1 && data.firstSelectedAnswerId.size() <= 128
+        && data.correctAnswerId is string && data.correctAnswerId.size() >= 1 && data.correctAnswerId.size() <= 128
+        && data.isCorrect is bool
+        && data.firstTryCorrect is bool
+        && isNonNegInt(data.attemptsCount, 20) && data.attemptsCount >= 1
+        && data.completed is bool
+        && data.answeredAt is timestamp;
+    }
+
+    function isValidLearnerReward(data, rewardId) {
+      return data.keys().hasAll([
+          'rewardId', 'userId', 'rewardType', 'titleSanskrit', 'titleEnglish',
+          'rewardValue', 'earnedAt'
+        ])
+        && data.keys().hasOnly([
+          'rewardId', 'userId', 'rewardType', 'badgeCode', 'titleSanskrit',
+          'titleEnglish', 'rewardValue', 'exerciseId', 'attemptId', 'earnedAt'
+        ])
+        && data.rewardId is string && data.rewardId == rewardId && isValidId(data.rewardId)
+        && data.userId is string && isValidId(data.userId)
+        && data.rewardType is string && (data.rewardType == 'stars' || data.rewardType == 'badge' || data.rewardType == 'challenge_win')
+        && (!('badgeCode' in data) || (data.badgeCode is string && data.badgeCode.size() <= 64))
+        && data.titleSanskrit is string && data.titleSanskrit.size() >= 1 && data.titleSanskrit.size() <= 80
+        && data.titleEnglish is string && data.titleEnglish.size() >= 1 && data.titleEnglish.size() <= 80
+        && isNonNegInt(data.rewardValue, 1000)
+        && (!('exerciseId' in data) || (data.exerciseId is string && data.exerciseId.size() <= 40))
+        && (!('attemptId' in data) || (data.attemptId is string && data.attemptId.size() <= 128))
+        && data.earnedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'nickname', 'ageGroup', 'avatarSeed', 'isPublic',
+          'totalPoints', 'practicePoints', 'challengePoints',
+          'dailyPoints', 'dailyKey', 'weeklyPoints', 'weekKey',
+          'totalStars', 'exercisesCompleted', 'challengeWins',
+          'exerciseBestScores', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'nickname', 'ageGroup', 'avatarSeed', 'isPublic',
+          'totalPoints', 'practicePoints', 'challengePoints',
+          'dailyPoints', 'dailyKey', 'weeklyPoints', 'weekKey',
+          'totalStars', 'exercisesCompleted', 'challengeWins',
+          'exerciseBestScores', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && data.nickname is string && data.nickname.size() >= 2 && data.nickname.size() <= 32
+        && isValidAgeGroup(data.ageGroup)
+        && isNonNegInt(data.avatarSeed, 1000)
+        && data.isPublic is bool
+        && isNonNegInt(data.totalPoints, 10000000)
+        && isNonNegInt(data.practicePoints, 5000000)
+        && isNonNegInt(data.challengePoints, 5000000)
+        && isNonNegInt(data.dailyPoints, 100000)
+        && data.dailyKey is string && data.dailyKey.size() >= 1 && data.dailyKey.size() <= 16
+        && isNonNegInt(data.weeklyPoints, 500000)
+        && data.weekKey is string && data.weekKey.size() >= 1 && data.weekKey.size() <= 16
+        && isNonNegInt(data.totalStars, 500000)
+        && isNonNegInt(data.exercisesCompleted, 50000)
+        && isNonNegInt(data.challengeWins, 50000)
+        && data.exerciseBestScores is map && data.exerciseBestScores.size() <= 24
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChallengeMatch(data, matchId) {
+      return data.keys().hasAll([
+          'matchId', 'exerciseId', 'exerciseTitle', 'ageGroup', 'questionIds',
+          'timeLimitSec', 'challengerUid', 'challengerNickname', 'opponentUid',
+          'opponentNickname', 'participantUids', 'status',
+          'challengerSubmitted', 'opponentSubmitted', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'matchId', 'exerciseId', 'exerciseTitle', 'ageGroup', 'questionIds',
+          'timeLimitSec', 'challengerUid', 'challengerNickname', 'opponentUid',
+          'opponentNickname', 'participantUids', 'status',
+          'challengerSubmitted', 'challengerScore', 'challengerAccuracy',
+          'challengerDurationSec', 'challengerAttemptId',
+          'opponentSubmitted', 'opponentScore', 'opponentAccuracy',
+          'opponentDurationSec', 'opponentAttemptId',
+          'winnerUid', 'pointsAwarded', 'seedToken',
+          'createdAt', 'updatedAt', 'completedAt'
+        ])
+        && data.matchId is string && data.matchId == matchId && isValidId(data.matchId)
+        && isValidExerciseId(data.exerciseId)
+        && data.exerciseTitle is string && data.exerciseTitle.size() >= 1 && data.exerciseTitle.size() <= 120
+        && isValidAgeGroup(data.ageGroup)
+        && data.questionIds is list && data.questionIds.size() >= 5 && data.questionIds.size() <= 25 && data.questionIds[0] is string
+        && isNonNegInt(data.timeLimitSec, 1800) && data.timeLimitSec >= 60
+        && data.challengerUid is string && isValidId(data.challengerUid)
+        && data.challengerNickname is string && data.challengerNickname.size() >= 2 && data.challengerNickname.size() <= 32
+        && data.opponentUid is string && isValidId(data.opponentUid)
+        && data.opponentUid != data.challengerUid
+        && data.opponentNickname is string && data.opponentNickname.size() >= 2 && data.opponentNickname.size() <= 32
+        && data.participantUids is list && data.participantUids.size() == 2
+        && data.participantUids[0] == data.challengerUid
+        && data.participantUids[1] == data.opponentUid
+        && data.status is string && (
+          data.status == 'pending'
+          || data.status == 'accepted'
+          || data.status == 'declined'
+          || data.status == 'completed'
+          || data.status == 'expired'
+        )
+        && data.challengerSubmitted is bool
+        && data.opponentSubmitted is bool
+        && (!('challengerScore' in data) || isNonNegInt(data.challengerScore, 25))
+        && (!('challengerAccuracy' in data) || isNonNegInt(data.challengerAccuracy, 100))
+        && (!('challengerDurationSec' in data) || isNonNegInt(data.challengerDurationSec, 1800))
+        && (!('challengerAttemptId' in data) || (data.challengerAttemptId is string && data.challengerAttemptId.size() <= 128))
+        && (!('opponentScore' in data) || isNonNegInt(data.opponentScore, 25))
+        && (!('opponentAccuracy' in data) || isNonNegInt(data.opponentAccuracy, 100))
+        && (!('opponentDurationSec' in data) || isNonNegInt(data.opponentDurationSec, 1800))
+        && (!('opponentAttemptId' in data) || (data.opponentAttemptId is string && data.opponentAttemptId.size() <= 128))
+        && (!('winnerUid' in data) || (data.winnerUid is string && data.winnerUid.size() <= 128))
+        && (!('pointsAwarded' in data) || isNonNegInt(data.pointsAwarded, 1000))
+        && (!('seedToken' in data) || (data.seedToken is string && data.seedToken.size() <= 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('completedAt' in data) || data.completedAt is timestamp);
+    }
+
+    // =========================================================================
+    // Connectivity Ping Document (Read-Only)
+    // =========================================================================
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // =========================================================================
+    // Admin Allowlist (Read Own Status Only, No Client Writes)
+    // =========================================================================
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isBootstrappedAdmin());
+    }
+
+    // =========================================================================
+    // Collection: /users/{userId} (Private Learner Profile & Progress)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().role == 'learner'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().lastActivityAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().uid == existing().uid
+            && incoming().role == existing().role
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && (
+              // Action 1: Update profile settings (nickname, age group, avatar, consent, privacy)
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'nickname', 'ageGroup', 'avatarSeed', 'parentConsentConfirmed', 'leaderboardOptIn', 'updatedAt'
+              ])
+              ||
+              // Action 2: Sync verified progress metrics after completing an exercise or challenge
+              (
+                incoming().lastActivityAt == request.time
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'totalExercisesCompleted', 'totalQuestionsAttempted',
+                  'totalCorrectAnswers', 'totalIncorrectAnswers', 'overallAccuracy',
+                  'totalStars', 'totalCoins', 'practicePoints', 'challengePoints',
+                  'totalPoints', 'challengeWins', 'challengePlayed',
+                  'dailyPoints', 'dailyKey', 'weeklyPoints', 'weekKey',
+                  'exerciseSummaries', 'updatedAt', 'lastActivityAt'
+                ])
+              )
+            )
+          )
+        );
+
+      // Strictly isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && docId == 'account'
+          && isOwner(userId)
+          && isValidPrivateAccount(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && docId == 'account'
+          && isValidPrivateAccount(incoming(), userId)
+          && (
+            isAdmin()
+            || (
+              isOwner(userId)
+              && incoming().uid == existing().uid
+              && incoming().updatedAt == request.time
+              && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'parentConsentAt', 'updatedAt'])
+            )
+          );
+      }
+    }
+
+    // =========================================================================
+    // Collection: /exerciseAttempts/{attemptId}
+    // =========================================================================
+    match /exerciseAttempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(attemptId)
+        && isValidExerciseAttempt(incoming(), attemptId)
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'in_progress'
+        && incoming().startedAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update: if isVerifiedUser()
+        && isValidId(attemptId)
+        && isValidExerciseAttempt(incoming(), attemptId)
+        && (
+          isAdmin()
+          || (
+            existing().userId == request.auth.uid
+            && existing().status == 'in_progress'
+            && incoming().userId == existing().userId
+            && incoming().attemptId == existing().attemptId
+            && incoming().exerciseId == existing().exerciseId
+            && incoming().attemptNumber == existing().attemptNumber
+            && incoming().mode == existing().mode
+            && incoming().startedAt == existing().startedAt
+            && incoming().updatedAt == request.time
+            && (
+              // Action 1: Save in-progress checkpoint
+              (
+                incoming().status == 'in_progress'
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'answeredCount', 'correctCount', 'incorrectCount', 'retriesCount',
+                  'score', 'accuracy', 'durationSec', 'currentQuestionIndex', 'updatedAt'
+                ])
+              )
+              ||
+              // Action 2: Finalize completed attempt (locks permanently)
+              (
+                incoming().status == 'completed'
+                && incoming().completedAt == request.time
+                && incoming().verificationToken is string
+                && incoming().verificationToken.size() >= 16
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'answeredCount', 'correctCount', 'incorrectCount', 'retriesCount',
+                  'score', 'accuracy', 'earnedStars', 'pointsAwarded', 'durationSec',
+                  'currentQuestionIndex', 'status', 'verificationToken', 'completedAt', 'updatedAt'
+                ])
+              )
+              ||
+              // Action 3: Abandon unfinished attempt to start fresh
+              (
+                incoming().status == 'abandoned'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              )
+            )
+          )
+        );
+
+      // Master-Gated Question-Level Responses
+      match /responses/{questionId} {
+        allow get: if isSignedIn() && isValidId(attemptId) && isValidId(questionId) && (existing().userId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrappedAdmin());
+
+        allow create: if isVerifiedUser()
+          && isValidId(attemptId)
+          && isValidId(questionId)
+          && isValidQuestionResponse(incoming(), attemptId, questionId)
+          && incoming().userId == request.auth.uid
+          && incoming().answeredAt == request.time
+          && get(/databases/$(database)/documents/exerciseAttempts/$(attemptId)).data.userId == request.auth.uid
+          && get(/databases/$(database)/documents/exerciseAttempts/$(attemptId)).data.status == 'in_progress';
+
+        allow update: if isVerifiedUser()
+          && isValidId(attemptId)
+          && isValidId(questionId)
+          && isValidQuestionResponse(incoming(), attemptId, questionId)
+          && (
+            isAdmin()
+            || (
+              existing().userId == request.auth.uid
+              && incoming().userId == existing().userId
+              && incoming().attemptId == existing().attemptId
+              && incoming().questionId == existing().questionId
+              && incoming().exerciseId == existing().exerciseId
+              && incoming().firstSelectedAnswerId == existing().firstSelectedAnswerId
+              && incoming().firstTryCorrect == existing().firstTryCorrect
+              && incoming().answeredAt == request.time
+              && get(/databases/$(database)/documents/exerciseAttempts/$(attemptId)).data.userId == request.auth.uid
+              && get(/databases/$(database)/documents/exerciseAttempts/$(attemptId)).data.status == 'in_progress'
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'selectedAnswerId', 'isCorrect', 'attemptsCount', 'completed', 'answeredAt'
+              ])
+            )
+          );
+      }
+    }
+
+    // =========================================================================
+    // Collection: /learnerRewards/{rewardId} (Immutable Badges & Stars)
+    // =========================================================================
+    match /learnerRewards/{rewardId} {
+      allow get: if isSignedIn() && isValidId(rewardId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(rewardId)
+        && isValidLearnerReward(incoming(), rewardId)
+        && incoming().userId == request.auth.uid
+        && incoming().earnedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    // =========================================================================
+    // Collection: /leaderboardEntries/{userId} (Child-Safe Opted-In Rankings)
+    // =========================================================================
+    match /leaderboardEntries/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (existing().isPublic == true || isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.isPublic == true || resource.data.uid == request.auth.uid || isBootstrappedAdmin());
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidLeaderboardEntry(incoming(), userId)
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && incoming().uid == existing().uid
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nickname', 'ageGroup', 'avatarSeed', 'isPublic',
+              'totalPoints', 'practicePoints', 'challengePoints',
+              'dailyPoints', 'dailyKey', 'weeklyPoints', 'weekKey',
+              'totalStars', 'exercisesCompleted', 'challengeWins',
+              'exerciseBestScores', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // =========================================================================
+    // Collection: /challengeMatches/{matchId} (Head-to-Head Challenges)
+    // =========================================================================
+    match /challengeMatches/{matchId} {
+      allow get: if isSignedIn() && isValidId(matchId) && (
+        request.auth.uid == existing().challengerUid
+        || request.auth.uid == existing().opponentUid
+        || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        request.auth.uid in resource.data.participantUids
+        || isBootstrappedAdmin()
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(matchId)
+        && isValidChallengeMatch(incoming(), matchId)
+        && incoming().challengerUid == request.auth.uid
+        && incoming().opponentUid != request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().challengerSubmitted == false
+        && incoming().opponentSubmitted == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && exists(/databases/$(database)/documents/leaderboardEntries/$(incoming().opponentUid));
+
+      allow update: if isVerifiedUser()
+        && isValidId(matchId)
+        && isValidChallengeMatch(incoming(), matchId)
+        && (
+          isAdmin()
+          || (
+            !(existing().status in ['completed', 'declined', 'expired'])
+            && incoming().matchId == existing().matchId
+            && incoming().exerciseId == existing().exerciseId
+            && incoming().exerciseTitle == existing().exerciseTitle
+            && incoming().ageGroup == existing().ageGroup
+            && incoming().questionIds == existing().questionIds
+            && incoming().timeLimitSec == existing().timeLimitSec
+            && incoming().challengerUid == existing().challengerUid
+            && incoming().opponentUid == existing().opponentUid
+            && incoming().participantUids == existing().participantUids
+            && incoming().createdAt == existing().createdAt
+            && incoming().updatedAt == request.time
+            && (
+              // Action 1: Opponent accepts pending challenge
+              (
+                existing().status == 'pending'
+                && request.auth.uid == existing().opponentUid
+                && incoming().status == 'accepted'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              )
+              ||
+              // Action 2: Opponent declines pending challenge (terminal lock)
+              (
+                existing().status == 'pending'
+                && request.auth.uid == existing().opponentUid
+                && incoming().status == 'declined'
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              )
+              ||
+              // Action 3: Challenger submits verified score once
+              (
+                existing().status == 'accepted'
+                && request.auth.uid == existing().challengerUid
+                && existing().challengerSubmitted == false
+                && incoming().challengerSubmitted == true
+                && incoming().opponentSubmitted == existing().opponentSubmitted
+                && (
+                  (
+                    existing().opponentSubmitted == false
+                    && incoming().status == 'accepted'
+                    && incoming().diff(existing()).affectedKeys().hasOnly([
+                      'challengerSubmitted', 'challengerScore', 'challengerAccuracy',
+                      'challengerDurationSec', 'challengerAttemptId', 'updatedAt'
+                    ])
+                  )
+                  ||
+                  (
+                    existing().opponentSubmitted == true
+                    && incoming().status == 'completed'
+                    && incoming().completedAt == request.time
+                    && incoming().diff(existing()).affectedKeys().hasOnly([
+                      'challengerSubmitted', 'challengerScore', 'challengerAccuracy',
+                      'challengerDurationSec', 'challengerAttemptId',
+                      'status', 'winnerUid', 'pointsAwarded', 'completedAt', 'updatedAt'
+                    ])
+                  )
+                )
+              )
+              ||
+              // Action 4: Opponent submits verified score once
+              (
+                existing().status == 'accepted'
+                && request.auth.uid == existing().opponentUid
+                && existing().opponentSubmitted == false
+                && incoming().opponentSubmitted == true
+                && incoming().challengerSubmitted == existing().challengerSubmitted
+                && (
+                  (
+                    existing().challengerSubmitted == false
+                    && incoming().status == 'accepted'
+                    && incoming().diff(existing()).affectedKeys().hasOnly([
+                      'opponentSubmitted', 'opponentScore', 'opponentAccuracy',
+                      'opponentDurationSec', 'opponentAttemptId', 'updatedAt'
+                    ])
+                  )
+                  ||
+                  (
+                    existing().challengerSubmitted == true
+                    && incoming().status == 'completed'
+                    && incoming().completedAt == request.time
+                    && incoming().diff(existing()).affectedKeys().hasOnly([
+                      'opponentSubmitted', 'opponentScore', 'opponentAccuracy',
+                      'opponentDurationSec', 'opponentAttemptId',
+                      'status', 'winnerUid', 'pointsAwarded', 'completedAt', 'updatedAt'
+                    ])
+                  )
+                )
+              )
+            )
+          )
+        );
+    }
+  }
+}

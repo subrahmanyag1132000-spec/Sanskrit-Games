@@ -1,9 +1,10 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Lightbulb, RotateCcw, Trophy, Volume2, CheckCircle2 } from 'lucide-react';
+import { Lightbulb, RotateCcw, Trophy, CheckCircle2 } from 'lucide-react';
 import { CATEGORIES, SANSKRIT_WORDS, type SanskritWord, type WordCategory } from '../../data/sanskritData';
 import { playCorrect, playPop, playVictory, playWrong, speakSanskrit } from '../../utils/sound';
 import { WordVisual } from '../WordVisual';
 import { deduplicateWordsByMeaning } from '../../utils/quizOptions';
+import { AudioSpeakerButton } from '../AudioSpeakerButton';
 
 type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'GAME_OVER';
 type GridMode = 'phonetic' | 'devanagari';
@@ -594,14 +595,15 @@ export const WordSeekGame: React.FC<WordSeekGameProps> = ({ onComplete }) => {
 
                   <div className="flex items-center gap-2 shrink-0">
                     {found && <CheckCircle2 className="w-5 h-5 text-emerald-600" aria-label="Found" />}
-                    <button
-                      type="button"
-                      onClick={() => speakSanskrit(word.devanagari, word.phonetic)}
-                      className="p-2 text-sky-700 hover:bg-sky-50 rounded-lg transition-colors cursor-pointer"
-                      aria-label={`Pronounce ${word.english} in Sanskrit`}
-                    >
-                      <Volume2 className="w-4 h-4" />
-                    </button>
+                    <AudioSpeakerButton
+                      text={word.devanagari}
+                      phoneticHint={word.phonetic}
+                      kind="sanskrit"
+                      controlId={`wordseek-${word.id}`}
+                      size="sm"
+                      variant="sky"
+                      ariaLabel={`Pronounce ${word.english} in Sanskrit`}
+                    />
                   </div>
                 </li>
               );

@@ -9,12 +9,8 @@ import {
   type AbhyasaQuestion,
   type AbhyasaTopicId,
   type AbhyasaValidationReport,
-  type AyanamImportEntry,
 } from '../shared/abhyasaTypes.ts';
-import {
-  buildQuestionsFromAyanamImport,
-  createSeedAbhyasaExercises,
-} from '../shared/abhyasaSeedData.ts';
+import { createSeedAbhyasaExercises } from '../shared/abhyasaSeedData.ts';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_VIDEO_BYTES = 25 * 1024 * 1024; // 25 MB
@@ -82,20 +78,82 @@ export class AbhyasaStore {
   }
 
   private loadOrSeed(): void {
+    const seeded = createSeedAbhyasaExercises();
+    let parsedDisk: AbhyasaExercise[] | null = null;
     try {
       if (fs.existsSync(this.exercisesFile)) {
         const parsed = JSON.parse(fs.readFileSync(this.exercisesFile, 'utf8'));
-        if (Array.isArray(parsed) && parsed.length === 7) {
-          this.exercises = parsed as AbhyasaExercise[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          parsedDisk = parsed as AbhyasaExercise[];
         }
       }
     } catch {
-      // Fall through to clean seed
+      parsedDisk = null;
     }
 
-    if (this.exercises.length !== 7) {
-      this.exercises = createSeedAbhyasaExercises();
+    if (!parsedDisk) {
+      this.exercises = seeded;
       this.saveExercises();
+    } else {
+      const diskById = new Map<string, AbhyasaExercise>();
+      for (const item of parsedDisk) {
+        if (item && typeof item.id === 'string') {
+          diskById.set(item.id, item);
+        }
+      }
+
+      let needsSave = parsedDisk.length !== seeded.length;
+      this.exercises = seeded.map((seedEx) => {
+        const saved = diskById.get(seedEx.id);
+        if (!saved) {
+          needsSave = true;
+          return seedEx;
+        }
+        // Migrate legacy Topic 1.1 (25Q -> curated 6Q) automatically
+        if (seedEx.id === 'intro-names' && saved.questions.length > 7) {
+          needsSave = true;
+          return seedEx;
+        }
+        // Sync curriculum metadata (section, code, number, targetQuestionCount, titles) and clean question-only audioText
+        const seedQuestionsById = new Map(seedEx.questions.map((q) => [q.id, q]));
+        const syncedQuestions = Array.isArray(saved.questions)
+          ? saved.questions.map((savedQ) => {
+              const seedQ = seedQuestionsById.get(savedQ.id);
+              if (
+                seedQ &&
+                seedQ.audioText &&
+                savedQ.audioText !== seedQ.audioText &&
+                savedQ.questionSentence === seedQ.questionSentence
+              ) {
+                needsSave = true;
+                return { ...savedQ, audioText: seedQ.audioText };
+              }
+              return savedQ;
+            })
+          : seedEx.questions;
+
+        const merged: AbhyasaExercise = {
+          ...seedEx,
+          questions: syncedQuestions,
+          status: saved.status ?? seedEx.status,
+          sourceNote: saved.sourceNote ?? seedEx.sourceNote,
+          updatedAt: saved.updatedAt ?? seedEx.updatedAt,
+        };
+        if (
+          saved.section !== seedEx.section ||
+          saved.code !== seedEx.code ||
+          saved.number !== seedEx.number ||
+          saved.targetQuestionCount !== seedEx.targetQuestionCount ||
+          saved.titleDevanagari !== seedEx.titleDevanagari
+        ) {
+          needsSave = true;
+        }
+        return merged;
+      });
+
+      if (needsSave) {
+        this.saveExercises();
+      }
     }
 
     try {
@@ -279,11 +337,12 @@ export class AbhyasaStore {
     if (existingIdx >= 0) {
       exercise.questions[existingIdx] = { ...sanitized, order: existingIdx + 1 };
     } else {
-      if (exercise.questions.length >= 25) {
+      const maxQ = exercise.targetQuestionCount || 25;
+      if (exercise.questions.length >= maxQ) {
         return {
           ok: false,
           status: 400,
-          error: 'Exercise already has 25 questions. Edit or remove an existing question first.',
+          error: `Exercise already has ${maxQ} questions. Edit or remove an existing question first.`,
         };
       }
       exercise.questions.push({ ...sanitized, order: exercise.questions.length + 1 });
@@ -358,50 +417,6 @@ export class AbhyasaStore {
     exercise.updatedAt = new Date().toISOString();
     this.saveExercises();
     return { ok: true, exercise, validation: validateAbhyasaExercise(exercise) };
-  }
-
-  public importAyanamLesson(
-    exerciseId: string,
-    entries: AyanamImportEntry[],
-    sourceNote?: string,
-  ):
-    | { ok: true; exercise: AbhyasaExercise; validation: AbhyasaValidationReport }
-    | { ok: false; status: number; error: string } {
-    if (exerciseId !== 'akshara-1-2' && exerciseId !== 'akshara-4-5') {
-      return {
-        ok: false,
-        status: 400,
-        error: 'Ayanam lesson importer is only for Akṣarābhyāsa exercises (Topics 6 & 7).',
-      };
-    }
-
-    const exercise = this.exercises.find((e) => e.id === exerciseId);
-    if (!exercise) {
-      return { ok: false, status: 404, error: 'Exercise not found.' };
-    }
-
-    for (const entry of entries) {
-      if (entry.mediaUrl && !isSafeMediaUrl(entry.mediaUrl)) {
-        return { ok: false, status: 400, error: `Unsafe media URL provided for ${entry.wordDevanagari}.` };
-      }
-    }
-
-    const generated = buildQuestionsFromAyanamImport(exerciseId, entries);
-    if (generated.length !== 25) {
-      return {
-        ok: false,
-        status: 400,
-        error: 'Please provide at least 4 authentic Ayanam letter-word pairs to generate 25 visual questions.',
-      };
-    }
-
-    exercise.questions = generated;
-    exercise.sourceNote = sourceNote?.trim() || 'Imported from authentic Ayanam textbook lesson list.';
-    exercise.updatedAt = new Date().toISOString();
-    const validation = validateAbhyasaExercise(exercise);
-    exercise.status = 'draft'; // Admin still reviews and explicitly clicks Publish
-    this.saveExercises();
-    return { ok: true, exercise, validation };
   }
 
   public setPublishStatus(

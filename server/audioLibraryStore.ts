@@ -22,6 +22,7 @@ import {
   SEED_AUDIO_SPECS,
 } from './audioTypes.ts';
 import { getTtsProviderAdapter } from './ttsProviderAdapter.ts';
+import { createSeedAbhyasaExercises } from '../shared/abhyasaSeedData.ts';
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB strict cap
 const MAX_TRANSIENT_RETRIES = 2;
@@ -442,6 +443,164 @@ export class AudioLibraryStore {
       this.assets.push(record);
       existingById.set(record.id, record);
       existingByCacheKey.set(record.cacheKey, record);
+    }
+
+    this.seedAbhyasaCatalogEntries(existingById, existingByCacheKey, now);
+  }
+
+  /**
+   * Registers unique Abhyāsa Sections 1–4 topic titles, question-only prompts, and answer option
+   * sentences into the catalog for O(1) cache lookup and admin review. Strictly deduplicated by
+   * cacheKey, preserves all existing/cached audio, and performs ZERO API calls at startup.
+   */
+  private seedAbhyasaCatalogEntries(
+    existingById: Map<string, AudioAssetRecord>,
+    existingByCacheKey: Map<string, AudioAssetRecord>,
+    now: string,
+  ): void {
+    const voiceName: StudioVoiceName = 'Kore';
+
+    const registerUnique = (params: {
+      prefix: string;
+      rawText: string;
+      kind: TtsKind;
+      priority: AudioPriority;
+      category: string;
+      linkedLesson: string;
+      notes: string;
+    }) => {
+      const normalized = normalizeSourceText(params.rawText);
+      if (!normalized || normalized.length < 2) return;
+
+      const profile = getPronunciationProfile('sa', params.kind);
+      const cacheKey = computeStableCacheKey({
+        sourceText: normalized,
+        languageCode: 'sa',
+        kind: params.kind,
+        voiceName,
+        pronunciationProfile: profile,
+      });
+
+      if (existingByCacheKey.has(cacheKey)) {
+        return;
+      }
+
+      const id = sanitizeAssetId(`${params.prefix}-${cacheKey.slice(0, 12)}`);
+      if (existingById.has(id)) {
+        return;
+      }
+
+      let fileLocation: string | null = null;
+      let fileFormat: AudioFileFormat | null = null;
+      let fileSizeBytes = 0;
+      let generationStatus: AudioAssetRecord['generationStatus'] = 'missing';
+      let approvalStatus: AudioAssetRecord['approvalStatus'] = 'unreviewed';
+      let providerName = 'none';
+
+      const legacyHash = computeLegacyV3Hash({
+        sourceText: normalized,
+        languageCode: 'sa',
+        kind: params.kind,
+        voiceName,
+      });
+      const legacyPath = path.resolve(this.legacyTtsCacheDir, `${legacyHash}.wav`);
+      if (
+        legacyPath.startsWith(this.legacyTtsCacheDir + path.sep) &&
+        fs.existsSync(legacyPath)
+      ) {
+        try {
+          const buf = fs.readFileSync(legacyPath);
+          const detected = detectAudioFormatFromMagicBytes(buf);
+          if (detected && buf.length > 64) {
+            fileLocation = this.writeLibraryAudioFile(id, 1, detected, buf);
+            fileFormat = detected;
+            fileSizeBytes = buf.length;
+            generationStatus = 'generated';
+            approvalStatus = 'pending_review';
+            providerName = 'Gemini Free-Tier TTS (sa-IN Verified)';
+          }
+        } catch {
+          // Leave missing if legacy file unreadable
+        }
+      }
+
+      const record: AudioAssetRecord = {
+        id,
+        sourceText: normalized,
+        languageCode: 'sa',
+        kind: params.kind,
+        priority: params.priority,
+        category: params.category,
+        linkedLesson: params.linkedLesson,
+        voiceName,
+        providerName,
+        fileLocation,
+        fileFormat,
+        fileSizeBytes,
+        generationStatus,
+        approvalStatus,
+        cacheKey,
+        pronunciationProfile: profile,
+        createdAt: now,
+        updatedAt: now,
+        lastVerifiedAt: null,
+        audioVersion: 1,
+        requestCount: 0,
+        lastError: null,
+        notes: params.notes,
+      };
+
+      this.assets.push(record);
+      existingById.set(record.id, record);
+      existingByCacheKey.set(record.cacheKey, record);
+    };
+
+    const exercises = createSeedAbhyasaExercises();
+    for (const ex of exercises) {
+      const lessonLabel = `Abhyāsa ${ex.code} — ${ex.titleEnglish}`;
+
+      registerUnique({
+        prefix: 'abhyasa-title',
+        rawText: ex.titleDevanagari,
+        kind: 'sentence',
+        priority: 2,
+        category: 'abhyasa-titles',
+        linkedLesson: lessonLabel,
+        notes: `Topic ${ex.code} heading`,
+      });
+
+      for (const q of ex.questions) {
+        const questionText = (q.audioText || q.questionSentence || '')
+          .replace(/_+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (questionText) {
+          registerUnique({
+            prefix: 'abhyasa-q',
+            rawText: questionText,
+            kind: /\s|[।॥?!]/.test(questionText) ? 'sentence' : 'sanskrit',
+            priority: 2,
+            category: 'abhyasa-questions',
+            linkedLesson: lessonLabel,
+            notes: `Question prompt for ${ex.code} (${q.id})`,
+          });
+        }
+
+        for (const opt of q.options) {
+          const optText = (opt.audioText || opt.sentence || '').trim();
+          if (optText) {
+            registerUnique({
+              prefix: 'abhyasa-opt',
+              rawText: optText,
+              kind: /\s|[।॥?!]/.test(optText) ? 'sentence' : 'sanskrit',
+              priority: 3,
+              category: 'abhyasa-answers',
+              linkedLesson: lessonLabel,
+              notes: `Independent answer option for ${ex.code}`,
+            });
+          }
+        }
+      }
     }
   }
 

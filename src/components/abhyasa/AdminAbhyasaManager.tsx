@@ -12,16 +12,14 @@ import {
   Save,
   Trash2,
   Upload,
-  Sparkles,
 } from 'lucide-react';
-import type {
-  AbhyasaAssetItem,
-  AbhyasaBackdropId,
-  AbhyasaExercise,
-  AbhyasaMediaRef,
-  AbhyasaQuestion,
-  AbhyasaValidationReport,
-  AyanamImportEntry,
+import {
+  type AbhyasaAssetItem,
+  type AbhyasaBackdropId,
+  type AbhyasaExercise,
+  type AbhyasaMediaRef,
+  type AbhyasaQuestion,
+  type AbhyasaValidationReport,
 } from '../../../shared/abhyasaTypes';
 import { MALE_SUBJECTS, FEMALE_SUBJECTS, NEUTER_SUBJECTS } from '../../../shared/abhyasaSeedData';
 import { AbhyasaMediaPlayer } from './AbhyasaMediaPlayer';
@@ -112,6 +110,7 @@ export const AdminAbhyasaManager: React.FC<AdminAbhyasaManagerProps> = ({
 }) => {
   const [items, setItems] = useState<ExerciseWithValidation[]>([]);
   const [assets, setAssets] = useState<AbhyasaAssetItem[]>([]);
+  const [sectionFilter, setSectionFilter] = useState<'all' | 1 | 2 | 3 | 4>('all');
   const [selectedExId, setSelectedExId] = useState<string>('intro-names');
   const [editingQuestion, setEditingQuestion] = useState<AbhyasaQuestion | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -122,10 +121,6 @@ export const AdminAbhyasaManager: React.FC<AdminAbhyasaManagerProps> = ({
   // Asset upload state
   const [uploadLabel, setUploadLabel] = useState('');
   const [uploadingAsset, setUploadingAsset] = useState(false);
-
-  // Ayanam Importer state (Topics 6 & 7)
-  const [ayanamText, setAyanamText] = useState('');
-  const [ayanamSourceNote, setAyanamSourceNote] = useState('');
 
   const authHeaders = useCallback(
     (extra?: Record<string, string>) => ({
@@ -336,76 +331,11 @@ export const AdminAbhyasaManager: React.FC<AdminAbhyasaManagerProps> = ({
       setNotice({
         kind: 'success',
         text: publish
-          ? `Published "${data.exercise.titleDevanagari}" (all 25 questions passed validation!).`
+          ? `Published "${data.exercise.titleDevanagari}" (all ${data.exercise.questions.length} questions passed validation!).`
           : `Moved "${data.exercise.titleDevanagari}" back to Draft.`,
       });
     } catch (err) {
       setNotice({ kind: 'error', text: err instanceof Error ? err.message : 'Publish failed.' });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleImportAyanam = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!current) return;
-    const entries: AyanamImportEntry[] = ayanamText
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .map((line) => {
-        const parts = line.split('|').map((p) => p.trim());
-        return {
-          letter: parts[0] || '',
-          wordDevanagari: parts[1] || '',
-          meaningEn: parts[2] || '',
-          sentenceDevanagari: parts[3] || '',
-        };
-      })
-      .filter((entry) => entry.letter && entry.wordDevanagari);
-
-    if (entries.length < 4) {
-      setNotice({
-        kind: 'error',
-        text: 'Enter at least 4 lines in the format: Letter | Word | Optional Meaning | Optional Complete Sentence.',
-      });
-      return;
-    }
-
-    setBusy(true);
-    setNotice(null);
-    try {
-      const res = await fetch(
-        `/api/admin/abhyasa/exercises/${encodeURIComponent(current.exercise.id)}/import-ayanam`,
-        {
-          method: 'POST',
-          headers: authHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ entries, sourceNote: ayanamSourceNote }),
-        },
-      );
-      const data = (await res.json()) as {
-        ok?: boolean;
-        exercise?: AbhyasaExercise;
-        validation?: AbhyasaValidationReport;
-        error?: string;
-      };
-      if (!res.ok || !data.ok || !data.exercise || !data.validation) {
-        throw new Error(data.error || 'Import failed.');
-      }
-      setItems((prev) =>
-        prev.map((it) =>
-          it.exercise.id === data.exercise!.id
-            ? { exercise: data.exercise!, validation: data.validation! }
-            : it,
-        ),
-      );
-      setAyanamText('');
-      setNotice({
-        kind: 'success',
-        text: `Generated 25 visual Ayanam questions for ${data.exercise.titleDevanagari}! Review and click Publish when ready.`,
-      });
-    } catch (err) {
-      setNotice({ kind: 'error', text: err instanceof Error ? err.message : 'Import failed.' });
     } finally {
       setBusy(false);
     }
@@ -448,9 +378,31 @@ export const AdminAbhyasaManager: React.FC<AdminAbhyasaManagerProps> = ({
           >
             <option value="distant">Distant Scene (सः/सा/तत्)</option>
             <option value="nearby">Nearby Scene (एषः/एषा/एतत्)</option>
-            <option value="portrait">Subject Portrait</option>
-            <option value="dialogue">Dialogue Scene</option>
+            <option value="portrait">Subject / Object Portrait</option>
+            <option value="dialogue">Dialogue Scene (1.1)</option>
             <option value="letter-card">Akṣara Letter Tile</option>
+            <option value="self-role">Self Pronoun (अहम्)</option>
+            <option value="address-male">Respectful Male (भवान्)</option>
+            <option value="address-female">Respectful Female (भवती)</option>
+            <option value="confirm-yes">Confirm Yes (आम्)</option>
+            <option value="confirm-no">Correct No (न)</option>
+            <option value="confirm-ask">Ask Question (वा)</option>
+            <option value="presence-yes">Present (अस्ति)</option>
+            <option value="presence-no">Absent (नास्ति)</option>
+            <option value="location-here">Here (अत्र)</option>
+            <option value="location-there">There (तत्र)</option>
+            <option value="location-where">Where (कुत्र)</option>
+            <option value="location-elsewhere">Elsewhere (अन्यत्र)</option>
+            <option value="location-everywhere">Everywhere (सर्वत्र)</option>
+            <option value="possession">Possession (तस्य/तस्याः)</option>
+            <option value="possession-ask">Whose? (कस्य/कस्याः)</option>
+            <option value="action-present">Verb Present (-ति)</option>
+            <option value="action-imperative">Verb Command (-तु)</option>
+            <option value="action-self">Verb Self (-मि)</option>
+            <option value="gender-badge">Object Gender (लिङ्गभेदः)</option>
+            <option value="plural-distant">Plural Distant (ते/ताः/तानि)</option>
+            <option value="plural-nearby">Plural Nearby (एते/एताः/एतानि)</option>
+            <option value="plural-compare">Singular vs Plural (1 vs 3)</option>
           </select>
 
           {media.spatialMode === 'letter-card' ? (
@@ -562,43 +514,74 @@ export const AdminAbhyasaManager: React.FC<AdminAbhyasaManagerProps> = ({
         </div>
       )}
 
-      {/* 7 Exercise Selector Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {items.map(({ exercise, validation }) => {
-          const active = current?.exercise.id === exercise.id;
-          return (
+      {/* Section Filter Tabs + 31 Exercise Selector Strip */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: 'all' as const, label: `All (${items.length})` },
+              { id: 1 as const, label: 'Section 1 (1.1–1.7)' },
+              { id: 2 as const, label: 'Section 2 (2.1–2.7)' },
+              { id: 3 as const, label: 'Section 3 (3.1–3.7)' },
+              { id: 4 as const, label: 'Section 4 (4.1–4.7)' },
+            ] as const
+          ).map((tab) => (
             <button
-              key={exercise.id}
+              key={String(tab.id)}
               type="button"
-              onClick={() => {
-                setSelectedExId(exercise.id);
-                setEditingQuestion(null);
-                setPreviewOpen(false);
-              }}
-              className={`text-left p-3.5 rounded-2xl border-2 transition-all cursor-pointer ${
-                active
-                  ? 'bg-sky-50/90 dark:bg-sky-500/15 border-[#007AFF] dark:border-[#0A84FF]'
-                  : 'bg-white dark:bg-[#1C1C1E] border-slate-200 dark:border-white/10 hover:border-slate-300'
+              onClick={() => setSectionFilter(tab.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border cursor-pointer ${
+                sectionFilter === tab.id
+                  ? 'bg-[#007AFF] text-white border-[#007AFF]'
+                  : 'bg-white dark:bg-[#1C1C1E] border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300'
               }`}
             >
-              <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
-                <span className="text-slate-500 dark:text-zinc-400">Topic {exercise.number}</span>
-                <span
-                  className={`px-2 py-0.5 rounded-md ${
-                    exercise.status === 'published'
-                      ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
-                      : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 max-h-[340px] overflow-y-auto pr-1">
+          {items
+            .filter(({ exercise }) => sectionFilter === 'all' || exercise.section === sectionFilter)
+            .map(({ exercise, validation }) => {
+              const active = current?.exercise.id === exercise.id;
+              return (
+                <button
+                  key={exercise.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedExId(exercise.id);
+                    setEditingQuestion(null);
+                    setPreviewOpen(false);
+                  }}
+                  className={`text-left p-3.5 rounded-2xl border-2 transition-all cursor-pointer ${
+                    active
+                      ? 'bg-sky-50/90 dark:bg-sky-500/15 border-[#007AFF] dark:border-[#0A84FF]'
+                      : 'bg-white dark:bg-[#1C1C1E] border-slate-200 dark:border-white/10 hover:border-slate-300'
                   }`}
                 >
-                  {exercise.status === 'published' ? 'Published' : 'Draft'} · {validation.questionCount}/25
-                </span>
-              </div>
-              <div className="font-devanagari text-sm font-extrabold text-slate-900 dark:text-white mt-1 truncate">
-                {exercise.titleDevanagari}
-              </div>
-            </button>
-          );
-        })}
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
+                    <span className="text-slate-500 dark:text-zinc-400 tabular-nums">
+                      Topic {exercise.code}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-md tabular-nums ${
+                        exercise.status === 'published'
+                          ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300'
+                          : 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'
+                      }`}
+                    >
+                      {exercise.status === 'published' ? 'Published' : 'Draft'} · {validation.questionCount}/{exercise.targetQuestionCount}
+                    </span>
+                  </div>
+                  <div className="font-devanagari text-sm font-extrabold text-slate-900 dark:text-white mt-1 truncate">
+                    {exercise.titleDevanagari}
+                  </div>
+                </button>
+              );
+            })}
+        </div>
       </div>
 
       {/* Reusable Media Asset Library Bar */}
@@ -667,7 +650,7 @@ export const AdminAbhyasaManager: React.FC<AdminAbhyasaManagerProps> = ({
           <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-100 dark:border-white/10">
             <div className="space-y-1">
               <h2 className="font-devanagari text-2xl font-extrabold text-slate-900 dark:text-white">
-                {current.exercise.number}. {current.exercise.titleDevanagari}
+                {current.exercise.code} · {current.exercise.titleDevanagari}
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400">
                 {current.exercise.sourceNote || current.exercise.subtitle}
@@ -675,7 +658,7 @@ export const AdminAbhyasaManager: React.FC<AdminAbhyasaManagerProps> = ({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {current.exercise.questions.length < 25 && (
+              {current.exercise.questions.length < (current.exercise.targetQuestionCount || 25) && (
                 <button
                   type="button"
                   onClick={() =>
@@ -720,8 +703,8 @@ export const AdminAbhyasaManager: React.FC<AdminAbhyasaManagerProps> = ({
               )}
               <span>
                 {current.validation.validForPublish
-                  ? `Validation Passed — ${current.validation.questionCount}/25 questions verified (zero Dvivacana, complete sentences, distinct visual options).`
-                  : `Validation Required Before Publish (${current.validation.questionCount}/25 questions · ${current.validation.issues.length} issue(s))`}
+                  ? `Validation Passed — ${current.validation.questionCount}/${current.exercise.targetQuestionCount} questions verified (zero Dvivacana, complete sentences, distinct visual options).`
+                  : `Validation Required Before Publish (${current.validation.questionCount}/${current.exercise.targetQuestionCount} questions · ${current.validation.issues.length} issue(s))`}
               </span>
             </div>
             {current.validation.issues.slice(0, 5).map((issue, idx) => (
@@ -730,44 +713,6 @@ export const AdminAbhyasaManager: React.FC<AdminAbhyasaManagerProps> = ({
               </div>
             ))}
           </div>
-
-          {/* Ayanam Authentic Source Importer for Topics 6 & 7 */}
-          {(current.exercise.id === 'akshara-1-2' || current.exercise.id === 'akshara-4-5') && (
-            <form
-              onSubmit={handleImportAyanam}
-              className="rounded-2xl border border-teal-200 dark:border-teal-500/30 bg-teal-50/50 dark:bg-teal-500/10 p-4 space-y-3 text-xs"
-            >
-              <div className="flex items-center gap-2 font-bold text-teal-900 dark:text-teal-200">
-                <Sparkles className="w-4 h-4" />
-                Ayanam Textbook Source Importer ({current.exercise.titleDevanagari})
-              </div>
-              <p className="text-slate-600 dark:text-zinc-300">
-                Paste authentic Ayanam lesson letter-word pairs (one per line: <code className="font-mono">अक्षरम् | पदम् | English Meaning | Optional Sentence</code>). This builds all 25 visual questions strictly from your curriculum without inventing textbook content.
-              </p>
-              <input
-                type="text"
-                value={ayanamSourceNote}
-                onChange={(e) => setAyanamSourceNote(e.target.value)}
-                placeholder="Source reference (e.g., Ayanam Level 1 Lessons 1 & 2, edition year)"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-zinc-800"
-              />
-              <textarea
-                rows={4}
-                value={ayanamText}
-                onChange={(e) => setAyanamText(e.target.value)}
-                placeholder={'क | कमलम् | Lotus | कमलम् — क-अक्षरम्।\nग | गृहम् | House | गृहम् — ग-अक्षरम्।'}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-zinc-800 font-devanagari text-sm"
-              />
-              <button
-                type="submit"
-                disabled={busy}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold cursor-pointer"
-              >
-                <Sparkles className="w-3.5 h-3.5" />
-                Generate 25 Visual Ayanam Questions
-              </button>
-            </form>
-          )}
 
           {/* Question Editor Drawer */}
           {editingQuestion && (

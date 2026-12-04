@@ -1,10 +1,10 @@
 {
   "monthKey": "2026-12",
-  "totalRequests": 2,
-  "totalCharacters": 14,
-  "successfulGenerations": 2,
-  "failedGenerations": 0,
-  "cacheHits": 5,
+  "totalRequests": 5,
+  "totalCharacters": 31,
+  "successfulGenerations": 4,
+  "failedGenerations": 1,
+  "cacheHits": 10,
   "estimatedSpendInr": 0,
   "byDate": {
     "2026-12-02": {
@@ -12,6 +12,12 @@
       "characters": 14,
       "successes": 2,
       "failures": 0
+    },
+    "2026-12-04": {
+      "requests": 3,
+      "characters": 17,
+      "successes": 2,
+      "failures": 1
     }
   }
 }

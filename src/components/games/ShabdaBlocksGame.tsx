@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Volume2, RotateCcw, Lightbulb, Trophy, Shuffle, Undo2 } from 'lucide-react';
+import { RotateCcw, Lightbulb, Trophy, Shuffle, Undo2 } from 'lucide-react';
 import {
   CATEGORIES,
   SANSKRIT_WORDS,
@@ -13,8 +13,8 @@ import {
   playPop,
   playVictory,
   speakCompanionFeedback,
-  speakSanskrit,
 } from '../../utils/sound';
+import { AudioSpeakerButton } from '../AudioSpeakerButton';
 import { WordVisual } from '../WordVisual';
 import { FrogCompanionBanner, type CompanionMood } from '../FrogCompanionBanner';
 import {
@@ -472,14 +472,14 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
               </h3>
             </div>
             <div className="flex items-center justify-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={() => speakSanskrit(currentWord.devanagari, currentWord.phonetic)}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 text-sm font-semibold text-sky-800 bg-sky-50 hover:bg-sky-100 rounded-lg transition-colors cursor-pointer"
-              >
-                <Volume2 className="w-4 h-4" />
-                Hear Word ({showPhonetics ? currentWord.phonetic : 'Audio'})
-              </button>
+              <AudioSpeakerButton
+                text={currentWord.devanagari}
+                phoneticHint={currentWord.phonetic}
+                size="md"
+                variant="sky"
+                label={`Hear Word (${showPhonetics ? currentWord.phonetic : 'Audio'})`}
+                ariaLabel={`Listen to Sanskrit word ${currentWord.devanagari}`}
+              />
             </div>
           </motion.div>
 

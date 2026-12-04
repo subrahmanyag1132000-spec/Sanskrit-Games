@@ -18,9 +18,11 @@ import {
   Upload,
   XCircle,
   BookOpenCheck,
+  BarChart3,
 } from 'lucide-react';
 import { clearClientTtsCache } from '../utils/sound';
 import { AdminAbhyasaManager } from './abhyasa/AdminAbhyasaManager';
+import { AdminLearnerAnalyticsPanel } from './admin/AdminLearnerAnalyticsPanel';
 
 type TtsKind =
   | 'sanskrit'
@@ -134,7 +136,7 @@ interface AdminOverview {
 
 interface AdminAudioDashboardProps {
   onBackHome: () => void;
-  initialTab?: 'audio' | 'abhyasa';
+  initialTab?: 'audio' | 'abhyasa' | 'learners';
 }
 
 function readFileAsBase64(file: File): Promise<string> {
@@ -161,7 +163,7 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
   onBackHome,
   initialTab = 'audio',
 }) => {
-  const [adminTab, setAdminTab] = useState<'audio' | 'abhyasa'>(initialTab);
+  const [adminTab, setAdminTab] = useState<'audio' | 'abhyasa' | 'learners'>(initialTab);
   useEffect(() => {
     setAdminTab(initialTab);
   }, [initialTab]);
@@ -641,20 +643,95 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
   }, [assets, priorityFilter, statusFilter, searchQuery]);
 
   // =========================================================================
+  // Direct Learner Analytics View (Role-Gated via Firebase Admin Rules)
+  // =========================================================================
+  if (!token && adminTab === 'learners') {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={onBackHome}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back to ShabdaFun
+            </button>
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+              ShabdaFun Admin Console
+            </h1>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Admin console sections"
+            className="inline-flex items-center p-1 rounded-2xl bg-slate-200/80 dark:bg-[#2C2C2E] gap-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={false}
+              onClick={() => setAdminTab('audio')}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            >
+              <FileAudio className="w-3.5 h-3.5" />
+              Audio Library
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={false}
+              onClick={() => setAdminTab('abhyasa')}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+            >
+              <BookOpenCheck className="w-3.5 h-3.5" />
+              Abhyāsa (7×25)
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={true}
+              onClick={() => setAdminTab('learners')}
+              className="inline-flex items-center gap-1.5 min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-white shadow-xs cursor-pointer"
+            >
+              <BarChart3 className="w-3.5 h-3.5" />
+              Learner Analytics
+            </button>
+          </div>
+        </div>
+
+        <AdminLearnerAnalyticsPanel />
+      </div>
+    );
+  }
+
+  // =========================================================================
   // Auth Gate (First-Run Setup or Passcode Sign-In)
   // =========================================================================
   if (!token) {
     const isSetup = Boolean(authStatus?.setupRequired);
     return (
       <div className="max-w-lg mx-auto py-8 space-y-6">
-        <button
-          type="button"
-          onClick={onBackHome}
-          className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to ShabdaFun
-        </button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to ShabdaFun
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setAdminTab('learners')}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-xs font-extrabold text-[#007AFF] dark:text-sky-300 cursor-pointer"
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            Open Learner Analytics
+          </button>
+        </div>
 
         <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/12 rounded-2xl p-6 sm:p-8 shadow-sm space-y-5">
           <div className="flex items-start gap-3">
@@ -767,12 +844,16 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
           <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
             {adminTab === 'audio'
               ? 'Sanskrit Audio Library & ₹0 Budget Console'
-              : 'Visual Abhyāsa Content Manager (7×25)'}
+              : adminTab === 'abhyasa'
+                ? 'Visual Abhyāsa Content Manager (Sections 1–4)'
+                : 'Learner Progress & Abhyāsa Analytics'}
           </h1>
           <p className="text-sm text-slate-600 dark:text-zinc-400">
             {adminTab === 'audio'
               ? 'Cache-first playback, pre-generated library management, human pronunciation approval, and strict ₹0 monthly spending protection.'
-              : 'Manage all 7 visual Abhyāsa topics, upload MP4/image assets, import authentic Ayanam lessons, preview, validate, and publish.'}
+              : adminTab === 'abhyasa'
+                ? 'Manage all 24 visual Abhyāsa topics across Sections 1–4, upload MP4/image assets, preview, validate, and publish.'
+                : 'Inspect registered learner progress, exercise completion averages, incomplete topics, and most frequently missed questions.'}
           </p>
         </div>
 
@@ -825,11 +906,11 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
         </div>
       </div>
 
-      {/* Console Mode Switcher: Audio Library | Visual Abhyāsa (7×25) */}
+      {/* Console Mode Switcher: Audio Library | Visual Abhyāsa (7×25) | Learner Analytics */}
       <div
         role="tablist"
         aria-label="Admin console sections"
-        className="inline-flex items-center p-1 rounded-2xl bg-slate-200/80 dark:bg-[#2C2C2E] gap-1"
+        className="inline-flex flex-wrap items-center p-1 rounded-2xl bg-slate-200/80 dark:bg-[#2C2C2E] gap-1"
       >
         <button
           type="button"
@@ -859,6 +940,20 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
           <BookOpenCheck className="w-4 h-4" />
           Abhyāsa Content (7×25)
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={adminTab === 'learners'}
+          onClick={() => setAdminTab('learners')}
+          className={`inline-flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            adminTab === 'learners'
+              ? 'bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          Learner Analytics
+        </button>
       </div>
 
       {adminTab === 'abhyasa' ? (
@@ -869,6 +964,8 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
             setAuthError('Session expired. Please sign in again.');
           }}
         />
+      ) : adminTab === 'learners' ? (
+        <AdminLearnerAnalyticsPanel />
       ) : (
         <div className="space-y-6">
 

@@ -1,27 +1,77 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  Award,
   CheckCircle2,
+  Clock,
+  CloudCheck,
+  CloudOff,
   Eye,
+  LayoutDashboard,
+  Play,
+  RefreshCw,
   RotateCcw,
   Sparkles,
+  Star,
+  Swords,
   Trophy,
-  Volume2,
   XCircle,
 } from 'lucide-react';
 import type { AbhyasaExercise, AbhyasaQuestion } from '../../../shared/abhyasaTypes';
+import type {
+  ChallengeMatchRecord,
+  ExerciseAttemptRecord,
+  LearnerRewardRecord,
+  QuestionResponseRecord,
+  VerifiedAttemptResult,
+} from '../../../shared/learnerTypes';
+import { calculateAccuracyPercent } from '../../../shared/learnerTypes';
 import { AbhyasaMediaPlayer } from './AbhyasaMediaPlayer';
+import { AudioSpeakerButton } from '../AudioSpeakerButton';
 import { MandukaFrog } from '../MandukaFrog';
+import { useLearnerAuth } from '../../contexts/LearnerAuthContext';
+import {
+  abandonExerciseAttempt,
+  enqueueOfflineAttempt,
+  fetchUnfinishedAttempt,
+  finalizeAndPersistAttempt,
+  saveQuestionResponseCheckpoint,
+  startExerciseAttempt,
+  submitChallengeAttemptResult,
+  validateAnswerWithServer,
+} from '../../services/learnerCloudService';
 import {
   playNextWordFrogCroak,
   playPop,
   playVictory,
   speakCompanionFeedback,
-  speakSanskrit,
+  stopActiveSpeech,
   type CompanionSpeechState,
 } from '../../utils/sound';
+
+/**
+ * Strictly resolves ONLY the question text for question speaker playback.
+ * Never returns any answer option text, combined Q&A block, or explanation.
+ */
+function getQuestionOnlyAudioText(question: AbhyasaQuestion): string {
+  const qSent = (question.questionSentence || '').trim();
+  const qAudio = (question.audioText || '').trim();
+  const candidate = qAudio || qSent;
+
+  const leaksOption = question.options.some((opt) => {
+    const optSent = (opt.sentence || '').trim();
+    return Boolean(optSent) && optSent !== qSent && candidate.includes(optSent);
+  });
+
+  if (!leaksOption && candidate) {
+    return candidate;
+  }
+
+  return qSent.replace(/_{2,}/g, '').replace(/\s*—\s*/g, '। ').replace(/\s+/g, ' ').trim();
+}
 
 export interface AbhyasaSavedRecord {
   bestScore: number;
@@ -66,28 +116,86 @@ export function saveAbhyasaRecord(exerciseId: string, score: number, total: numb
 interface QuestionOutcome {
   question: AbhyasaQuestion;
   firstTryCorrect: boolean;
+  firstSelectedOptionId: string;
+  finalSelectedOptionId: string;
   attempts: number;
 }
 
 interface AbhyasaExercisePlayerProps {
   exercise: AbhyasaExercise;
+  challengeMatch?: ChallengeMatchRecord | null;
   onExit: () => void;
+  onOpenDashboard?: () => void;
   onExerciseComplete?: (exercise: AbhyasaExercise, score: number, total: number) => void;
+  onChallengeCompleted?: (updatedMatch: ChallengeMatchRecord) => void;
+}
+
+type SavePhase = 'idle' | 'saving' | 'saved' | 'queued_offline' | 'error' | 'guest_local';
+
+function formatSeconds(sec: number): string {
+  const safe = Math.max(0, Math.floor(sec));
+  const m = Math.floor(safe / 60);
+  const s = safe % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
 }
 
 export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
   exercise,
+  challengeMatch = null,
   onExit,
+  onOpenDashboard,
   onExerciseComplete,
+  onChallengeCompleted,
 }) => {
-  const [questionList, setQuestionList] = useState<AbhyasaQuestion[]>(exercise.questions);
+  const { firebaseUser, profile, openAuthModal, refreshLearnerData, setProfileDirect } =
+    useLearnerAuth();
+
+  const isChallengeMode = Boolean(challengeMatch);
+
+  // Ordered question list (full published set for practice, or exact server-seeded questionIds for challenge)
+  const baseQuestions = useMemo<AbhyasaQuestion[]>(() => {
+    if (challengeMatch && challengeMatch.questionIds.length > 0) {
+      const byId = new Map(exercise.questions.map((q) => [q.id, q]));
+      return challengeMatch.questionIds
+        .map((id) => byId.get(id))
+        .filter((q): q is AbhyasaQuestion => Boolean(q));
+    }
+    return exercise.questions;
+  }, [exercise, challengeMatch]);
+
+  const isDraftPreview =
+    exercise.status !== 'published' || baseQuestions.some((q) => q.isSampleTemplate);
+
+  const [questionList, setQuestionList] = useState<AbhyasaQuestion[]>(baseQuestions);
   const [isRevisionMode, setIsRevisionMode] = useState(false);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [wrongAttemptsOnCurrent, setWrongAttemptsOnCurrent] = useState<number[]>([]);
+  const [firstSelectedOnCurrent, setFirstSelectedOnCurrent] = useState<string | null>(null);
   const [solvedCurrent, setSolvedCurrent] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [outcomes, setOutcomes] = useState<QuestionOutcome[]>([]);
   const [completed, setCompleted] = useState(false);
+
+  // Cloud Attempt & Resume State
+  const [activeAttempt, setActiveAttempt] = useState<ExerciseAttemptRecord | null>(null);
+  const [resumeCandidate, setResumeCandidate] = useState<{
+    attempt: ExerciseAttemptRecord;
+    responses: QuestionResponseRecord[];
+  } | null>(null);
+  const [checkingResume, setCheckingResume] = useState(false);
+  const [checkpointState, setCheckpointState] = useState<'idle' | 'saving' | 'saved' | 'offline'>('idle');
+
+  // Completion & Authoritative Backend Save State
+  const [savePhase, setSavePhase] = useState<SavePhase>('idle');
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [verifiedResult, setVerifiedResult] = useState<VerifiedAttemptResult | null>(null);
+  const [newlyEarnedBadges, setNewlyEarnedBadges] = useState<LearnerRewardRecord[]>([]);
+  const [completedChallengeMatch, setCompletedChallengeMatch] =
+    useState<ChallengeMatchRecord | null>(null);
+
+  // Timer state
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const startTimeRef = useRef<number>(Date.now());
 
   // Video completion tracking for video-based questions
   const [videoWatched, setVideoWatched] = useState(false);
@@ -108,19 +216,132 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
   const showQuestionAndChoices = !isVideoQuestion || videoWatched || videoForceRevealed;
 
   useEffect(() => {
-    setQuestionList(exercise.questions);
+    return () => {
+      stopActiveSpeech();
+    };
+  }, []);
+
+  const ensureCloudAttemptStarted = useCallback(async (): Promise<ExerciseAttemptRecord | null> => {
+    if (isDraftPreview || !firebaseUser || !profile || !firebaseUser.emailVerified || isRevisionMode) {
+      return null;
+    }
+    if (activeAttempt) return activeAttempt;
+    const prevCount = profile.exerciseSummaries?.[exercise.id]?.attemptsCount ?? 0;
+    try {
+      const created = await startExerciseAttempt({
+        uid: profile.uid,
+        exercise,
+        attemptNumber: prevCount + 1,
+        mode: isChallengeMode ? 'challenge' : 'practice',
+        challengeMatchId: challengeMatch?.matchId,
+        totalQuestionsOverride: baseQuestions.length,
+      });
+      setActiveAttempt(created);
+      return created;
+    } catch {
+      setCheckpointState('offline');
+      return null;
+    }
+  }, [isDraftPreview, firebaseUser, profile, isRevisionMode, activeAttempt, exercise, isChallengeMode, challengeMatch, baseQuestions.length]);
+
+  // Reset state when exercise or challenge changes & check for unfinished cloud attempt
+  useEffect(() => {
+    setQuestionList(baseQuestions);
     setIsRevisionMode(false);
     setCurrentIdx(0);
     setWrongAttemptsOnCurrent([]);
+    setFirstSelectedOnCurrent(null);
     setSolvedCurrent(false);
     setSelectedIndex(null);
     setOutcomes([]);
     setCompleted(false);
+    setActiveAttempt(null);
+    setResumeCandidate(null);
+    setSavePhase('idle');
+    setSaveError(null);
+    setVerifiedResult(null);
+    setNewlyEarnedBadges([]);
+    setCompletedChallengeMatch(null);
     setVideoWatched(false);
     setVideoForceRevealed(false);
     setFeedbackBanner(null);
     setFrogPose('idle');
-  }, [exercise]);
+    setElapsedSec(0);
+    startTimeRef.current = Date.now();
+
+    if (!isDraftPreview && !isChallengeMode && firebaseUser?.emailVerified && profile) {
+      let active = true;
+      setCheckingResume(true);
+      fetchUnfinishedAttempt(profile.uid, exercise.id)
+        .then((found) => {
+          if (!active) return;
+          if (found && found.responses.length > 0 && found.responses.length < baseQuestions.length) {
+            setResumeCandidate(found);
+          } else {
+            setResumeCandidate(null);
+          }
+        })
+        .catch(() => {
+          // Safe fallback if offline
+        })
+        .finally(() => {
+          if (active) setCheckingResume(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
+  }, [exercise, baseQuestions, isDraftPreview, isChallengeMode, firebaseUser?.uid, firebaseUser?.emailVerified, profile?.uid]);
+
+  // Live timer for elapsed seconds (and challenge countdown)
+  useEffect(() => {
+    if (completed || resumeCandidate) return;
+    const timer = window.setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [completed, resumeCandidate]);
+
+  const handleResumeUnfinished = () => {
+    if (!resumeCandidate) return;
+    playPop();
+    const byQId = new Map(baseQuestions.map((q) => [q.id, q]));
+    const restoredOutcomes: QuestionOutcome[] = [];
+    const answeredIds = new Set<string>();
+
+    for (const r of resumeCandidate.responses) {
+      const q = byQId.get(r.questionId);
+      if (!q) continue;
+      answeredIds.add(q.id);
+      restoredOutcomes.push({
+        question: q,
+        firstTryCorrect: r.firstTryCorrect,
+        firstSelectedOptionId: r.firstSelectedAnswerId,
+        finalSelectedOptionId: r.selectedAnswerId,
+        attempts: r.attemptsCount,
+      });
+    }
+
+    const nextIdx = baseQuestions.findIndex((q) => !answeredIds.has(q.id));
+    setActiveAttempt(resumeCandidate.attempt);
+    setOutcomes(restoredOutcomes);
+    setElapsedSec(resumeCandidate.attempt.durationSec || 0);
+    setCurrentIdx(nextIdx >= 0 ? nextIdx : Math.min(restoredOutcomes.length, baseQuestions.length - 1));
+    setResumeCandidate(null);
+    setCheckpointState('saved');
+  };
+
+  const handleDiscardUnfinishedAndStartNew = async () => {
+    playPop();
+    if (resumeCandidate) {
+      await abandonExerciseAttempt(resumeCandidate.attempt.attemptId).catch(() => {});
+    }
+    setResumeCandidate(null);
+    setActiveAttempt(null);
+    setOutcomes([]);
+    setCurrentIdx(0);
+    setElapsedSec(0);
+  };
 
   const firstTryScore = useMemo(
     () => outcomes.filter((o) => o.firstTryCorrect).length,
@@ -132,32 +353,221 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
     [outcomes],
   );
 
-  const handleSelectOption = useCallback(
-    (optIdx: number) => {
-      if (!currentQuestion || solvedCurrent) return;
-      setSelectedIndex(optIdx);
+  const persistFinalResult = useCallback(
+    async (finalOutcomes: QuestionOutcome[], totalDurationSec: number) => {
+      if (isDraftPreview || isRevisionMode) {
+        setSavePhase('guest_local');
+        return;
+      }
 
-      const isCorrect = optIdx === currentQuestion.correctIndex;
+      const localScore = finalOutcomes.filter((o) => o.firstTryCorrect).length;
+      saveAbhyasaRecord(exercise.id, localScore, totalCount);
+
+      if (!firebaseUser || !profile || !firebaseUser.emailVerified) {
+        setSavePhase('guest_local');
+        onExerciseComplete?.(exercise, localScore, totalCount);
+        return;
+      }
+
+      setSavePhase('saving');
+      setSaveError(null);
+
+      const responsePayload = finalOutcomes.map((o) => ({
+        questionId: o.question.id,
+        selectedAnswerId: o.finalSelectedOptionId,
+        firstSelectedAnswerId: o.firstSelectedOptionId,
+        attemptsCount: o.attempts,
+      }));
+
+      try {
+        let attemptToFinalize = activeAttempt;
+        if (!attemptToFinalize) {
+          attemptToFinalize = await ensureCloudAttemptStarted();
+        }
+        const attemptId =
+          attemptToFinalize?.attemptId ?? `att_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+
+        if (!navigator.onLine) {
+          enqueueOfflineAttempt(profile.uid, {
+            attemptId,
+            exerciseId: exercise.id,
+            exerciseTitle: exercise.titleDevanagari,
+            mode: isChallengeMode ? 'challenge' : 'practice',
+            durationSec: totalDurationSec,
+            allowedQuestionIds: challengeMatch?.questionIds,
+            responses: responsePayload,
+          });
+          setSavePhase('queued_offline');
+          return;
+        }
+
+        if (isChallengeMode && challengeMatch) {
+          const outcome = await submitChallengeAttemptResult({
+            profile,
+            match: challengeMatch,
+            attemptId,
+            durationSec: totalDurationSec,
+            responses: responsePayload,
+          });
+          setVerifiedResult(outcome.verified);
+          setCompletedChallengeMatch(outcome.updatedMatch);
+          setProfileDirect(outcome.updatedProfile);
+          setSavePhase('saved');
+          onChallengeCompleted?.(outcome.updatedMatch);
+          void refreshLearnerData();
+          return;
+        }
+
+        const outcome = await finalizeAndPersistAttempt(profile, {
+          attemptId,
+          exerciseId: exercise.id,
+          exerciseTitle: exercise.titleDevanagari,
+          mode: 'practice',
+          durationSec: totalDurationSec,
+          responses: responsePayload,
+        });
+
+        setVerifiedResult(outcome.verified);
+        setNewlyEarnedBadges(outcome.newlyEarnedBadges);
+        setProfileDirect(outcome.updatedProfile);
+        setSavePhase('saved');
+        onExerciseComplete?.(exercise, outcome.verified.score, outcome.verified.totalQuestions);
+        void refreshLearnerData();
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : 'Could not save your score to the server right now.';
+        setSaveError(msg);
+        setSavePhase('error');
+      }
+    },
+    [
+      isDraftPreview,
+      isRevisionMode,
+      exercise,
+      totalCount,
+      firebaseUser,
+      profile,
+      activeAttempt,
+      ensureCloudAttemptStarted,
+      isChallengeMode,
+      challengeMatch,
+      onExerciseComplete,
+      onChallengeCompleted,
+      refreshLearnerData,
+      setProfileDirect,
+    ],
+  );
+
+  // Auto-finalize challenge if countdown timer reaches zero
+  const timeRemainingSec = challengeMatch
+    ? Math.max(0, challengeMatch.timeLimitSec - elapsedSec)
+    : null;
+
+  useEffect(() => {
+    if (
+      isChallengeMode &&
+      challengeMatch &&
+      timeRemainingSec === 0 &&
+      !completed &&
+      savePhase === 'idle'
+    ) {
+      setCompleted(true);
+      void persistFinalResult(outcomes, challengeMatch.timeLimitSec);
+    }
+  }, [isChallengeMode, challengeMatch, timeRemainingSec, completed, savePhase, outcomes, persistFinalResult]);
+
+  const handleSelectOption = useCallback(
+    async (optIdx: number) => {
+      if (!currentQuestion || solvedCurrent) return;
+      const chosenOption = currentQuestion.options[optIdx];
+      if (!chosenOption) return;
+
+      setSelectedIndex(optIdx);
+      const firstId = firstSelectedOnCurrent ?? chosenOption.id;
+      if (!firstSelectedOnCurrent) {
+        setFirstSelectedOnCurrent(chosenOption.id);
+      }
+
+      // Server-side authoritative validation when signed in and online
+      let isCorrect = optIdx === currentQuestion.correctIndex;
+      let correctOptId = currentQuestion.options[currentQuestion.correctIndex].id;
+      let serverNote = currentQuestion.grammarNote;
+
+      if (firebaseUser && navigator.onLine) {
+        const serverCheck = await validateAnswerWithServer({
+          exerciseId: exercise.id,
+          questionId: currentQuestion.id,
+          selectedOptionId: chosenOption.id,
+        });
+        if (serverCheck) {
+          isCorrect = serverCheck.isCorrect;
+          correctOptId = serverCheck.correctOptionId;
+          serverNote = serverCheck.grammarNote;
+        }
+      }
+
       if (isCorrect) {
         const hadWrongBefore = wrongAttemptsOnCurrent.length > 0;
+        const attemptsOnThisQ = wrongAttemptsOnCurrent.length + 1;
         setSolvedCurrent(true);
         setFrogPose('happy');
         setFeedbackBanner({
           kind: 'correct',
           title: 'उत्तमम्!',
-          detail:
-            currentQuestion.grammarNote ||
-            `${currentQuestion.options[optIdx].sentence} — Great observation!`,
+          detail: serverNote || `${chosenOption.sentence} — Great observation!`,
         });
         speakCompanionFeedback('correct', setFrogSpeech);
-        setOutcomes((prev) => [
-          ...prev,
-          {
-            question: currentQuestion,
-            firstTryCorrect: !hadWrongBefore,
-            attempts: wrongAttemptsOnCurrent.length + 1,
-          },
-        ]);
+
+        const nextOutcome: QuestionOutcome = {
+          question: currentQuestion,
+          firstTryCorrect: !hadWrongBefore,
+          firstSelectedOptionId: firstId,
+          finalSelectedOptionId: chosenOption.id,
+          attempts: attemptsOnThisQ,
+        };
+
+        const nextOutcomes = [...outcomes.filter((o) => o.question.id !== currentQuestion.id), nextOutcome];
+        setOutcomes(nextOutcomes);
+
+        // Save mid-exercise checkpoint immediately to Firestore so refresh/disconnect never loses progress
+        if (!isDraftPreview && firebaseUser?.emailVerified && profile && !isRevisionMode) {
+          setCheckpointState('saving');
+          const attempt = await ensureCloudAttemptStarted();
+          if (attempt) {
+            const correctSoFar = nextOutcomes.filter((o) => o.firstTryCorrect).length;
+            const incorrectSoFar = nextOutcomes.length - correctSoFar;
+            const retriesSoFar = nextOutcomes.reduce((sum, o) => sum + Math.max(0, o.attempts - 1), 0);
+            try {
+              await saveQuestionResponseCheckpoint({
+                attemptId: attempt.attemptId,
+                userId: profile.uid,
+                exerciseId: exercise.id,
+                questionId: currentQuestion.id,
+                questionOrder: currentQuestion.order,
+                selectedAnswerId: chosenOption.id,
+                firstSelectedAnswerId: firstId,
+                correctAnswerId: correctOptId,
+                isCorrect: true,
+                firstTryCorrect: !hadWrongBefore,
+                attemptsCount: attemptsOnThisQ,
+                completed: true,
+                progressSnapshot: {
+                  answeredCount: nextOutcomes.length,
+                  correctCount: correctSoFar,
+                  incorrectCount: incorrectSoFar,
+                  retriesCount: retriesSoFar,
+                  score: correctSoFar,
+                  accuracy: calculateAccuracyPercent(correctSoFar, nextOutcomes.length),
+                  durationSec: elapsedSec,
+                  currentQuestionIndex: Math.min(totalCount, currentIdx + 1),
+                },
+              });
+              setCheckpointState('saved');
+            } catch {
+              setCheckpointState('offline');
+            }
+          }
+        }
       } else {
         setFrogPose('wrong');
         setWrongAttemptsOnCurrent((prev) => (prev.includes(optIdx) ? prev : [...prev, optIdx]));
@@ -169,18 +579,29 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
         speakCompanionFeedback('wrong', setFrogSpeech);
       }
     },
-    [currentQuestion, solvedCurrent, wrongAttemptsOnCurrent],
+    [
+      currentQuestion,
+      solvedCurrent,
+      firstSelectedOnCurrent,
+      firebaseUser,
+      exercise.id,
+      wrongAttemptsOnCurrent,
+      outcomes,
+      profile,
+      isDraftPreview,
+      isRevisionMode,
+      ensureCloudAttemptStarted,
+      elapsedSec,
+      totalCount,
+      currentIdx,
+    ],
   );
 
   const handleNext = useCallback(() => {
     if (currentIdx + 1 >= totalCount) {
       playVictory();
       setCompleted(true);
-      if (!isRevisionMode) {
-        const finalScore = outcomes.filter((o) => o.firstTryCorrect).length;
-        saveAbhyasaRecord(exercise.id, finalScore, totalCount);
-        onExerciseComplete?.(exercise, finalScore, totalCount);
-      }
+      void persistFinalResult(outcomes, elapsedSec);
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -191,28 +612,36 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
 
     setCurrentIdx((i) => i + 1);
     setWrongAttemptsOnCurrent([]);
+    setFirstSelectedOnCurrent(null);
     setSolvedCurrent(false);
     setSelectedIndex(null);
     setFeedbackBanner(null);
     setVideoWatched(false);
     setVideoForceRevealed(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [currentIdx, totalCount, isRevisionMode, outcomes, exercise, onExerciseComplete]);
+  }, [currentIdx, totalCount, outcomes, elapsedSec, persistFinalResult]);
 
   const handleStartRetry = () => {
     playPop();
-    setQuestionList(exercise.questions);
+    setQuestionList(baseQuestions);
     setIsRevisionMode(false);
     setCurrentIdx(0);
     setWrongAttemptsOnCurrent([]);
+    setFirstSelectedOnCurrent(null);
     setSolvedCurrent(false);
     setSelectedIndex(null);
     setOutcomes([]);
     setCompleted(false);
+    setActiveAttempt(null);
+    setSavePhase('idle');
+    setSaveError(null);
+    setVerifiedResult(null);
+    setNewlyEarnedBadges([]);
     setVideoWatched(false);
     setVideoForceRevealed(false);
     setFeedbackBanner(null);
     setFrogPose('idle');
+    setElapsedSec(0);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -223,6 +652,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
     setIsRevisionMode(true);
     setCurrentIdx(0);
     setWrongAttemptsOnCurrent([]);
+    setFirstSelectedOnCurrent(null);
     setSolvedCurrent(false);
     setSelectedIndex(null);
     setOutcomes([]);
@@ -233,6 +663,80 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
     setFrogPose('idle');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  if (checkingResume) {
+    return (
+      <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 rounded-3xl p-8 text-center space-y-3">
+        <div className="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-500/15 mx-auto flex items-center justify-center">
+          <MandukaFrog pose="jumping" className="w-10 h-9" />
+        </div>
+        <p className="text-sm font-bold text-slate-700 dark:text-zinc-200">
+          Checking your saved cloud progress...
+        </p>
+      </div>
+    );
+  }
+
+  // Resume Unfinished Attempt Prompt
+  if (resumeCandidate && !completed) {
+    const answered = resumeCandidate.responses.length;
+    const pct = Math.round((answered / baseQuestions.length) * 100);
+    return (
+      <div className="max-w-2xl mx-auto bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/12 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+        <div className="flex items-start gap-4">
+          <div className="w-16 h-16 rounded-2xl bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 flex items-center justify-center shrink-0">
+            <MandukaFrog pose="happy" className="w-14 h-12" />
+          </div>
+          <div className="space-y-1 flex-1 min-w-0">
+            <p className="text-xs font-bold text-[#007AFF] dark:text-[#0A84FF]">
+              Unfinished Exercise Found · Saved in Cloud
+            </p>
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <h1 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
+                {exercise.titleDevanagari}
+              </h1>
+              <AudioSpeakerButton
+                text={exercise.titleDevanagari}
+                kind="sentence"
+                size="sm"
+                variant="sky"
+                ariaLabel={`Listen to exercise title ${exercise.titleDevanagari}`}
+              />
+            </div>
+            <p className="text-sm text-slate-600 dark:text-zinc-400">
+              You already completed <strong>{answered} of {baseQuestions.length}</strong> questions ({pct}%) in Attempt #{resumeCandidate.attempt.attemptNumber}. Pick up right where you left off!
+            </p>
+          </div>
+        </div>
+
+        <div className="h-3 w-full rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-[#007AFF] to-emerald-500"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={handleResumeUnfinished}
+            className="flex-1 min-h-[48px] px-5 py-3 rounded-2xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Play className="w-4 h-4 fill-current" />
+            Continue from Question {answered + 1}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleDiscardUnfinishedAndStartNew()}
+            className="min-h-[48px] px-5 py-3 rounded-2xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+            Start New Attempt
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (!currentQuestion && !completed) {
     return (
@@ -253,84 +757,299 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
   }
 
   // =========================================================================
-  // Completion & Visual Revision Summary Screen
+  // Completion & Authoritative Visual Score Report Screen
   // =========================================================================
   if (completed) {
-    const pct = totalCount > 0 ? Math.round((firstTryScore / totalCount) * 100) : 0;
+    const displayScore = verifiedResult ? verifiedResult.score : firstTryScore;
+    const displayTotal = verifiedResult ? verifiedResult.totalQuestions : totalCount;
+    const displayCorrect = verifiedResult ? verifiedResult.correctCount : firstTryScore;
+    const displayIncorrect = verifiedResult ? verifiedResult.incorrectCount : Math.max(0, totalCount - firstTryScore);
+    const displayAccuracy = verifiedResult
+      ? verifiedResult.accuracy
+      : calculateAccuracyPercent(firstTryScore, totalCount);
+    const displayStars = verifiedResult
+      ? verifiedResult.earnedStars
+      : displayAccuracy >= 88
+        ? 3
+        : displayAccuracy >= 60
+          ? 2
+          : 1;
+    const displayPoints = verifiedResult?.pointsAwarded ?? 0;
+
     return (
       <div className="space-y-6">
         <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="w-16 h-16 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center shrink-0">
-                <MandukaFrog pose="happy" className="w-14 h-12" />
+          {/* Save Verification Status Banner (Never lies if save failed!) */}
+          {savePhase === 'saving' && (
+            <div className="rounded-2xl bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 px-4 py-3 flex items-center gap-3 text-sm font-bold text-sky-900 dark:text-sky-200">
+              <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+              Verifying answers with server and permanently saving your score...
+            </div>
+          )}
+
+          {savePhase === 'saved' && (
+            <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/35 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-emerald-900 dark:text-emerald-200">
+              <span className="inline-flex items-center gap-2">
+                <CloudCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                Verified by server &amp; permanently saved to your account!
+              </span>
+              {displayPoints > 0 && (
+                <span className="tabular-nums text-emerald-700 dark:text-emerald-300">
+                  +{displayPoints} Leaderboard Points
+                </span>
+              )}
+            </div>
+          )}
+
+          {savePhase === 'queued_offline' && (
+            <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-200">
+              <span className="inline-flex items-center gap-2">
+                <CloudOff className="w-4 h-4 shrink-0" />
+                You appear offline. Your score is queued safely and will sync automatically when internet returns.
+              </span>
+              <button
+                type="button"
+                onClick={() => void persistFinalResult(outcomes, elapsedSec)}
+                className="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold cursor-pointer"
+              >
+                Retry Sync Now
+              </button>
+            </div>
+          )}
+
+          {savePhase === 'error' && (
+            <div className="rounded-2xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/35 px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm font-bold text-rose-900 dark:text-rose-200">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div>
+                  <div>Your score has NOT been saved to the cloud yet.</div>
+                  {saveError && <div className="text-xs font-medium opacity-85 mt-0.5">{saveError}</div>}
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => void persistFinalResult(outcomes, elapsedSec)}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer shrink-0"
+              >
+                Retry Save
+              </button>
+            </div>
+          )}
+
+          {isDraftPreview && (
+            <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/35 px-4 py-3 text-xs sm:text-sm font-semibold text-amber-900 dark:text-amber-200">
+              Draft Preview Complete — Draft exercises are not scored and are excluded from your profile totals and the Global Leaderboard.
+            </div>
+          )}
+
+          {savePhase === 'guest_local' && !isRevisionMode && !isDraftPreview && (
+            <div className="rounded-2xl bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm font-semibold text-sky-900 dark:text-sky-200">
+              <span>
+                Playing as Guest — sign in to permanently save your अभ्यासः scores across devices and join the Leaderboard!
+              </span>
+              <button
+                type="button"
+                onClick={() => openAuthModal('login')}
+                className="px-3.5 py-1.5 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-extrabold cursor-pointer"
+              >
+                Sign In / Create Account
+              </button>
+            </div>
+          )}
+
+          {/* Header Celebration + Frog Mascot */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="flex items-center gap-4">
+              <motion.div
+                initial={{ scale: 0.8, rotate: -6 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ type: 'spring', stiffness: 320, damping: 18 }}
+                className="w-20 h-20 rounded-3xl bg-emerald-50 dark:bg-emerald-500/15 border-2 border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center shrink-0"
+              >
+                <MandukaFrog pose="happy" className="w-16 h-14" />
+              </motion.div>
               <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                  {isRevisionMode ? 'Visual Revision Complete' : 'अभ्यासः पूर्णः · Practice Complete'}
+                <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                  {isChallengeMode
+                    ? 'संस्कृतस्पर्धा · Challenge Submitted'
+                    : isRevisionMode
+                      ? 'Visual Revision Complete'
+                      : `अभ्यासः पूर्णः · Attempt #${activeAttempt?.attemptNumber ?? 1}`}
                 </p>
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5">
-                  {exercise.titleDevanagari}
+                  अभ्यासः – {exercise.titleDevanagari}
                 </h1>
-                <p className="text-sm text-slate-600 dark:text-zinc-400">
-                  {exercise.titleEnglish}
-                </p>
+                <p className="text-sm text-slate-600 dark:text-zinc-400">{exercise.titleEnglish}</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30">
-              <Trophy className="w-7 h-7 text-amber-500 shrink-0" />
+            {/* Earned Golden Stars Display */}
+            <div className="flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 shrink-0">
+              <div className="flex items-center gap-1">
+                {[1, 2, 3].map((s) => (
+                  <Star
+                    key={s}
+                    className={`w-6 h-6 ${
+                      s <= displayStars
+                        ? 'text-amber-500 fill-amber-400'
+                        : 'text-slate-300 dark:text-zinc-700'
+                    }`}
+                  />
+                ))}
+              </div>
               <div>
-                <div className="text-xs font-bold text-amber-800 dark:text-amber-300">First-Try Score</div>
-                <div className="font-display text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums">
-                  {firstTryScore} / {totalCount}{' '}
-                  <span className="text-sm font-bold text-amber-700 dark:text-amber-300">({pct}%)</span>
+                <div className="text-xs font-bold text-amber-800 dark:text-amber-300">Earned Stars</div>
+                <div className="font-display text-xl font-extrabold text-slate-900 dark:text-white tabular-nums">
+                  {displayStars} / 3 ⭐
                 </div>
               </div>
             </div>
           </div>
 
+          {/* 4-Column Verified Visual Score Report Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 tabular-nums">
+            <div className="rounded-2xl bg-slate-50 dark:bg-zinc-900/90 border border-slate-200/80 dark:border-white/10 p-4">
+              <div className="text-xs font-semibold text-slate-500 dark:text-zinc-400">Score</div>
+              <div className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-1">
+                {displayScore}/{displayTotal}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 p-4">
+              <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Correct</div>
+              <div className="font-display text-2xl sm:text-3xl font-extrabold text-emerald-700 dark:text-emerald-300 mt-1">
+                {displayCorrect}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-rose-50/70 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/25 p-4">
+              <div className="text-xs font-semibold text-rose-700 dark:text-rose-300">Incorrect</div>
+              <div className="font-display text-2xl sm:text-3xl font-extrabold text-rose-700 dark:text-rose-300 mt-1">
+                {displayIncorrect}
+              </div>
+            </div>
+            <div className="rounded-2xl bg-sky-50/70 dark:bg-sky-500/10 border border-sky-200/80 dark:border-sky-500/25 p-4">
+              <div className="text-xs font-semibold text-sky-700 dark:text-sky-300">Accuracy · Time</div>
+              <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#007AFF] dark:text-[#0A84FF] mt-1">
+                {displayAccuracy}%{' '}
+                <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
+                  · {formatSeconds(elapsedSec)}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Challenge Match Result Banner */}
+          {completedChallengeMatch && (
+            <div className="rounded-2xl bg-violet-50 dark:bg-violet-500/15 border border-violet-200 dark:border-violet-500/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <Swords className="w-6 h-6 text-violet-600 dark:text-violet-300 shrink-0" />
+                <div>
+                  <div className="text-sm font-extrabold text-violet-950 dark:text-violet-100">
+                    {completedChallengeMatch.status === 'completed'
+                      ? completedChallengeMatch.winnerUid === profile?.uid
+                        ? 'You won this Sanskrit Challenge!'
+                        : completedChallengeMatch.winnerUid === 'draw'
+                          ? 'It is a tie! Great match!'
+                          : 'Challenge Complete — Well Played!'
+                      : 'Your score is locked! Waiting for your opponent to finish.'}
+                  </div>
+                  <div className="text-xs text-violet-800 dark:text-violet-300 mt-0.5 tabular-nums">
+                    {completedChallengeMatch.challengerNickname}:{' '}
+                    {completedChallengeMatch.challengerSubmitted
+                      ? `${completedChallengeMatch.challengerScore}/${completedChallengeMatch.questionIds.length} (${completedChallengeMatch.challengerAccuracy}%)`
+                      : 'Pending'}{' '}
+                    · {completedChallengeMatch.opponentNickname}:{' '}
+                    {completedChallengeMatch.opponentSubmitted
+                      ? `${completedChallengeMatch.opponentScore}/${completedChallengeMatch.questionIds.length} (${completedChallengeMatch.opponentAccuracy}%)`
+                      : 'Pending'}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Newly Unlocked Sanskrit Achievement Badges */}
+          {newlyEarnedBadges.length > 0 && (
+            <div className="rounded-2xl bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-amber-800 dark:text-amber-300">
+                <Award className="w-4 h-4" />
+                New Sanskrit Achievement Unlocked!
+              </div>
+              <div className="flex flex-wrap gap-2.5">
+                {newlyEarnedBadges.map((b) => (
+                  <div
+                    key={b.rewardId}
+                    className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1C1E] border border-amber-200 dark:border-amber-500/30 text-xs font-bold"
+                  >
+                    <span className="font-devanagari text-amber-700 dark:text-amber-300">
+                      {b.titleSanskrit}
+                    </span>{' '}
+                    <span className="text-slate-600 dark:text-zinc-300">· {b.titleEnglish}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Primary Actions */}
           <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 dark:border-white/10">
-            {missedOutcomes.length > 0 && (
+            {missedOutcomes.length > 0 && !isChallengeMode && (
               <button
                 type="button"
                 onClick={handleStartRevision}
                 className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold cursor-pointer active:scale-[0.98] transition-all"
               >
                 <Sparkles className="w-4 h-4" />
-                Visual Revision Round ({missedOutcomes.length} to review)
+                Visual Revision ({missedOutcomes.length} to review)
+              </button>
+            )}
+            {!isChallengeMode && (
+              <button
+                type="button"
+                onClick={handleStartRetry}
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-bold cursor-pointer active:scale-[0.98] transition-all"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Retry Exercise
+              </button>
+            )}
+            {onOpenDashboard && (
+              <button
+                type="button"
+                onClick={() => {
+                  playPop();
+                  onOpenDashboard();
+                }}
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer active:scale-[0.98] transition-all"
+              >
+                <LayoutDashboard className="w-4 h-4" />
+                मम अध्ययनम् Dashboard
               </button>
             )}
             <button
               type="button"
-              onClick={handleStartRetry}
-              className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-bold cursor-pointer active:scale-[0.98] transition-all"
-            >
-              <RotateCcw className="w-4 h-4" />
-              Practice Again
-            </button>
-            <button
-              type="button"
               onClick={() => {
+                stopActiveSpeech();
                 playPop();
                 onExit();
               }}
               className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 text-sm font-bold cursor-pointer transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
-              All 7 अभ्यासाः
+              {isChallengeMode ? 'Back to Challenges' : 'All अभ्यासाः'}
             </button>
           </div>
         </div>
 
-        {/* Visual Answer Review Grid (Correct & Needs Practice) */}
+        {/* Visual Answer Review Grid (Correct & Incorrect) */}
         <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
           <h2 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
-            Visual Answer Review ({outcomes.length})
+            Correct &amp; Incorrect Visual Answer Review ({outcomes.length})
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {outcomes.map((item, idx) => {
               const correctOpt = item.question.options[item.question.correctIndex];
+              const reviewQuestionAudio = getQuestionOnlyAudioText(item.question);
+              const reviewAnswerAudio = (correctOpt.audioText || correctOpt.sentence).trim();
               return (
                 <div
                   key={`${item.question.id}-${idx}`}
@@ -341,13 +1060,25 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                    <span className="text-slate-600 dark:text-zinc-300 tabular-nums">
-                      Q{item.question.order} · {item.question.questionSentence}
-                    </span>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-slate-600 dark:text-zinc-300 tabular-nums truncate">
+                        Q{item.question.order} · {item.question.questionSentence}
+                      </span>
+                      <AudioSpeakerButton
+                        text={reviewQuestionAudio}
+                        kind={/\s|[।॥?!]/.test(reviewQuestionAudio) ? 'sentence' : 'sanskrit'}
+                        size="xs"
+                        variant="subtle"
+                        ariaLabel={`Listen to question ${item.question.questionSentence}`}
+                        title="Hear question only"
+                      />
+                    </div>
                     {item.firstTryCorrect ? (
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     ) : (
-                      <span className="text-amber-700 dark:text-amber-300 shrink-0">Review</span>
+                      <span className="text-amber-700 dark:text-amber-300 shrink-0">
+                        {item.attempts} tries
+                      </span>
                     )}
                   </div>
                   <div className="aspect-[5/3] rounded-xl overflow-hidden border border-slate-200/70 dark:border-white/10">
@@ -364,14 +1095,14 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                         </div>
                       )}
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => speakSanskrit(correctOpt.audioText || correctOpt.sentence, undefined, 'sentence')}
-                      aria-label={`Listen to ${correctOpt.sentence}`}
-                      className="w-9 h-9 rounded-xl bg-white dark:bg-zinc-800 border border-slate-200 dark:border-white/10 flex items-center justify-center text-[#007AFF] dark:text-[#0A84FF] shrink-0 cursor-pointer hover:scale-105 transition-transform"
-                    >
-                      <Volume2 className="w-4 h-4" />
-                    </button>
+                    <AudioSpeakerButton
+                      text={reviewAnswerAudio}
+                      kind={/\s|[।॥?!]/.test(reviewAnswerAudio) ? 'sentence' : 'sanskrit'}
+                      size="sm"
+                      variant="white"
+                      ariaLabel={`Listen to answer ${correctOpt.sentence}`}
+                      title="Hear answer sentence"
+                    />
                   </div>
                 </div>
               );
@@ -389,32 +1120,63 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
 
   return (
     <div className="space-y-5">
-      {/* Top Exercise Bar + Progress */}
+      {/* Top Exercise Bar + Progress + Cloud Checkpoint Indicator */}
       <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-2xl p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => {
+                stopActiveSpeech();
                 playPop();
                 onExit();
               }}
               className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 text-xs sm:text-sm font-bold cursor-pointer shrink-0 transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
-              All अभ्यासाः
+              {isChallengeMode ? 'Challenges' : 'All अभ्यासाः'}
             </button>
-            <div className="min-w-0">
-              <div className="font-devanagari text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate">
-                {exercise.titleDevanagari}
+            <div className="min-w-0 flex items-center gap-2">
+              <div className="min-w-0">
+                <div className="font-devanagari text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate">
+                  {exercise.code} · {exercise.titleDevanagari}
+                </div>
+                <div className="text-xs font-medium text-slate-500 dark:text-zinc-400 truncate">
+                  {isChallengeMode && challengeMatch
+                    ? `Challenge vs ${
+                        challengeMatch.challengerUid === profile?.uid
+                          ? challengeMatch.opponentNickname
+                          : challengeMatch.challengerNickname
+                      }`
+                    : isRevisionMode
+                      ? 'Visual Revision Round'
+                      : exercise.titleEnglish}
+                </div>
               </div>
-              <div className="text-xs font-medium text-slate-500 dark:text-zinc-400 truncate">
-                {isRevisionMode ? 'Visual Revision Round' : exercise.titleEnglish}
-              </div>
+              <AudioSpeakerButton
+                text={exercise.titleDevanagari}
+                kind="sentence"
+                size="xs"
+                variant="subtle"
+                ariaLabel={`Listen to topic title ${exercise.titleDevanagari}`}
+                title="Hear topic title"
+              />
             </div>
           </div>
 
-          <div className="flex items-center gap-3 text-xs sm:text-sm font-bold tabular-nums shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm font-bold tabular-nums shrink-0">
+            {isChallengeMode && timeRemainingSec !== null && (
+              <span
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border ${
+                  timeRemainingSec <= 30
+                    ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/35'
+                    : 'bg-violet-50 dark:bg-violet-500/15 text-violet-800 dark:text-violet-300 border-violet-200 dark:border-violet-500/35'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                {formatSeconds(timeRemainingSec)}
+              </span>
+            )}
             <span className="px-3 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 border border-sky-200/80 dark:border-sky-500/30">
               {currentIdx + 1} / {totalCount}
             </span>
@@ -441,16 +1203,31 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
           />
         </div>
 
-        {currentQuestion.isSampleTemplate && (
+        {/* Subtle Progress Sync Line */}
+        {!isDraftPreview && firebaseUser && profile && !isRevisionMode && (
+          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+            <span>
+              {checkpointState === 'saved'
+                ? 'Progress saved to your account'
+                : checkpointState === 'saving'
+                  ? 'Saving progress...'
+                  : checkpointState === 'offline'
+                    ? 'Offline mode — progress will sync when connected'
+                    : 'Auto-save active on every answered question'}
+            </span>
+            <span className="tabular-nums">{formatSeconds(elapsedSec)}</span>
+          </div>
+        )}
+
+        {(isDraftPreview || currentQuestion.isSampleTemplate) && (
           <div className="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 px-3.5 py-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
-            Sample Visual Preview — Authentic Ayanam lesson content can be imported in Admin &gt; Abhyāsa Content Manager.
+            Draft Visual Preview (Not Scored) — Publish this exercise in Admin &gt; Abhyāsa Content Manager to enable scoring.
           </div>
         )}
       </div>
 
       {/* Main Question Card: Large Visual Media + Sanskrit Question + Speaker */}
       <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-3xl overflow-hidden shadow-sm">
-        {/* Large 16:9 / 5:3 Question Visual Stage */}
         <div className="relative aspect-[16/10] sm:aspect-[16/9] max-h-[380px] w-full bg-slate-100 dark:bg-zinc-900 overflow-hidden">
           <AbhyasaMediaPlayer
             media={currentQuestion.questionMedia}
@@ -458,7 +1235,6 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
           />
         </div>
 
-        {/* Question Prompt & Audio Row */}
         <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-100 dark:border-white/10">
           <div className="space-y-1 min-w-0">
             {showQuestionAndChoices ? (
@@ -474,9 +1250,20 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                   )}
                 </div>
                 {currentQuestion.instructionEn && (
-                  <p className="text-sm text-slate-600 dark:text-zinc-400">
-                    {currentQuestion.instructionEn}
-                  </p>
+                  <div className="flex items-start gap-2 pt-0.5">
+                    <p className="text-sm text-slate-600 dark:text-zinc-400 leading-snug">
+                      {currentQuestion.instructionEn}
+                    </p>
+                    <AudioSpeakerButton
+                      text={currentQuestion.instructionEn}
+                      language="en"
+                      size="xs"
+                      variant="subtle"
+                      ariaLabel="Listen to English instruction"
+                      title="Hear instruction"
+                      className="mt-0.5"
+                    />
+                  </div>
                 )}
               </>
             ) : (
@@ -496,23 +1283,21 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
             )}
           </div>
 
-          {showQuestionAndChoices && (
-            <button
-              type="button"
-              onClick={() =>
-                speakSanskrit(
-                  currentQuestion.audioText || currentQuestion.questionSentence,
-                  undefined,
-                  'sentence',
-                )
-              }
-              aria-label={`Listen to Sanskrit question ${currentQuestion.questionSentence}`}
-              className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-2xl bg-[#007AFF] hover:bg-[#0066D6] dark:bg-[#0A84FF] dark:hover:bg-[#389BFF] text-white text-sm font-bold shadow-xs cursor-pointer active:scale-[0.97] transition-all shrink-0"
-            >
-              <Volume2 className="w-4 h-4" />
-              Listen
-            </button>
-          )}
+          {showQuestionAndChoices && (() => {
+            const questionOnlyAudio = getQuestionOnlyAudioText(currentQuestion);
+            return (
+              <AudioSpeakerButton
+                text={questionOnlyAudio}
+                kind={/\s|[।॥?!]/.test(questionOnlyAudio) ? 'sentence' : 'sanskrit'}
+                size="lg"
+                variant="solid-sky"
+                label="Listen"
+                ariaLabel={`Listen to Sanskrit question only: ${currentQuestion.questionSentence}`}
+                title="Hear question only"
+                className="min-h-[46px] px-5"
+              />
+            );
+          })()}
         </div>
       </div>
 
@@ -550,20 +1335,41 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
             </div>
 
             {solvedCurrent && (
-              <button
-                type="button"
-                onClick={handleNext}
-                className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-xs cursor-pointer active:scale-[0.97] transition-all shrink-0"
-              >
-                {currentIdx + 1 >= totalCount ? 'See My Results' : 'Next Question'}
-                <ArrowRight className="w-4 h-4" />
-              </button>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {(() => {
+                  const solvedCorrectOpt = currentQuestion.options[currentQuestion.correctIndex];
+                  const solvedText = (solvedCorrectOpt.audioText || solvedCorrectOpt.sentence).trim();
+                  return (
+                    <AudioSpeakerButton
+                      text={solvedText}
+                      kind={/\s|[।॥?!]/.test(solvedText) ? 'sentence' : 'sanskrit'}
+                      size="md"
+                      variant="emerald"
+                      label="Hear Answer"
+                      ariaLabel={`Listen to correct Sanskrit sentence ${solvedCorrectOpt.sentence}`}
+                      title="Replay correct Sanskrit sentence"
+                    />
+                  );
+                })()}
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-xs cursor-pointer active:scale-[0.97] transition-all shrink-0"
+                >
+                  {currentIdx + 1 >= totalCount
+                    ? isDraftPreview
+                      ? 'Finish Preview'
+                      : 'Save & See Results'
+                    : 'Next Question'}
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
             )}
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Four Visually Distinct Tap-to-Select Answer Cards (Each with Own Image/Video + Complete Sanskrit Sentence + Speaker) */}
+      {/* Four Visually Distinct Tap-to-Select Answer Cards */}
       {showQuestionAndChoices && (
         <div
           role="radiogroup"
@@ -582,7 +1388,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 key={opt.id}
                 whileHover={!solvedCurrent ? { y: -3 } : undefined}
                 whileTap={!solvedCurrent ? { scale: 0.985 } : undefined}
-                onClick={() => handleSelectOption(idx)}
+                onClick={() => void handleSelectOption(idx)}
                 role="radio"
                 tabIndex={solvedCurrent ? -1 : 0}
                 aria-checked={isSelected}
@@ -590,7 +1396,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    handleSelectOption(idx);
+                    void handleSelectOption(idx);
                   }
                 }}
                 className={`group relative rounded-3xl border-2 overflow-hidden transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] ${
@@ -601,11 +1407,9 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                       : 'bg-white dark:bg-[#1C1C1E] border-slate-200/90 dark:border-white/12 hover:border-[#007AFF] dark:hover:border-[#0A84FF] shadow-xs hover:shadow-md'
                 }`}
               >
-                {/* Option Visual Media Frame */}
                 <div className="relative aspect-[16/10] w-full bg-slate-100 dark:bg-zinc-900 overflow-hidden">
                   <AbhyasaMediaPlayer media={opt.media} compact />
 
-                  {/* Corner letter index */}
                   <span
                     className={`absolute top-2.5 left-2.5 w-8 h-8 rounded-xl text-xs font-extrabold flex items-center justify-center shadow-sm ${
                       showAsCorrect
@@ -630,7 +1434,6 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                   )}
                 </div>
 
-                {/* Complete Sanskrit Sentence + Independent Speaker Button */}
                 <div className="p-4 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="font-devanagari text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
@@ -643,17 +1446,20 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                     )}
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      speakSanskrit(opt.audioText || opt.sentence, undefined, 'sentence');
-                    }}
-                    aria-label={`Listen to ${opt.sentence}`}
-                    className="w-11 h-11 rounded-2xl bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 text-[#007AFF] dark:text-[#0A84FF] border border-sky-200/80 dark:border-sky-500/30 flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
-                  >
-                    <Volume2 className="w-5 h-5" />
-                  </button>
+                  {(() => {
+                    const optionAudio = (opt.audioText || opt.sentence).trim();
+                    return (
+                      <AudioSpeakerButton
+                        text={optionAudio}
+                        kind={/\s|[।॥?!]/.test(optionAudio) ? 'sentence' : 'sanskrit'}
+                        size="lg"
+                        variant="sky"
+                        ariaLabel={`Listen to option ${cardLetter}: ${opt.sentence}`}
+                        title={`Hear option ${cardLetter}`}
+                        className="w-11 h-11 p-0"
+                      />
+                    );
+                  })()}
                 </div>
               </motion.div>
             );

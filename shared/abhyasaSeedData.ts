@@ -3,10 +3,11 @@ import type {
   AbhyasaExercise,
   AbhyasaOption,
   AbhyasaQuestion,
-  AyanamImportEntry,
 } from './abhyasaTypes.ts';
+import { createSection2Exercises, createSection3Exercises } from './abhyasaSection2And3Data.ts';
+import { createSection4Exercises } from './abhyasaSection4Data.ts';
 
-const NOW_ISO = '2026-12-02T00:00:00.000Z';
+const NOW_ISO = '2026-12-03T00:00:00.000Z';
 
 const BACKDROPS: AbhyasaBackdropId[] = [
   'garden',
@@ -144,589 +145,333 @@ function rotateOptions(
 }
 
 // =============================================================================
-// TOPIC 1: मम नाम, भवतः नाम, भवत्याः नाम (25 Visual Dialogue & Intro Questions)
+// TOPIC 1.1: मम नाम, भवतः नाम, भवत्याः नाम (6 Curated Visual Dialogue Questions)
 // =============================================================================
 
-interface NameCharacter {
-  id: string;
-  nameDev: string;
-  nameIast: string;
-  role: 'boy' | 'girl';
-  variant: number;
-}
-
-const BOY_NAMES: NameCharacter[] = [
-  { id: 'boy-rama', nameDev: 'रामः', nameIast: 'Rāmaḥ', role: 'boy', variant: 0 },
-  { id: 'boy-krishna', nameDev: 'कृष्णः', nameIast: 'Kṛṣṇaḥ', role: 'boy', variant: 1 },
-  { id: 'boy-arjun', nameDev: 'अर्जुनः', nameIast: 'Arjunaḥ', role: 'boy', variant: 2 },
-  { id: 'boy-mohan', nameDev: 'मोहनः', nameIast: 'Mohanaḥ', role: 'boy', variant: 3 },
-  { id: 'boy-ganesh', nameDev: 'गणेशः', nameIast: 'Gaṇeśaḥ', role: 'boy', variant: 4 },
-  { id: 'boy-suresh', nameDev: 'सुरेशः', nameIast: 'Sureśaḥ', role: 'boy', variant: 5 },
-  { id: 'boy-ravi', nameDev: 'रविः', nameIast: 'Raviḥ', role: 'boy', variant: 6 },
-  { id: 'boy-kiran', nameDev: 'किरणः', nameIast: 'Kiraṇaḥ', role: 'boy', variant: 7 },
-];
-
-const GIRL_NAMES: NameCharacter[] = [
-  { id: 'girl-sita', nameDev: 'सीता', nameIast: 'Sītā', role: 'girl', variant: 0 },
-  { id: 'girl-radha', nameDev: 'राधा', nameIast: 'Rādhā', role: 'girl', variant: 1 },
-  { id: 'girl-lata', nameDev: 'लता', nameIast: 'Latā', role: 'girl', variant: 2 },
-  { id: 'girl-gita', nameDev: 'गीता', nameIast: 'Gītā', role: 'girl', variant: 3 },
-  { id: 'girl-meera', nameDev: 'मीरा', nameIast: 'Mīrā', role: 'girl', variant: 4 },
-  { id: 'girl-kavya', nameDev: 'काव्या', nameIast: 'Kāvyā', role: 'girl', variant: 5 },
-  { id: 'girl-uma', nameDev: 'उमा', nameIast: 'Umā', role: 'girl', variant: 6 },
-  { id: 'girl-priya', nameDev: 'प्रिया', nameIast: 'Priyā', role: 'girl', variant: 7 },
-];
-
 function buildTopic1Questions(): AbhyasaQuestion[] {
-  const questions: AbhyasaQuestion[] = [];
-
-  // Pattern A (Q1–Q7): Boys asking/introducing -> select the matching visual boy self-introduction / asking scene
-  for (let i = 0; i < 7; i++) {
-    const boy = BOY_NAMES[i % BOY_NAMES.length];
-    const otherBoy = BOY_NAMES[(i + 2) % BOY_NAMES.length];
-    const girl1 = GIRL_NAMES[i % GIRL_NAMES.length];
-    const girl2 = GIRL_NAMES[(i + 3) % GIRL_NAMES.length];
-    const setting = BACKDROPS[i % BACKDROPS.length];
-
-    // Alternate between "Asking a boy his name (भवतः)" and "Boy introducing himself (मम नाम)"
-    if (i % 2 === 0) {
-      const speakerRole: 'boy' | 'girl' = i % 4 === 0 ? 'girl' : 'boy';
-      const rawOptions: AbhyasaOption[] = [
-        {
-          id: `t1-q${i + 1}-a`,
-          sentence: 'भवतः नाम किम्?',
-          iast: 'bhavataḥ nāma kim?',
-          englishHint: 'What is your name? (asking a boy)',
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole,
-            addresseeRole: 'boy',
-            dialoguePose: 'ask-male',
-            characterVariant: boy.variant,
-            settingId: setting,
-            alt: `Child asking a boy his name`,
-          },
-        },
-        {
-          id: `t1-q${i + 1}-b`,
-          sentence: 'भवत्याः नाम किम्?',
-          iast: 'bhavatyāḥ nāma kim?',
-          englishHint: 'What is your name? (asking a girl)',
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole: 'boy',
-            addresseeRole: 'girl',
-            dialoguePose: 'ask-female',
-            characterVariant: girl1.variant,
-            settingId: 'garden',
-            alt: `Boy asking a girl her name`,
-          },
-        },
-        {
-          id: `t1-q${i + 1}-c`,
-          sentence: `मम नाम ${girl2.nameDev}।`,
-          iast: `mama nāma ${girl2.nameIast}.`,
-          englishHint: `My name is ${girl2.nameIast}.`,
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole: 'girl',
-            dialoguePose: 'self-intro',
-            characterVariant: girl2.variant,
-            settingId: 'courtyard',
-            alt: `Girl smiling and introducing herself`,
-          },
-        },
-        {
-          id: `t1-q${i + 1}-d`,
-          sentence: `मम नाम ${otherBoy.nameDev}।`,
-          iast: `mama nāma ${otherBoy.nameIast}.`,
-          englishHint: `My name is ${otherBoy.nameIast}.`,
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole: 'boy',
-            dialoguePose: 'self-intro',
-            characterVariant: otherBoy.variant,
-            settingId: 'schoolyard',
-            alt: `Boy waving and introducing himself`,
-          },
-        },
-      ];
-      const { options, correctIndex } = rotateOptions(rawOptions, i + 1);
-      questions.push({
-        id: `intro-q-${i + 1}`,
-        order: i + 1,
-        questionSentence: 'बालकं कथं पृच्छामः?',
-        questionIast: 'bālakaṁ kathaṁ pṛcchāmaḥ?',
-        instructionEn: 'Look at the scene: the speaker is asking a BOY his name. Pick the matching picture and sentence.',
-        audioText: 'भवतः नाम किम्?',
-        questionMedia: {
-          type: 'illustration',
-          spatialMode: 'dialogue',
-          speakerRole,
-          addresseeRole: 'boy',
-          dialoguePose: 'ask-male',
-          characterVariant: boy.variant,
-          settingId: setting,
-          alt: `Scene showing a ${speakerRole} respectfully asking a boy his name`,
-          animatedClip: i === 0,
-        },
-        options,
-        correctIndex,
-        grammarNote: 'Use भवतः नाम किम्? when asking a boy or man his name.',
-      });
-    } else {
-      const rawOptions: AbhyasaOption[] = [
-        {
-          id: `t1-q${i + 1}-a`,
-          sentence: `मम नाम ${boy.nameDev}।`,
-          iast: `mama nāma ${boy.nameIast}.`,
-          englishHint: `My name is ${boy.nameIast}.`,
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole: 'boy',
-            dialoguePose: 'self-intro',
-            characterVariant: boy.variant,
-            settingId: setting,
-            alt: `Boy introducing himself as ${boy.nameIast}`,
-          },
-        },
-        {
-          id: `t1-q${i + 1}-b`,
-          sentence: `मम नाम ${girl1.nameDev}।`,
-          iast: `mama nāma ${girl1.nameIast}.`,
-          englishHint: `My name is ${girl1.nameIast}.`,
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole: 'girl',
-            dialoguePose: 'self-intro',
-            characterVariant: girl1.variant,
-            settingId: 'garden',
-            alt: `Girl introducing herself as ${girl1.nameIast}`,
-          },
-        },
-        {
-          id: `t1-q${i + 1}-c`,
-          sentence: 'भवत्याः नाम किम्?',
-          iast: 'bhavatyāḥ nāma kim?',
-          englishHint: 'Asking a girl her name',
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole: 'boy',
-            addresseeRole: 'girl',
-            dialoguePose: 'ask-female',
-            characterVariant: girl2.variant,
-            settingId: 'park',
-            alt: `Boy asking a girl her name`,
-          },
-        },
-        {
-          id: `t1-q${i + 1}-d`,
-          sentence: 'भवतः नाम किम्?',
-          iast: 'bhavataḥ nāma kim?',
-          englishHint: 'Asking a boy his name',
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole: 'girl',
-            addresseeRole: 'boy',
-            dialoguePose: 'ask-male',
-            characterVariant: otherBoy.variant,
-            settingId: 'courtyard',
-            alt: `Girl asking a boy his name`,
-          },
-        },
-      ];
-      const { options, correctIndex } = rotateOptions(rawOptions, i + 2);
-      questions.push({
-        id: `intro-q-${i + 1}`,
-        order: i + 1,
-        questionSentence: 'भवतः नाम किम्?',
-        questionIast: 'bhavataḥ nāma kim?',
-        instructionEn: `Someone asks this boy: "भवतः नाम किम्?" Listen and tap his matching introduction card.`,
-        audioText: `भवतः नाम किम्? मम नाम ${boy.nameDev}।`,
-        questionMedia: {
-          type: 'illustration',
-          spatialMode: 'dialogue',
-          speakerRole: 'boy',
-          dialoguePose: 'self-intro',
-          characterVariant: boy.variant,
-          settingId: setting,
-          alt: `Smiling boy waving to introduce himself`,
-        },
-        options,
-        correctIndex,
-        grammarNote: `A boy replies to "भवतः नाम किम्?" with "मम नाम ${boy.nameDev}।"`,
-      });
-    }
-  }
-
-  // Pattern B (Q8–Q15): Asking a GIRL her name (भवत्याः) & Girl self-introductions
-  for (let j = 0; j < 8; j++) {
-    const qNum = 8 + j;
-    const girl = GIRL_NAMES[j % GIRL_NAMES.length];
-    const otherGirl = GIRL_NAMES[(j + 3) % GIRL_NAMES.length];
-    const boy1 = BOY_NAMES[j % BOY_NAMES.length];
-    const boy2 = BOY_NAMES[(j + 4) % BOY_NAMES.length];
-    const setting = BACKDROPS[(j + 2) % BACKDROPS.length];
-
-    if (j % 2 === 0) {
-      const speakerRole: 'boy' | 'girl' = j % 4 === 0 ? 'boy' : 'girl';
-      const rawOptions: AbhyasaOption[] = [
-        {
-          id: `t1-q${qNum}-a`,
-          sentence: 'भवत्याः नाम किम्?',
-          iast: 'bhavatyāḥ nāma kim?',
-          englishHint: 'What is your name? (asking a girl)',
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole,
-            addresseeRole: 'girl',
-            dialoguePose: 'ask-female',
-            characterVariant: girl.variant,
-            settingId: setting,
-            alt: `Child respectfully asking a girl her name`,
-          },
-        },
-        {
-          id: `t1-q${qNum}-b`,
-          sentence: 'भवतः नाम किम्?',
-          iast: 'bhavataḥ nāma kim?',
-          englishHint: 'What is your name? (asking a boy)',
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole: 'girl',
-            addresseeRole: 'boy',
-            dialoguePose: 'ask-male',
-            characterVariant: boy1.variant,
-            settingId: 'schoolyard',
-            alt: `Girl asking a boy his name`,
-          },
-        },
-        {
-          id: `t1-q${qNum}-c`,
-          sentence: `मम नाम ${boy2.nameDev}।`,
-          iast: `mama nāma ${boy2.nameIast}.`,
-          englishHint: `My name is ${boy2.nameIast}.`,
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole: 'boy',
-            dialoguePose: 'self-intro',
-            characterVariant: boy2.variant,
-            settingId: 'park',
-            alt: `Boy introducing himself`,
-          },
-        },
-        {
-          id: `t1-q${qNum}-d`,
-          sentence: `मम नाम ${otherGirl.nameDev}।`,
-          iast: `mama nāma ${otherGirl.nameIast}.`,
-          englishHint: `My name is ${otherGirl.nameIast}.`,
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole: 'girl',
-            dialoguePose: 'self-intro',
-            characterVariant: otherGirl.variant,
-            settingId: 'courtyard',
-            alt: `Girl introducing herself`,
-          },
-        },
-      ];
-      const { options, correctIndex } = rotateOptions(rawOptions, qNum);
-      questions.push({
-        id: `intro-q-${qNum}`,
-        order: qNum,
-        questionSentence: 'बालिकां कथं पृच्छामः?',
-        questionIast: 'bālikāṁ kathaṁ pṛcchāmaḥ?',
-        instructionEn: 'Look closely: the speaker is asking a GIRL her name. Choose the matching picture and Sanskrit question.',
-        audioText: 'भवत्याः नाम किम्?',
-        questionMedia: {
-          type: 'illustration',
-          spatialMode: 'dialogue',
-          speakerRole,
-          addresseeRole: 'girl',
-          dialoguePose: 'ask-female',
-          characterVariant: girl.variant,
-          settingId: setting,
-          alt: `Scene showing a ${speakerRole} asking a girl her name`,
-        },
-        options,
-        correctIndex,
-        grammarNote: 'Always use भवत्याः नाम किम्? when addressing a girl or woman.',
-      });
-    } else {
-      const rawOptions: AbhyasaOption[] = [
-        {
-          id: `t1-q${qNum}-a`,
-          sentence: `मम नाम ${girl.nameDev}।`,
-          iast: `mama nāma ${girl.nameIast}.`,
-          englishHint: `My name is ${girl.nameIast}.`,
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole: 'girl',
-            dialoguePose: 'self-intro',
-            characterVariant: girl.variant,
-            settingId: setting,
-            alt: `Girl smiling and introducing herself as ${girl.nameIast}`,
-          },
-        },
-        {
-          id: `t1-q${qNum}-b`,
-          sentence: `मम नाम ${boy1.nameDev}।`,
-          iast: `mama nāma ${boy1.nameIast}.`,
-          englishHint: `My name is ${boy1.nameIast}.`,
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole: 'boy',
-            dialoguePose: 'self-intro',
-            characterVariant: boy1.variant,
-            settingId: 'village',
-            alt: `Boy introducing himself as ${boy1.nameIast}`,
-          },
-        },
-        {
-          id: `t1-q${qNum}-c`,
-          sentence: 'भवतः नाम किम्?',
-          iast: 'bhavataḥ nāma kim?',
-          englishHint: 'Asking a boy his name',
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole: 'boy',
-            addresseeRole: 'boy',
-            dialoguePose: 'ask-male',
-            characterVariant: boy2.variant,
-            settingId: 'schoolyard',
-            alt: `Boy asking another boy his name`,
-          },
-        },
-        {
-          id: `t1-q${qNum}-d`,
-          sentence: 'भवत्याः नाम किम्?',
-          iast: 'bhavatyāḥ nāma kim?',
-          englishHint: 'Asking a girl her name',
-          media: {
-            type: 'illustration',
-            spatialMode: 'dialogue',
-            speakerRole: 'girl',
-            addresseeRole: 'girl',
-            dialoguePose: 'ask-female',
-            characterVariant: otherGirl.variant,
-            settingId: 'garden',
-            alt: `Girl asking another girl her name`,
-          },
-        },
-      ];
-      const { options, correctIndex } = rotateOptions(rawOptions, qNum + 1);
-      questions.push({
-        id: `intro-q-${qNum}`,
-        order: qNum,
-        questionSentence: 'भवत्याः नाम किम्?',
-        questionIast: 'bhavatyāḥ nāma kim?',
-        instructionEn: `Someone asks this girl: "भवत्याः नाम किम्?" Choose her matching picture and reply.`,
-        audioText: `भवत्याः नाम किम्? मम नाम ${girl.nameDev}।`,
-        questionMedia: {
-          type: 'illustration',
-          spatialMode: 'dialogue',
-          speakerRole: 'girl',
-          dialoguePose: 'self-intro',
-          characterVariant: girl.variant,
-          settingId: setting,
-          alt: `Smiling girl waving to introduce herself`,
-        },
-        options,
-        correctIndex,
-        grammarNote: `A girl replies to "भवत्याः नाम किम्?" with "मम नाम ${girl.nameDev}।"`,
-      });
-    }
-  }
-
-  // Pattern C (Q16–Q25): Full Two-Person Conversation Identification (Boy+Girl, Boy+Boy, Girl+Girl, Teacher/Doctor)
-  const convoConfigs: {
+  interface IntroQuestionCfg {
     questionSentence: string;
     questionIast: string;
     instructionEn: string;
-    correctSentence: string;
-    correctIast: string;
-    correctPose: 'ask-male' | 'ask-female' | 'self-intro' | 'reply';
     speakerRole: 'boy' | 'girl';
-    addresseeRole?: 'boy' | 'girl';
+    addresseeRole: 'boy' | 'girl';
+    correctPose: 'ask-male' | 'ask-female' | 'self-intro';
     variant: number;
+    setting: AbhyasaBackdropId;
+    correct: { sentence: string; iast: string; englishHint: string };
+    distractors: [
+      {
+        sentence: string;
+        iast: string;
+        englishHint: string;
+        speakerRole: 'boy' | 'girl';
+        addresseeRole: 'boy' | 'girl';
+        pose: 'ask-male' | 'ask-female' | 'self-intro';
+        variant: number;
+      },
+      {
+        sentence: string;
+        iast: string;
+        englishHint: string;
+        speakerRole: 'boy' | 'girl';
+        addresseeRole: 'boy' | 'girl';
+        pose: 'ask-male' | 'ask-female' | 'self-intro';
+        variant: number;
+      },
+      {
+        sentence: string;
+        iast: string;
+        englishHint: string;
+        speakerRole: 'boy' | 'girl';
+        addresseeRole: 'boy' | 'girl';
+        pose: 'ask-male' | 'ask-female' | 'self-intro';
+        variant: number;
+      },
+    ];
     grammarNote: string;
-    d1: { sentence: string; iast: string; speakerRole: 'boy' | 'girl'; addresseeRole?: 'boy' | 'girl'; pose: 'ask-male' | 'ask-female' | 'self-intro' | 'reply'; variant: number };
-    d2: { sentence: string; iast: string; speakerRole: 'boy' | 'girl'; addresseeRole?: 'boy' | 'girl'; pose: 'ask-male' | 'ask-female' | 'self-intro' | 'reply'; variant: number };
-    d3: { sentence: string; iast: string; speakerRole: 'boy' | 'girl'; addresseeRole?: 'boy' | 'girl'; pose: 'ask-male' | 'ask-female' | 'self-intro' | 'reply'; variant: number };
-  }[] = [
+  }
+
+  const curatedConfigs: IntroQuestionCfg[] = [
     {
-      questionSentence: 'मम नाम रामः। भवत्याः नाम किम्?',
-      questionIast: 'mama nāma Rāmaḥ. bhavatyāḥ nāma kim?',
-      instructionEn: 'Rama introduces himself and asks a girl her name. Pick the girl answering him.',
-      correctSentence: 'मम नाम सीता।',
-      correctIast: 'mama nāma Sītā.',
-      correctPose: 'reply',
+      questionSentence: 'बालिका बालकं नाम पृच्छति। किं वदति?',
+      questionIast: 'bālikā bālakaṁ nāma pṛcchati. kiṁ vadati?',
+      instructionEn: 'Look at the girl asking a boy his name. Choose the matching Sanskrit question.',
       speakerRole: 'girl',
       addresseeRole: 'boy',
+      correctPose: 'ask-male',
       variant: 0,
-      grammarNote: 'After a boy asks "भवत्याः नाम किम्?", the girl replies "मम नाम ___।"',
-      d1: { sentence: 'मम नाम मोहनः।', iast: 'mama nāma Mohanaḥ.', speakerRole: 'boy', addresseeRole: 'boy', pose: 'reply', variant: 3 },
-      d2: { sentence: 'भवतः नाम किम्?', iast: 'bhavataḥ nāma kim?', speakerRole: 'boy', addresseeRole: 'boy', pose: 'ask-male', variant: 1 },
-      d3: { sentence: 'भवत्याः नाम किम्?', iast: 'bhavatyāḥ nāma kim?', speakerRole: 'boy', addresseeRole: 'girl', pose: 'ask-female', variant: 2 },
+      setting: 'schoolyard',
+      correct: {
+        sentence: 'भवतः नाम किम्?',
+        iast: 'bhavataḥ nāma kim?',
+        englishHint: 'What is your name? (to a boy)',
+      },
+      distractors: [
+        {
+          sentence: 'भवत्याः नाम किम्?',
+          iast: 'bhavatyāḥ nāma kim?',
+          englishHint: 'What is your name? (to a girl)',
+          speakerRole: 'boy',
+          addresseeRole: 'girl',
+          pose: 'ask-female',
+          variant: 1,
+        },
+        {
+          sentence: 'मम नाम रामः।',
+          iast: 'mama nāma rāmaḥ.',
+          englishHint: 'My name is Rāma.',
+          speakerRole: 'boy',
+          addresseeRole: 'girl',
+          pose: 'self-intro',
+          variant: 0,
+        },
+        {
+          sentence: 'मम नाम सीता।',
+          iast: 'mama nāma sītā.',
+          englishHint: 'My name is Sītā.',
+          speakerRole: 'girl',
+          addresseeRole: 'boy',
+          pose: 'self-intro',
+          variant: 0,
+        },
+      ],
+      grammarNote: 'Use भवतः नाम किम्? when politely asking a boy or man his name.',
     },
     {
-      questionSentence: 'मम नाम राधा। भवतः नाम किम्?',
-      questionIast: 'mama nāma Rādhā. bhavataḥ nāma kim?',
-      instructionEn: 'Radha introduces herself and asks a boy his name. Pick the boy answering her.',
-      correctSentence: 'मम नाम कृष्णः।',
-      correctIast: 'mama nāma Kṛṣṇaḥ.',
-      correctPose: 'reply',
+      questionSentence: 'भवतः नाम किम्? (रामः वदति)',
+      questionIast: 'bhavataḥ nāma kim? (rāmaḥ vadati)',
+      instructionEn: 'Rāma introduces himself with his hand on his heart. Pick his reply.',
       speakerRole: 'boy',
       addresseeRole: 'girl',
+      correctPose: 'self-intro',
+      variant: 0,
+      setting: 'classroom',
+      correct: {
+        sentence: 'मम नाम रामः।',
+        iast: 'mama nāma rāmaḥ.',
+        englishHint: 'My name is Rāma.',
+      },
+      distractors: [
+        {
+          sentence: 'मम नाम कृष्णः।',
+          iast: 'mama nāma kṛṣṇaḥ.',
+          englishHint: 'My name is Kṛṣṇa.',
+          speakerRole: 'boy',
+          addresseeRole: 'boy',
+          pose: 'self-intro',
+          variant: 1,
+        },
+        {
+          sentence: 'भवतः नाम किम्?',
+          iast: 'bhavataḥ nāma kim?',
+          englishHint: 'What is your name? (to a boy)',
+          speakerRole: 'girl',
+          addresseeRole: 'boy',
+          pose: 'ask-male',
+          variant: 2,
+        },
+        {
+          sentence: 'मम नाम सीता।',
+          iast: 'mama nāma sītā.',
+          englishHint: 'My name is Sītā.',
+          speakerRole: 'girl',
+          addresseeRole: 'boy',
+          pose: 'self-intro',
+          variant: 0,
+        },
+      ],
+      grammarNote: 'Use मम नाम ___। whenever you introduce yourself.',
+    },
+    {
+      questionSentence: 'बालकः बालिकां नाम पृच्छति। किं वदति?',
+      questionIast: 'bālakaḥ bālikāṁ nāma pṛcchati. kiṁ vadati?',
+      instructionEn: 'Look at the boy asking a girl her name. Choose the matching Sanskrit question.',
+      speakerRole: 'boy',
+      addresseeRole: 'girl',
+      correctPose: 'ask-female',
       variant: 1,
-      grammarNote: 'After a girl asks "भवतः नाम किम्?", the boy replies "मम नाम ___।"',
-      d1: { sentence: 'मम नाम लता।', iast: 'mama nāma Latā.', speakerRole: 'girl', addresseeRole: 'girl', pose: 'reply', variant: 2 },
-      d2: { sentence: 'भवत्याः नाम किम्?', iast: 'bhavatyāḥ nāma kim?', speakerRole: 'girl', addresseeRole: 'girl', pose: 'ask-female', variant: 4 },
-      d3: { sentence: 'भवतः नाम किम्?', iast: 'bhavataḥ nāma kim?', speakerRole: 'girl', addresseeRole: 'boy', pose: 'ask-male', variant: 5 },
+      setting: 'garden',
+      correct: {
+        sentence: 'भवत्याः नाम किम्?',
+        iast: 'bhavatyāḥ nāma kim?',
+        englishHint: 'What is your name? (to a girl)',
+      },
+      distractors: [
+        {
+          sentence: 'भवतः नाम किम्?',
+          iast: 'bhavataḥ nāma kim?',
+          englishHint: 'What is your name? (to a boy)',
+          speakerRole: 'girl',
+          addresseeRole: 'boy',
+          pose: 'ask-male',
+          variant: 0,
+        },
+        {
+          sentence: 'मम नाम सीता।',
+          iast: 'mama nāma sītā.',
+          englishHint: 'My name is Sītā.',
+          speakerRole: 'girl',
+          addresseeRole: 'boy',
+          pose: 'self-intro',
+          variant: 0,
+        },
+        {
+          sentence: 'मम नाम अर्जुनः।',
+          iast: 'mama nāma arjunaḥ.',
+          englishHint: 'My name is Arjuna.',
+          speakerRole: 'boy',
+          addresseeRole: 'girl',
+          pose: 'self-intro',
+          variant: 2,
+        },
+      ],
+      grammarNote: 'Use भवत्याः नाम किम्? when politely asking a girl or woman her name.',
     },
     {
-      questionSentence: 'द्वौ बालकौ वार्तालापं कुरुतः। प्रथमः बालकः किं पृच्छति?',
-      questionIast: 'Two boys are talking. What does the first boy ask?',
-      instructionEn: 'Two boys meet in the schoolyard! Which Sanskrit question does one boy ask the other?',
-      correctSentence: 'भवतः नाम किम्?',
-      correctIast: 'bhavataḥ nāma kim?',
-      correctPose: 'ask-male',
-      speakerRole: 'boy',
-      addresseeRole: 'boy',
-      variant: 2,
-      grammarNote: 'When one boy asks another boy his name, he uses भवतः नाम किम्?',
-      d1: { sentence: 'भवत्याः नाम किम्?', iast: 'bhavatyāḥ nāma kim?', speakerRole: 'boy', addresseeRole: 'girl', pose: 'ask-female', variant: 3 },
-      d2: { sentence: 'मम नाम गीता।', iast: 'mama nāma Gītā.', speakerRole: 'girl', pose: 'self-intro', variant: 3 },
-      d3: { sentence: 'मम नाम अर्जुनः।', iast: 'mama nāma Arjunaḥ.', speakerRole: 'boy', pose: 'self-intro', variant: 2 },
-    },
-    {
-      questionSentence: 'द्वे बालिके वार्तालापं कुरुतः। प्रथमा बालिका किं पृच्छति?',
-      questionIast: 'Two girls are talking. What does the first girl ask?',
-      instructionEn: 'Two girls greet each other in the garden! Which Sanskrit question does one girl ask the other?',
-      correctSentence: 'भवत्याः नाम किम्?',
-      correctIast: 'bhavatyāḥ nāma kim?',
-      correctPose: 'ask-female',
+      questionSentence: 'भवत्याः नाम किम्? (सीता वदति)',
+      questionIast: 'bhavatyāḥ nāma kim? (sītā vadati)',
+      instructionEn: 'Sītā smiles and shares her name. Choose her complete Sanskrit answer.',
       speakerRole: 'girl',
-      addresseeRole: 'girl',
-      variant: 4,
-      grammarNote: 'When one girl asks another girl her name, she uses भवत्याः नाम किम्?',
-      d1: { sentence: 'भवतः नाम किम्?', iast: 'bhavataḥ nāma kim?', speakerRole: 'girl', addresseeRole: 'boy', pose: 'ask-male', variant: 4 },
-      d2: { sentence: 'मम नाम गणेशः।', iast: 'mama nāma Gaṇeśaḥ.', speakerRole: 'boy', pose: 'self-intro', variant: 4 },
-      d3: { sentence: 'मम नाम मीरा।', iast: 'mama nāma Mīrā.', speakerRole: 'girl', pose: 'self-intro', variant: 4 },
-    },
-    {
-      questionSentence: 'नमस्ते! मम नाम सुरेशः।',
-      questionIast: 'namaste! mama nāma Sureśaḥ.',
-      instructionEn: 'Listen to the greeting! Pick the picture of the boy introducing himself as सुरेशः.',
-      correctSentence: 'मम नाम सुरेशः।',
-      correctIast: 'mama nāma Sureśaḥ.',
+      addresseeRole: 'boy',
       correctPose: 'self-intro',
+      variant: 0,
+      setting: 'courtyard',
+      correct: {
+        sentence: 'मम नाम सीता।',
+        iast: 'mama nāma sītā.',
+        englishHint: 'My name is Sītā.',
+      },
+      distractors: [
+        {
+          sentence: 'मम नाम गीता।',
+          iast: 'mama nāma gītā.',
+          englishHint: 'My name is Gītā.',
+          speakerRole: 'girl',
+          addresseeRole: 'girl',
+          pose: 'self-intro',
+          variant: 3,
+        },
+        {
+          sentence: 'भवत्याः नाम किम्?',
+          iast: 'bhavatyāḥ nāma kim?',
+          englishHint: 'What is your name? (to a girl)',
+          speakerRole: 'boy',
+          addresseeRole: 'girl',
+          pose: 'ask-female',
+          variant: 2,
+        },
+        {
+          sentence: 'मम नाम रामः।',
+          iast: 'mama nāma rāmaḥ.',
+          englishHint: 'My name is Rāma.',
+          speakerRole: 'boy',
+          addresseeRole: 'girl',
+          pose: 'self-intro',
+          variant: 0,
+        },
+      ],
+      grammarNote: 'Both boys and girls reply with मम नाम ___। (My name is ___).',
+    },
+    {
+      questionSentence: 'बालकः मित्रं पृच्छति — किं वदति?',
+      questionIast: 'bālakaḥ mitraṁ pṛcchati — kiṁ vadati?',
+      instructionEn: 'A boy meets a new male friend at school. How does he ask his name?',
       speakerRole: 'boy',
-      variant: 5,
-      grammarNote: 'मम नाम सुरेशः। means "My name is Suresha."',
-      d1: { sentence: 'मम नाम काव्या।', iast: 'mama nāma Kāvyā.', speakerRole: 'girl', pose: 'self-intro', variant: 5 },
-      d2: { sentence: 'भवतः नाम किम्?', iast: 'bhavataḥ nāma kim?', speakerRole: 'girl', addresseeRole: 'boy', pose: 'ask-male', variant: 6 },
-      d3: { sentence: 'भवत्याः नाम किम्?', iast: 'bhavatyāḥ nāma kim?', speakerRole: 'boy', addresseeRole: 'girl', pose: 'ask-female', variant: 6 },
-    },
-    {
-      questionSentence: 'नमस्ते! मम नाम काव्या।',
-      questionIast: 'namaste! mama nāma Kāvyā.',
-      instructionEn: 'Listen to the greeting! Pick the picture of the girl introducing herself as काव्या.',
-      correctSentence: 'मम नाम काव्या।',
-      correctIast: 'mama nāma Kāvyā.',
-      correctPose: 'self-intro',
-      speakerRole: 'girl',
-      variant: 5,
-      grammarNote: 'मम नाम काव्या। means "My name is Kavya."',
-      d1: { sentence: 'मम नाम रविः।', iast: 'mama nāma Raviḥ.', speakerRole: 'boy', pose: 'self-intro', variant: 6 },
-      d2: { sentence: 'भवतः नाम किम्?', iast: 'bhavataḥ nāma kim?', speakerRole: 'boy', addresseeRole: 'boy', pose: 'ask-male', variant: 7 },
-      d3: { sentence: 'भवत्याः नाम किम्?', iast: 'bhavatyāḥ nāma kim?', speakerRole: 'girl', addresseeRole: 'girl', pose: 'ask-female', variant: 7 },
-    },
-    {
-      questionSentence: 'मम नाम उमा। भवतः नाम किम्?',
-      questionIast: 'mama nāma Umā. bhavataḥ nāma kim?',
-      instructionEn: 'Uma greets a boy and asks his name. Pick the boy giving his reply.',
-      correctSentence: 'मम नाम रविः।',
-      correctIast: 'mama nāma Raviḥ.',
-      correctPose: 'reply',
-      speakerRole: 'boy',
-      addresseeRole: 'girl',
-      variant: 6,
-      grammarNote: 'Uma used भवतः because she is speaking to a boy.',
-      d1: { sentence: 'मम नाम प्रिया।', iast: 'mama nāma Priyā.', speakerRole: 'girl', addresseeRole: 'girl', pose: 'reply', variant: 7 },
-      d2: { sentence: 'भवत्याः नाम किम्?', iast: 'bhavatyāḥ nāma kim?', speakerRole: 'boy', addresseeRole: 'girl', pose: 'ask-female', variant: 0 },
-      d3: { sentence: 'भवतः नाम किम्?', iast: 'bhavataḥ nāma kim?', speakerRole: 'girl', addresseeRole: 'boy', pose: 'ask-male', variant: 0 },
-    },
-    {
-      questionSentence: 'मम नाम किरणः। भवत्याः नाम किम्?',
-      questionIast: 'mama nāma Kiraṇaḥ. bhavatyāḥ nāma kim?',
-      instructionEn: 'Kirana greets a girl and asks her name. Pick the girl giving her reply.',
-      correctSentence: 'मम नाम प्रिया।',
-      correctIast: 'mama nāma Priyā.',
-      correctPose: 'reply',
-      speakerRole: 'girl',
       addresseeRole: 'boy',
-      variant: 7,
-      grammarNote: 'Kirana used भवत्याः because he is speaking to a girl.',
-      d1: { sentence: 'मम नाम मोहनः।', iast: 'mama nāma Mohanaḥ.', speakerRole: 'boy', addresseeRole: 'boy', pose: 'reply', variant: 3 },
-      d2: { sentence: 'भवतः नाम किम्?', iast: 'bhavataḥ nāma kim?', speakerRole: 'boy', addresseeRole: 'boy', pose: 'ask-male', variant: 2 },
-      d3: { sentence: 'भवत्याः नाम किम्?', iast: 'bhavatyāḥ nāma kim?', speakerRole: 'girl', addresseeRole: 'girl', pose: 'ask-female', variant: 1 },
-    },
-    {
-      questionSentence: 'एषः बालकः। तं किं पृच्छामः?',
-      questionIast: 'This is a boy. How do we ask his name?',
-      instructionEn: 'Look at the boy standing in front of us. Choose the polite Sanskrit question for a boy.',
-      correctSentence: 'भवतः नाम किम्?',
-      correctIast: 'bhavataḥ nāma kim?',
       correctPose: 'ask-male',
-      speakerRole: 'girl',
-      addresseeRole: 'boy',
       variant: 3,
-      grammarNote: 'For any boy or man (पुंल्लिङ्गम्), ask: भवतः नाम किम्?',
-      d1: { sentence: 'भवत्याः नाम किम्?', iast: 'bhavatyāḥ nāma kim?', speakerRole: 'boy', addresseeRole: 'girl', pose: 'ask-female', variant: 5 },
-      d2: { sentence: 'मम नाम लता।', iast: 'mama nāma Latā.', speakerRole: 'girl', pose: 'self-intro', variant: 2 },
-      d3: { sentence: 'मम नाम रामः।', iast: 'mama nāma Rāmaḥ.', speakerRole: 'boy', pose: 'self-intro', variant: 0 },
+      setting: 'park',
+      correct: {
+        sentence: 'भवतः नाम किम्?',
+        iast: 'bhavataḥ nāma kim?',
+        englishHint: 'What is your name? (to a boy)',
+      },
+      distractors: [
+        {
+          sentence: 'भवत्याः नाम किम्?',
+          iast: 'bhavatyāḥ nāma kim?',
+          englishHint: 'What is your name? (to a girl)',
+          speakerRole: 'girl',
+          addresseeRole: 'girl',
+          pose: 'ask-female',
+          variant: 2,
+        },
+        {
+          sentence: 'मम नाम मोहनः।',
+          iast: 'mama nāma mohanaḥ.',
+          englishHint: 'My name is Mohana.',
+          speakerRole: 'boy',
+          addresseeRole: 'boy',
+          pose: 'self-intro',
+          variant: 3,
+        },
+        {
+          sentence: 'मम नाम राधा।',
+          iast: 'mama nāma rādhā.',
+          englishHint: 'My name is Rādhā.',
+          speakerRole: 'girl',
+          addresseeRole: 'girl',
+          pose: 'self-intro',
+          variant: 1,
+        },
+      ],
+      grammarNote: 'Remember: भवतः (male listener) vs भवत्याः (female listener).',
     },
     {
-      questionSentence: 'एषा बालिका। तां किं पृच्छामः?',
-      questionIast: 'This is a girl. How do we ask her name?',
-      instructionEn: 'Look at the girl standing in front of us. Choose the polite Sanskrit question for a girl.',
-      correctSentence: 'भवत्याः नाम किम्?',
-      correctIast: 'bhavatyāḥ nāma kim?',
-      correctPose: 'ask-female',
-      speakerRole: 'boy',
+      questionSentence: 'बालिका सखीं पृच्छति — किं वदति?',
+      questionIast: 'bālikā sakhīṁ pṛcchati — kiṁ vadati?',
+      instructionEn: 'A girl greets a new female friend in the garden. How does she ask her name?',
+      speakerRole: 'girl',
       addresseeRole: 'girl',
-      variant: 6,
-      grammarNote: 'For any girl or woman (स्त्रीलिङ्गम्), ask: भवत्याः नाम किम्?',
-      d1: { sentence: 'भवतः नाम किम्?', iast: 'bhavataḥ nāma kim?', speakerRole: 'girl', addresseeRole: 'boy', pose: 'ask-male', variant: 1 },
-      d2: { sentence: 'मम नाम कृष्णः।', iast: 'mama nāma Kṛṣṇaḥ.', speakerRole: 'boy', pose: 'self-intro', variant: 1 },
-      d3: { sentence: 'मम नाम सीता।', iast: 'mama nāma Sītā.', speakerRole: 'girl', pose: 'self-intro', variant: 0 },
+      correctPose: 'ask-female',
+      variant: 4,
+      setting: 'village',
+      correct: {
+        sentence: 'भवत्याः नाम किम्?',
+        iast: 'bhavatyāḥ nāma kim?',
+        englishHint: 'What is your name? (to a girl)',
+      },
+      distractors: [
+        {
+          sentence: 'भवतः नाम किम्?',
+          iast: 'bhavataḥ nāma kim?',
+          englishHint: 'What is your name? (to a boy)',
+          speakerRole: 'boy',
+          addresseeRole: 'boy',
+          pose: 'ask-male',
+          variant: 4,
+        },
+        {
+          sentence: 'मम नाम मीरा।',
+          iast: 'mama nāma mīrā.',
+          englishHint: 'My name is Mīrā.',
+          speakerRole: 'girl',
+          addresseeRole: 'girl',
+          pose: 'self-intro',
+          variant: 4,
+        },
+        {
+          sentence: 'मम नाम गणेशः।',
+          iast: 'mama nāma gaṇeśaḥ.',
+          englishHint: 'My name is Gaṇeśa.',
+          speakerRole: 'boy',
+          addresseeRole: 'girl',
+          pose: 'self-intro',
+          variant: 4,
+        },
+      ],
+      grammarNote: 'भवत्याः नाम किम्? is used whenever asking a girl or woman her name.',
     },
   ];
 
-  convoConfigs.forEach((cfg, k) => {
-    const qNum = 16 + k;
-    const setting = BACKDROPS[(qNum + 1) % BACKDROPS.length];
+  return curatedConfigs.map((cfg, idx) => {
+    const qNum = idx + 1;
     const rawOptions: AbhyasaOption[] = [
       {
         id: `t1-q${qNum}-a`,
-        sentence: cfg.correctSentence,
-        iast: cfg.correctIast,
+        sentence: cfg.correct.sentence,
+        iast: cfg.correct.iast,
+        englishHint: cfg.correct.englishHint,
         media: {
           type: 'illustration',
           spatialMode: 'dialogue',
@@ -734,72 +479,37 @@ function buildTopic1Questions(): AbhyasaQuestion[] {
           addresseeRole: cfg.addresseeRole,
           dialoguePose: cfg.correctPose,
           characterVariant: cfg.variant,
-          settingId: setting,
-          alt: `Matching conversation scene for ${cfg.correctIast}`,
+          settingId: cfg.setting,
+          alt: `Matching conversation scene for ${cfg.correct.iast}`,
         },
       },
-      {
-        id: `t1-q${qNum}-b`,
-        sentence: cfg.d1.sentence,
-        iast: cfg.d1.iast,
+      ...cfg.distractors.map((d, dIdx) => ({
+        id: `t1-q${qNum}-${String.fromCharCode(98 + dIdx)}`,
+        sentence: d.sentence,
+        iast: d.iast,
+        englishHint: d.englishHint,
         media: {
-          type: 'illustration',
-          spatialMode: 'dialogue',
-          speakerRole: cfg.d1.speakerRole,
-          addresseeRole: cfg.d1.addresseeRole,
-          dialoguePose: cfg.d1.pose,
-          characterVariant: cfg.d1.variant,
-          settingId: 'garden',
-          alt: `Distractor conversation scene for ${cfg.d1.iast}`,
+          type: 'illustration' as const,
+          spatialMode: 'dialogue' as const,
+          speakerRole: d.speakerRole,
+          addresseeRole: d.addresseeRole,
+          dialoguePose: d.pose,
+          characterVariant: d.variant,
+          settingId: BACKDROPS[(idx + dIdx + 1) % BACKDROPS.length],
+          alt: `Alternative conversation scene for ${d.iast}`,
         },
-      },
-      {
-        id: `t1-q${qNum}-c`,
-        sentence: cfg.d2.sentence,
-        iast: cfg.d2.iast,
-        media: {
-          type: 'illustration',
-          spatialMode: 'dialogue',
-          speakerRole: cfg.d2.speakerRole,
-          addresseeRole: cfg.d2.addresseeRole,
-          dialoguePose: cfg.d2.pose,
-          characterVariant: cfg.d2.variant,
-          settingId: 'courtyard',
-          alt: `Distractor conversation scene for ${cfg.d2.iast}`,
-        },
-      },
-      {
-        id: `t1-q${qNum}-d`,
-        sentence: cfg.d3.sentence,
-        iast: cfg.d3.iast,
-        media: {
-          type: 'illustration',
-          spatialMode: 'dialogue',
-          speakerRole: cfg.d3.speakerRole,
-          addresseeRole: cfg.d3.addresseeRole,
-          dialoguePose: cfg.d3.pose,
-          characterVariant: cfg.d3.variant,
-          settingId: 'schoolyard',
-          alt: `Distractor conversation scene for ${cfg.d3.iast}`,
-        },
-      },
+      })),
     ];
-    const { options, correctIndex } = rotateOptions(rawOptions, qNum + 2);
-    // Avoid dvivachana words in questionSentence! Replace Q18 & Q19 prompts with strictly Ekavacana/Bahuvacana phrasing!
-    const safeQuestion =
-      qNum === 18
-        ? 'बालकः मित्रं पृच्छति — किं वदति?'
-        : qNum === 19
-          ? 'बालिका सखीं पृच्छति — किं वदति?'
-          : cfg.questionSentence;
 
-    questions.push({
+    const { options, correctIndex } = rotateOptions(rawOptions, qNum * 3 + 1);
+
+    return {
       id: `intro-q-${qNum}`,
       order: qNum,
-      questionSentence: safeQuestion,
+      questionSentence: cfg.questionSentence,
       questionIast: cfg.questionIast,
       instructionEn: cfg.instructionEn,
-      audioText: safeQuestion,
+      audioText: cfg.questionSentence,
       questionMedia: {
         type: 'illustration',
         spatialMode: 'dialogue',
@@ -807,16 +517,14 @@ function buildTopic1Questions(): AbhyasaQuestion[] {
         addresseeRole: cfg.addresseeRole,
         dialoguePose: cfg.correctPose,
         characterVariant: cfg.variant,
-        settingId: setting,
+        settingId: cfg.setting,
         alt: `Conversation scene: ${cfg.instructionEn}`,
       },
       options,
       correctIndex,
       grammarNote: cfg.grammarNote,
-    });
+    };
   });
-
-  return questions;
 }
 
 // =============================================================================
@@ -966,349 +674,28 @@ function buildTopic5NearbyQuestions(): AbhyasaQuestion[] {
   });
 }
 
-// =============================================================================
-// TOPICS 6 & 7: Akṣarābhyāsa (Ayanam Lesson Frameworks — Honest Draft + Working Sample Previews)
-// =============================================================================
-
-function buildAksharaSampleQuestions(prefix: 'ak12' | 'ak45'): AbhyasaQuestion[] {
-  const sampleSets =
-    prefix === 'ak12'
-      ? [
-          {
-            letter: 'अ',
-            word: 'अश्वः',
-            prompt: 'एतत् किं अक्षरम्?',
-            correct: 'एतत् अ-अक्षरम्।',
-            distractors: [
-              { letter: 'आ', sentence: 'एतत् आ-अक्षरम्।' },
-              { letter: 'इ', sentence: 'एतत् इ-अक्षरम्।' },
-              { letter: 'उ', sentence: 'एतत् उ-अक्षरम्।' },
-            ],
-          },
-          {
-            letter: 'क',
-            word: 'कमलम्',
-            prompt: 'कमलम् — प्रथमम् अक्षरं किम्?',
-            correct: 'कमलम् — क-अक्षरम्।',
-            distractors: [
-              { letter: 'ग', sentence: 'कमलम् — ग-अक्षरम्।' },
-              { letter: 'म', sentence: 'कमलम् — म-अक्षरम्।' },
-              { letter: 'ल', sentence: 'कमलम् — ल-अक्षरम्।' },
-            ],
-          },
-          {
-            letter: 'फ',
-            word: 'फलम्',
-            prompt: 'फलम् — प्रथमम् अक्षरं किम्?',
-            correct: 'फलम् — फ-अक्षरम्।',
-            distractors: [
-              { letter: 'प', sentence: 'फलम् — प-अक्षरम्।' },
-              { letter: 'ब', sentence: 'फलम् — ब-अक्षरम्।' },
-              { letter: 'म', sentence: 'फलम् — म-अक्षरम्।' },
-            ],
-          },
-          {
-            letter: 'प',
-            word: 'पुस्तकम्',
-            prompt: 'पुस्तकम् — प्रथमम् अक्षरं किम्?',
-            correct: 'पुस्तकम् — प-अक्षरम्।',
-            distractors: [
-              { letter: 'फ', sentence: 'पुस्तकम् — फ-अक्षरम्।' },
-              { letter: 'त', sentence: 'पुस्तकम् — त-अक्षरम्।' },
-              { letter: 'क', sentence: 'पुस्तकम् — क-अक्षरम्।' },
-            ],
-          },
-          {
-            letter: 'ग',
-            word: 'गृहम्',
-            prompt: 'गृहम् — प्रथमम् अक्षरं किम्?',
-            correct: 'गृहम् — ग-अक्षरम्।',
-            distractors: [
-              { letter: 'क', sentence: 'गृहम् — क-अक्षरम्।' },
-              { letter: 'घ', sentence: 'गृहम् — घ-अक्षरम्।' },
-              { letter: 'च', sentence: 'गृहम् — च-अक्षरम्।' },
-            ],
-          },
-        ]
-      : [
-          {
-            letter: 'च',
-            word: 'चक्रम्',
-            prompt: 'चक्रम् — प्रथमम् अक्षरं किम्?',
-            correct: 'चक्रम् — च-अक्षरम्।',
-            distractors: [
-              { letter: 'छ', sentence: 'चक्रम् — छ-अक्षरम्।' },
-              { letter: 'ज', sentence: 'चक्रम् — ज-अक्षरम्।' },
-              { letter: 'ट', sentence: 'चक्रम् — ट-अक्षरम्।' },
-            ],
-          },
-          {
-            letter: 'छ',
-            word: 'छत्रम्',
-            prompt: 'छत्रम् — प्रथमम् अक्षरं किम्?',
-            correct: 'छत्रम् — छ-अक्षरम्।',
-            distractors: [
-              { letter: 'च', sentence: 'छत्रम् — च-अक्षरम्।' },
-              { letter: 'ज', sentence: 'छत्रम् — ज-अक्षरम्।' },
-              { letter: 'झ', sentence: 'छत्रम् — झ-अक्षरम्।' },
-            ],
-          },
-          {
-            letter: 'ज',
-            word: 'जलम्',
-            prompt: 'जलम् — प्रथमम् अक्षरं किम्?',
-            correct: 'जलम् — ज-अक्षरम्।',
-            distractors: [
-              { letter: 'च', sentence: 'जलम् — च-अक्षरम्।' },
-              { letter: 'ल', sentence: 'जलम् — ल-अक्षरम्।' },
-              { letter: 'म', sentence: 'जलम् — म-अक्षरम्।' },
-            ],
-          },
-          {
-            letter: 'व',
-            word: 'वस्त्रम्',
-            prompt: 'वस्त्रम् — प्रथमम् अक्षरं किम्?',
-            correct: 'वस्त्रम् — व-अक्षरम्।',
-            distractors: [
-              { letter: 'ब', sentence: 'वस्त्रम् — ब-अक्षरम्।' },
-              { letter: 'स', sentence: 'वस्त्रम् — स-अक्षरम्।' },
-              { letter: 'त', sentence: 'वस्त्रम् — त-अक्षरम्।' },
-            ],
-          },
-          {
-            letter: 'म',
-            word: 'मन्दिरम्',
-            prompt: 'मन्दिरम् — प्रथमम् अक्षरं किम्?',
-            correct: 'मन्दिरम् — म-अक्षरम्।',
-            distractors: [
-              { letter: 'न', sentence: 'मन्दिरम् — न-अक्षरम्।' },
-              { letter: 'द', sentence: 'मन्दिरम् — द-अक्षरम्।' },
-              { letter: 'र', sentence: 'मन्दिरम् — र-अक्षरम्।' },
-            ],
-          },
-        ];
-
-  const objByWord: Record<string, string> = {
-    कमलम्: 'obj-kamalam',
-    फलम्: 'obj-phalam',
-    पुस्तकम्: 'obj-pustakam',
-    गृहम्: 'obj-griham',
-    चक्रम्: 'obj-chakram',
-    छत्रम्: 'obj-chhatram',
-    जलम्: 'obj-jalam',
-    वस्त्रम्: 'obj-vastram',
-    मन्दिरम्: 'obj-mandiram',
-  };
-
-  return sampleSets.map((item, idx) => {
-    const qNum = idx + 1;
-    const rawOptions: AbhyasaOption[] = [
-      {
-        id: `${prefix}-s${qNum}-a`,
-        sentence: item.correct,
-        audioText: item.letter,
-        media: {
-          type: 'illustration',
-          spatialMode: 'letter-card',
-          letterGlyph: item.letter,
-          characterVariant: idx,
-          alt: `Wooden letter tile for ${item.letter}`,
-        },
-      },
-      ...item.distractors.map((d, dIdx) => ({
-        id: `${prefix}-s${qNum}-${String.fromCharCode(98 + dIdx)}`,
-        sentence: d.sentence,
-        audioText: d.letter,
-        media: {
-          type: 'illustration' as const,
-          spatialMode: 'letter-card' as const,
-          letterGlyph: d.letter,
-          characterVariant: idx + dIdx + 1,
-          alt: `Wooden letter tile for ${d.letter}`,
-        },
-      })),
-    ];
-    const { options, correctIndex } = rotateOptions(rawOptions, idx + 1);
-    const subjectId = objByWord[item.word];
-
-    return {
-      id: `${prefix}-sample-${qNum}`,
-      order: qNum,
-      questionSentence: item.prompt,
-      instructionEn:
-        'SAMPLE PREVIEW: Replace with your authentic Ayanam lesson letters/words in Admin > Abhyāsa Manager.',
-      audioText: item.word,
-      questionMedia: subjectId
-        ? {
-            type: 'illustration',
-            spatialMode: 'nearby',
-            subjectId,
-            settingId: 'classroom',
-            alt: `Classroom illustration for sample word ${item.word}`,
-          }
-        : {
-            type: 'illustration',
-            spatialMode: 'letter-card',
-            letterGlyph: item.letter,
-            characterVariant: idx,
-            alt: `Sample letter card for ${item.letter}`,
-            animatedClip: true,
-          },
-      options,
-      correctIndex,
-      grammarNote: 'Sample visual template awaiting Ayanam textbook source import.',
-      isSampleTemplate: true,
-    };
-  });
-}
-
-/**
- * Generates up to 25 validated visual Akṣarābhyāsa questions strictly from administrator-supplied
- * authentic Ayanam Lesson 1/2 or Lesson 4/5 letters and words.
- */
-export function buildQuestionsFromAyanamImport(
-  exerciseId: 'akshara-1-2' | 'akshara-4-5',
-  entries: AyanamImportEntry[],
-): AbhyasaQuestion[] {
-  const cleanEntries = entries
-    .map((e) => ({
-      letter: e.letter.trim(),
-      wordDevanagari: e.wordDevanagari.trim(),
-      meaningEn: e.meaningEn?.trim() || '',
-      sentenceDevanagari: e.sentenceDevanagari?.trim() || '',
-      subjectId: e.subjectId?.trim() || '',
-      mediaUrl: e.mediaUrl?.trim() || '',
-    }))
-    .filter((e) => e.letter && e.wordDevanagari);
-
-  if (cleanEntries.length < 4) {
-    return [];
-  }
-
-  const uniqueLetters = Array.from(new Set(cleanEntries.map((e) => e.letter)));
-  const fallbackDistractorLetters = ['अ', 'क', 'च', 'त', 'प', 'म', 'र', 'ल', 'स', 'न'];
-  const letterPool =
-    uniqueLetters.length >= 4
-      ? uniqueLetters
-      : Array.from(new Set([...uniqueLetters, ...fallbackDistractorLetters]));
-
-  const questions: AbhyasaQuestion[] = [];
-  for (let i = 0; i < 25; i++) {
-    const entry = cleanEntries[i % cleanEntries.length];
-    const mode = i % 3; // Rotate across 3 visual modes: picture-to-letter, listen-letter, word-letter match
-    const qNum = i + 1;
-
-    const distractorLetters: string[] = [];
-    for (let offset = 1; offset <= letterPool.length && distractorLetters.length < 3; offset++) {
-      const cand = letterPool[(letterPool.indexOf(entry.letter) + offset + i) % letterPool.length];
-      if (cand !== entry.letter && !distractorLetters.includes(cand)) {
-        distractorLetters.push(cand);
-      }
-    }
-
-    const correctSentence =
-      entry.sentenceDevanagari && /[।॥?!]$/.test(entry.sentenceDevanagari)
-        ? entry.sentenceDevanagari
-        : `${entry.wordDevanagari} — ${entry.letter}-अक्षरम्।`;
-
-    const rawOptions: AbhyasaOption[] = [
-      {
-        id: `${exerciseId}-q${qNum}-a`,
-        sentence: correctSentence,
-        englishHint: entry.meaningEn || undefined,
-        audioText: entry.wordDevanagari,
-        media: {
-          type: 'illustration',
-          spatialMode: 'letter-card',
-          letterGlyph: entry.letter,
-          characterVariant: i,
-          alt: `Letter tile ${entry.letter}`,
-        },
-      },
-      ...distractorLetters.map((dl, dIdx) => ({
-        id: `${exerciseId}-q${qNum}-${String.fromCharCode(98 + dIdx)}`,
-        sentence: `${entry.wordDevanagari} — ${dl}-अक्षरम्।`,
-        audioText: dl,
-        media: {
-          type: 'illustration' as const,
-          spatialMode: 'letter-card' as const,
-          letterGlyph: dl,
-          characterVariant: i + dIdx + 1,
-          alt: `Letter tile ${dl}`,
-        },
-      })),
-    ];
-
-    const { options, correctIndex } = rotateOptions(rawOptions, i);
-
-    const questionSentence =
-      mode === 0
-        ? `${entry.wordDevanagari} — प्रथमम् अक्षरं किम्?`
-        : mode === 1
-          ? `एतत् किं अक्षरम्?`
-          : `चित्रेण सह योग्यम् अक्षरं चिनुत।`;
-
-    const questionMedia = entry.mediaUrl
-      ? {
-          type: 'image' as const,
-          url: entry.mediaUrl,
-          alt: `Ayanam lesson visual for ${entry.wordDevanagari}`,
-        }
-      : entry.subjectId
-        ? {
-            type: 'illustration' as const,
-            spatialMode: 'nearby' as const,
-            subjectId: entry.subjectId,
-            settingId: 'classroom' as const,
-            alt: `Visual scene for ${entry.wordDevanagari}`,
-          }
-        : {
-            type: 'illustration' as const,
-            spatialMode: 'letter-card' as const,
-            letterGlyph: entry.letter,
-            characterVariant: i,
-            alt: `Visual letter card for ${entry.letter}`,
-            animatedClip: mode === 1,
-          };
-
-    questions.push({
-      id: `${exerciseId}-q-${qNum}`,
-      order: qNum,
-      questionSentence,
-      instructionEn:
-        mode === 1
-          ? 'Listen to the Sanskrit letter and tap the matching visual tile.'
-          : `Identify the matching Sanskrit letter for ${entry.wordDevanagari}.`,
-      audioText: mode === 1 ? entry.letter : entry.wordDevanagari,
-      questionMedia,
-      options,
-      correctIndex,
-      grammarNote: `Ayanam Akṣarābhyāsa: ${entry.letter} → ${entry.wordDevanagari}${entry.meaningEn ? ` (${entry.meaningEn})` : ''}`,
-      isSampleTemplate: false,
-    });
-  }
-
-  return questions;
-}
-
 export function createSeedAbhyasaExercises(): AbhyasaExercise[] {
-  return [
+  const section1: AbhyasaExercise[] = [
     {
       id: 'intro-names',
       number: 1,
+      section: 1,
+      code: '1.1',
       titleDevanagari: 'मम नाम, भवतः नाम, भवत्याः नाम',
       titleEnglish: 'Self-Introductions & Asking Names',
-      subtitle: 'Visual conversations teaching मम नाम, भवतः (male), and भवत्याः (female)',
+      subtitle: '6 essential visual dialogues teaching मम नाम, भवतः (male), and भवत्याः (female)',
       coverImageUrl: '/src/assets/images/abhyasa_intro_dialogue_1796215794324.jpg',
       accentTheme: 'sky',
       status: 'published',
-      targetQuestionCount: 25,
+      targetQuestionCount: 6,
       questions: buildTopic1Questions(),
       updatedAt: NOW_ISO,
     },
     {
       id: 'sah-kah',
       number: 2,
+      section: 1,
+      code: '1.2',
       titleDevanagari: 'सः, कः?',
       titleEnglish: 'Distant Masculine — Who is he?',
       subtitle: '25 distant pointing scenes for masculine nouns (सः बालकः। सः वैद्यः।)',
@@ -1330,6 +717,8 @@ export function createSeedAbhyasaExercises(): AbhyasaExercise[] {
     {
       id: 'saa-kaa',
       number: 3,
+      section: 1,
+      code: '1.3',
       titleDevanagari: 'सा, का?',
       titleEnglish: 'Distant Feminine — Who is she?',
       subtitle: '25 distant pointing scenes for feminine nouns (सा बालिका। सा शिक्षिका।)',
@@ -1351,6 +740,8 @@ export function createSeedAbhyasaExercises(): AbhyasaExercise[] {
     {
       id: 'tat-kim',
       number: 4,
+      section: 1,
+      code: '1.4',
       titleDevanagari: 'तत्, किम्?',
       titleEnglish: 'Distant Neuter — What is that?',
       subtitle: '25 distant scenes with verified neuter objects (तत् पुस्तकम्। तत् फलम्।)',
@@ -1372,6 +763,8 @@ export function createSeedAbhyasaExercises(): AbhyasaExercise[] {
     {
       id: 'eshah-eshaa-etat',
       number: 5,
+      section: 1,
+      code: '1.5',
       titleDevanagari: 'एषः-कः?, एषा-का?, एतत्-किम्?',
       titleEnglish: 'Nearby Demonstratives — Close-Up Scenes',
       subtitle: '25 close-up nearby scenes contrasting एषः / एषा / एतत् with distant सः / सा / तत्',
@@ -1382,35 +775,12 @@ export function createSeedAbhyasaExercises(): AbhyasaExercise[] {
       questions: buildTopic5NearbyQuestions(),
       updatedAt: NOW_ISO,
     },
-    {
-      id: 'akshara-1-2',
-      number: 6,
-      titleDevanagari: 'अक्षराभ्यासः – पाठः 1, 2',
-      titleEnglish: 'Akṣarābhyāsa — Ayanam Lessons 1 & 2',
-      subtitle: '25-question visual framework with sample previews — import authentic Ayanam Lessons 1 & 2 in Admin',
-      coverImageUrl: '/src/assets/images/abhyasa_akshara_studio_1796215793684.jpg',
-      accentTheme: 'teal',
-      status: 'draft',
-      targetQuestionCount: 25,
-      sourceNote:
-        'Awaiting authentic Ayanam Lesson 1 & 2 textbook letters/words. Includes 5 clearly marked sample visual templates; import your Ayanam source list in Admin > Abhyāsa Manager to populate and publish all 25 questions.',
-      questions: buildAksharaSampleQuestions('ak12'),
-      updatedAt: NOW_ISO,
-    },
-    {
-      id: 'akshara-4-5',
-      number: 7,
-      titleDevanagari: 'अक्षराभ्यासः – पाठः 4, 5',
-      titleEnglish: 'Akṣarābhyāsa — Ayanam Lessons 4 & 5',
-      subtitle: '25-question visual framework with sample previews — import authentic Ayanam Lessons 4 & 5 in Admin',
-      coverImageUrl: '/src/assets/images/abhyasa_akshara_studio_1796215793684.jpg',
-      accentTheme: 'orange',
-      status: 'draft',
-      targetQuestionCount: 25,
-      sourceNote:
-        'Awaiting authentic Ayanam Lesson 4 & 5 textbook letters/words. Includes 5 clearly marked sample visual templates; import your Ayanam source list in Admin > Abhyāsa Manager to populate and publish all 25 questions.',
-      questions: buildAksharaSampleQuestions('ak45'),
-      updatedAt: NOW_ISO,
-    },
+  ];
+
+  return [
+    ...section1,
+    ...createSection2Exercises(),
+    ...createSection3Exercises(),
+    ...createSection4Exercises(),
   ];
 }

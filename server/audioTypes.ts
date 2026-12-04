@@ -116,7 +116,11 @@ export interface ProviderQuotaStatus {
 export const PRONUNCIATION_PROFILE_VERSION = 'v3-classical-sa';
 
 export function normalizeSourceText(text: string): string {
-  return text.normalize('NFC').replace(/\s+/g, ' ').trim();
+  return text
+    .normalize('NFC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function getPronunciationProfile(languageCode: SpeechLanguage, kind: TtsKind): string {

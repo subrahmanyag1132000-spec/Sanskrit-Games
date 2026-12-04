@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Square,
   Star,
-  Volume2,
 } from 'lucide-react';
 import { SANSKRIT_WORDS, type SanskritWord } from '../data/sanskritData';
 import { getWordSemanticTopic } from '../utils/quizOptions';
@@ -18,8 +17,9 @@ import {
   playNextWordFrogCroak,
   playPop,
   speakCompanionFeedback,
-  speakSanskrit,
+  stopActiveSpeech,
 } from '../utils/sound';
+import { AudioSpeakerButton } from './AudioSpeakerButton';
 import { FrogCompanionBanner, type CompanionMood } from './FrogCompanionBanner';
 import { WordVisual } from './WordVisual';
 import { MINI_TILE_SPRING } from './ArcadeTileElements';
@@ -322,9 +322,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
       return;
     }
 
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    stopActiveSpeech();
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -547,17 +545,15 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                   </div>
                 </div>
 
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.04 }}
-                  whileTap={{ scale: 0.96 }}
-                  transition={MINI_TILE_SPRING}
-                  onClick={() => speakSanskrit(currentWord.devanagari, currentWord.phonetic)}
-                  className="inline-flex items-center gap-2 px-5 py-3 bg-sky-600 hover:bg-sky-700 text-white text-sm font-extrabold rounded-2xl shadow-[0_4px_0_#0369A1] cursor-pointer whitespace-nowrap"
-                >
-                  <Volume2 className="w-4 h-4" />
-                  Listen First
-                </motion.button>
+                <AudioSpeakerButton
+                  text={currentWord.devanagari}
+                  phoneticHint={currentWord.phonetic}
+                  size="lg"
+                  variant="solid-sky"
+                  label="Listen First"
+                  ariaLabel={`Listen to Sanskrit pronunciation of ${currentWord.devanagari}`}
+                  className="px-5 py-3 shadow-[0_4px_0_#0369A1]"
+                />
               </div>
             </motion.div>
           </AnimatePresence>
