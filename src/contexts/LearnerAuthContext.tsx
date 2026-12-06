@@ -171,14 +171,13 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const isAdmin = useMemo(() => {
     if (!firebaseUser) return false;
-    if (
-      firebaseUser.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() &&
-      firebaseUser.emailVerified
-    ) {
-      return true;
-    }
-    return profile?.role === 'admin';
-  }, [firebaseUser, profile]);
+    const isGoogleSignIn = firebaseUser.providerData.some((p) => p.providerId === 'google.com');
+    return Boolean(
+      isGoogleSignIn &&
+        firebaseUser.emailVerified &&
+        firebaseUser.email?.trim().toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase(),
+    );
+  }, [firebaseUser]);
 
   const needsEmailVerification = Boolean(firebaseUser && !firebaseUser.emailVerified);
   const needsOnboarding = Boolean(

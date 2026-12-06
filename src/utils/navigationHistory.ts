@@ -342,7 +342,9 @@ export function parseRouteFromHash(hash: string): AppRouteState {
   }
   if (root === 'ranks') return { view: 'leaderboard' };
   if (root === 'daily') return { view: 'daily' };
-  if (root === 'admin') return { view: 'admin-audio' };
+  if (root === 'admin' || root === 'developer' || root === 'dev' || root === 'admin-audio') {
+    return { view: 'admin-audio' };
+  }
 
   return HOME_ROUTE;
 }

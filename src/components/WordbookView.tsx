@@ -20,6 +20,7 @@ import {
 import { playPop, speakSanskrit } from '../utils/sound';
 import { AudioSpeakerButton } from './AudioSpeakerButton';
 import { WordVisual } from './WordVisual';
+import { DeveloperEditTrigger } from './developer/DeveloperEditTrigger';
 import {
   ARCADE_TILE_SPRING,
   COUSIN_PALETTE_CYCLE,
@@ -142,7 +143,7 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
   );
 
   const handleTapCousinWord = useCallback((wordId: string, devanagari: string, phonetic: string) => {
-    speakSanskrit(devanagari, phonetic);
+    speakSanskrit(devanagari, phonetic, 'sanskrit', undefined, `word:${wordId}`);
     setActiveCousinId(wordId);
     if (cousinTimerRef.current !== null) {
       window.clearTimeout(cousinTimerRef.current);
@@ -349,10 +350,17 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                 const isActive = activeCousinId === word.id;
 
                 return (
-                  <motion.button
+                  <motion.div
                     key={word.id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
                     onClick={() => handleTapCousinWord(word.id, word.devanagari, word.phonetic)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleTapCousinWord(word.id, word.devanagari, word.phonetic);
+                      }
+                    }}
                     whileHover={{ y: -2, scale: 1.01 }}
                     whileTap={{ y: 2, scale: 0.98 }}
                     transition={MINI_TILE_SPRING}
@@ -371,11 +379,25 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                           {word.devanagari}
                         </span>
                       </div>
-                      <span
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${style.speakBtn}`}
-                      >
-                        <Volume2 className={`w-3.5 h-3.5 ${isActive ? 'animate-pulse' : ''}`} />
-                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <DeveloperEditTrigger
+                          size="xs"
+                          target={{
+                            itemKey: `word:${word.id}`,
+                            sectionLabel: 'Vocabulary',
+                            topicLabel: word.category,
+                            itemLabel: `${word.devanagari} (${word.english})`,
+                            sanskritText: word.devanagari,
+                            phoneticHint: word.phonetic,
+                            defaultEmoji: word.emoji,
+                          }}
+                        />
+                        <span
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${style.speakBtn}`}
+                        >
+                          <Volume2 className={`w-3.5 h-3.5 ${isActive ? 'animate-pulse' : ''}`} />
+                        </span>
+                      </div>
                     </div>
 
                     <div>
@@ -386,7 +408,7 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                         {word.funFact}
                       </p>
                     </div>
-                  </motion.button>
+                  </motion.div>
                 );
               })}
             </div>
@@ -474,11 +496,25 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                       key={word.id}
                       role="button"
                       tabIndex={0}
-                      onClick={() => speakSanskrit(word.devanagari, word.phonetic)}
+                      onClick={() =>
+                        speakSanskrit(
+                          word.devanagari,
+                          word.phonetic,
+                          'sanskrit',
+                          undefined,
+                          `word:${word.id}`,
+                        )
+                      }
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          speakSanskrit(word.devanagari, word.phonetic);
+                          speakSanskrit(
+                            word.devanagari,
+                            word.phonetic,
+                            'sanskrit',
+                            undefined,
+                            `word:${word.id}`,
+                          );
                         }
                       }}
                       whileHover={{ y: -3, scale: 1.01 }}
@@ -563,9 +599,22 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                         </span>
 
                         <div className="flex items-center gap-1.5 shrink-0">
+                          <DeveloperEditTrigger
+                            size="xs"
+                            target={{
+                              itemKey: `word:${word.id}`,
+                              sectionLabel: 'Vocabulary',
+                              topicLabel: word.category,
+                              itemLabel: `${word.devanagari} (${word.english})`,
+                              sanskritText: word.devanagari,
+                              phoneticHint: word.phonetic,
+                              defaultEmoji: word.emoji,
+                            }}
+                          />
                           <AudioSpeakerButton
                             text={word.devanagari}
                             phoneticHint={word.phonetic}
+                            audioItemKey={`word:${word.id}`}
                             size="sm"
                             variant="sky"
                             ariaLabel={`Listen to ${word.english} (${word.devanagari}) in Sanskrit`}

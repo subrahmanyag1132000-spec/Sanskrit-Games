@@ -45,6 +45,7 @@ import { DailyLeaderboard } from './DailyLeaderboard';
 import { FrogWordTrack } from './FrogWordTrack';
 import { WordVisual } from './WordVisual';
 import { FrogCompanionBanner, type CompanionMood } from './FrogCompanionBanner';
+import { DeveloperEditTrigger } from './developer/DeveloperEditTrigger';
 
 type DailyPhase = 'INTRO' | 'PLAYING' | 'SUMMARY';
 
@@ -127,7 +128,13 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
   useEffect(() => {
     if (phase === 'PLAYING' && currentQuestion?.kind === 'audio-match' && !selectedWordId) {
       const timer = setTimeout(() => {
-        speakSanskrit(currentQuestion.target.devanagari, currentQuestion.target.phonetic);
+        speakSanskrit(
+          currentQuestion.target.devanagari,
+          currentQuestion.target.phonetic,
+          'sanskrit',
+          undefined,
+          `word:${currentQuestion.target.id}`,
+        );
       }, 180);
       return () => clearTimeout(timer);
     }
@@ -464,9 +471,22 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
                   <AudioSpeakerButton
                     text={currentQuestion.target.devanagari}
                     phoneticHint={currentQuestion.target.phonetic}
+                    audioItemKey={`word:${currentQuestion.target.id}`}
                     size="md"
                     variant="sky"
                     ariaLabel={`Hear Sanskrit pronunciation of ${currentQuestion.target.devanagari}`}
+                  />
+                  <DeveloperEditTrigger
+                    size="xs"
+                    target={{
+                      itemKey: `word:${currentQuestion.target.id}`,
+                      sectionLabel: 'Daily Challenge',
+                      topicLabel: currentQuestion.topicLabel,
+                      itemLabel: `${currentQuestion.target.devanagari} (${currentQuestion.target.english})`,
+                      sanskritText: currentQuestion.target.devanagari,
+                      phoneticHint: currentQuestion.target.phonetic,
+                      defaultEmoji: currentQuestion.target.emoji,
+                    }}
                   />
                 </div>
                 <p className="text-sm sm:text-base font-semibold text-slate-500">
@@ -498,15 +518,30 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
 
             {currentQuestion.kind === 'audio-match' && (
               <div className="space-y-2.5">
-                <AudioSpeakerButton
-                  text={currentQuestion.target.devanagari}
-                  phoneticHint={currentQuestion.target.phonetic}
-                  size="lg"
-                  variant="solid-sky"
-                  label="Play Sanskrit Word Again"
-                  ariaLabel="Play Sanskrit audio word again"
-                  className="px-5 py-3"
-                />
+                <div className="flex items-center justify-center gap-2">
+                  <AudioSpeakerButton
+                    text={currentQuestion.target.devanagari}
+                    phoneticHint={currentQuestion.target.phonetic}
+                    audioItemKey={`word:${currentQuestion.target.id}`}
+                    size="lg"
+                    variant="solid-sky"
+                    label="Play Sanskrit Word Again"
+                    ariaLabel="Play Sanskrit audio word again"
+                    className="px-5 py-3"
+                  />
+                  <DeveloperEditTrigger
+                    size="sm"
+                    target={{
+                      itemKey: `word:${currentQuestion.target.id}`,
+                      sectionLabel: 'Daily Challenge',
+                      topicLabel: currentQuestion.topicLabel,
+                      itemLabel: `${currentQuestion.target.devanagari} (${currentQuestion.target.english})`,
+                      sanskritText: currentQuestion.target.devanagari,
+                      phoneticHint: currentQuestion.target.phonetic,
+                      defaultEmoji: currentQuestion.target.emoji,
+                    }}
+                  />
+                </div>
                 <div>
                   {revealAudioHint || selectedWordId ? (
                     <p className="text-sm sm:text-base font-semibold text-sky-800">
@@ -639,6 +674,7 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
                 <AudioSpeakerButton
                   text={currentQuestion.target.devanagari}
                   phoneticHint={currentQuestion.target.phonetic}
+                  audioItemKey={`word:${currentQuestion.target.id}`}
                   size="md"
                   variant="sky"
                   label={`Hear ${currentQuestion.target.devanagari}`}
@@ -894,9 +930,22 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
                     </div>
 
                     <div className="flex items-center gap-2.5 shrink-0">
+                      <DeveloperEditTrigger
+                        size="xs"
+                        target={{
+                          itemKey: `word:${q.target.id}`,
+                          sectionLabel: 'Daily Challenge',
+                          topicLabel: q.target.category,
+                          itemLabel: `${q.target.devanagari} (${q.target.english})`,
+                          sanskritText: q.target.devanagari,
+                          phoneticHint: q.target.phonetic,
+                          defaultEmoji: q.target.emoji,
+                        }}
+                      />
                       <AudioSpeakerButton
                         text={q.target.devanagari}
                         phoneticHint={q.target.phonetic}
+                        audioItemKey={`word:${q.target.id}`}
                         size="sm"
                         variant="sky"
                         ariaLabel={`Listen to ${q.target.english} (${q.target.devanagari})`}

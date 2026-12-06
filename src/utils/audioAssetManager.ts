@@ -234,19 +234,7 @@ export function ensureAudioManifestLoaded(): Promise<void> {
 
       if (devRes.status === 'fulfilled' && devRes.value.ok) {
         const devData = (await devRes.value.json()) as PublicDevVoiceManifestResponse;
-        devVoiceUrlByItemKey.clear();
-        devVoiceUrlByNormalizedText.clear();
-        if (devData.enabled !== false && Array.isArray(devData.overrides)) {
-          for (const ov of devData.overrides) {
-            if (!ov.publicUrl || !ov.itemKey) continue;
-            devVoiceUrlByItemKey.set(ov.itemKey, ov.publicUrl);
-            // General content items (non-per-option items) also map by normalized text for global reuse
-            if (!ov.itemKey.startsWith('abhyasa:') && ov.sanskritText) {
-              const norm = normalizeText(ov.sanskritText);
-              if (norm) devVoiceUrlByNormalizedText.set(norm, ov.publicUrl);
-            }
-          }
-        }
+        applyDevVoiceManifestData(devData);
       }
 
       manifestLoaded = true;
@@ -258,6 +246,39 @@ export function ensureAudioManifestLoaded(): Promise<void> {
   })();
 
   return manifestLoadPromise;
+}
+
+function applyDevVoiceManifestData(devData: PublicDevVoiceManifestResponse): void {
+  devVoiceUrlByItemKey.clear();
+  devVoiceUrlByNormalizedText.clear();
+  if (devData.enabled !== false && Array.isArray(devData.overrides)) {
+    for (const ov of devData.overrides) {
+      if (!ov.publicUrl || !ov.itemKey) continue;
+      devVoiceUrlByItemKey.set(ov.itemKey, ov.publicUrl);
+      // Contextual per-item overrides (`ctx_*`) and Abhyasa items stay strictly isolated to their exact itemKey
+      const isStrictlyIsolated =
+        ov.assetId?.startsWith('ctx_') || ov.itemKey.startsWith('abhyasa:');
+      if (!isStrictlyIsolated && ov.sanskritText) {
+        const norm = normalizeText(ov.sanskritText);
+        if (norm) devVoiceUrlByNormalizedText.set(norm, ov.publicUrl);
+      }
+    }
+  }
+}
+
+/**
+ * Immediately refreshes developer & contextual audio overrides without discarding cached approved AI Kore audio.
+ */
+export async function refreshDevVoiceManifest(): Promise<void> {
+  if (typeof window === 'undefined') return;
+  try {
+    const res = await fetch('/api/audio/dev-manifest', { cache: 'no-store' });
+    if (!res.ok) return;
+    const devData = (await res.json()) as PublicDevVoiceManifestResponse;
+    applyDevVoiceManifestData(devData);
+  } catch {
+    // Non-fatal
+  }
 }
 
 /**

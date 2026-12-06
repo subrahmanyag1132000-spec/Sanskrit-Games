@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   CloudCheck,
   Play,
-  Settings2,
   Sparkles,
   UserCheck,
 } from 'lucide-react';
@@ -23,6 +22,8 @@ import { AudioSpeakerButton } from '../AudioSpeakerButton';
 import { SafeImage } from '../SafeImage';
 import { ARCADE_TILE_SPRING, PALETTE_STYLES, TileProgressBar } from '../ArcadeTileElements';
 import { useLearnerAuth } from '../../contexts/LearnerAuthContext';
+import { useDeveloperMode } from '../../contexts/DeveloperModeContext';
+import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
 import { playPop } from '../../utils/sound';
 
 interface AbhyasaHubViewProps {
@@ -116,6 +117,7 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
   onOpenAdmin,
 }) => {
   const { profile, attempts, continueTarget, openAuthModal } = useLearnerAuth();
+  const { getItemOverride } = useDeveloperMode();
   const [exercises, setExercises] = useState<AbhyasaExercise[]>(() => createSeedAbhyasaExercises());
   const [localSection, setLocalSection] = useState<1 | 2 | 3 | 4 | null>(selectedSection);
   const [localExerciseId, setLocalExerciseId] = useState<AbhyasaTopicId | null>(activeExerciseId);
@@ -242,20 +244,6 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
             </h1>
           </div>
         </div>
-
-        {onOpenAdmin && (
-          <button
-            type="button"
-            onClick={() => {
-              playPop();
-              onOpenAdmin();
-            }}
-            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-bold cursor-pointer transition-colors shrink-0"
-          >
-            <Settings2 className="w-4 h-4" />
-            Manage
-          </button>
-        )}
       </div>
 
       {/* Compact Continue Learning Bar */}
@@ -452,16 +440,54 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
                 >
                   <div>
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-zinc-900">
-                      <SafeImage
-                        src={ex.coverImageUrl}
-                        alt={`${ex.titleEnglish} visual illustration`}
-                        fallbackTitle={ex.titleEnglish}
-                        fallbackAccent="#007AFF"
-                        className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
-                      />
+                      {(() => {
+                        const topicOv = getItemOverride(`abhyasa:${ex.id}:title`);
+                        if (topicOv?.activeVisualMode === 'video' && topicOv.video?.url) {
+                          return (
+                            <video
+                              src={topicOv.video.url}
+                              muted
+                              loop
+                              autoPlay
+                              playsInline
+                              className="w-full h-full object-cover"
+                            />
+                          );
+                        }
+                        return (
+                          <SafeImage
+                            src={
+                              topicOv?.activeVisualMode === 'image' && topicOv.image?.url
+                                ? topicOv.image.url
+                                : ex.coverImageUrl
+                            }
+                            alt={`${ex.titleEnglish} visual illustration`}
+                            fallbackTitle={ex.titleEnglish}
+                            fallbackAccent="#007AFF"
+                            className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                          />
+                        );
+                      })()}
                       <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
                       <div className="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-white/95 dark:bg-zinc-900/90 text-[10px] sm:text-xs font-extrabold text-slate-900 dark:text-white shadow-xs tabular-nums">
                         {ex.code}
+                      </div>
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        className="absolute top-2 right-2 z-10"
+                      >
+                        <DeveloperEditTrigger
+                          size="xs"
+                          target={{
+                            itemKey: `abhyasa:${ex.id}:title`,
+                            sectionLabel: `Section ${ex.section}`,
+                            topicLabel: `${ex.code} ${ex.titleEnglish}`,
+                            itemLabel: `Topic: ${ex.titleDevanagari}`,
+                            sanskritText: ex.titleDevanagari,
+                            defaultImageUrl: ex.coverImageUrl,
+                          }}
+                        />
                       </div>
                       <div
                         onClick={(e) => e.stopPropagation()}
@@ -470,6 +496,7 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
                       >
                         <AudioSpeakerButton
                           text={ex.titleDevanagari}
+                          audioItemKey={`abhyasa:${ex.id}:title`}
                           kind="sentence"
                           size="sm"
                           variant="white"

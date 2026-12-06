@@ -33,6 +33,10 @@ import { AbhyasaMediaPlayer } from './AbhyasaMediaPlayer';
 import { AudioSpeakerButton } from '../AudioSpeakerButton';
 import { MandukaFrog } from '../MandukaFrog';
 import { useLearnerAuth } from '../../contexts/LearnerAuthContext';
+import { useDeveloperMode } from '../../contexts/DeveloperModeContext';
+import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
+import type { AbhyasaMediaRef } from '../../../shared/abhyasaTypes';
+import type { ContextualMediaOverride } from '../../../shared/contextualMediaTypes';
 import {
   abandonExerciseAttempt,
   enqueueOfflineAttempt,
@@ -71,6 +75,30 @@ function getQuestionOnlyAudioText(question: AbhyasaQuestion): string {
   }
 
   return qSent.replace(/_{2,}/g, '').replace(/\s*—\s*/g, '। ').replace(/\s+/g, ' ').trim();
+}
+
+function resolveAbhyasaMedia(
+  baseMedia: AbhyasaMediaRef,
+  override: ContextualMediaOverride | null,
+): AbhyasaMediaRef {
+  if (!override) return baseMedia;
+  if (override.activeVisualMode === 'video' && override.video?.url) {
+    return {
+      ...baseMedia,
+      type: 'video',
+      url: override.video.url,
+      alt: override.video.altText || baseMedia.alt,
+    };
+  }
+  if (override.activeVisualMode === 'image' && override.image?.url) {
+    return {
+      ...baseMedia,
+      type: 'image',
+      url: override.image.url,
+      alt: override.image.altText || baseMedia.alt,
+    };
+  }
+  return baseMedia;
 }
 
 export interface AbhyasaSavedRecord {
@@ -207,6 +235,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
 }) => {
   const { firebaseUser, profile, openAuthModal, refreshLearnerData, setProfileDirect } =
     useLearnerAuth();
+  const { getItemOverride } = useDeveloperMode();
 
   const isChallengeMode = Boolean(challengeMatch);
 
@@ -270,7 +299,16 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
 
   const currentQuestion = questionList[currentIdx];
   const totalCount = questionList.length;
-  const isVideoQuestion = currentQuestion?.questionMedia.type === 'video';
+  const currentQuestionItemKey = currentQuestion
+    ? `abhyasa:${exercise.id}:q:${currentQuestion.id}:question`
+    : '';
+  const currentQuestionMedia = currentQuestion
+    ? resolveAbhyasaMedia(
+        currentQuestion.questionMedia,
+        getItemOverride(currentQuestionItemKey),
+      )
+    : null;
+  const isVideoQuestion = currentQuestionMedia?.type === 'video';
   const showQuestionAndChoices = !isVideoQuestion || videoWatched || videoForceRevealed;
 
   useEffect(() => {
@@ -1143,7 +1181,15 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                     )}
                   </div>
                   <div className="aspect-[5/3] rounded-xl overflow-hidden border border-slate-200/70 dark:border-white/10">
-                    <AbhyasaMediaPlayer media={correctOpt.media} compact />
+                    <AbhyasaMediaPlayer
+                      media={resolveAbhyasaMedia(
+                        correctOpt.media,
+                        getItemOverride(
+                          `abhyasa:${exercise.id}:q:${item.question.id}:opt:${item.question.correctIndex}`,
+                        ),
+                      )}
+                      compact
+                    />
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0 flex-1">
@@ -1256,6 +1302,17 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 title="Hear topic title"
                 className="shrink-0"
               />
+              <DeveloperEditTrigger
+                size="xs"
+                target={{
+                  itemKey: `abhyasa:${exercise.id}:title`,
+                  sectionLabel: `Section ${exercise.section}`,
+                  topicLabel: `${exercise.code} ${exercise.titleEnglish}`,
+                  itemLabel: `Topic Title: ${exercise.titleDevanagari}`,
+                  sanskritText: exercise.titleDevanagari,
+                  defaultImageUrl: exercise.coverImageUrl,
+                }}
+              />
             </div>
           </div>
 
@@ -1325,9 +1382,31 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
       <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm">
         <div className="relative aspect-[16/9] max-h-[185px] sm:max-h-[255px] lg:max-h-[300px] w-full bg-slate-100 dark:bg-zinc-900 overflow-hidden">
           <AbhyasaMediaPlayer
-            media={currentQuestion.questionMedia}
+            media={currentQuestionMedia ?? currentQuestion.questionMedia}
             onVideoEnded={() => setVideoWatched(true)}
           />
+          <div className="absolute top-2.5 right-2.5 z-10">
+            <DeveloperEditTrigger
+              size="sm"
+              label="Edit"
+              target={{
+                itemKey: currentQuestionItemKey,
+                sectionLabel: `Section ${exercise.section}`,
+                topicLabel: `${exercise.code} · ${exercise.titleDevanagari}`,
+                itemLabel: `Q${currentQuestion.order}: ${currentQuestion.questionSentence}`,
+                sanskritText: getQuestionOnlyAudioText(currentQuestion),
+                phoneticHint: currentQuestion.questionIast,
+                defaultImageUrl:
+                  currentQuestion.questionMedia.type === 'image' ? currentQuestion.questionMedia.url : undefined,
+                defaultVideoUrl:
+                  currentQuestion.questionMedia.type === 'video' ? currentQuestion.questionMedia.url : undefined,
+                abhyasaBinding: {
+                  exerciseId: exercise.id,
+                  questionId: currentQuestion.id,
+                },
+              }}
+            />
+          </div>
         </div>
 
         <div className="p-3 sm:p-4 lg:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 border-t border-slate-100 dark:border-white/10">
@@ -1359,6 +1438,19 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                       title="Hear instruction"
                       className="shrink-0"
                     />
+                    <DeveloperEditTrigger
+                      size="xs"
+                      target={{
+                        itemKey: `abhyasa:${exercise.id}:q:${currentQuestion.id}:instruction`,
+                        sectionLabel: `Section ${exercise.section}`,
+                        topicLabel: `${exercise.code} · Q${currentQuestion.order}`,
+                        itemLabel: `Instruction: ${currentQuestion.instructionEn}`,
+                        sanskritText: currentQuestion.instructionEn,
+                        language: 'en',
+                        supportsVisual: false,
+                        supportsAudio: true,
+                      }}
+                    />
                   </div>
                 )}
               </>
@@ -1382,17 +1474,38 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
           {showQuestionAndChoices && (() => {
             const questionOnlyAudio = getQuestionOnlyAudioText(currentQuestion);
             return (
-              <AudioSpeakerButton
-                text={questionOnlyAudio}
-                audioItemKey={`abhyasa:${exercise.id}:q:${currentQuestion.id}:question`}
-                kind={/\s|[।॥?!]/.test(questionOnlyAudio) ? 'sentence' : 'sanskrit'}
-                size="md"
-                variant="solid-sky"
-                label="Listen"
-                ariaLabel={`Listen to Sanskrit question only: ${currentQuestion.questionSentence}`}
-                title="Hear question only"
-                className="w-full sm:w-auto min-h-[44px] px-4 shrink-0"
-              />
+              <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                <AudioSpeakerButton
+                  text={questionOnlyAudio}
+                  audioItemKey={currentQuestionItemKey}
+                  kind={/\s|[।॥?!]/.test(questionOnlyAudio) ? 'sentence' : 'sanskrit'}
+                  size="md"
+                  variant="solid-sky"
+                  label="Listen"
+                  ariaLabel={`Listen to Sanskrit question only: ${currentQuestion.questionSentence}`}
+                  title="Hear question only"
+                  className="flex-1 sm:flex-initial min-h-[44px] px-4 shrink-0"
+                />
+                <DeveloperEditTrigger
+                  size="sm"
+                  target={{
+                    itemKey: currentQuestionItemKey,
+                    sectionLabel: `Section ${exercise.section}`,
+                    topicLabel: `${exercise.code} · ${exercise.titleDevanagari}`,
+                    itemLabel: `Q${currentQuestion.order}: ${currentQuestion.questionSentence}`,
+                    sanskritText: questionOnlyAudio,
+                    phoneticHint: currentQuestion.questionIast,
+                    defaultImageUrl:
+                      currentQuestion.questionMedia.type === 'image' ? currentQuestion.questionMedia.url : undefined,
+                    defaultVideoUrl:
+                      currentQuestion.questionMedia.type === 'video' ? currentQuestion.questionMedia.url : undefined,
+                    abhyasaBinding: {
+                      exerciseId: exercise.id,
+                      questionId: currentQuestion.id,
+                    },
+                  }}
+                />
+              </div>
             );
           })()}
         </div>
@@ -1507,7 +1620,13 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 }`}
               >
                 <div className="relative aspect-[16/10] w-full bg-slate-100 dark:bg-zinc-900 overflow-hidden">
-                  <AbhyasaMediaPlayer media={opt.media} compact />
+                  <AbhyasaMediaPlayer
+                    media={resolveAbhyasaMedia(
+                      opt.media,
+                      getItemOverride(`abhyasa:${exercise.id}:q:${currentQuestion.id}:opt:${idx}`),
+                    )}
+                    compact
+                  />
 
                   <span
                     className={`absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-extrabold flex items-center justify-center shadow-sm ${
@@ -1545,7 +1664,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between sm:justify-end gap-2 mt-auto pt-1 sm:pt-0 sm:mt-0 shrink-0">
+                  <div className="flex items-center justify-between sm:justify-end gap-1.5 mt-auto pt-1 sm:pt-0 sm:mt-0 shrink-0">
                     {opt.iast && (
                       <span className="sm:hidden text-[10px] font-semibold text-slate-500 dark:text-zinc-400 leading-tight line-clamp-2 break-words min-w-0">
                         {opt.iast}
@@ -1553,17 +1672,38 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                     )}
                     {(() => {
                       const optionAudio = (opt.audioText || opt.sentence).trim();
+                      const optionItemKey = `abhyasa:${exercise.id}:q:${currentQuestion.id}:opt:${idx}`;
                       return (
-                        <AudioSpeakerButton
-                          text={optionAudio}
-                          audioItemKey={`abhyasa:${exercise.id}:q:${currentQuestion.id}:opt:${idx}`}
-                          kind={/\s|[।॥?!]/.test(optionAudio) ? 'sentence' : 'sanskrit'}
-                          size="sm"
-                          variant="sky"
-                          ariaLabel={`Listen to option ${cardLetter}: ${opt.sentence}`}
-                          title={`Hear option ${cardLetter}`}
-                          className="shrink-0 ml-auto"
-                        />
+                        <div className="flex items-center gap-1.5 ml-auto">
+                          <DeveloperEditTrigger
+                            size="xs"
+                            target={{
+                              itemKey: optionItemKey,
+                              sectionLabel: `Section ${exercise.section}`,
+                              topicLabel: `${exercise.code} · Q${currentQuestion.order}`,
+                              itemLabel: `Option ${cardLetter}: ${opt.sentence}`,
+                              sanskritText: optionAudio,
+                              phoneticHint: opt.iast,
+                              defaultImageUrl: opt.media.type === 'image' ? opt.media.url : undefined,
+                              defaultVideoUrl: opt.media.type === 'video' ? opt.media.url : undefined,
+                              abhyasaBinding: {
+                                exerciseId: exercise.id,
+                                questionId: currentQuestion.id,
+                                optionIndex: idx as 0 | 1 | 2 | 3,
+                              },
+                            }}
+                          />
+                          <AudioSpeakerButton
+                            text={optionAudio}
+                            audioItemKey={optionItemKey}
+                            kind={/\s|[।॥?!]/.test(optionAudio) ? 'sentence' : 'sanskrit'}
+                            size="sm"
+                            variant="sky"
+                            ariaLabel={`Listen to option ${cardLetter}: ${opt.sentence}`}
+                            title={`Hear option ${cardLetter}`}
+                            className="shrink-0"
+                          />
+                        </div>
                       );
                     })()}
                   </div>

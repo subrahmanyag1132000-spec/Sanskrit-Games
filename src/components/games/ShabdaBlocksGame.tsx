@@ -15,6 +15,7 @@ import {
   speakCompanionFeedback,
 } from '../../utils/sound';
 import { AudioSpeakerButton } from '../AudioSpeakerButton';
+import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
 import { WordVisual } from '../WordVisual';
 import { FrogCompanionBanner, type CompanionMood } from '../FrogCompanionBanner';
 import {
@@ -475,10 +476,25 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
               <AudioSpeakerButton
                 text={currentWord.devanagari}
                 phoneticHint={currentWord.phonetic}
+                audioItemKey={`word:${currentWord.id}`}
                 size="sm"
                 variant="sky"
                 label={`Hear Word (${showPhonetics ? currentWord.phonetic : 'Audio'})`}
                 ariaLabel={`Listen to Sanskrit word ${currentWord.devanagari}`}
+              />
+              <DeveloperEditTrigger
+                size="xs"
+                target={{
+                  itemKey: `word:${currentWord.id}`,
+                  sectionLabel: 'Games',
+                  topicLabel: 'Śabda Blocks',
+                  itemLabel: `${currentWord.devanagari} (${currentWord.english})`,
+                  sanskritText: currentWord.devanagari,
+                  phoneticHint: currentWord.phonetic,
+                  defaultEmoji: currentWord.emoji,
+                  supportsVisual: true,
+                  supportsAudio: true,
+                }}
               />
             </div>
           </motion.div>

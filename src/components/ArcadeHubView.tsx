@@ -31,6 +31,8 @@ import {
   TileProgressBar,
 } from './ArcadeTileElements';
 import { playPop } from '../utils/sound';
+import { useDeveloperMode } from '../contexts/DeveloperModeContext';
+import { DeveloperEditTrigger } from './developer/DeveloperEditTrigger';
 
 interface ArcadeHubViewProps {
   progress: PlayerProgress;
@@ -91,6 +93,7 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
   onOpenDaily,
   onBack,
 }) => {
+  const { getItemOverride } = useDeveloperMode();
   const activeMeta =
     ARCADE_SUBCATEGORIES.find((c) => c.id === activeCategory) ?? ARCADE_SUBCATEGORIES[0];
   const visibleGames = GAME_CATALOG.filter((g) => activeMeta.gameIds.includes(g.id));
@@ -167,11 +170,19 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
             const earnedStars = getEarnedStarsForGame(progress, game.id);
             const isCurrentQuest = currentQuestGameId === game.id;
 
+            const gameOv = getItemOverride(`game:${game.id}`);
             return (
-              <motion.button
+              <motion.div
                 key={game.id}
-                type="button"
+                role="button"
+                tabIndex={0}
                 onClick={() => onLaunchGame(game.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onLaunchGame(game.id);
+                  }
+                }}
                 whileHover={{ y: -3, scale: 1.01 }}
                 whileTap={{ y: 2, scale: 0.975 }}
                 transition={ARCADE_TILE_SPRING}
@@ -182,13 +193,28 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
                 <div
                   className={`relative aspect-[16/10] w-full rounded-[12px] sm:rounded-[16px] overflow-hidden border-2 shadow-inner ${theme.artworkFrame}`}
                 >
-                  <SafeImage
-                    src={game.image}
-                    alt={`${game.title} game artwork`}
-                    fallbackTitle={game.title}
-                    fallbackAccent={game.accentColor}
-                    className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
-                  />
+                  {gameOv?.activeVisualMode === 'video' && gameOv.video?.url ? (
+                    <video
+                      src={gameOv.video.url}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <SafeImage
+                      src={
+                        gameOv?.activeVisualMode === 'image' && gameOv.image?.url
+                          ? gameOv.image.url
+                          : game.image
+                      }
+                      alt={`${game.title} game artwork`}
+                      fallbackTitle={game.title}
+                      fallbackAccent={game.accentColor}
+                      className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                    />
+                  )}
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-x-0 bottom-0 h-9 sm:h-11 bg-gradient-to-t from-slate-950/35 to-transparent"
@@ -205,6 +231,24 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
                     ) : (
                       <span className="text-sm sm:text-base leading-none">{theme.mascotEmoji}</span>
                     )}
+                  </div>
+
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    onKeyDown={(e) => e.stopPropagation()}
+                    className="absolute top-1.5 left-1.5 sm:top-2 sm:left-2 z-10"
+                  >
+                    <DeveloperEditTrigger
+                      size="xs"
+                      target={{
+                        itemKey: `game:${game.id}`,
+                        sectionLabel: 'Arcade Games',
+                        topicLabel: game.skillFocus,
+                        itemLabel: `${game.title} (${game.sanskritTitle})`,
+                        sanskritText: game.sanskritTitle,
+                        defaultImageUrl: game.image,
+                      }}
+                    />
                   </div>
 
                   {isCompleted && (
@@ -272,7 +316,7 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
                     </div>
                   </div>
                 </div>
-              </motion.button>
+              </motion.div>
             );
           })}
         </div>

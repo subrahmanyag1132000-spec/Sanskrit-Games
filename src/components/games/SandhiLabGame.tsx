@@ -22,6 +22,7 @@ import {
   speakCompanionFeedback,
 } from '../../utils/sound';
 import { AudioSpeakerButton } from '../AudioSpeakerButton';
+import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
 import { FrogCompanionBanner, type CompanionMood } from '../FrogCompanionBanner';
 import { MINI_TILE_SPRING } from '../ArcadeTileElements';
 
@@ -636,15 +637,31 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
                     </span>
                   </div>
                 </div>
-                <AudioSpeakerButton
-                  text={currentSutra.sutraDevanagari}
-                  phoneticHint={currentSutra.sutraIast}
-                  kind="sutra"
-                  size="sm"
-                  variant="violet"
-                  ariaLabel={`Hear Pāṇini Sūtra ${currentSutra.sutraDevanagari}`}
-                  title="Hear Pāṇini Sūtra"
-                />
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <AudioSpeakerButton
+                    text={currentSutra.sutraDevanagari}
+                    phoneticHint={currentSutra.sutraIast}
+                    kind="sutra"
+                    audioItemKey={`sandhi:sutra:${currentSutra.id}`}
+                    size="sm"
+                    variant="violet"
+                    ariaLabel={`Hear Pāṇini Sūtra ${currentSutra.sutraDevanagari}`}
+                    title="Hear Pāṇini Sūtra"
+                  />
+                  <DeveloperEditTrigger
+                    size="xs"
+                    target={{
+                      itemKey: `sandhi:sutra:${currentSutra.id}`,
+                      sectionLabel: 'Games',
+                      topicLabel: 'Sandhi Lab',
+                      itemLabel: `Pāṇini Sūtra: ${currentSutra.sutraDevanagari}`,
+                      sanskritText: currentSutra.sutraDevanagari,
+                      phoneticHint: currentSutra.sutraIast,
+                      supportsVisual: false,
+                      supportsAudio: true,
+                    }}
+                  />
+                </div>
               </div>
             )}
           </div>
@@ -667,14 +684,29 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
               </div>
               <div className="text-[11px] sm:text-xs font-semibold text-slate-500 mt-0.5 truncate">{currentPuzzle.partA.iast}</div>
               <div className="text-xs sm:text-sm font-bold text-amber-900 mt-0.5 truncate">{currentPuzzle.partA.english}</div>
-              <div className="mt-1.5 flex justify-center">
+              <div className="mt-1.5 flex items-center justify-center gap-1.5">
                 <AudioSpeakerButton
                   text={currentPuzzle.partA.devanagari}
                   phoneticHint={currentPuzzle.partA.iast}
+                  audioItemKey={`sandhi:${currentPuzzle.id}:partA`}
                   size="xs"
                   variant="amber"
                   label="Listen"
                   ariaLabel={`Hear first word ${currentPuzzle.partA.devanagari}`}
+                />
+                <DeveloperEditTrigger
+                  size="xs"
+                  target={{
+                    itemKey: `sandhi:${currentPuzzle.id}:partA`,
+                    sectionLabel: 'Games',
+                    topicLabel: 'Sandhi Lab',
+                    itemLabel: `Part A: ${currentPuzzle.partA.devanagari} (${currentPuzzle.partA.english})`,
+                    sanskritText: currentPuzzle.partA.devanagari,
+                    phoneticHint: currentPuzzle.partA.iast,
+                    defaultEmoji: currentPuzzle.partA.emoji,
+                    supportsVisual: true,
+                    supportsAudio: true,
+                  }}
                 />
               </div>
             </div>
@@ -694,14 +726,29 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
                 </div>
                 <div className="text-[11px] sm:text-xs font-semibold text-slate-500 mt-0.5 truncate">{currentPuzzle.partB.iast}</div>
                 <div className="text-xs sm:text-sm font-bold text-sky-900 mt-0.5 truncate">{currentPuzzle.partB.english}</div>
-                <div className="mt-1.5 flex justify-center">
+                <div className="mt-1.5 flex items-center justify-center gap-1.5">
                   <AudioSpeakerButton
                     text={currentPuzzle.partB.devanagari}
                     phoneticHint={currentPuzzle.partB.iast}
+                    audioItemKey={`sandhi:${currentPuzzle.id}:partB`}
                     size="xs"
                     variant="sky"
                     label="Listen"
                     ariaLabel={`Hear second word ${currentPuzzle.partB.devanagari}`}
+                  />
+                  <DeveloperEditTrigger
+                    size="xs"
+                    target={{
+                      itemKey: `sandhi:${currentPuzzle.id}:partB`,
+                      sectionLabel: 'Games',
+                      topicLabel: 'Sandhi Lab',
+                      itemLabel: `Part B: ${currentPuzzle.partB.devanagari} (${currentPuzzle.partB.english})`,
+                      sanskritText: currentPuzzle.partB.devanagari,
+                      phoneticHint: currentPuzzle.partB.iast,
+                      defaultEmoji: currentPuzzle.partB.emoji,
+                      supportsVisual: true,
+                      supportsAudio: true,
+                    }}
                   />
                 </div>
               </div>
@@ -739,14 +786,29 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
                       <div className="text-xs sm:text-sm font-bold text-emerald-900 mt-0.5">{currentPuzzle.result.english}</div>
                     </div>
                   </div>
-                  <div className="mt-2 flex justify-center">
+                  <div className="mt-2 flex items-center justify-center gap-1.5">
                     <AudioSpeakerButton
                       text={currentPuzzle.result.devanagari}
                       phoneticHint={currentPuzzle.result.phonetic}
+                      audioItemKey={`sandhi:${currentPuzzle.id}:result`}
                       size="xs"
                       variant="emerald"
                       label="Listen"
                       ariaLabel={`Hear fused Sanskrit word ${currentPuzzle.result.devanagari}`}
+                    />
+                    <DeveloperEditTrigger
+                      size="xs"
+                      target={{
+                        itemKey: `sandhi:${currentPuzzle.id}:result`,
+                        sectionLabel: 'Games',
+                        topicLabel: 'Sandhi Lab',
+                        itemLabel: `Result: ${currentPuzzle.result.devanagari} (${currentPuzzle.result.english})`,
+                        sanskritText: currentPuzzle.result.devanagari,
+                        phoneticHint: currentPuzzle.result.phonetic,
+                        defaultEmoji: currentPuzzle.result.emoji,
+                        supportsVisual: true,
+                        supportsAudio: true,
+                      }}
                     />
                   </div>
                 </div>

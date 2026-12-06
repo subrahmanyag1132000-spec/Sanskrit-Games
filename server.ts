@@ -5,28 +5,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assessSanskritPronunciation } from './server/sanskritPronunciationAssessor.ts';
 import {
-  checkLoginRateLimit,
-  claimFirstRunAdminPasscode,
-  extractBearerToken,
-  getAdminAuthStatus,
-  getDeveloperProfileSafe,
-  issueAdminBearerToken,
-  recordFailedLoginAttempt,
-  recoverDeveloperAccount,
-  requireAdminAuth,
-  resetLoginRateLimit,
-  revokeAdminBearerToken,
-  setupDeveloperAccount,
-  updateDeveloperCredentials,
-  verifyAdminPasscode,
-  verifyDeveloperCredentials,
-  type AuthenticatedDevRequest,
-} from './server/adminAuth.ts';
+  createRequireAuthorizedDeveloper,
+  type DeveloperAuthorizedRequest,
+} from './server/developerAccessControl.ts';
 import { AudioLibraryStore } from './server/audioLibraryStore.ts';
 import { APPROVED_VOICE_CONFIG } from './server/approvedVoiceConfig.ts';
 import { AbhyasaStore } from './server/abhyasaStore.ts';
 import { DevVoiceRecordingStore } from './server/devVoiceRecordingStore.ts';
 import { DeveloperCmsStore } from './server/developerCmsStore.ts';
+import { ContextualMediaStore } from './server/contextualMediaStore.ts';
+import type { ContextualAbhyasaBinding, ContextualMediaKind } from './shared/contextualMediaTypes.ts';
 import {
   getMimeForFormat,
   type AudioPriority,
@@ -167,12 +155,26 @@ async function startServer() {
   const abhyasaStore = new AbhyasaStore(__dirname);
   const devVoiceStore = new DevVoiceRecordingStore(__dirname);
   const devCmsStore = new DeveloperCmsStore(__dirname);
+  const contextualMediaStore = new ContextualMediaStore(__dirname);
+  // Strict single-developer middleware: verifies Firebase Google Sign-In ID token + allowlist on EVERY protected route
+  const requireAdminAuth = createRequireAuthorizedDeveloper({ rootDir: __dirname });
 
   // Serve permanent static audio assets directly (frog croaks, companion clips, dev recordings, and organized folders)
   app.use(
     '/audio',
     express.static(path.resolve(__dirname, 'public/audio'), {
       maxAge: '7d',
+    }),
+  );
+
+  // Serve published per-item contextual media (images, videos, audio) directly; Recycle Bin files stay private
+  app.use(
+    '/media/contextual',
+    express.static(contextualMediaStore.publicBaseDir, {
+      maxAge: '7d',
+      setHeaders: (res) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+      },
     }),
   );
 
@@ -205,15 +207,42 @@ async function startServer() {
     res.json(audioStore.getPublicAudioManifest());
   });
 
-  // Public read-only manifest of ONLY published Developer Voice Recordings set to "My Recorded Voice"
+  // Public read-only manifest of ONLY published Developer Voice Recordings + Contextual Per-Item Audio Overrides
   app.get('/api/audio/dev-manifest', (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     const settings = devCmsStore.getSettingsState().published;
     const enabled = settings.audioPreferences?.preferDeveloperRecordingsWhenPublished !== false;
+    const mergedByItemKey = new Map<
+      string,
+      {
+        itemKey: string;
+        sanskritText: string;
+        publicUrl: string;
+        mimeType: string;
+        version: number;
+        assetId: string;
+        updatedAt: string;
+      }
+    >();
+    if (enabled) {
+      for (const entry of devVoiceStore.getPublishedVoiceManifest()) {
+        mergedByItemKey.set(entry.itemKey, entry);
+      }
+    }
+    // Contextual per-item recordings/uploads explicitly saved on an item take precedence for that exact itemKey
+    for (const ctxEntry of contextualMediaStore.getPublishedAudioOverrides()) {
+      mergedByItemKey.set(ctxEntry.itemKey, ctxEntry);
+    }
     res.json({
-      enabled,
-      overrides: enabled ? devVoiceStore.getPublishedVoiceManifest() : [],
+      enabled: true,
+      overrides: Array.from(mergedByItemKey.values()),
     });
+  });
+
+  // Public read-only manifest of published per-item contextual images, videos, and audio (never exposes Recycle Bin)
+  app.get('/api/contextual-media/manifest', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.json(contextualMediaStore.getPublicManifest());
   });
 
   // Public read-only published Website Appearance, Sections & Games Configuration
@@ -302,58 +331,32 @@ async function startServer() {
   });
 
   // =========================================================================
-  // Administrator Audio Dashboard Auth & Management Routes
+  // Administrator Audio Auth & Management Routes (Locked strictly to Google Sign-In)
   // =========================================================================
 
   app.get('/api/admin/audio/auth-status', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(getAdminAuthStatus(audioStore.libraryDir));
+    res.json({ authMode: 'google_only', setupRequired: false });
   });
 
-  app.post('/api/admin/audio/setup', express.json({ limit: '16kb' }), (req, res) => {
-    const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode : '';
-    const outcome = claimFirstRunAdminPasscode(audioStore.libraryDir, passcode);
-    if (!outcome.ok) {
-      res.status(outcome.status).json({ error: outcome.error });
-      return;
-    }
-    const session = issueAdminBearerToken();
+  app.post('/api/admin/audio/setup', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.status(201).json({
-      ok: true,
-      token: session.token,
-      expiresAt: session.expiresAt,
+    res.status(403).json({
+      error: 'Access denied. Developer access is restricted exclusively to verified Google Sign-In for the authorized developer account.',
+      code: 'DEVELOPER_AUTH_GOOGLE_ONLY',
     });
   });
 
-  app.post('/api/admin/audio/login', express.json({ limit: '16kb' }), (req, res) => {
-    const ip = getClientIp(req);
-    const rate = checkLoginRateLimit(ip);
-    if (!rate.allowed) {
-      res.status(429).json({
-        error: `Too many sign-in attempts. Please wait ${rate.retryAfterSec}s and try again.`,
-      });
-      return;
-    }
-
-    const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode : '';
-    if (!verifyAdminPasscode(audioStore.libraryDir, passcode)) {
-      res.status(401).json({ error: 'Incorrect administrator passcode.' });
-      return;
-    }
-
-    resetLoginRateLimit(ip);
-    const session = issueAdminBearerToken();
+  app.post('/api/admin/audio/login', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.status(200).json({
-      ok: true,
-      token: session.token,
-      expiresAt: session.expiresAt,
+    res.status(403).json({
+      error: 'Access denied. Developer access is restricted exclusively to verified Google Sign-In for the authorized developer account.',
+      code: 'DEVELOPER_AUTH_GOOGLE_ONLY',
     });
   });
 
-  app.post('/api/admin/audio/logout', requireAdminAuth, (req, res) => {
-    revokeAdminBearerToken(extractBearerToken(req));
+  app.post('/api/admin/audio/logout', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     res.status(200).json({ ok: true });
   });
 
@@ -762,176 +765,77 @@ async function startServer() {
   // =========================================================================
 
   const devActor = (req: express.Request): string =>
-    (req as AuthenticatedDevRequest).devSession?.username || 'developer';
+    (req as DeveloperAuthorizedRequest).authorizedDeveloper?.email || 'authorized-developer';
 
-  // ---- Developer Account Setup, Login (Username + 6-Digit PIN), Lockout, Recovery & Credential Rotation ----
+  // ---- Strict Single-Developer Verification (Verified Google Sign-In Only) ----
   app.get('/api/dev/auth/status', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json(getAdminAuthStatus(audioStore.libraryDir));
+    res.json({ authMode: 'google_only', setupRequired: false });
   });
 
-  app.post('/api/dev/auth/setup', express.json({ limit: '16kb' }), (req, res) => {
-    const outcome = setupDeveloperAccount(audioStore.libraryDir, {
-      username: typeof req.body?.username === 'string' ? req.body.username : '',
-      pin: typeof req.body?.pin === 'string' ? req.body.pin : '',
-      confirmPin: typeof req.body?.confirmPin === 'string' ? req.body.confirmPin : '',
-      recoveryHint: typeof req.body?.recoveryHint === 'string' ? req.body.recoveryHint : '',
-      recoveryAnswer: typeof req.body?.recoveryAnswer === 'string' ? req.body.recoveryAnswer : '',
-    });
-    if (!outcome.ok) {
-      res.status(outcome.status).json({ error: outcome.error });
-      return;
-    }
-    const session = issueAdminBearerToken(outcome.username, outcome.tokenVersion);
-    devCmsStore.appendAudit({
-      actor: outcome.username,
-      module: 'account-security',
-      action: 'developer_account_setup',
-      summary: `Completed first-time developer account setup for "${outcome.username}".`,
-    });
+  app.get('/api/dev/auth/verify', requireAdminAuth, (req, res) => {
+    const dev = (req as DeveloperAuthorizedRequest).authorizedDeveloper!;
     res.setHeader('Cache-Control', 'no-store');
-    res.status(201).json({
-      ok: true,
-      token: session.token,
-      expiresAt: session.expiresAt,
-      username: session.username,
+    res.json({
+      authorized: true,
+      uid: dev.uid,
+      email: dev.email,
+      provider: dev.signInProvider,
     });
   });
 
-  app.post('/api/dev/auth/login', express.json({ limit: '16kb' }), (req, res) => {
-    const ip = getClientIp(req);
-    const rate = checkLoginRateLimit(ip);
-    if (!rate.allowed) {
-      res.status(429).json({
-        error: `Account sign-in temporarily locked due to failed attempts. Try again in ${rate.retryAfterSec}s.`,
-        retryAfterSec: rate.retryAfterSec,
-      });
-      return;
-    }
-
-    const username = typeof req.body?.username === 'string' ? req.body.username : '';
-    const pin = typeof req.body?.pin === 'string' ? req.body.pin : '';
-    const verified = verifyDeveloperCredentials(audioStore.libraryDir, username, pin);
-    if (!verified.ok) {
-      const failState = recordFailedLoginAttempt(ip);
-      res.status(failState.locked ? 429 : 401).json({
-        error: failState.locked
-          ? `Too many failed attempts. Sign-in locked for ${failState.retryAfterSec}s.`
-          : `${verified.error} (${failState.remainingAttempts} attempt${failState.remainingAttempts === 1 ? '' : 's'} remaining)`,
-        retryAfterSec: failState.retryAfterSec,
-        remainingAttempts: failState.remainingAttempts,
-      });
-      return;
-    }
-
-    resetLoginRateLimit(ip);
-    const session = issueAdminBearerToken(verified.username, verified.tokenVersion);
-    devCmsStore.appendAudit({
-      actor: verified.username,
-      module: 'account-security',
-      action: 'developer_login',
-      summary: `Developer "${verified.username}" signed in.`,
-    });
+  app.post('/api/dev/auth/setup', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.status(200).json({
-      ok: true,
-      token: session.token,
-      expiresAt: session.expiresAt,
-      username: session.username,
+    res.status(403).json({
+      error: 'Access denied. Developer access is restricted exclusively to verified Google Sign-In for the authorized developer account.',
+      code: 'DEVELOPER_AUTH_GOOGLE_ONLY',
     });
   });
 
-  app.post('/api/dev/auth/recover', express.json({ limit: '16kb' }), (req, res) => {
-    const ip = getClientIp(req);
-    const rate = checkLoginRateLimit(`recover:${ip}`);
-    if (!rate.allowed) {
-      res.status(429).json({
-        error: `Too many recovery attempts. Please wait ${rate.retryAfterSec}s before trying again.`,
-        retryAfterSec: rate.retryAfterSec,
-      });
-      return;
-    }
-
-    const outcome = recoverDeveloperAccount(audioStore.libraryDir, {
-      username: typeof req.body?.username === 'string' ? req.body.username : '',
-      recoveryAnswer: typeof req.body?.recoveryAnswer === 'string' ? req.body.recoveryAnswer : '',
-      newPin: typeof req.body?.newPin === 'string' ? req.body.newPin : '',
-      confirmNewPin: typeof req.body?.confirmNewPin === 'string' ? req.body.confirmNewPin : '',
-    });
-
-    if (!outcome.ok) {
-      if (outcome.status === 401) {
-        recordFailedLoginAttempt(`recover:${ip}`);
-      }
-      res.status(outcome.status).json({ error: outcome.error });
-      return;
-    }
-
-    resetLoginRateLimit(`recover:${ip}`);
-    resetLoginRateLimit(ip);
-    const session = issueAdminBearerToken(outcome.username, outcome.tokenVersion);
-    devCmsStore.appendAudit({
-      actor: outcome.username,
-      module: 'account-security',
-      action: 'developer_pin_recovered',
-      summary: `Developer PIN reset using recovery passphrase; previous sessions invalidated.`,
-    });
+  app.post('/api/dev/auth/login', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.status(200).json({
-      ok: true,
-      token: session.token,
-      expiresAt: session.expiresAt,
-      username: session.username,
+    res.status(403).json({
+      error: 'Access denied. Developer access is restricted exclusively to verified Google Sign-In for the authorized developer account.',
+      code: 'DEVELOPER_AUTH_GOOGLE_ONLY',
+    });
+  });
+
+  app.post('/api/dev/auth/recover', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(403).json({
+      error: 'Access denied. Developer access is restricted exclusively to verified Google Sign-In for the authorized developer account.',
+      code: 'DEVELOPER_AUTH_GOOGLE_ONLY',
     });
   });
 
   app.post('/api/dev/auth/logout', requireAdminAuth, (req, res) => {
-    revokeAdminBearerToken(extractBearerToken(req));
     devCmsStore.appendAudit({
       actor: devActor(req),
       module: 'account-security',
       action: 'developer_logout',
-      summary: 'Developer signed out cleanly.',
+      summary: 'Authorized developer signed out.',
     });
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true });
   });
 
-  app.get('/api/dev/auth/profile', requireAdminAuth, (_req, res) => {
-    res.setHeader('Cache-Control', 'no-store');
-    res.json({ profile: getDeveloperProfileSafe(audioStore.libraryDir) });
-  });
-
-  app.post('/api/dev/auth/change-credentials', requireAdminAuth, express.json({ limit: '16kb' }), (req, res) => {
-    const outcome = updateDeveloperCredentials(audioStore.libraryDir, {
-      currentPin: typeof req.body?.currentPin === 'string' ? req.body.currentPin : '',
-      newUsername: typeof req.body?.newUsername === 'string' ? req.body.newUsername : undefined,
-      newPin: typeof req.body?.newPin === 'string' ? req.body.newPin : undefined,
-      confirmNewPin: typeof req.body?.confirmNewPin === 'string' ? req.body.confirmNewPin : undefined,
-      newRecoveryHint: typeof req.body?.newRecoveryHint === 'string' ? req.body.newRecoveryHint : undefined,
-      newRecoveryAnswer: typeof req.body?.newRecoveryAnswer === 'string' ? req.body.newRecoveryAnswer : undefined,
-    });
-    if (!outcome.ok) {
-      res.status(outcome.status).json({ error: outcome.error });
-      return;
-    }
-
-    // Issue fresh session token matching the incremented tokenVersion
-    revokeAdminBearerToken(extractBearerToken(req));
-    const session = issueAdminBearerToken(outcome.username, outcome.tokenVersion);
-    devCmsStore.appendAudit({
-      actor: outcome.username,
-      module: 'account-security',
-      action: 'credentials_updated',
-      summary: 'Updated developer account credentials and rotated active session token.',
-    });
+  app.get('/api/dev/auth/profile', requireAdminAuth, (req, res) => {
+    const dev = (req as DeveloperAuthorizedRequest).authorizedDeveloper!;
     res.setHeader('Cache-Control', 'no-store');
     res.json({
-      ok: true,
-      token: session.token,
-      expiresAt: session.expiresAt,
-      username: session.username,
-      profile: getDeveloperProfileSafe(audioStore.libraryDir),
+      profile: {
+        uid: dev.uid,
+        email: dev.email,
+        provider: dev.signInProvider,
+      },
+    });
+  });
+
+  app.post('/api/dev/auth/change-credentials', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(403).json({
+      error: 'Developer access is bound directly to your verified Google account.',
+      code: 'DEVELOPER_AUTH_GOOGLE_ONLY',
     });
   });
 
@@ -1545,6 +1449,246 @@ async function startServer() {
     });
     res.json({ ok: true, ...devCmsStore.getSettingsState() });
   });
+
+  // =========================================================================
+  // Contextual Per-Item Media Editing & 30-Day Recycle Bin (/api/dev/*)
+  // =========================================================================
+
+  app.get('/api/dev/contextual-media/:itemKey', requireAdminAuth, (req, res) => {
+    const itemKey = String(req.params.itemKey || '').trim();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      itemKey,
+      override: contextualMediaStore.getItemOverride(itemKey),
+    });
+  });
+
+  app.post(
+    '/api/dev/contextual-media/save',
+    requireAdminAuth,
+    express.json({ limit: '55mb' }),
+    (req, res) => {
+      const itemKey = typeof req.body?.itemKey === 'string' ? req.body.itemKey.trim() : '';
+      const rawKind = req.body?.kind;
+      const kind: ContextualMediaKind | null =
+        rawKind === 'image' || rawKind === 'video' || rawKind === 'audio' ? rawKind : null;
+      const base64Data = typeof req.body?.base64Data === 'string' ? req.body.base64Data : '';
+      const sectionLabel = typeof req.body?.sectionLabel === 'string' ? req.body.sectionLabel : 'General';
+      const topicLabel = typeof req.body?.topicLabel === 'string' ? req.body.topicLabel : 'Content';
+      const itemLabel = typeof req.body?.itemLabel === 'string' ? req.body.itemLabel : itemKey;
+      const sanskritText =
+        typeof req.body?.sanskritText === 'string' ? req.body.sanskritText : undefined;
+      const altText = typeof req.body?.altText === 'string' ? req.body.altText : undefined;
+      const durationSec =
+        typeof req.body?.durationSec === 'number' ? req.body.durationSec : undefined;
+      const source = req.body?.source === 'uploaded' ? 'uploaded' : 'recorded';
+      const abhyasaBinding =
+        req.body?.abhyasaBinding && typeof req.body.abhyasaBinding === 'object'
+          ? (req.body.abhyasaBinding as ContextualAbhyasaBinding)
+          : undefined;
+
+      if (!itemKey || !kind || !base64Data) {
+        res.status(400).json({ error: 'Missing itemKey, media kind, or file payload.' });
+        return;
+      }
+
+      const result = contextualMediaStore.saveItemMedia({
+        itemKey,
+        kind,
+        base64Data,
+        sectionLabel,
+        topicLabel,
+        itemLabel,
+        sanskritText,
+        altText,
+        durationSec,
+        source,
+        abhyasaBinding,
+        actor: devActor(req),
+      });
+
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+
+      devCmsStore.appendAudit({
+        actor: devActor(req),
+        module: 'media',
+        action: `contextual_${kind}_save`,
+        targetId: itemKey,
+        summary: `Saved contextual ${kind} for "${itemLabel}" (${sectionLabel} › ${topicLabel}).`,
+      });
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({
+        ok: true,
+        override: result.override,
+        replacedEntry: result.replacedEntry ?? null,
+        recycleBinCount: contextualMediaStore.listRecycleBin().length,
+      });
+    },
+  );
+
+  app.post(
+    '/api/dev/contextual-media/visual-mode',
+    requireAdminAuth,
+    express.json({ limit: '16kb' }),
+    (req, res) => {
+      const itemKey = typeof req.body?.itemKey === 'string' ? req.body.itemKey.trim() : '';
+      const mode = req.body?.mode;
+      if (!itemKey || (mode !== 'default' && mode !== 'image' && mode !== 'video')) {
+        res.status(400).json({ error: 'Invalid itemKey or visual display mode.' });
+        return;
+      }
+      const result = contextualMediaStore.setActiveVisualMode(itemKey, mode);
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({ ok: true, override: result.override });
+    },
+  );
+
+  app.post(
+    '/api/dev/contextual-media/delete',
+    requireAdminAuth,
+    express.json({ limit: '16kb' }),
+    (req, res) => {
+      const itemKey = typeof req.body?.itemKey === 'string' ? req.body.itemKey.trim() : '';
+      const rawKind = req.body?.kind;
+      const kind: ContextualMediaKind | null =
+        rawKind === 'image' || rawKind === 'video' || rawKind === 'audio' ? rawKind : null;
+
+      if (!itemKey || !kind) {
+        res.status(400).json({ error: 'Missing itemKey or media kind.' });
+        return;
+      }
+
+      const result = contextualMediaStore.softDeleteItemMedia({
+        itemKey,
+        kind,
+        actor: devActor(req),
+      });
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+
+      devCmsStore.appendAudit({
+        actor: devActor(req),
+        module: 'media',
+        action: `contextual_${kind}_soft_delete`,
+        targetId: itemKey,
+        summary: `Moved ${kind} for "${result.binEntry.itemLabel}" to Recycle Bin (30-day recovery window).`,
+      });
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        ok: true,
+        binEntry: result.binEntry,
+        override: result.override,
+        recycleBinCount: contextualMediaStore.listRecycleBin().length,
+      });
+    },
+  );
+
+  app.get('/api/dev/recycle-bin', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const items = contextualMediaStore.listRecycleBin();
+    res.json({
+      count: items.length,
+      retentionDays: 30,
+      items,
+    });
+  });
+
+  app.get('/api/dev/recycle-bin/:id/file', requireAdminAuth, (req, res) => {
+    const id = String(req.params.id || '').trim();
+    const file = contextualMediaStore.readRecycleBinFile(id);
+    if (!file) {
+      res.status(404).json({ error: 'Deleted file not found in Recycle Bin.' });
+      return;
+    }
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.status(200).send(file.buf);
+  });
+
+  app.post('/api/dev/recycle-bin/:id/restore', requireAdminAuth, (req, res) => {
+    const id = String(req.params.id || '').trim();
+    const result = contextualMediaStore.restoreFromRecycleBin(id, devActor(req));
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'media',
+      action: 'recycle_bin_restore',
+      targetId: result.restoredEntry.itemKey,
+      summary: `Restored ${result.restoredEntry.kind} for "${result.restoredEntry.itemLabel}" from Recycle Bin.`,
+    });
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      restoredEntry: result.restoredEntry,
+      override: result.override,
+      recycleBinCount: contextualMediaStore.listRecycleBin().length,
+    });
+  });
+
+  app.post('/api/dev/recycle-bin/restore-all', requireAdminAuth, (req, res) => {
+    const result = contextualMediaStore.restoreAllFromRecycleBin(devActor(req));
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'media',
+      action: 'recycle_bin_restore_all',
+      summary: `Restored ${result.restoredCount} media item(s) from Recycle Bin.`,
+    });
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      restoredCount: result.restoredCount,
+      restoredEntries: result.restoredEntries,
+      recycleBinCount: contextualMediaStore.listRecycleBin().length,
+    });
+  });
+
+  app.delete(
+    '/api/dev/recycle-bin/:id',
+    requireAdminAuth,
+    express.json({ limit: '8kb' }),
+    (req, res) => {
+      const id = String(req.params.id || '').trim();
+      const confirmed = req.body?.confirm === true || req.query.confirm === 'true';
+      const result = contextualMediaStore.permanentlyDeleteFromRecycleBin(id, confirmed);
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+
+      devCmsStore.appendAudit({
+        actor: devActor(req),
+        module: 'media',
+        action: 'recycle_bin_permanent_delete',
+        targetId: result.deletedEntry.itemKey,
+        summary: `Permanently deleted ${result.deletedEntry.kind} "${result.deletedEntry.filename}" from Recycle Bin.`,
+      });
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        ok: true,
+        deletedEntry: result.deletedEntry,
+        recycleBinCount: contextualMediaStore.listRecycleBin().length,
+      });
+    },
+  );
 
   // =========================================================================
   // Authoritative Server-Side Learner Scoring & Fair Challenge Validation

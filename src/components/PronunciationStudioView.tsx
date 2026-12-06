@@ -31,6 +31,7 @@ import { AudioSpeakerButton } from './AudioSpeakerButton';
 import { FrogCompanionBanner, type CompanionMood } from './FrogCompanionBanner';
 import { WordVisual } from './WordVisual';
 import { MINI_TILE_SPRING } from './ArcadeTileElements';
+import { DeveloperEditTrigger } from './developer/DeveloperEditTrigger';
 
 interface PronunciationStudioViewProps {
   initialWordId?: string | null;
@@ -628,12 +629,27 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                   {currentWord.vachana === 'bahuvachana' ? 'बहुवचनम्' : 'एकवचनम्'}{' '}
                   <span aria-hidden="true">·</span> {currentIndex + 1}/{filteredWords.length}
                 </span>
-                {isAlreadyMastered && (
-                  <span className="inline-flex items-center gap-1 text-emerald-700 font-extrabold">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    Spoken Mastered
-                  </span>
-                )}
+                <div className="flex items-center gap-2">
+                  {isAlreadyMastered && (
+                    <span className="inline-flex items-center gap-1 text-emerald-700 font-extrabold">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                      Spoken Mastered
+                    </span>
+                  )}
+                  <DeveloperEditTrigger
+                    size="xs"
+                    label="Edit"
+                    target={{
+                      itemKey: `word:${currentWord.id}`,
+                      sectionLabel: 'Pronunciation Studio',
+                      topicLabel: currentWord.category,
+                      itemLabel: `${currentWord.devanagari} (${currentWord.english})`,
+                      sanskritText: currentWord.devanagari,
+                      phoneticHint: currentWord.phonetic,
+                      defaultEmoji: currentWord.emoji,
+                    }}
+                  />
+                </div>
               </div>
 
               {/* Word Visual + Large Devanagari Readout */}
@@ -683,6 +699,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                   <AudioSpeakerButton
                     text={currentWord.devanagari}
                     phoneticHint={currentWord.phonetic}
+                    audioItemKey={`word:${currentWord.id}`}
                     size="md"
                     variant="solid-sky"
                     label="Listen First"
@@ -896,6 +913,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                   <AudioSpeakerButton
                     text={currentWord.devanagari}
                     phoneticHint={currentWord.phonetic}
+                    audioItemKey={`word:${currentWord.id}`}
                     size="sm"
                     variant="sky"
                     label="Replay Teacher"

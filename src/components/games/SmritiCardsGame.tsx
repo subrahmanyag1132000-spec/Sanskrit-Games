@@ -12,6 +12,7 @@ import { WordVisual } from '../WordVisual';
 import { MINI_TILE_SPRING } from '../ArcadeTileElements';
 import { deduplicateWordsByMeaning } from '../../utils/quizOptions';
 import { AudioSpeakerButton } from '../AudioSpeakerButton';
+import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
 
 type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'GAME_OVER';
 type GridSize = 6 | 8 | 10;
@@ -87,7 +88,7 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
 
     playPop();
     if (card.kind === 'sanskrit') {
-      speakSanskrit(card.word.devanagari, card.word.phonetic);
+      speakSanskrit(card.word.devanagari, card.word.phonetic, 'sanskrit', undefined, `word:${card.word.id}`);
     }
 
     const nextFlipped = [...flippedUids, card.uid];
@@ -384,9 +385,24 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
                 phoneticHint={lastMatch.phonetic}
                 kind="sanskrit"
                 controlId={`smriti-match-${lastMatch.id}`}
+                audioItemKey={`word:${lastMatch.id}`}
                 size="xs"
                 variant="sky"
                 ariaLabel={`Hear ${lastMatch.english} in Sanskrit`}
+              />
+              <DeveloperEditTrigger
+                size="xs"
+                target={{
+                  itemKey: `word:${lastMatch.id}`,
+                  sectionLabel: 'Games',
+                  topicLabel: 'Smṛti Cards',
+                  itemLabel: `${lastMatch.devanagari} (${lastMatch.english})`,
+                  sanskritText: lastMatch.devanagari,
+                  phoneticHint: lastMatch.phonetic,
+                  defaultEmoji: lastMatch.emoji,
+                  supportsVisual: true,
+                  supportsAudio: true,
+                }}
               />
             </div>
           )}

@@ -5,6 +5,7 @@ import { playCorrect, playPop, playVictory, playWrong, speakSanskrit } from '../
 import { WordVisual } from '../WordVisual';
 import { deduplicateWordsByMeaning } from '../../utils/quizOptions';
 import { AudioSpeakerButton } from '../AudioSpeakerButton';
+import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
 
 type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'GAME_OVER';
 type GridMode = 'phonetic' | 'devanagari';
@@ -260,7 +261,7 @@ export const WordSeekGame: React.FC<WordSeekGameProps> = ({ onComplete }) => {
 
     if (matched) {
       playCorrect();
-      speakSanskrit(matched.word.devanagari, matched.word.phonetic);
+      speakSanskrit(matched.word.devanagari, matched.word.phonetic, 'sanskrit', undefined, `word:${matched.word.id}`);
       const nextFound = [...foundIds, matched.word.id];
       setFoundIds(nextFound);
       setStartCell(null);
@@ -600,11 +601,26 @@ export const WordSeekGame: React.FC<WordSeekGameProps> = ({ onComplete }) => {
 
                   <div className="flex items-center gap-1.5 shrink-0">
                     {found && <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" aria-label="Found" />}
+                    <DeveloperEditTrigger
+                      size="xs"
+                      target={{
+                        itemKey: `word:${word.id}`,
+                        sectionLabel: 'Games',
+                        topicLabel: 'Word Seek',
+                        itemLabel: `${word.devanagari} (${word.english})`,
+                        sanskritText: word.devanagari,
+                        phoneticHint: word.phonetic,
+                        defaultEmoji: word.emoji,
+                        supportsVisual: true,
+                        supportsAudio: true,
+                      }}
+                    />
                     <AudioSpeakerButton
                       text={word.devanagari}
                       phoneticHint={word.phonetic}
                       kind="sanskrit"
                       controlId={`wordseek-${word.id}`}
+                      audioItemKey={`word:${word.id}`}
                       size="sm"
                       variant="sky"
                       ariaLabel={`Pronounce ${word.english} in Sanskrit`}

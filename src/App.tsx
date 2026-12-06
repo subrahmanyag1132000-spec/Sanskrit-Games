@@ -48,8 +48,11 @@ import { StarsPassportView } from './components/StarsPassportView';
 import { AdventureMapView } from './components/AdventureMapView';
 import { PronunciationStudioView } from './components/PronunciationStudioView';
 import { DailyChallengeView } from './components/DailyChallengeView';
-import { DeveloperControlPanel } from './components/developer/DeveloperControlPanel';
-import type { DevModuleId, PublicSiteConfigResponse } from '../shared/developerTypes';
+import { ContextualMediaSheet } from './components/developer/ContextualMediaSheet';
+import { RecycleBinModal } from './components/developer/RecycleBinModal';
+import { DeveloperEditTrigger } from './components/developer/DeveloperEditTrigger';
+import { useDeveloperMode } from './contexts/DeveloperModeContext';
+import type { PublicSiteConfigResponse } from '../shared/developerTypes';
 import { StarConfettiOverlay, type CelebrationEvent } from './components/StarConfettiOverlay';
 import { DailyWordToast } from './components/DailyWordToast';
 import { WordVisual } from './components/WordVisual';
@@ -129,9 +132,21 @@ export default function App() {
     recordPronunciationAttempt,
     saveResumeCheckpoint,
   } = useLearnerAuth();
+  const {
+    isDeveloperAuthenticated,
+    isVerifyingDeveloper,
+    developerEmail,
+    recycleBinCount,
+    openRecycleBin,
+    logoutDeveloper,
+    getItemOverride,
+  } = useDeveloperMode();
 
   const [route, setRoute] = useState<AppRouteState>(() => {
     if (typeof window === 'undefined') return HOME_ROUTE;
+    if (/^\/(admin|developer|dev|admin-audio)(\/|$)/i.test(window.location.pathname)) {
+      return { view: 'admin-audio' };
+    }
     const parsed = parseRouteFromHash(window.location.hash);
     if (parsed.view === 'abhyasa' && parsed.abhyasaExerciseId && !parsed.abhyasaSection) {
       return normalizeRoute({
@@ -152,7 +167,6 @@ export default function App() {
   const activeWordCategory = route.wordCategory ?? null;
   const speakWordId = route.speakWordId ?? null;
   const dashboardSubTab = route.dashboardSubTab ?? 'study';
-  const adminInitialTab = route.adminTab ?? 'audio';
 
   const [, setLeaderboardVersion] = useState(0);
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
@@ -988,6 +1002,8 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen flex flex-col bg-[#F2F2F7] dark:bg-[#0B0F17] text-slate-900 dark:text-[#F5F5F7] mb-tabbar-safe transition-colors">
         <LearnerAuthModal />
+        <ContextualMediaSheet />
+        <RecycleBinModal />
         <StarConfettiOverlay event={celebration} onDone={() => setCelebration(null)} />
         <DailyWordToast
           word={dailyToastWord}
@@ -1232,25 +1248,73 @@ export default function App() {
 
                 {/* Word of the Moment Interactive Card */}
                 <div className="md:col-span-5 flex flex-col bg-white dark:bg-[#1C1C1E] rounded-[20px] sm:rounded-3xl overflow-hidden border border-slate-200/90 dark:border-white/10 shadow-[0_4px_0_rgba(15,23,42,0.06),0_10px_22px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_0_rgba(0,0,0,0.3)]">
-                  <div className="relative w-full aspect-[16/8] md:aspect-auto md:flex-1 md:min-h-[120px] bg-sky-100 dark:bg-slate-900 overflow-hidden">
-                    <SafeImage
-                      src={HERO_IMAGE}
-                      alt="ShabdaFun playful Sanskrit world with frog, elephant, peacock, and lotus pond"
-                      fallbackTitle="ShabdaFun Sanskrit Playground"
-                      fallbackAccent="#0284C7"
-                      priority
-                      className="w-full h-full object-cover object-center"
-                    />
-                  </div>
+                  {(() => {
+                    const heroOv = getItemOverride('home:hero');
+                    return (
+                      <div className="relative w-full aspect-[16/8] md:aspect-auto md:flex-1 md:min-h-[120px] bg-sky-100 dark:bg-slate-900 overflow-hidden">
+                        {heroOv?.activeVisualMode === 'video' && heroOv.video?.url ? (
+                          <video
+                            src={heroOv.video.url}
+                            autoPlay
+                            loop
+                            muted
+                            playsInline
+                            className="w-full h-full object-cover object-center"
+                          />
+                        ) : (
+                          <SafeImage
+                            src={
+                              heroOv?.activeVisualMode === 'image' && heroOv.image?.url
+                                ? heroOv.image.url
+                                : HERO_IMAGE
+                            }
+                            alt="ShabdaFun playful Sanskrit world with frog, elephant, peacock, and lotus pond"
+                            fallbackTitle="ShabdaFun Sanskrit Playground"
+                            fallbackAccent="#0284C7"
+                            priority
+                            className="w-full h-full object-cover object-center"
+                          />
+                        )}
+                        <div className="absolute top-2 right-2 z-10">
+                          <DeveloperEditTrigger
+                            size="xs"
+                            target={{
+                              itemKey: 'home:hero',
+                              sectionLabel: 'Home',
+                              topicLabel: 'Hero Banner',
+                              itemLabel: 'Homepage Hero Visual',
+                              defaultImageUrl: HERO_IMAGE,
+                              supportsVisual: true,
+                              supportsAudio: false,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   <div
                     role="button"
                     tabIndex={0}
-                    onClick={() => speakSanskrit(currentSpotlight.devanagari, currentSpotlight.phonetic)}
+                    onClick={() =>
+                      speakSanskrit(
+                        currentSpotlight.devanagari,
+                        currentSpotlight.phonetic,
+                        'sanskrit',
+                        undefined,
+                        `word:${currentSpotlight.id}`,
+                      )
+                    }
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        speakSanskrit(currentSpotlight.devanagari, currentSpotlight.phonetic);
+                        speakSanskrit(
+                          currentSpotlight.devanagari,
+                          currentSpotlight.phonetic,
+                          'sanskrit',
+                          undefined,
+                          `word:${currentSpotlight.id}`,
+                        );
                       }
                     }}
                     aria-label={`Hear Word of the Moment: ${currentSpotlight.devanagari} (${currentSpotlight.english})`}
@@ -1289,10 +1353,23 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div onClick={(e) => e.stopPropagation()}>
+                      <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                        <DeveloperEditTrigger
+                          size="xs"
+                          target={{
+                            itemKey: `word:${currentSpotlight.id}`,
+                            sectionLabel: 'Vocabulary',
+                            topicLabel: 'Word of the Moment',
+                            itemLabel: `${currentSpotlight.devanagari} (${currentSpotlight.english})`,
+                            sanskritText: currentSpotlight.devanagari,
+                            phoneticHint: currentSpotlight.phonetic,
+                            defaultEmoji: currentSpotlight.emoji,
+                          }}
+                        />
                         <AudioSpeakerButton
                           text={currentSpotlight.devanagari}
                           phoneticHint={currentSpotlight.phonetic}
+                          audioItemKey={`word:${currentSpotlight.id}`}
                           size="md"
                           variant="solid-sky"
                           ariaLabel={`Listen to ${currentSpotlight.devanagari} (${currentSpotlight.english})`}
@@ -1684,10 +1761,6 @@ export default function App() {
                 playPop();
                 navigateTo({ view: 'stars', dashboardSubTab: 'study' });
               }}
-              onOpenAdmin={() => {
-                playPop();
-                navigateTo({ view: 'admin-audio', adminTab: 'abhyasa' });
-              }}
             />
           )}
 
@@ -2015,21 +2088,69 @@ export default function App() {
             </div>
           )}
 
-          {/* Developer Control Panel View */}
+          {/* Direct Developer URL Guard — No separate dashboard; strictly denied for all other accounts */}
           {activeView === 'admin-audio' && (
-            <DeveloperControlPanel
-              initialModule={
-                (adminInitialTab === 'abhyasa'
-                  ? 'questions'
-                  : adminInitialTab === 'learners'
-                    ? 'overview'
-                    : 'overview') as DevModuleId
-              }
-              onBackHome={navigateBack}
-              onPublishedSiteConfigChanged={() => {
-                void refreshSiteConfig();
-              }}
-            />
+            <section
+              aria-label="Developer Access Guard"
+              className="max-w-lg mx-auto my-8 bg-white dark:bg-[#1C1C1E] rounded-3xl border border-slate-200 dark:border-white/10 shadow-sm p-6 sm:p-8 text-center space-y-4"
+            >
+              {isVerifyingDeveloper ? (
+                <p className="text-sm font-semibold text-slate-600 dark:text-zinc-300">
+                  Verifying account permissions…
+                </p>
+              ) : isDeveloperAuthenticated ? (
+                <>
+                  <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
+                    Inline Developer Mode Active
+                  </h2>
+                  <p className="text-sm text-slate-600 dark:text-zinc-300 leading-relaxed">
+                    Signed in as <span className="font-bold text-amber-700 dark:text-amber-400">{developerEmail}</span>.
+                    Open any question, answer option, word, or game to use the inline Edit button directly inside that item.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => navigateTo({ view: 'abhyasa', abhyasaSection: 1, abhyasaExerciseId: 'sah-kah' })}
+                      className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold transition-colors cursor-pointer"
+                    >
+                      Open सः कः?
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openRecycleBin}
+                      className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 text-sm font-bold transition-colors cursor-pointer"
+                    >
+                      Recycle Bin{recycleBinCount > 0 ? ` (${recycleBinCount})` : ''}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateTo(HOME_ROUTE, { replace: true })}
+                      className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 text-sm font-semibold transition-colors cursor-pointer"
+                    >
+                      Back to Home
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h2 className="text-xl font-extrabold text-rose-700 dark:text-rose-400">
+                    Access Denied
+                  </h2>
+                  <p className="text-sm text-slate-600 dark:text-zinc-300 leading-relaxed">
+                    Developer controls are restricted to the authorized owner account only. Ordinary learner accounts do not have permission to edit content or media.
+                  </p>
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => navigateTo(HOME_ROUTE, { replace: true })}
+                      className="px-5 py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-bold transition-colors cursor-pointer"
+                    >
+                      Return to ShabdaFun Home
+                    </button>
+                  </div>
+                </>
+              )}
+            </section>
           )}
         </main>
 
@@ -2041,15 +2162,29 @@ export default function App() {
                 · Interactive Sanskrit Learning Arcade &amp; Visual अभ्यासः (एकवचनम् &amp; बहुवचनम्)
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                navigateTo({ view: 'admin-audio', adminTab: 'learners' });
-              }}
-              className="min-h-[36px] px-2 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Developer Panel
-            </button>
+            {isDeveloperAuthenticated ? (
+              <div className="flex items-center gap-2 flex-wrap justify-center">
+                <span className="font-bold text-amber-700 dark:text-amber-400">
+                  Developer Mode
+                </span>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={openRecycleBin}
+                  className="min-h-[32px] px-2 rounded-lg font-semibold text-slate-700 dark:text-zinc-200 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                >
+                  Recycle Bin{recycleBinCount > 0 ? ` (${recycleBinCount})` : ''}
+                </button>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => void logoutDeveloper()}
+                  className="min-h-[32px] px-2 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-rose-600 transition-colors cursor-pointer"
+                >
+                  Sign Out
+                </button>
+              </div>
+            ) : null}
           </div>
         </footer>
         <OfflineIndicator />

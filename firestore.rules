@@ -36,13 +36,15 @@ service cloud.firestore {
 
     function isBootstrappedAdmin() {
       return isSignedIn()
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
         && request.auth.token.email == 'subrahmanyag2000@gmail.com'
         && request.auth.token.email_verified == true;
     }
 
+    // Strict Single-Developer Policy: ONLY subrahmanyag2000@gmail.com via verified Google Sign-In.
+    // Every other account is strictly learner-only.
     function isAdmin() {
-      return isBootstrappedAdmin()
-        || (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+      return isBootstrappedAdmin();
     }
 
     function isValidAgeGroup(ageGroup) {
@@ -115,7 +117,7 @@ service cloud.firestore {
         && data.uid is string && data.uid == uid && isValidId(data.uid)
         && data.nickname is string && data.nickname.size() >= 2 && data.nickname.size() <= 32
         && isValidAgeGroup(data.ageGroup)
-        && data.role is string && (data.role == 'learner' || data.role == 'admin')
+        && data.role is string && (data.role == 'learner' || (data.role == 'admin' && isBootstrappedAdmin()))
         && isNonNegInt(data.avatarSeed, 1000)
         && data.parentConsentConfirmed is bool
         && data.leaderboardOptIn is bool
@@ -419,10 +421,10 @@ service cloud.firestore {
     }
 
     // =========================================================================
-    // Admin Allowlist (Read Own Status Only, No Client Writes)
+    // Admin Allowlist (Locked to Sole Authorized Developer Only, No Client Writes)
     // =========================================================================
     match /admins/{adminUid} {
-      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isBootstrappedAdmin());
+      allow get: if isBootstrappedAdmin() && isValidId(adminUid);
     }
 
     // =========================================================================

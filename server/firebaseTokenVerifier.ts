@@ -68,6 +68,12 @@ export interface VerifiedFirebaseUser {
   uid: string;
   email?: string;
   emailVerified: boolean;
+  signInProvider?: string;
+}
+
+export interface VerifyFirebaseTokenOptions {
+  projectIdOverride?: string;
+  certsOverride?: Record<string, string>;
 }
 
 /**
@@ -77,8 +83,9 @@ export interface VerifiedFirebaseUser {
 export async function verifyFirebaseIdToken(
   idToken: string,
   rootDir: string,
+  options?: VerifyFirebaseTokenOptions,
 ): Promise<VerifiedFirebaseUser | null> {
-  const projectId = resolveFirebaseProjectId(rootDir);
+  const projectId = options?.projectIdOverride ?? resolveFirebaseProjectId(rootDir);
   if (!projectId) return null;
 
   const parts = idToken.split('.');
@@ -95,6 +102,9 @@ export async function verifyFirebaseIdToken(
     auth_time?: number;
     email?: string;
     email_verified?: boolean;
+    firebase?: {
+      sign_in_provider?: string;
+    };
   };
 
   try {
@@ -115,9 +125,9 @@ export async function verifyFirebaseIdToken(
   if (typeof payload.exp !== 'number' || payload.exp <= nowSec) return null;
   if (typeof payload.iat !== 'number' || payload.iat > nowSec + 300) return null;
 
-  let certs = await fetchGooglePublicCerts();
+  let certs = options?.certsOverride ?? (await fetchGooglePublicCerts());
   let cert = certs[header.kid];
-  if (!cert) {
+  if (!cert && !options?.certsOverride) {
     // Force refresh once in case of key rotation
     cachedCerts = null;
     certs = await fetchGooglePublicCerts();
@@ -137,6 +147,10 @@ export async function verifyFirebaseIdToken(
     uid: payload.sub,
     email: typeof payload.email === 'string' ? payload.email : undefined,
     emailVerified: payload.email_verified === true,
+    signInProvider:
+      typeof payload.firebase?.sign_in_provider === 'string'
+        ? payload.firebase.sign_in_provider
+        : undefined,
   };
 }
 

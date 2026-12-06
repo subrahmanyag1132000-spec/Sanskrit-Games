@@ -1,6 +1,8 @@
 import React from 'react';
+import { useDeveloperMode } from '../contexts/DeveloperModeContext';
 
 export interface WordVisualWord {
+  id?: string;
   english: string;
   emoji: string;
   devanagari?: string;
@@ -194,8 +196,42 @@ function renderCustomIllustration(english: string): React.ReactNode | null {
 }
 
 export const WordVisual: React.FC<WordVisualProps> = ({ word, size = 'md', className = '' }) => {
-  const customSvg = renderCustomIllustration(word.english);
+  const { getItemOverride } = useDeveloperMode();
   const styles = SIZE_CLASSES[size];
+  const override = word.id ? getItemOverride(`word:${word.id}`) : null;
+
+  if (override?.activeVisualMode === 'video' && override.video?.url) {
+    return (
+      <span
+        className={`inline-flex items-center justify-center shrink-0 align-middle overflow-hidden rounded-xl bg-black ${styles.box} ${className}`}
+      >
+        <video
+          src={override.video.url}
+          autoPlay
+          loop
+          muted
+          playsInline
+          className="w-full h-full object-cover"
+        />
+      </span>
+    );
+  }
+
+  if (override?.activeVisualMode === 'image' && override.image?.url) {
+    return (
+      <span
+        className={`inline-flex items-center justify-center shrink-0 align-middle overflow-hidden rounded-xl ${styles.box} ${className}`}
+      >
+        <img
+          src={override.image.url}
+          alt={override.image.altText || word.english}
+          className="w-full h-full object-cover"
+        />
+      </span>
+    );
+  }
+
+  const customSvg = renderCustomIllustration(word.english);
 
   if (customSvg) {
     return (

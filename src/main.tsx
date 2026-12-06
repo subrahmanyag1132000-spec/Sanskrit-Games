@@ -5,6 +5,7 @@ import './index.css';
 import { initTheme } from './utils/theme';
 import { FirebaseErrorBoundary } from './components/FirebaseErrorBoundary';
 import { LearnerAuthProvider } from './contexts/LearnerAuthContext';
+import { DeveloperModeProvider } from './contexts/DeveloperModeContext';
 
 initTheme();
 registerSW({ immediate: true });
@@ -12,7 +13,9 @@ registerSW({ immediate: true });
 createRoot(document.getElementById('root')!).render(
   <FirebaseErrorBoundary>
     <LearnerAuthProvider>
-      <App />
+      <DeveloperModeProvider>
+        <App />
+      </DeveloperModeProvider>
     </LearnerAuthProvider>
   </FirebaseErrorBoundary>,
 );

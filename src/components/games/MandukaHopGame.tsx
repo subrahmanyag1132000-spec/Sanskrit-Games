@@ -15,6 +15,7 @@ import {
   speakCompanionFeedback,
 } from '../../utils/sound';
 import { AudioSpeakerButton } from '../AudioSpeakerButton';
+import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
 import { MandukaFrog, type FrogPose } from '../MandukaFrog';
 import { WordVisual } from '../WordVisual';
 import {
@@ -783,14 +784,29 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                 {currentRound.target.english}
               </h3>
             </div>
-            <div className="mt-2.5 flex justify-center">
+            <div className="mt-2.5 flex items-center justify-center gap-2">
               <AudioSpeakerButton
                 text={currentRound.target.devanagari}
                 phoneticHint={currentRound.target.phonetic}
+                audioItemKey={`word:${currentRound.target.id}`}
                 size="sm"
                 variant="sky"
                 label="Hear Sanskrit Clue"
                 ariaLabel={`Hear Sanskrit pronunciation clue for ${currentRound.target.english}`}
+              />
+              <DeveloperEditTrigger
+                size="xs"
+                target={{
+                  itemKey: `word:${currentRound.target.id}`,
+                  sectionLabel: 'Games',
+                  topicLabel: 'Maṇḍūka Hop',
+                  itemLabel: `${currentRound.target.devanagari} (${currentRound.target.english})`,
+                  sanskritText: currentRound.target.devanagari,
+                  phoneticHint: currentRound.target.phonetic,
+                  defaultEmoji: currentRound.target.emoji,
+                  supportsVisual: true,
+                  supportsAudio: true,
+                }}
               />
             </div>
           </motion.div>

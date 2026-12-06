@@ -32,6 +32,7 @@ import { FrogCompanionBanner, type CompanionMood } from '../FrogCompanionBanner'
 import { WordVisual } from '../WordVisual';
 import { EarnedStarsRow } from '../ArcadeTileElements';
 import { AudioSpeakerButton } from '../AudioSpeakerButton';
+import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
 
 export type ChitraMatchMode = 'picture-match' | 'vachana-match';
 
@@ -644,6 +645,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                             phoneticHint={item.tilePhonetic}
                             kind="sanskrit"
                             controlId={`chitra-matched-${item.id}`}
+                            audioItemKey={`game:chitra:${item.id}`}
                             size="xs"
                             variant="emerald"
                             ariaLabel={`Hear ${item.tileMeaning}`}
@@ -773,15 +775,31 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                         </div>
                       </div>
 
-                      <AudioSpeakerButton
-                        text={tile.tileDevanagari}
-                        phoneticHint={tile.tilePhonetic}
-                        kind="sanskrit"
-                        controlId={`chitra-tile-${tile.id}`}
-                        size="sm"
-                        variant={isUsed ? 'emerald' : isSelected ? 'solid-sky' : 'amber'}
-                        ariaLabel={`Listen to ${tile.tileDevanagari}`}
-                      />
+                      <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                        <DeveloperEditTrigger
+                          size="xs"
+                          target={{
+                            itemKey: `game:chitra:${tile.id}`,
+                            sectionLabel: 'Games',
+                            topicLabel: 'Chitra Drag & Match',
+                            itemLabel: `${tile.tileDevanagari} (${tile.tileMeaning})`,
+                            sanskritText: tile.tileDevanagari,
+                            phoneticHint: tile.tilePhonetic,
+                            supportsVisual: true,
+                            supportsAudio: true,
+                          }}
+                        />
+                        <AudioSpeakerButton
+                          text={tile.tileDevanagari}
+                          phoneticHint={tile.tilePhonetic}
+                          kind="sanskrit"
+                          controlId={`chitra-tile-${tile.id}`}
+                          audioItemKey={`game:chitra:${tile.id}`}
+                          size="sm"
+                          variant={isUsed ? 'emerald' : isSelected ? 'solid-sky' : 'amber'}
+                          ariaLabel={`Listen to ${tile.tileDevanagari}`}
+                        />
+                      </div>
                     </motion.div>
                   );
                 })}
