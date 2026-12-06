@@ -387,9 +387,9 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
 
   if (phase === 'TITLE_MENU') {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-10 max-w-3xl mx-auto">
-        <div className="flex flex-col md:flex-row gap-8 items-start">
-          <div className="w-full md:w-5/12 aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 shrink-0">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-7 max-w-3xl mx-auto">
+        <div className="flex flex-col md:flex-row gap-4 sm:gap-7 items-start">
+          <div className="w-full md:w-5/12 aspect-[16/10] md:aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 shrink-0">
             <img
               src="/src/assets/images/game_manduka_hop_1795848752614.jpg"
               alt="Manduka Hop frog leaping on lily pads"
@@ -397,21 +397,21 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
               className="w-full h-full object-cover"
             />
           </div>
-          <div className="flex-1 space-y-5">
+          <div className="flex-1 w-full space-y-4">
             <div>
-              <p className="text-sm font-medium text-emerald-700">
+              <p className="text-xs sm:text-sm font-medium text-emerald-700">
                 Word Matching <span aria-hidden="true">·</span> {SANSKRIT_WORDS.length} Words Pool <span aria-hidden="true">·</span> Keys 1–4
               </p>
-              <h2 className="font-display text-3xl font-extrabold text-slate-900 mt-1">
-                Manduka Hop <span className="font-devanagari font-semibold text-emerald-700 text-2xl ml-1">मण्डूक प्लवन</span>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+                Manduka Hop <span className="font-devanagari font-semibold text-emerald-700 text-xl sm:text-2xl ml-1">मण्डूक प्लवन</span>
               </h2>
-              <p className="text-slate-600 mt-2 leading-relaxed">
+              <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
                 Help Manduka leap across the pond from one Sanskrit word lily pad to the next! Pick how many words to hop across and choose a chapter or mix them all.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
                 <span className="block text-xs font-semibold text-slate-500">Questions per round</span>
                 <div className="inline-flex p-1 bg-slate-100 rounded-xl gap-1">
                   {([8, 12, 16] as const).map((n) => (
@@ -419,7 +419,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                       key={n}
                       type="button"
                       onClick={() => setQuestionCount(n)}
-                      className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                      className={`px-3 py-1.5 min-h-[38px] text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
                         questionCount === n ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -429,13 +429,13 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                 </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <span className="block text-xs font-semibold text-slate-500">Reading helper</span>
                 <div className="inline-flex p-1 bg-slate-100 rounded-xl gap-1">
                   <button
                     type="button"
                     onClick={() => setReadingMode('with-sounds')}
-                    className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-3 py-1.5 min-h-[38px] text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                       readingMode === 'with-sounds' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -444,7 +444,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                   <button
                     type="button"
                     onClick={() => setReadingMode('devanagari-only')}
-                    className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-3 py-1.5 min-h-[38px] text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                       readingMode === 'devanagari-only' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -454,7 +454,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <label htmlFor="manduka-chapter" className="block text-xs font-semibold text-slate-500">
                 Book chapter (संस्कृत चित्रपदकोशः)
               </label>
@@ -462,7 +462,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                 id="manduka-chapter"
                 value={topicFilter}
                 onChange={(e) => setTopicFilter(e.target.value as WordCategory | 'All')}
-                className="w-full sm:w-80 px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                className="w-full sm:w-80 px-3.5 py-2.5 min-h-[42px] bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-500 cursor-pointer"
               >
                 <option value="All">All Chapters ({SANSKRIT_WORDS.length} words)</option>
                 {CATEGORIES.map((cat) => {
@@ -479,7 +479,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
             <button
               type="button"
               onClick={() => startGame(questionCount, topicFilter)}
-              className="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full sm:w-auto px-6 py-3 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
             >
               Start Pond Adventure
             </button>
@@ -491,51 +491,51 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
 
   if (phase === 'GAME_OVER') {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-8 sm:p-10 max-w-2xl mx-auto text-center animate-pop">
-        <div className="flex justify-center mb-3">
-          <MandukaFrog pose="happy" className="w-20 h-18" />
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-8 max-w-2xl mx-auto text-center animate-pop">
+        <div className="flex justify-center mb-2.5">
+          <MandukaFrog pose="happy" className="w-16 h-14 sm:w-20 sm:h-18" />
         </div>
-        <div className="inline-flex items-center gap-1.5 text-amber-600 text-sm font-bold mb-1">
+        <div className="inline-flex items-center gap-1.5 text-amber-600 text-xs sm:text-sm font-bold mb-1">
           <Trophy className="w-4 h-4" /> Pond Complete
         </div>
-        <h2 className="font-display text-3xl font-extrabold text-slate-900">Golden Lotus Reached!</h2>
-        <p className="text-slate-600 mt-2">
+        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">Golden Lotus Reached!</h2>
+        <p className="text-sm sm:text-base text-slate-600 mt-1.5">
           Manduka hopped cleanly across all {totalHops} Sanskrit word lily pads!
         </p>
 
-        <div className="flex items-center justify-center gap-2 my-6" aria-label={`Earned ${earnedStars} out of 3 stars`}>
+        <div className="flex items-center justify-center gap-2 my-4 sm:my-6" aria-label={`Earned ${earnedStars} out of 3 stars`}>
           {[1, 2, 3].map((n) => (
             <span
               key={n}
-              className={`text-4xl transition-transform ${n <= earnedStars ? 'scale-110' : 'opacity-25 grayscale'}`}
+              className={`text-3xl sm:text-4xl transition-transform ${n <= earnedStars ? 'scale-110' : 'opacity-25 grayscale'}`}
             >
               ⭐
             </span>
           ))}
         </div>
 
-        <div className="grid grid-cols-3 gap-4 border-y border-slate-100 py-5 mb-7">
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-4 border-y border-slate-100 py-4 mb-5 sm:mb-7">
           <div>
-            <div className="text-xs font-medium text-slate-500">Score</div>
-            <div className="font-display text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{score}</div>
+            <div className="text-[11px] sm:text-xs font-medium text-slate-500">Score</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{score}</div>
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-500">First-Try Hops</div>
-            <div className="font-display text-2xl font-bold text-emerald-700 tabular-nums mt-0.5">
+            <div className="text-[11px] sm:text-xs font-medium text-slate-500">First-Try Hops</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-emerald-700 tabular-nums mt-0.5">
               {firstTryCorrect}/{totalHops}
             </div>
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-500">Best Streak</div>
-            <div className="font-display text-2xl font-bold text-sky-700 tabular-nums mt-0.5">{bestStreak}</div>
+            <div className="text-[11px] sm:text-xs font-medium text-slate-500">Best Streak</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-sky-700 tabular-nums mt-0.5">{bestStreak}</div>
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-3 flex-wrap">
+        <div className="flex items-center justify-center gap-2.5 sm:gap-3 flex-wrap">
           <button
             type="button"
             onClick={() => startGame(questionCount, topicFilter)}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
           >
             <RotateCcw className="w-4 h-4" />
             Play Again
@@ -543,7 +543,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
           <button
             type="button"
             onClick={() => setPhase('TITLE_MENU')}
-            className="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+            className="px-4 py-2.5 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
           >
             Change Topic / Length
           </button>
@@ -680,12 +680,12 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
   const progressSteps = roundIdx + (isAdvancing ? 1 : 0);
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5">
+    <div className="max-w-4xl mx-auto space-y-3.5 sm:space-y-5">
       {/* Tidy HUD strip */}
-      <div className="bg-white border border-slate-200 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4 text-sm font-semibold text-slate-700 tabular-nums">
+      <div className="bg-white border border-slate-200 rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+        <div className="flex items-center gap-2.5 sm:gap-4 text-xs sm:text-sm font-semibold text-slate-700 tabular-nums">
           <span>
-            Pad <strong className="text-slate-900">{roundIdx + 1}</strong> / {totalHops}
+            Pad <strong className="text-slate-900">{roundIdx + 1}</strong>/{totalHops}
           </span>
           <span aria-hidden="true" className="text-slate-300">·</span>
           <span>
@@ -697,27 +697,27 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() =>
               setReadingMode((m) => (m === 'with-sounds' ? 'devanagari-only' : 'with-sounds'))
             }
-            className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
             {readingMode === 'with-sounds' ? 'Hide Sounds' : 'Show Sounds'}
           </button>
           <button
             type="button"
             onClick={() => setPhase('TITLE_MENU')}
-            className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
             Options
           </button>
           <button
             type="button"
             onClick={() => startGame(questionCount, topicFilter)}
-            className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
             title="Restart game"
             aria-label="Restart game"
           >
@@ -727,17 +727,17 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
       </div>
 
       {/* Interactive Pond Stage */}
-      <div className="rounded-2xl overflow-hidden border border-sky-200 bg-gradient-to-b from-[#E0F4FF] via-[#BEE9F7] to-[#8FD3EC] p-5 sm:p-8">
+      <div className="rounded-2xl overflow-hidden border border-sky-200 bg-gradient-to-b from-[#E0F4FF] via-[#BEE9F7] to-[#8FD3EC] p-3.5 sm:p-6">
         {/* Pond Stepping-Stone Trail */}
-        <div className="mb-6 space-y-2">
-          <div className="flex items-center justify-between text-xs font-bold text-sky-900 tabular-nums">
-            <span>
-              Manduka’s Pond Journey ({topicFilter === 'All' ? 'All Chapters' : topicFilter})
+        <div className="mb-3.5 sm:mb-5 space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold text-sky-900 tabular-nums">
+            <span className="truncate">
+              Manduka’s Pond ({topicFilter === 'All' ? 'All Chapters' : topicFilter})
             </span>
-            <span>🪷 Golden Lotus ({progressSteps}/{totalHops})</span>
+            <span className="shrink-0">🪷 Lotus ({progressSteps}/{totalHops})</span>
           </div>
 
-          <div className="relative flex items-center justify-between gap-1 bg-white/55 rounded-full px-2.5 py-2 border border-sky-300/60">
+          <div className="relative flex items-center justify-between gap-1 bg-white/55 rounded-full px-2 py-1.5 border border-sky-300/60">
             {rounds.map((r, idx) => {
               const isSolved = idx < progressSteps;
               const isCurrent = idx === roundIdx && !isAdvancing;
@@ -748,7 +748,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                   title={isSolved ? `${r.target.devanagari} (${r.target.english})` : `Pad ${idx + 1}`}
                 >
                   <span
-                    className={`block h-2.5 w-full max-w-[34px] rounded-full transition-all duration-300 ${
+                    className={`block h-2 sm:h-2.5 w-full max-w-[34px] rounded-full transition-all duration-300 ${
                       isSolved
                         ? 'bg-emerald-600'
                         : isCurrent
@@ -772,22 +772,22 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, ease: 'easeOut' }}
-            className="bg-white/95 rounded-2xl p-5 sm:p-6 border border-sky-200/80 text-center max-w-xl mx-auto mb-6 shadow-sm"
+            className="bg-white/95 rounded-2xl p-3.5 sm:p-5 border border-sky-200/80 text-center max-w-xl mx-auto mb-4 sm:mb-6 shadow-sm"
           >
-            <div className="text-xs font-semibold text-sky-700">
-              {currentRound.topicLabel} <span aria-hidden="true">·</span> Tap the matching Sanskrit lily pad so Manduka jumps!
+            <div className="text-[11px] sm:text-xs font-semibold text-sky-700">
+              {currentRound.topicLabel} <span aria-hidden="true">·</span> Tap the matching Sanskrit lily pad!
             </div>
-            <div className="flex items-center justify-center gap-3 mt-2">
-              <WordVisual word={currentRound.target} size="lg" />
-              <h3 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900">
+            <div className="flex items-center justify-center gap-2.5 sm:gap-3 mt-1.5">
+              <WordVisual word={currentRound.target} size="md" />
+              <h3 className="font-display text-2xl sm:text-4xl font-extrabold text-slate-900 break-words">
                 {currentRound.target.english}
               </h3>
             </div>
-            <div className="mt-3 flex justify-center">
+            <div className="mt-2.5 flex justify-center">
               <AudioSpeakerButton
                 text={currentRound.target.devanagari}
                 phoneticHint={currentRound.target.phonetic}
-                size="md"
+                size="sm"
                 variant="sky"
                 label="Hear Sanskrit Clue"
                 ariaLabel={`Hear Sanskrit pronunciation clue for ${currentRound.target.english}`}
@@ -798,7 +798,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
 
         {/* Interactive Lily-Pad Pond Arena (Target Word Pads + Jumping Frog + Resting Word Pad) */}
         {currentRound && (
-          <div ref={arenaRef} className="relative pt-6 pb-2">
+          <div ref={arenaRef} className="relative pt-3 sm:pt-5 pb-1">
             {/* Subtle decorative water ripples in pond */}
             <div
               aria-hidden="true"
@@ -810,7 +810,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
             />
 
             {/* 4 Contextually Relevant Clickable Sanskrit Word Lily Pads */}
-            <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
+            <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
               {currentRound.options.map((option, idx) => {
                 const isWrongTried = triedWrongIds.includes(option.id);
                 const isSolvedChoice = isAdvancing && option.id === currentRound.target.id;
@@ -832,20 +832,20 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                         : undefined
                     }
                     transition={{ duration: 0.34, ease: 'easeOut' }}
-                    className={`group relative rounded-[28px] px-5 pt-7 pb-5 text-center border-2 transition-colors cursor-pointer min-h-[140px] flex flex-col items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
+                    className={`group relative rounded-[20px] sm:rounded-[28px] px-2.5 sm:px-5 pt-6 sm:pt-7 pb-3.5 sm:pb-5 text-center border-2 transition-colors cursor-pointer min-h-[108px] sm:min-h-[136px] flex flex-col items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
                       wobbleId === option.id ? 'animate-wobble' : ''
                     } ${
                       isSolvedChoice
                         ? 'bg-emerald-600 border-emerald-200 text-white shadow-md'
                         : isWrongTried
                           ? 'bg-white/65 border-rose-300 text-slate-500 opacity-75'
-                          : 'bg-[#15803D] hover:bg-[#166534] border-[#86EFAC]/80 text-white shadow-[0_6px_0_rgba(20,83,45,0.35)] hover:-translate-y-1 active:scale-[0.98]'
+                          : 'bg-[#15803D] hover:bg-[#166534] border-[#86EFAC]/80 text-white shadow-[0_5px_0_rgba(20,83,45,0.35)] hover:-translate-y-1 active:scale-[0.98]'
                     }`}
                   >
                     {/* Subtle lily-pad V-notch accent on top-right */}
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute top-2 right-3 w-3 h-3 rounded-full bg-sky-200/35"
+                      className="pointer-events-none absolute top-2 right-2.5 w-2.5 h-2.5 rounded-full bg-sky-200/35"
                     />
 
                     {/* Expanding water ripple rings when Manduka lands */}
@@ -855,7 +855,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                           <motion.span
                             key="ripple-1"
                             aria-hidden="true"
-                            className="pointer-events-none absolute -inset-1.5 rounded-[32px] border-2 border-white/90"
+                            className="pointer-events-none absolute -inset-1.5 rounded-[26px] sm:rounded-[32px] border-2 border-white/90"
                             initial={{ scale: 0.88, opacity: 0.95 }}
                             animate={{ scale: 1.14, opacity: 0 }}
                             exit={{ opacity: 0 }}
@@ -864,7 +864,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                           <motion.span
                             key="ripple-2"
                             aria-hidden="true"
-                            className="pointer-events-none absolute -inset-1.5 rounded-[32px] border-2 border-amber-300/90"
+                            className="pointer-events-none absolute -inset-1.5 rounded-[26px] sm:rounded-[32px] border-2 border-amber-300/90"
                             initial={{ scale: 0.92, opacity: 0.9 }}
                             animate={{ scale: 1.24, opacity: 0 }}
                             exit={{ opacity: 0 }}
@@ -892,19 +892,19 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                     </AnimatePresence>
 
                     <span
-                      className={`absolute top-2.5 left-3.5 text-xs font-bold tabular-nums ${
+                      className={`absolute top-2 left-3 text-[11px] sm:text-xs font-bold tabular-nums ${
                         isWrongTried ? 'text-slate-400' : 'text-emerald-200'
                       }`}
                     >
                       {idx + 1}
                     </span>
 
-                    <span className="font-devanagari text-3xl sm:text-4xl font-bold tracking-wide leading-tight">
+                    <span className="font-devanagari text-xl sm:text-3xl lg:text-4xl font-bold tracking-wide leading-tight break-words max-w-full">
                       {option.devanagari}
                     </span>
                     {readingMode === 'with-sounds' && (
                       <span
-                        className={`text-sm font-semibold mt-1.5 ${
+                        className={`text-xs sm:text-sm font-semibold mt-1 break-words max-w-full ${
                           isWrongTried ? 'text-slate-500' : 'text-emerald-100'
                         }`}
                       >
@@ -912,7 +912,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                       </span>
                     )}
                     {isSolvedChoice && (
-                      <span className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-amber-200">
+                      <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] sm:text-xs font-bold text-amber-200">
                         <Sparkles className="w-3.5 h-3.5" /> Landed!
                       </span>
                     )}
@@ -922,26 +922,26 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
             </div>
 
             {/* Manduka's Resting / Previous Word Lily Pad */}
-            <div className="relative z-10 mt-10 sm:mt-12 flex flex-col items-center">
+            <div className="relative z-10 mt-8 sm:mt-11 flex flex-col items-center">
               <div
                 ref={homePadRef}
-                className="relative min-w-[210px] sm:min-w-[250px] px-6 pt-5 pb-3 rounded-full bg-[#166534] border-2 border-[#86EFAC]/80 text-center shadow-[0_6px_0_rgba(20,83,45,0.35)]"
+                className="relative min-w-[175px] sm:min-w-[235px] max-w-full px-4 sm:px-6 pt-4 sm:pt-5 pb-2.5 sm:pb-3 rounded-full bg-[#166534] border-2 border-[#86EFAC]/80 text-center shadow-[0_5px_0_rgba(20,83,45,0.35)]"
               >
-                <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-200">
+                <div className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wide text-emerald-200">
                   {lastSolvedWord ? 'Manduka is on' : 'Start Lily Pad'}
                 </div>
-                <div className="font-devanagari text-lg sm:text-xl font-bold text-white leading-snug mt-0.5">
+                <div className="font-devanagari text-base sm:text-xl font-bold text-white leading-snug mt-0.5">
                   {lastSolvedWord ? (
                     <>
                       {lastSolvedWord.devanagari}{' '}
-                      <span className="font-sans text-xs font-semibold text-emerald-100">
+                      <span className="font-sans text-[11px] sm:text-xs font-semibold text-emerald-100">
                         ({lastSolvedWord.english})
                       </span>
                     </>
                   ) : (
                     <>
                       आरम्भः{' '}
-                      <span className="font-sans text-xs font-semibold text-emerald-100">
+                      <span className="font-sans text-[11px] sm:text-xs font-semibold text-emerald-100">
                         (Ready to jump!)
                       </span>
                     </>
@@ -956,11 +956,11 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
         )}
 
         {/* Dual-coded Feedback Strip */}
-        <div className="min-h-[52px] mt-5 flex items-center justify-center">
+        <div className="min-h-[44px] mt-3.5 sm:mt-5 flex items-center justify-center">
           {feedback && (
             <div
               role="status"
-              className={`inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-semibold animate-pop ${
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold animate-pop ${
                 feedback.type === 'correct'
                   ? 'bg-emerald-900 text-white'
                   : 'bg-amber-50 text-amber-950 border border-amber-300'

@@ -33,6 +33,7 @@
   html {
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
+    overflow-x: clip;
   }
 
   body {
@@ -40,6 +41,16 @@
     background-color: var(--bg-canvas);
     color: var(--text-primary);
     overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  button,
+  a,
+  select,
+  [role="button"],
+  [role="radio"],
+  [role="tab"] {
+    touch-action: manipulation;
   }
 
   .dark body {
@@ -53,11 +64,20 @@
 
 .font-devanagari {
   font-family: var(--font-devanagari);
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Hide scrollbars cleanly for horizontal touch filter strips */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Apple HIG translucent vibrancy chrome */
@@ -77,13 +97,7 @@
 }
 
 .mb-tabbar-safe {
-  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
-}
-
-@media (min-width: 768px) {
-  .mb-tabbar-safe {
-    padding-bottom: 0;
-  }
+  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 @keyframes gentle-hop {
@@ -133,6 +147,13 @@
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
   .animate-hop,
   .animate-wobble,

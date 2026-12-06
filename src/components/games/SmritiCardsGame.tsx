@@ -141,9 +141,9 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
 
   if (phase === 'TITLE_MENU') {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-10 max-w-3xl mx-auto">
-        <div className="flex flex-col md:flex-row gap-8 items-start">
-          <div className="w-full md:w-5/12 aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 shrink-0">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-7 max-w-3xl mx-auto">
+        <div className="flex flex-col md:flex-row gap-4 sm:gap-7 items-start">
+          <div className="w-full md:w-5/12 aspect-[16/10] md:aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 shrink-0">
             <img
               src="/src/assets/images/game_smriti_cards_1795848754011.jpg"
               alt="Smriti Cards illustrated tabletop memory game"
@@ -151,20 +151,20 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
               className="w-full h-full object-cover"
             />
           </div>
-          <div className="flex-1 space-y-5">
+          <div className="flex-1 w-full space-y-4">
             <div>
-              <p className="text-sm font-medium text-sky-700">
+              <p className="text-xs sm:text-sm font-medium text-sky-700">
                 Memory & Recall <span aria-hidden="true">·</span> {SANSKRIT_WORDS.length} Words Pool <span aria-hidden="true">·</span> 3 Board Sizes
               </p>
-              <h2 className="font-display text-3xl font-extrabold text-slate-900 mt-1">
-                Smriti Cards <span className="font-devanagari font-semibold text-sky-700 text-2xl ml-1">स्मृति क्रीडा</span>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+                Smriti Cards <span className="font-devanagari font-semibold text-sky-700 text-xl sm:text-2xl ml-1">स्मृति क्रीडा</span>
               </h2>
-              <p className="text-slate-600 mt-2 leading-relaxed">
+              <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
                 Flip two cards at a time to pair each Sanskrit word card with its matching picture and English meaning. Every Sanskrit card speaks out loud when flipped!
               </p>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <span className="block text-xs font-semibold text-slate-500">Pick tabletop size</span>
               <div className="inline-flex p-1 bg-slate-100 rounded-xl gap-1">
                 {([6, 8, 10] as const).map((n) => (
@@ -172,7 +172,7 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
                     key={n}
                     type="button"
                     onClick={() => setPairCount(n)}
-                    className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                    className={`px-3 py-1.5 min-h-[38px] text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
                       pairCount === n ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -182,7 +182,7 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <label htmlFor="smriti-chapter" className="block text-xs font-semibold text-slate-500">
                 Book chapter (संस्कृत चित्रपदकोशः)
               </label>
@@ -190,7 +190,7 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
                 id="smriti-chapter"
                 value={topicFilter}
                 onChange={(e) => setTopicFilter(e.target.value as WordCategory | 'All')}
-                className="w-full sm:w-80 px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-sky-500 cursor-pointer"
+                className="w-full sm:w-80 px-3.5 py-2.5 min-h-[42px] bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-sky-500 cursor-pointer"
               >
                 <option value="All">All Chapters ({SANSKRIT_WORDS.length} words)</option>
                 {CATEGORIES.map((cat) => {
@@ -207,7 +207,7 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
             <button
               type="button"
               onClick={() => startGame(pairCount, topicFilter)}
-              className="px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full sm:w-auto px-6 py-3 min-h-[44px] bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
             >
               Deal Cards
             </button>
@@ -219,39 +219,39 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
 
   if (phase === 'GAME_OVER') {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-8 sm:p-10 max-w-2xl mx-auto text-center animate-pop">
-        <div className="w-16 h-16 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center mx-auto mb-4">
-          <Trophy className="w-8 h-8" />
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-8 max-w-2xl mx-auto text-center animate-pop">
+        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center mx-auto mb-3.5">
+          <Trophy className="w-7 h-7 sm:w-8 sm:h-8" />
         </div>
-        <h2 className="font-display text-3xl font-extrabold text-slate-900">All Pairs Matched!</h2>
-        <p className="text-slate-600 mt-2">
+        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">All Pairs Matched!</h2>
+        <p className="text-sm sm:text-base text-slate-600 mt-1.5">
           Super sharp memory! You matched every Sanskrit word in {moves} moves.
         </p>
 
-        <div className="flex items-center justify-center gap-2 my-6">
+        <div className="flex items-center justify-center gap-2 my-4 sm:my-6">
           {[1, 2, 3].map((n) => (
-            <span key={n} className={`text-4xl ${n <= earnedStars ? '' : 'opacity-25 grayscale'}`}>
+            <span key={n} className={`text-3xl sm:text-4xl ${n <= earnedStars ? '' : 'opacity-25 grayscale'}`}>
               ⭐
             </span>
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-4 border-y border-slate-100 py-5 mb-7 max-w-sm mx-auto">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 border-y border-slate-100 py-4 mb-5 sm:mb-7 max-w-sm mx-auto">
           <div>
             <div className="text-xs font-medium text-slate-500">Score</div>
-            <div className="font-display text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{finalScore}</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{finalScore}</div>
           </div>
           <div>
             <div className="text-xs font-medium text-slate-500">Moves</div>
-            <div className="font-display text-2xl font-bold text-sky-700 tabular-nums mt-0.5">{moves}</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-sky-700 tabular-nums mt-0.5">{moves}</div>
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-3 flex-wrap">
+        <div className="flex items-center justify-center gap-2.5 sm:gap-3 flex-wrap">
           <button
             type="button"
             onClick={() => startGame(pairCount, topicFilter)}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
           >
             <RotateCcw className="w-4 h-4" />
             Play Again
@@ -259,7 +259,7 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
           <button
             type="button"
             onClick={() => setPhase('TITLE_MENU')}
-            className="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+            className="px-4 py-2.5 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
           >
             Change Size / Theme
           </button>
@@ -269,33 +269,33 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-5">
+    <div className="max-w-5xl mx-auto space-y-3.5 sm:space-y-5">
       {/* HUD */}
-      <div className="bg-white border border-slate-200 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4 text-sm font-semibold text-slate-700 tabular-nums">
+      <div className="bg-white border border-slate-200 rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+        <div className="flex items-center gap-2.5 sm:gap-4 text-xs sm:text-sm font-semibold text-slate-700 tabular-nums flex-wrap">
           <span>
-            Matched: <strong className="text-emerald-700">{matchedWordIds.length}</strong> / {actualPairs}
+            Matched: <strong className="text-emerald-700">{matchedWordIds.length}</strong>/{actualPairs}
           </span>
           <span aria-hidden="true" className="text-slate-300">·</span>
           <span>
             Moves: <strong className="text-slate-900">{moves}</strong>
           </span>
-          <span aria-hidden="true" className="text-slate-300">·</span>
-          <span>{topicFilter === 'All' ? 'All Worlds' : topicFilter}</span>
+          <span aria-hidden="true" className="text-slate-300 hidden sm:inline">·</span>
+          <span className="hidden sm:inline">{topicFilter === 'All' ? 'All Worlds' : topicFilter}</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setPhase('TITLE_MENU')}
-            className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
             Options
           </button>
           <button
             type="button"
             onClick={() => startGame(pairCount, topicFilter)}
-            className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
             aria-label="Restart memory game"
           >
             <RotateCcw className="w-4 h-4" />
@@ -304,9 +304,9 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
       </div>
 
       {/* Classic Tabletop Felt Grid */}
-      <div className="rounded-2xl bg-[#0F5132] p-5 sm:p-7 border border-emerald-900">
+      <div className="rounded-2xl bg-[#0F5132] p-3 sm:p-6 border border-emerald-900">
         <div
-          className={`grid gap-3 sm:gap-4 ${
+          className={`grid gap-2 sm:gap-3.5 ${
             actualPairs >= 10
               ? 'grid-cols-4 sm:grid-cols-5'
               : 'grid-cols-3 sm:grid-cols-4'
@@ -322,8 +322,8 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
                 type="button"
                 onClick={() => handleFlip(card)}
                 disabled={isFaceUp}
-                whileHover={!isFaceUp ? { y: -5, scale: 1.03 } : undefined}
-                whileTap={!isFaceUp ? { y: 3, scale: 0.96 } : undefined}
+                whileHover={!isFaceUp ? { y: -4, scale: 1.02 } : undefined}
+                whileTap={!isFaceUp ? { y: 2, scale: 0.96 } : undefined}
                 transition={MINI_TILE_SPRING}
                 aria-label={
                   isFaceUp
@@ -332,33 +332,35 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
                       : card.word.english
                     : 'Face-down card'
                 }
-                className={`relative min-h-[112px] sm:min-h-[126px] rounded-[20px] p-3 flex flex-col items-center justify-center text-center border-2 transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 will-change-transform ${
+                className={`relative min-h-[88px] sm:min-h-[120px] rounded-[14px] sm:rounded-[20px] p-1.5 sm:p-3 flex flex-col items-center justify-center text-center border-2 transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 will-change-transform ${
                   isMatched
-                    ? 'bg-gradient-to-b from-emerald-50 to-teal-50 border-emerald-400 text-emerald-950 shadow-[0_4px_0_#059669] ring-2 ring-emerald-300/70'
+                    ? 'bg-gradient-to-b from-emerald-50 to-teal-50 border-emerald-400 text-emerald-950 shadow-[0_3px_0_#059669] ring-2 ring-emerald-300/70'
                     : isFaceUp
-                      ? 'bg-gradient-to-b from-white to-sky-50 border-sky-300 text-slate-900 shadow-[0_5px_0_#0284C7] ring-2 ring-sky-200/80 animate-pop'
-                      : 'bg-gradient-to-b from-sky-600 to-sky-700 hover:from-sky-500 hover:to-sky-600 border-sky-300/70 text-sky-100 shadow-[0_6px_0_#075985,0_10px_18px_-6px_rgba(2,132,199,0.45)] cursor-pointer'
+                      ? 'bg-gradient-to-b from-white to-sky-50 border-sky-300 text-slate-900 shadow-[0_4px_0_#0284C7] ring-2 ring-sky-200/80 animate-pop'
+                      : 'bg-gradient-to-b from-sky-600 to-sky-700 hover:from-sky-500 hover:to-sky-600 border-sky-300/70 text-sky-100 shadow-[0_5px_0_#075985,0_8px_14px_-6px_rgba(2,132,199,0.45)] cursor-pointer'
                 }`}
               >
                 {!isFaceUp ? (
-                  <div className="flex flex-col items-center justify-center gap-1">
-                    <span className="font-devanagari text-2xl sm:text-3xl font-extrabold text-amber-300 drop-shadow-xs">
+                  <div className="flex flex-col items-center justify-center gap-0.5">
+                    <span className="font-devanagari text-xl sm:text-3xl font-extrabold text-amber-300 drop-shadow-xs">
                       अ
                     </span>
-                    <span className="text-[11px] font-bold tracking-wide text-sky-100">Flip</span>
+                    <span className="text-[10px] sm:text-[11px] font-bold tracking-wide text-sky-100">Flip</span>
                   </div>
                 ) : card.kind === 'sanskrit' ? (
-                  <div className="flex flex-col items-center justify-center">
-                    <span className="text-[11px] font-bold text-sky-700 mb-0.5">Sanskrit</span>
-                    <span className="font-devanagari text-xl sm:text-2xl font-extrabold text-slate-900">
+                  <div className="flex flex-col items-center justify-center max-w-full">
+                    <span className="text-[9px] sm:text-[11px] font-bold text-sky-700 mb-0.5 hidden sm:inline">Sanskrit</span>
+                    <span className="font-devanagari text-base sm:text-2xl font-extrabold text-slate-900 leading-tight break-words max-w-full">
                       {card.word.devanagari}
                     </span>
-                    <span className="text-xs font-semibold text-slate-500 mt-0.5">{card.word.phonetic}</span>
+                    <span className="text-[10px] sm:text-xs font-semibold text-slate-500 mt-0.5 truncate max-w-full">
+                      {card.word.phonetic}
+                    </span>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center">
-                    <WordVisual word={card.word} size="md" className="mb-1" />
-                    <span className="font-display text-sm sm:text-base font-extrabold text-slate-900 leading-tight">
+                  <div className="flex flex-col items-center justify-center max-w-full">
+                    <WordVisual word={card.word} size="sm" className="mb-1" />
+                    <span className="font-display text-xs sm:text-base font-extrabold text-slate-900 leading-tight break-words max-w-full">
                       {card.word.english}
                     </span>
                   </div>
@@ -369,12 +371,12 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
         </div>
 
         {/* Last matched celebration bar */}
-        <div className="min-h-[44px] mt-5 flex items-center justify-center">
+        <div className="min-h-[42px] mt-3.5 sm:mt-5 flex items-center justify-center">
           {lastMatch && (
-            <div className="inline-flex items-center gap-3 px-4 py-2 rounded-xl bg-white/95 text-slate-900 text-sm font-semibold animate-pop">
+            <div className="inline-flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-white/95 text-slate-900 text-xs sm:text-sm font-semibold animate-pop">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>
-                Matched! <span className="font-devanagari text-base">{lastMatch.devanagari}</span> ({lastMatch.phonetic}) ={' '}
+                Matched! <span className="font-devanagari text-sm sm:text-base">{lastMatch.devanagari}</span> ({lastMatch.phonetic}) ={' '}
                 {lastMatch.english}
               </span>
               <AudioSpeakerButton

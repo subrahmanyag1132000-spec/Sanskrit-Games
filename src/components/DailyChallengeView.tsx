@@ -268,124 +268,120 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
   );
 
   return (
-    <section className="space-y-6 max-w-3xl mx-auto">
-      {/* Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div className="flex items-center gap-3">
+    <section className="space-y-4 sm:space-y-6 max-w-3xl mx-auto">
+      {/* Compact Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-200">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => {
               playPop();
               onBackHome();
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 min-h-[42px] px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
-            All Games
+            Games
           </button>
-          <div>
-            <h1 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900">
-              Daily Sanskrit Challenge{' '}
-              <span className="font-devanagari text-base sm:text-lg font-semibold text-amber-700 ml-1">
+          <div className="min-w-0">
+            <h1 className="font-display text-lg sm:text-2xl font-extrabold text-slate-900 truncate">
+              Daily Challenge{' '}
+              <span className="font-devanagari text-sm sm:text-lg font-semibold text-amber-700 ml-1">
                 दैनिक आव्हानम्
               </span>
             </h1>
           </div>
         </div>
 
-        <div className="text-xs font-semibold text-slate-600 tabular-nums flex items-center gap-3">
+        <div className="text-xs font-semibold text-slate-600 tabular-nums flex items-center gap-2.5">
           <span className="inline-flex items-center gap-1 text-amber-700">
             <Flame className="w-4 h-4 text-amber-500" />
-            {currentStreak} day streak
+            {currentStreak}d streak
           </span>
           <span aria-hidden="true" className="text-slate-300">
             ·
           </span>
           <span className="inline-flex items-center gap-1 text-slate-700">
             <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
-            {progress.stars} stars
+            {progress.stars}
           </span>
         </div>
       </div>
 
       {/* INTRO PHASE */}
       {phase === 'INTRO' && (
-        <div className="space-y-6">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-10 space-y-7">
-            <div className="space-y-2.5">
-              <p className="text-sm font-medium text-amber-700 flex items-center gap-2 flex-wrap">
+        <div className="space-y-4 sm:space-y-6">
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-7 space-y-5">
+            <div className="space-y-1.5">
+              <p className="text-xs sm:text-sm font-medium text-amber-700 flex items-center gap-1.5 flex-wrap">
                 <Calendar className="w-4 h-4 shrink-0" />
                 <span>{challenge.displayDate}</span>
                 <span aria-hidden="true">·</span>
-                <span className="tabular-nums">Edition #{challenge.challengeNumber}</span>
+                <span className="tabular-nums">#{challenge.challengeNumber}</span>
                 <span aria-hidden="true">·</span>
-                <span>5 Daily Questions</span>
+                <span>5 Questions</span>
               </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 text-balance">
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 text-balance">
                 {isAlreadyDoneToday
                   ? 'You completed today’s Sanskrit challenge!'
                   : 'Take today’s 5-word Sanskrit quiz for bonus stars.'}
               </h2>
-              <p className="text-slate-600 leading-relaxed max-w-2xl">
-                Every day at midnight, ShabdaFun picks a brand-new set of 5 words from our 887-word{' '}
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-2xl">
+                Every day at midnight, ShabdaFun picks 5 fresh words from{' '}
                 <span className="font-devanagari font-semibold text-slate-800">संस्कृत चित्रपदकोशः</span>{' '}
-                library—mixing meaning matches, listening clues, and Devanagari script reading.
+                mixing meaning matches, listening clues, and Devanagari reading.
               </p>
             </div>
 
             {/* Bonus Stars & Chapters Info Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 py-5 border-y border-slate-100">
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-4 py-3.5 border-y border-slate-100">
               <div>
-                <div className="text-xs font-semibold text-slate-500">Completion Reward</div>
-                <div className="font-display text-xl font-extrabold text-amber-600 tabular-nums mt-1">
-                  +3 to +8 ⭐
+                <div className="text-[11px] sm:text-xs font-semibold text-slate-500">Reward</div>
+                <div className="font-display text-base sm:text-xl font-extrabold text-amber-600 tabular-nums mt-0.5">
+                  +3–8 ⭐
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">Includes +3 perfect score bonus</p>
+                <p className="hidden sm:block text-xs text-slate-500 mt-0.5">+3 perfect score bonus</p>
               </div>
 
               <div>
-                <div className="text-xs font-semibold text-slate-500">Streak Bonus</div>
-                <div className="font-display text-xl font-extrabold text-sky-700 tabular-nums mt-1">
-                  +2 ⭐ Daily
+                <div className="text-[11px] sm:text-xs font-semibold text-slate-500">Streak</div>
+                <div className="font-display text-base sm:text-xl font-extrabold text-sky-700 tabular-nums mt-0.5">
+                  +2 ⭐
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">Play 2+ days in a row for extra stars</p>
+                <p className="hidden sm:block text-xs text-slate-500 mt-0.5">2+ days in a row</p>
               </div>
 
               <div>
-                <div className="text-xs font-semibold text-slate-500">Today’s Chapters</div>
-                <div className="text-sm font-semibold text-slate-800 mt-1 leading-snug">
-                  {featuredChapters.slice(0, 3).join(', ')}
-                  {featuredChapters.length > 3 ? ` +${featuredChapters.length - 3} more` : ''}
+                <div className="text-[11px] sm:text-xs font-semibold text-slate-500">Chapters</div>
+                <div className="text-xs sm:text-sm font-semibold text-slate-800 mt-0.5 leading-snug line-clamp-2">
+                  {featuredChapters.slice(0, 2).join(', ')}
+                  {featuredChapters.length > 2 ? ` +${featuredChapters.length - 2}` : ''}
                 </div>
-                <p className="text-xs text-slate-500 mt-0.5">Fresh words every day</p>
               </div>
             </div>
 
             {isAlreadyDoneToday && alreadyCompletedRecord && (
-              <div className="flex flex-wrap items-center justify-between gap-4 bg-emerald-50/70 rounded-xl p-4 text-sm text-emerald-900">
-                <div className="flex items-center gap-2.5 font-semibold">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+              <div className="flex flex-wrap items-center justify-between gap-2.5 bg-emerald-50/70 rounded-xl p-3 text-xs sm:text-sm text-emerald-900">
+                <div className="flex items-center gap-2 font-semibold">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>
-                    Today’s Score: {alreadyCompletedRecord.score}/{alreadyCompletedRecord.total} · +
-                    {alreadyCompletedRecord.bonusStarsEarned} Bonus Stars Claimed
+                    Score: {alreadyCompletedRecord.score}/{alreadyCompletedRecord.total} · +
+                    {alreadyCompletedRecord.bonusStarsEarned} ⭐ Claimed
                   </span>
                 </div>
-                <span className="text-xs font-medium text-emerald-700">
-                  Come back tomorrow for a brand-new set!
-                </span>
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={startQuiz}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl transition-all cursor-pointer whitespace-nowrap"
+                className="min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-700 active:scale-[0.98] text-white text-sm font-semibold rounded-xl transition-all cursor-pointer whitespace-nowrap"
               >
                 {isAlreadyDoneToday ? (
                   <>
                     <RotateCcw className="w-4 h-4" />
-                    Practice Today’s Quiz Again
+                    Practice Again
                   </>
                 ) : (
                   <>
@@ -425,15 +421,15 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
 
       {/* PLAYING PHASE */}
       {phase === 'PLAYING' && currentQuestion && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
+        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-6 space-y-4 sm:space-y-5">
           {/* Quiz HUD */}
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-4 text-xs font-semibold text-slate-500 tabular-nums">
-              <span>
-                Question {questionIdx + 1} of {totalQuestions} <span aria-hidden="true">·</span>{' '}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-500 tabular-nums">
+              <span className="truncate">
+                Q{questionIdx + 1}/{totalQuestions} <span aria-hidden="true">·</span>{' '}
                 {currentQuestion.topicLabel}
               </span>
-              <span>
+              <span className="shrink-0">
                 Score: <strong className="text-slate-900">{correctCount}</strong>/{totalQuestions}{' '}
                 <span className="hidden sm:inline text-slate-400 font-normal ml-2">Keys 1–4</span>
               </span>
@@ -452,29 +448,28 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
           {/* Prompt Stage with Smooth Next-Word Transition */}
           <motion.div
             key={`daily-prompt-${questionIdx}-${currentQuestion.target.id}`}
-            initial={{ opacity: 0, y: 12 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
-            className="py-5 text-center space-y-4"
+            transition={{ duration: 0.24, ease: 'easeOut' }}
+            className="py-2 sm:py-4 text-center space-y-2.5 sm:space-y-3"
           >
-            <p className="text-sm font-semibold text-sky-700">{currentQuestion.promptLabel}</p>
+            <p className="text-xs sm:text-sm font-semibold text-sky-700">{currentQuestion.promptLabel}</p>
 
             {currentQuestion.kind === 'sanskrit-to-english' && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-center gap-3">
-                  <span className="font-devanagari text-4xl sm:text-5xl font-extrabold text-slate-900">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-center gap-2.5">
+                  <span className="font-devanagari text-3xl sm:text-5xl font-extrabold text-slate-900">
                     {currentQuestion.target.devanagari}
                   </span>
                   <AudioSpeakerButton
                     text={currentQuestion.target.devanagari}
                     phoneticHint={currentQuestion.target.phonetic}
-                    size="lg"
+                    size="md"
                     variant="sky"
                     ariaLabel={`Hear Sanskrit pronunciation of ${currentQuestion.target.devanagari}`}
-                    className="w-11 h-11 p-0"
                   />
                 </div>
-                <p className="text-base font-semibold text-slate-500">
+                <p className="text-sm sm:text-base font-semibold text-slate-500">
                   {currentQuestion.target.phonetic}{' '}
                   <span className="text-slate-400 font-normal">({currentQuestion.target.iast})</span>
                 </p>
@@ -482,8 +477,8 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
             )}
 
             {currentQuestion.kind === 'script-only' && (
-              <div className="space-y-2">
-                <div className="font-devanagari text-4xl sm:text-5xl font-extrabold text-slate-900">
+              <div className="space-y-1.5">
+                <div className="font-devanagari text-3xl sm:text-5xl font-extrabold text-slate-900">
                   {currentQuestion.target.devanagari}
                 </div>
                 <p className="text-xs font-medium text-slate-500">
@@ -493,16 +488,16 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
             )}
 
             {currentQuestion.kind === 'english-to-sanskrit' && (
-              <div className="space-y-1.5 flex flex-col items-center">
-                <WordVisual word={currentQuestion.target} size="xl" />
-                <div className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900">
+              <div className="space-y-1 flex flex-col items-center">
+                <WordVisual word={currentQuestion.target} size="lg" />
+                <div className="font-display text-2xl sm:text-4xl font-extrabold text-slate-900">
                   {currentQuestion.target.english}
                 </div>
               </div>
             )}
 
             {currentQuestion.kind === 'audio-match' && (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <AudioSpeakerButton
                   text={currentQuestion.target.devanagari}
                   phoneticHint={currentQuestion.target.phonetic}
@@ -510,11 +505,11 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
                   variant="solid-sky"
                   label="Play Sanskrit Word Again"
                   ariaLabel="Play Sanskrit audio word again"
-                  className="px-6 py-3.5"
+                  className="px-5 py-3"
                 />
                 <div>
                   {revealAudioHint || selectedWordId ? (
-                    <p className="text-base font-semibold text-sky-800">
+                    <p className="text-sm sm:text-base font-semibold text-sky-800">
                       Sound clue: {currentQuestion.target.phonetic}
                     </p>
                   ) : (
@@ -524,7 +519,7 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
                         playPop();
                         setRevealAudioHint(true);
                       }}
-                      className="text-xs font-semibold text-slate-500 hover:text-sky-700 underline underline-offset-2 cursor-pointer"
+                      className="min-h-[36px] text-xs font-semibold text-slate-500 hover:text-sky-700 underline underline-offset-2 cursor-pointer"
                     >
                       Can’t hear audio? Show phonetic sound clue
                     </button>
@@ -534,8 +529,8 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
             )}
           </motion.div>
 
-          {/* 4 Tactile 3D Answer Choice Tiles */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* 4 Tactile 3D Answer Choice Tiles — 2 Columns on Mobile & Desktop */}
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
             {currentQuestion.options.map((opt, idx) => {
               const isSolved = selectedWordId !== null;
               const isTriedWrong = triedWrongIds.includes(opt.word.id);
@@ -544,13 +539,13 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
               const isInteractive = !isSolved && !isTriedWrong;
 
               let stateClasses =
-                'bg-gradient-to-b from-white to-sky-50/70 hover:from-sky-50/70 hover:to-sky-100/60 border-sky-200 hover:border-sky-400 text-slate-900 shadow-[0_5px_0_#94A3B8,0_10px_18px_-8px_rgba(15,23,42,0.14)] hover:shadow-[0_7px_0_#0284C7,0_14px_22px_-8px_rgba(2,132,199,0.25)] active:shadow-[0_2px_0_#0284C7]';
+                'bg-gradient-to-b from-white to-sky-50/70 hover:from-sky-50/70 hover:to-sky-100/60 border-sky-200 hover:border-sky-400 text-slate-900 shadow-[0_4px_0_#94A3B8,0_8px_14px_-8px_rgba(15,23,42,0.14)] hover:shadow-[0_6px_0_#0284C7] active:shadow-[0_2px_0_#0284C7]';
               if (showAsCorrect) {
                 stateClasses =
-                  'bg-gradient-to-b from-emerald-50 to-emerald-100/80 border-emerald-500 text-emerald-950 shadow-[0_5px_0_#059669,0_12px_22px_-8px_rgba(5,150,105,0.3)] ring-4 ring-emerald-300/70';
+                  'bg-gradient-to-b from-emerald-50 to-emerald-100/80 border-emerald-500 text-emerald-950 shadow-[0_4px_0_#059669] ring-2 sm:ring-4 ring-emerald-300/70';
               } else if (showAsWrong) {
                 stateClasses =
-                  'bg-amber-50/80 border-amber-300 text-slate-500 opacity-75 shadow-[0_3px_0_#F59E0B]';
+                  'bg-amber-50/80 border-amber-300 text-slate-500 opacity-75 shadow-[0_2px_0_#F59E0B]';
               } else if (isSolved) {
                 stateClasses =
                   'bg-slate-50/60 border-slate-200 text-slate-400 shadow-[0_2px_0_#CBD5E1]';
@@ -564,38 +559,38 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
                   type="button"
                   disabled={isSolved || isTriedWrong}
                   onClick={() => handleSelectOption(opt)}
-                  whileHover={isInteractive ? { y: -4, scale: 1.018 } : undefined}
-                  whileTap={isInteractive ? { y: 3, scale: 0.985 } : undefined}
+                  whileHover={isInteractive ? { y: -3, scale: 1.01 } : undefined}
+                  whileTap={isInteractive ? { y: 2, scale: 0.98 } : undefined}
                   transition={MINI_TILE_SPRING}
-                  className={`min-h-[76px] p-4 rounded-[20px] border-2 text-left transition-shadow flex items-center justify-between gap-3 will-change-transform ${stateClasses} ${
+                  className={`min-h-[68px] sm:min-h-[76px] p-2.5 sm:p-4 rounded-2xl sm:rounded-[20px] border-2 text-left transition-shadow flex items-center justify-between gap-2 will-change-transform ${stateClasses} ${
                     isInteractive ? 'cursor-pointer' : 'cursor-default'
                   }`}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-8 h-8 rounded-xl bg-white border-2 border-slate-200 text-xs font-extrabold text-slate-600 flex items-center justify-center shrink-0 tabular-nums shadow-xs">
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <span className="hidden sm:flex w-7 h-7 rounded-lg bg-white border-2 border-slate-200 text-xs font-extrabold text-slate-600 items-center justify-center shrink-0 tabular-nums shadow-xs">
                       {idx + 1}
                     </span>
 
                     {showDevanagariChoice ? (
                       <div className="min-w-0">
-                        <div className="font-devanagari text-2xl font-extrabold leading-snug break-words">
+                        <div className="font-devanagari text-lg sm:text-2xl font-extrabold leading-snug break-words">
                           {opt.word.devanagari}
                         </div>
-                        <div className="text-xs font-semibold text-slate-500 truncate">
+                        <div className="text-[11px] sm:text-xs font-semibold text-slate-500 truncate">
                           {opt.word.phonetic}
                         </div>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="w-10 h-10 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center shrink-0 shadow-xs">
-                          <WordVisual word={opt.word} size="sm" />
+                      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white border border-slate-200/80 flex items-center justify-center shrink-0 shadow-xs">
+                          <WordVisual word={opt.word} size="xs" />
                         </span>
                         <div className="min-w-0">
-                          <div className="font-display text-base sm:text-lg font-extrabold leading-snug break-words">
+                          <div className="font-display text-xs sm:text-base font-extrabold leading-snug break-words">
                             {opt.word.english}
                           </div>
                           {currentQuestion.kind === 'audio-match' && (
-                            <div className="font-devanagari text-sm text-slate-500">
+                            <div className="font-devanagari text-xs sm:text-sm text-slate-500 truncate">
                               {opt.word.devanagari}
                             </div>
                           )}
@@ -605,10 +600,10 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
                   </div>
 
                   {showAsCorrect && (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" aria-label="Correct" />
+                    <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" aria-label="Correct" />
                   )}
                   {showAsWrong && (
-                    <XCircle className="w-5 h-5 text-amber-600 shrink-0" aria-label="Try another" />
+                    <XCircle className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 shrink-0" aria-label="Try another" />
                   )}
                 </motion.button>
               );
@@ -616,7 +611,7 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
           </div>
 
           {/* Interactive Frog Companion Feedback & Advance Row */}
-          <div className="space-y-3 pt-2">
+          <div className="space-y-2.5 pt-1">
             <FrogCompanionBanner
               mood={companionMood}
               mouthOpen={mouthOpen}
@@ -640,7 +635,7 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
             />
 
             {selectedWordId !== null && (
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-1 animate-pop">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1 animate-pop">
                 <AudioSpeakerButton
                   text={currentQuestion.target.devanagari}
                   phoneticHint={currentQuestion.target.phonetic}
@@ -653,7 +648,7 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="flex-1 sm:flex-initial min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {questionIdx + 1 >= totalQuestions ? 'See Bonus Stars' : 'Next Question'}
                   <ArrowRight className="w-4 h-4" />

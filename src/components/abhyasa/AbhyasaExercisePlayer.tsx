@@ -113,6 +113,64 @@ export function saveAbhyasaRecord(exerciseId: string, score: number, total: numb
   }
 }
 
+interface GuestExerciseDraftItem {
+  questionId: string;
+  firstTryCorrect: boolean;
+  firstSelectedOptionId: string;
+  finalSelectedOptionId: string;
+  attempts: number;
+}
+
+interface GuestExerciseDraft {
+  exerciseId: string;
+  currentIdx: number;
+  elapsedSec: number;
+  items: GuestExerciseDraftItem[];
+  updatedAt: string;
+}
+
+const GUEST_DRAFT_KEY = 'shabdafun_abhyasa_guest_drafts_v1';
+
+export function loadGuestExerciseDraft(exerciseId: string): GuestExerciseDraft | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(GUEST_DRAFT_KEY);
+    if (!raw) return null;
+    const all = JSON.parse(raw) as Record<string, GuestExerciseDraft>;
+    const entry = all?.[exerciseId];
+    return entry && Array.isArray(entry.items) && entry.items.length > 0 ? entry : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveGuestExerciseDraft(draft: GuestExerciseDraft): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(GUEST_DRAFT_KEY);
+    const all: Record<string, GuestExerciseDraft> = raw ? JSON.parse(raw) : {};
+    all[draft.exerciseId] = draft;
+    window.localStorage.setItem(GUEST_DRAFT_KEY, JSON.stringify(all));
+  } catch {
+    // Ignore storage issues
+  }
+}
+
+function clearGuestExerciseDraft(exerciseId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const raw = window.localStorage.getItem(GUEST_DRAFT_KEY);
+    if (!raw) return;
+    const all: Record<string, GuestExerciseDraft> = JSON.parse(raw);
+    if (all[exerciseId]) {
+      delete all[exerciseId];
+      window.localStorage.setItem(GUEST_DRAFT_KEY, JSON.stringify(all));
+    }
+  } catch {
+    // Ignore storage issues
+  }
+}
+
 interface QuestionOutcome {
   question: AbhyasaQuestion;
   firstTryCorrect: boolean;
@@ -276,7 +334,31 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
         .then((found) => {
           if (!active) return;
           if (found && found.responses.length > 0 && found.responses.length < baseQuestions.length) {
+            // Automatically restore the learner's exact cloud progress instead of restarting
+            const byQId = new Map(baseQuestions.map((q) => [q.id, q]));
+            const restoredOutcomes: QuestionOutcome[] = [];
+            const answeredIds = new Set<string>();
+
+            for (const r of found.responses) {
+              const q = byQId.get(r.questionId);
+              if (!q) continue;
+              answeredIds.add(q.id);
+              restoredOutcomes.push({
+                question: q,
+                firstTryCorrect: r.firstTryCorrect,
+                firstSelectedOptionId: r.firstSelectedAnswerId,
+                finalSelectedOptionId: r.selectedAnswerId,
+                attempts: r.attemptsCount,
+              });
+            }
+
+            const nextIdx = baseQuestions.findIndex((q) => !answeredIds.has(q.id));
+            setActiveAttempt(found.attempt);
+            setOutcomes(restoredOutcomes);
+            setElapsedSec(found.attempt.durationSec || 0);
+            setCurrentIdx(nextIdx >= 0 ? nextIdx : Math.min(restoredOutcomes.length, baseQuestions.length - 1));
             setResumeCandidate(found);
+            setCheckpointState('saved');
           } else {
             setResumeCandidate(null);
           }
@@ -290,57 +372,63 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
       return () => {
         active = false;
       };
+    } else if (!isDraftPreview && !isChallengeMode) {
+      // Restore guest mid-exercise draft so pressing Back never loses completed answers
+      const draft = loadGuestExerciseDraft(exercise.id);
+      if (draft && draft.items.length > 0 && draft.items.length < baseQuestions.length) {
+        const byQId = new Map(baseQuestions.map((q) => [q.id, q]));
+        const restoredOutcomes: QuestionOutcome[] = [];
+        const answeredIds = new Set<string>();
+        for (const item of draft.items) {
+          const q = byQId.get(item.questionId);
+          if (!q) continue;
+          answeredIds.add(q.id);
+          restoredOutcomes.push({
+            question: q,
+            firstTryCorrect: item.firstTryCorrect,
+            firstSelectedOptionId: item.firstSelectedOptionId,
+            finalSelectedOptionId: item.finalSelectedOptionId,
+            attempts: item.attempts,
+          });
+        }
+        if (restoredOutcomes.length > 0) {
+          const nextIdx = baseQuestions.findIndex((q) => !answeredIds.has(q.id));
+          setOutcomes(restoredOutcomes);
+          setElapsedSec(draft.elapsedSec || 0);
+          setCurrentIdx(nextIdx >= 0 ? nextIdx : Math.min(restoredOutcomes.length, baseQuestions.length - 1));
+          setCheckpointState('saved');
+        }
+      }
     }
   }, [exercise, baseQuestions, isDraftPreview, isChallengeMode, firebaseUser?.uid, firebaseUser?.emailVerified, profile?.uid]);
 
   // Live timer for elapsed seconds (and challenge countdown)
   useEffect(() => {
-    if (completed || resumeCandidate) return;
+    if (completed) return;
     const timer = window.setInterval(() => {
       setElapsedSec((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [completed, resumeCandidate]);
-
-  const handleResumeUnfinished = () => {
-    if (!resumeCandidate) return;
-    playPop();
-    const byQId = new Map(baseQuestions.map((q) => [q.id, q]));
-    const restoredOutcomes: QuestionOutcome[] = [];
-    const answeredIds = new Set<string>();
-
-    for (const r of resumeCandidate.responses) {
-      const q = byQId.get(r.questionId);
-      if (!q) continue;
-      answeredIds.add(q.id);
-      restoredOutcomes.push({
-        question: q,
-        firstTryCorrect: r.firstTryCorrect,
-        firstSelectedOptionId: r.firstSelectedAnswerId,
-        finalSelectedOptionId: r.selectedAnswerId,
-        attempts: r.attemptsCount,
-      });
-    }
-
-    const nextIdx = baseQuestions.findIndex((q) => !answeredIds.has(q.id));
-    setActiveAttempt(resumeCandidate.attempt);
-    setOutcomes(restoredOutcomes);
-    setElapsedSec(resumeCandidate.attempt.durationSec || 0);
-    setCurrentIdx(nextIdx >= 0 ? nextIdx : Math.min(restoredOutcomes.length, baseQuestions.length - 1));
-    setResumeCandidate(null);
-    setCheckpointState('saved');
-  };
+  }, [completed]);
 
   const handleDiscardUnfinishedAndStartNew = async () => {
     playPop();
-    if (resumeCandidate) {
-      await abandonExerciseAttempt(resumeCandidate.attempt.attemptId).catch(() => {});
+    clearGuestExerciseDraft(exercise.id);
+    const attemptToAbandon = activeAttempt ?? resumeCandidate?.attempt ?? null;
+    if (attemptToAbandon) {
+      await abandonExerciseAttempt(attemptToAbandon.attemptId).catch(() => {});
     }
     setResumeCandidate(null);
     setActiveAttempt(null);
     setOutcomes([]);
     setCurrentIdx(0);
+    setWrongAttemptsOnCurrent([]);
+    setFirstSelectedOnCurrent(null);
+    setSolvedCurrent(false);
+    setSelectedIndex(null);
+    setFeedbackBanner(null);
     setElapsedSec(0);
+    setCheckpointState('idle');
   };
 
   const firstTryScore = useMemo(
@@ -362,6 +450,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
 
       const localScore = finalOutcomes.filter((o) => o.firstTryCorrect).length;
       saveAbhyasaRecord(exercise.id, localScore, totalCount);
+      clearGuestExerciseDraft(exercise.id);
 
       if (!firebaseUser || !profile || !firebaseUser.emailVerified) {
         setSavePhase('guest_local');
@@ -476,40 +565,45 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
     }
   }, [isChallengeMode, challengeMatch, timeRemainingSec, completed, savePhase, outcomes, persistFinalResult]);
 
+  const selectingOptionRef = useRef(false);
+  const lastNextTapAtRef = useRef(0);
+
   const handleSelectOption = useCallback(
     async (optIdx: number) => {
-      if (!currentQuestion || solvedCurrent) return;
+      if (!currentQuestion || solvedCurrent || selectingOptionRef.current) return;
       const chosenOption = currentQuestion.options[optIdx];
       if (!chosenOption) return;
 
-      setSelectedIndex(optIdx);
-      const firstId = firstSelectedOnCurrent ?? chosenOption.id;
-      if (!firstSelectedOnCurrent) {
-        setFirstSelectedOnCurrent(chosenOption.id);
-      }
-
-      // Server-side authoritative validation when signed in and online
-      let isCorrect = optIdx === currentQuestion.correctIndex;
-      let correctOptId = currentQuestion.options[currentQuestion.correctIndex].id;
-      let serverNote = currentQuestion.grammarNote;
-
-      if (firebaseUser && navigator.onLine) {
-        const serverCheck = await validateAnswerWithServer({
-          exerciseId: exercise.id,
-          questionId: currentQuestion.id,
-          selectedOptionId: chosenOption.id,
-        });
-        if (serverCheck) {
-          isCorrect = serverCheck.isCorrect;
-          correctOptId = serverCheck.correctOptionId;
-          serverNote = serverCheck.grammarNote;
+      selectingOptionRef.current = true;
+      try {
+        setSelectedIndex(optIdx);
+        const firstId = firstSelectedOnCurrent ?? chosenOption.id;
+        if (!firstSelectedOnCurrent) {
+          setFirstSelectedOnCurrent(chosenOption.id);
         }
-      }
 
-      if (isCorrect) {
-        const hadWrongBefore = wrongAttemptsOnCurrent.length > 0;
-        const attemptsOnThisQ = wrongAttemptsOnCurrent.length + 1;
-        setSolvedCurrent(true);
+        // Server-side authoritative validation when signed in and online
+        let isCorrect = optIdx === currentQuestion.correctIndex;
+        let correctOptId = currentQuestion.options[currentQuestion.correctIndex].id;
+        let serverNote = currentQuestion.grammarNote;
+
+        if (firebaseUser && navigator.onLine) {
+          const serverCheck = await validateAnswerWithServer({
+            exerciseId: exercise.id,
+            questionId: currentQuestion.id,
+            selectedOptionId: chosenOption.id,
+          });
+          if (serverCheck) {
+            isCorrect = serverCheck.isCorrect;
+            correctOptId = serverCheck.correctOptionId;
+            serverNote = serverCheck.grammarNote;
+          }
+        }
+
+        if (isCorrect) {
+          const hadWrongBefore = wrongAttemptsOnCurrent.length > 0;
+          const attemptsOnThisQ = wrongAttemptsOnCurrent.length + 1;
+          setSolvedCurrent(true);
         setFrogPose('happy');
         setFeedbackBanner({
           kind: 'correct',
@@ -542,6 +636,8 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 attemptId: attempt.attemptId,
                 userId: profile.uid,
                 exerciseId: exercise.id,
+                exerciseSection: exercise.section,
+                exerciseTitle: exercise.titleDevanagari,
                 questionId: currentQuestion.id,
                 questionOrder: currentQuestion.order,
                 selectedAnswerId: chosenOption.id,
@@ -567,16 +663,34 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
               setCheckpointState('offline');
             }
           }
+        } else if (!isDraftPreview && !isChallengeMode && !isRevisionMode) {
+          saveGuestExerciseDraft({
+            exerciseId: exercise.id,
+            currentIdx: Math.min(totalCount - 1, currentIdx + 1),
+            elapsedSec,
+            items: nextOutcomes.map((o) => ({
+              questionId: o.question.id,
+              firstTryCorrect: o.firstTryCorrect,
+              firstSelectedOptionId: o.firstSelectedOptionId,
+              finalSelectedOptionId: o.finalSelectedOptionId,
+              attempts: o.attempts,
+            })),
+            updatedAt: new Date().toISOString(),
+          });
+          setCheckpointState('saved');
         }
-      } else {
-        setFrogPose('wrong');
-        setWrongAttemptsOnCurrent((prev) => (prev.includes(optIdx) ? prev : [...prev, optIdx]));
-        setFeedbackBanner({
-          kind: 'wrong',
-          title: 'Try once more!',
-          detail: 'Look closely at the picture and listen to each Sanskrit sentence, then pick again.',
-        });
-        speakCompanionFeedback('wrong', setFrogSpeech);
+        } else {
+          setFrogPose('wrong');
+          setWrongAttemptsOnCurrent((prev) => (prev.includes(optIdx) ? prev : [...prev, optIdx]));
+          setFeedbackBanner({
+            kind: 'wrong',
+            title: 'Try once more!',
+            detail: 'Look closely at the picture and listen to each Sanskrit sentence, then pick again.',
+          });
+          speakCompanionFeedback('wrong', setFrogSpeech);
+        }
+      } finally {
+        selectingOptionRef.current = false;
       }
     },
     [
@@ -598,6 +712,10 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
   );
 
   const handleNext = useCallback(() => {
+    const now = Date.now();
+    if (now - lastNextTapAtRef.current < 320) return;
+    lastNextTapAtRef.current = now;
+
     if (currentIdx + 1 >= totalCount) {
       playVictory();
       setCompleted(true);
@@ -677,66 +795,8 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
     );
   }
 
-  // Resume Unfinished Attempt Prompt
-  if (resumeCandidate && !completed) {
-    const answered = resumeCandidate.responses.length;
-    const pct = Math.round((answered / baseQuestions.length) * 100);
-    return (
-      <div className="max-w-2xl mx-auto bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/12 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-        <div className="flex items-start gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 flex items-center justify-center shrink-0">
-            <MandukaFrog pose="happy" className="w-14 h-12" />
-          </div>
-          <div className="space-y-1 flex-1 min-w-0">
-            <p className="text-xs font-bold text-[#007AFF] dark:text-[#0A84FF]">
-              Unfinished Exercise Found · Saved in Cloud
-            </p>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
-                {exercise.titleDevanagari}
-              </h1>
-              <AudioSpeakerButton
-                text={exercise.titleDevanagari}
-                kind="sentence"
-                size="sm"
-                variant="sky"
-                ariaLabel={`Listen to exercise title ${exercise.titleDevanagari}`}
-              />
-            </div>
-            <p className="text-sm text-slate-600 dark:text-zinc-400">
-              You already completed <strong>{answered} of {baseQuestions.length}</strong> questions ({pct}%) in Attempt #{resumeCandidate.attempt.attemptNumber}. Pick up right where you left off!
-            </p>
-          </div>
-        </div>
-
-        <div className="h-3 w-full rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-[#007AFF] to-emerald-500"
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={handleResumeUnfinished}
-            className="flex-1 min-h-[48px] px-5 py-3 rounded-2xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Play className="w-4 h-4 fill-current" />
-            Continue from Question {answered + 1}
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleDiscardUnfinishedAndStartNew()}
-            className="min-h-[48px] px-5 py-3 rounded-2xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 text-sm font-bold inline-flex items-center gap-2 cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4" />
-            Start New Attempt
-          </button>
-        </div>
-      </div>
-    );
-  }
+  // Note: Unfinished cloud attempts are automatically resumed directly to the exact saved question.
+  // An inline non-blocking notice lets the learner explicitly choose Start Over if desired.
 
   if (!currentQuestion && !completed) {
     return (
@@ -777,8 +837,8 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
     const displayPoints = verifiedResult?.pointsAwarded ?? 0;
 
     return (
-      <div className="space-y-6">
-        <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+      <div className="space-y-4 sm:space-y-6">
+        <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-sm space-y-4 sm:space-y-6">
           {/* Save Verification Status Banner (Never lies if save failed!) */}
           {savePhase === 'saving' && (
             <div className="rounded-2xl bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 px-4 py-3 flex items-center gap-3 text-sm font-bold text-sky-900 dark:text-sky-200">
@@ -907,30 +967,30 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
           </div>
 
           {/* 4-Column Verified Visual Score Report Grid */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 tabular-nums">
-            <div className="rounded-2xl bg-slate-50 dark:bg-zinc-900/90 border border-slate-200/80 dark:border-white/10 p-4">
-              <div className="text-xs font-semibold text-slate-500 dark:text-zinc-400">Score</div>
-              <div className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-1">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5 tabular-nums">
+            <div className="rounded-2xl bg-slate-50 dark:bg-zinc-900/90 border border-slate-200/80 dark:border-white/10 p-3 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-zinc-400">Score</div>
+              <div className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5">
                 {displayScore}/{displayTotal}
               </div>
             </div>
-            <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 p-4">
-              <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Correct</div>
-              <div className="font-display text-2xl sm:text-3xl font-extrabold text-emerald-700 dark:text-emerald-300 mt-1">
+            <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 p-3 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-semibold text-emerald-700 dark:text-emerald-300">Correct</div>
+              <div className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold text-emerald-700 dark:text-emerald-300 mt-0.5">
                 {displayCorrect}
               </div>
             </div>
-            <div className="rounded-2xl bg-rose-50/70 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/25 p-4">
-              <div className="text-xs font-semibold text-rose-700 dark:text-rose-300">Incorrect</div>
-              <div className="font-display text-2xl sm:text-3xl font-extrabold text-rose-700 dark:text-rose-300 mt-1">
+            <div className="rounded-2xl bg-rose-50/70 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/25 p-3 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-semibold text-rose-700 dark:text-rose-300">Incorrect</div>
+              <div className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold text-rose-700 dark:text-rose-300 mt-0.5">
                 {displayIncorrect}
               </div>
             </div>
-            <div className="rounded-2xl bg-sky-50/70 dark:bg-sky-500/10 border border-sky-200/80 dark:border-sky-500/25 p-4">
-              <div className="text-xs font-semibold text-sky-700 dark:text-sky-300">Accuracy · Time</div>
-              <div className="font-display text-2xl sm:text-3xl font-extrabold text-[#007AFF] dark:text-[#0A84FF] mt-1">
+            <div className="rounded-2xl bg-sky-50/70 dark:bg-sky-500/10 border border-sky-200/80 dark:border-sky-500/25 p-3 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-semibold text-sky-700 dark:text-sky-300">Accuracy · Time</div>
+              <div className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#007AFF] dark:text-[#0A84FF] mt-0.5">
                 {displayAccuracy}%{' '}
-                <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
+                <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-zinc-400">
                   · {formatSeconds(elapsedSec)}
                 </span>
               </div>
@@ -1066,6 +1126,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                       </span>
                       <AudioSpeakerButton
                         text={reviewQuestionAudio}
+                        audioItemKey={`abhyasa:${exercise.id}:q:${item.question.id}:question`}
                         kind={/\s|[।॥?!]/.test(reviewQuestionAudio) ? 'sentence' : 'sanskrit'}
                         size="xs"
                         variant="subtle"
@@ -1085,18 +1146,19 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                     <AbhyasaMediaPlayer media={correctOpt.media} compact />
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-devanagari text-base font-bold text-slate-900 dark:text-white truncate">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-devanagari text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug break-words">
                         {correctOpt.sentence}
                       </div>
                       {correctOpt.englishHint && (
-                        <div className="text-xs text-slate-500 dark:text-zinc-400 truncate">
+                        <div className="text-xs text-slate-500 dark:text-zinc-400 leading-snug break-words mt-0.5">
                           {correctOpt.englishHint}
                         </div>
                       )}
                     </div>
                     <AudioSpeakerButton
                       text={reviewAnswerAudio}
+                      audioItemKey={`abhyasa:${exercise.id}:q:${item.question.id}:opt:${item.question.correctIndex}`}
                       kind={/\s|[।॥?!]/.test(reviewAnswerAudio) ? 'sentence' : 'sanskrit'}
                       size="sm"
                       variant="white"
@@ -1119,11 +1181,40 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
   const progressPct = Math.round(((currentIdx + (solvedCurrent ? 1 : 0)) / totalCount) * 100);
 
   return (
-    <div className="space-y-5">
-      {/* Top Exercise Bar + Progress + Cloud Checkpoint Indicator */}
-      <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-2xl p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+    <div className="space-y-3.5 sm:space-y-5">
+      {resumeCandidate && (
+        <div className="rounded-2xl bg-sky-50/90 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 font-bold text-sky-950 dark:text-sky-100">
+            <CloudCheck className="w-4 h-4 text-[#007AFF] dark:text-[#0A84FF] shrink-0" />
+            <span>
+              Resumed from cloud at Question <strong>{currentIdx + 1} of {totalCount}</strong> ({outcomes.length} saved)
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleDiscardUnfinishedAndStartNew()}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-zinc-900 border border-sky-200 dark:border-sky-500/35 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 font-bold cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Start Over
+            </button>
+            <button
+              type="button"
+              onClick={() => setResumeCandidate(null)}
+              aria-label="Dismiss resumed notice"
+              className="px-1.5 py-1 font-bold text-sky-700 dark:text-sky-300 hover:opacity-75 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Compact Top Exercise Bar + Progress + Cloud Checkpoint Indicator */}
+      <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-2xl p-3 sm:p-4 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => {
@@ -1131,17 +1222,19 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 playPop();
                 onExit();
               }}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 text-xs sm:text-sm font-bold cursor-pointer shrink-0 transition-colors"
+              className="inline-flex items-center gap-1 min-h-[42px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 text-xs sm:text-sm font-bold cursor-pointer shrink-0 transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
-              {isChallengeMode ? 'Challenges' : 'All अभ्यासाः'}
+              <span className="hidden xs:inline sm:inline">
+                {isChallengeMode ? 'Challenges' : 'अभ्यासाः'}
+              </span>
             </button>
-            <div className="min-w-0 flex items-center gap-2">
+            <div className="min-w-0 flex items-center gap-1.5">
               <div className="min-w-0">
-                <div className="font-devanagari text-base sm:text-lg font-extrabold text-slate-900 dark:text-white truncate">
+                <div className="font-devanagari text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
                   {exercise.code} · {exercise.titleDevanagari}
                 </div>
-                <div className="text-xs font-medium text-slate-500 dark:text-zinc-400 truncate">
+                <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-zinc-400 truncate">
                   {isChallengeMode && challengeMatch
                     ? `Challenge vs ${
                         challengeMatch.challengerUid === profile?.uid
@@ -1155,19 +1248,21 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
               </div>
               <AudioSpeakerButton
                 text={exercise.titleDevanagari}
+                audioItemKey={`abhyasa:${exercise.id}:title`}
                 kind="sentence"
                 size="xs"
                 variant="subtle"
                 ariaLabel={`Listen to topic title ${exercise.titleDevanagari}`}
                 title="Hear topic title"
+                className="shrink-0"
               />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm font-bold tabular-nums shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 text-xs font-bold tabular-nums shrink-0">
             {isChallengeMode && timeRemainingSec !== null && (
               <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border ${
                   timeRemainingSec <= 30
                     ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/35'
                     : 'bg-violet-50 dark:bg-violet-500/15 text-violet-800 dark:text-violet-300 border-violet-200 dark:border-violet-500/35'
@@ -1177,23 +1272,23 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 {formatSeconds(timeRemainingSec)}
               </span>
             )}
-            <span className="px-3 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 border border-sky-200/80 dark:border-sky-500/30">
-              {currentIdx + 1} / {totalCount}
+            <span className="px-2.5 py-1 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 border border-sky-200/80 dark:border-sky-500/30">
+              {currentIdx + 1}/{totalCount}
             </span>
-            <span className="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30">
-              Score: {firstTryScore}
+            <span className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30">
+              ✓ {firstTryScore}
             </span>
           </div>
         </div>
 
-        {/* Smooth Apple HIG Progress Bar */}
+        {/* Smooth Progress Bar */}
         <div
           role="progressbar"
           aria-valuenow={currentIdx + 1}
           aria-valuemin={1}
           aria-valuemax={totalCount}
           aria-label={`Question ${currentIdx + 1} of ${totalCount}`}
-          className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden"
+          className="h-2 w-full rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden"
         >
           <motion.div
             initial={false}
@@ -1206,75 +1301,76 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
         {/* Subtle Progress Sync Line */}
         {!isDraftPreview && firebaseUser && profile && !isRevisionMode && (
           <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
-            <span>
+            <span className="truncate">
               {checkpointState === 'saved'
-                ? 'Progress saved to your account'
+                ? 'Saved to your account'
                 : checkpointState === 'saving'
                   ? 'Saving progress...'
                   : checkpointState === 'offline'
-                    ? 'Offline mode — progress will sync when connected'
-                    : 'Auto-save active on every answered question'}
+                    ? 'Offline — will sync when connected'
+                    : 'Auto-save active'}
             </span>
-            <span className="tabular-nums">{formatSeconds(elapsedSec)}</span>
+            <span className="tabular-nums shrink-0">{formatSeconds(elapsedSec)}</span>
           </div>
         )}
 
         {(isDraftPreview || currentQuestion.isSampleTemplate) && (
-          <div className="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 px-3.5 py-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
-            Draft Visual Preview (Not Scored) — Publish this exercise in Admin &gt; Abhyāsa Content Manager to enable scoring.
+          <div className="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 px-3 py-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+            Draft Preview (Not Scored) — Publish in Admin to enable scoring.
           </div>
         )}
       </div>
 
-      {/* Main Question Card: Large Visual Media + Sanskrit Question + Speaker */}
-      <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-3xl overflow-hidden shadow-sm">
-        <div className="relative aspect-[16/10] sm:aspect-[16/9] max-h-[380px] w-full bg-slate-100 dark:bg-zinc-900 overflow-hidden">
+      {/* Main Question Card: Appropriately Sized Visual Media + Sanskrit Question + Speaker */}
+      <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm">
+        <div className="relative aspect-[16/9] max-h-[185px] sm:max-h-[255px] lg:max-h-[300px] w-full bg-slate-100 dark:bg-zinc-900 overflow-hidden">
           <AbhyasaMediaPlayer
             media={currentQuestion.questionMedia}
             onVideoEnded={() => setVideoWatched(true)}
           />
         </div>
 
-        <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-100 dark:border-white/10">
+        <div className="p-3 sm:p-4 lg:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 border-t border-slate-100 dark:border-white/10">
           <div className="space-y-1 min-w-0">
             {showQuestionAndChoices ? (
               <>
-                <div className="flex items-baseline gap-2.5 flex-wrap">
-                  <h2 className="font-devanagari text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white leading-snug">
+                <div className="flex items-baseline gap-2 flex-wrap">
+                  <h2 className="font-devanagari text-lg sm:text-2xl lg:text-[1.75rem] font-extrabold text-slate-900 dark:text-white leading-snug break-words">
                     {currentQuestion.questionSentence}
                   </h2>
                   {currentQuestion.questionIast && (
-                    <span className="text-sm font-semibold text-slate-500 dark:text-zinc-400">
+                    <span className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-zinc-400">
                       ({currentQuestion.questionIast})
                     </span>
                   )}
                 </div>
                 {currentQuestion.instructionEn && (
-                  <div className="flex items-start gap-2 pt-0.5">
-                    <p className="text-sm text-slate-600 dark:text-zinc-400 leading-snug">
+                  <div className="flex items-center gap-1.5">
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 leading-snug">
                       {currentQuestion.instructionEn}
                     </p>
                     <AudioSpeakerButton
                       text={currentQuestion.instructionEn}
+                      audioItemKey={`abhyasa:${exercise.id}:q:${currentQuestion.id}:instruction`}
                       language="en"
                       size="xs"
                       variant="subtle"
                       ariaLabel="Listen to English instruction"
                       title="Hear instruction"
-                      className="mt-0.5"
+                      className="shrink-0"
                     />
                   </div>
                 )}
               </>
             ) : (
-              <div className="space-y-2">
-                <p className="text-base font-bold text-slate-900 dark:text-white">
+              <div className="space-y-1.5">
+                <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                   Watch the short clip carefully — the Sanskrit question will appear right after!
                 </p>
                 <button
                   type="button"
                   onClick={() => setVideoForceRevealed(true)}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] text-xs font-bold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer"
                 >
                   <Eye className="w-3.5 h-3.5" />
                   Reveal question &amp; answer cards now
@@ -1288,44 +1384,45 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
             return (
               <AudioSpeakerButton
                 text={questionOnlyAudio}
+                audioItemKey={`abhyasa:${exercise.id}:q:${currentQuestion.id}:question`}
                 kind={/\s|[।॥?!]/.test(questionOnlyAudio) ? 'sentence' : 'sanskrit'}
-                size="lg"
+                size="md"
                 variant="solid-sky"
                 label="Listen"
                 ariaLabel={`Listen to Sanskrit question only: ${currentQuestion.questionSentence}`}
                 title="Hear question only"
-                className="min-h-[46px] px-5"
+                className="w-full sm:w-auto min-h-[44px] px-4 shrink-0"
               />
             );
           })()}
         </div>
       </div>
 
-      {/* Manduka Frog Mascot Feedback Banner */}
+      {/* Manduka Frog Mascot Feedback Banner — Clear and Never Covers the Question */}
       <AnimatePresence mode="wait">
         {feedbackBanner && (
           <motion.div
             key={`${feedbackBanner.kind}-${wrongAttemptsOnCurrent.length}-${solvedCurrent}`}
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            className={`rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            className={`rounded-2xl border p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
               feedbackBanner.kind === 'correct'
                 ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-300 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-100'
                 : 'bg-amber-50 dark:bg-amber-500/15 border-amber-300 dark:border-amber-500/35 text-amber-950 dark:text-amber-100'
             }`}
           >
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-14 h-12 shrink-0 flex items-center justify-center">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-12 h-10 shrink-0 flex items-center justify-center">
                 <MandukaFrog
                   pose={frogPose}
                   mouthOpen={frogSpeech.mouthOpen}
                   reactionKey={`${currentIdx}-${wrongAttemptsOnCurrent.length}-${solvedCurrent}`}
-                  className="w-14 h-12"
+                  className="w-12 h-10"
                 />
               </div>
               <div className="min-w-0">
-                <div className="font-devanagari text-lg font-extrabold leading-tight">
+                <div className="font-devanagari text-base sm:text-lg font-extrabold leading-tight">
                   {feedbackBanner.title}
                 </div>
                 <p className="text-xs sm:text-sm opacity-90 mt-0.5 leading-snug">
@@ -1335,31 +1432,33 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
             </div>
 
             {solvedCurrent && (
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
                 {(() => {
                   const solvedCorrectOpt = currentQuestion.options[currentQuestion.correctIndex];
                   const solvedText = (solvedCorrectOpt.audioText || solvedCorrectOpt.sentence).trim();
                   return (
                     <AudioSpeakerButton
                       text={solvedText}
+                      audioItemKey={`abhyasa:${exercise.id}:q:${currentQuestion.id}:opt:${currentQuestion.correctIndex}`}
                       kind={/\s|[।॥?!]/.test(solvedText) ? 'sentence' : 'sanskrit'}
                       size="md"
                       variant="emerald"
-                      label="Hear Answer"
+                      label="Hear"
                       ariaLabel={`Listen to correct Sanskrit sentence ${solvedCorrectOpt.sentence}`}
                       title="Replay correct Sanskrit sentence"
+                      className="min-h-[44px] shrink-0"
                     />
                   );
                 })()}
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="inline-flex items-center justify-center gap-2 min-h-[46px] px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-extrabold shadow-xs cursor-pointer active:scale-[0.97] transition-all shrink-0"
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 sm:px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer active:scale-[0.97] transition-all shrink-0"
                 >
                   {currentIdx + 1 >= totalCount
                     ? isDraftPreview
                       ? 'Finish Preview'
-                      : 'Save & See Results'
+                      : 'See Results'
                     : 'Next Question'}
                   <ArrowRight className="w-4 h-4" />
                 </button>
@@ -1369,12 +1468,12 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
         )}
       </AnimatePresence>
 
-      {/* Four Visually Distinct Tap-to-Select Answer Cards */}
+      {/* Four Visually Distinct Tap-to-Select Answer Cards — 2 Columns on Mobile & Tablet */}
       {showQuestionAndChoices && (
         <div
           role="radiogroup"
           aria-label="Visual Sanskrit answer options"
-          className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5"
+          className="grid grid-cols-2 gap-2.5 sm:gap-4"
         >
           {currentQuestion.options.map((opt, idx) => {
             const isCorrectChoice = idx === currentQuestion.correctIndex;
@@ -1386,8 +1485,8 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
             return (
               <motion.div
                 key={opt.id}
-                whileHover={!solvedCurrent ? { y: -3 } : undefined}
-                whileTap={!solvedCurrent ? { scale: 0.985 } : undefined}
+                whileHover={!solvedCurrent ? { y: -2 } : undefined}
+                whileTap={!solvedCurrent ? { scale: 0.98 } : undefined}
                 onClick={() => void handleSelectOption(idx)}
                 role="radio"
                 tabIndex={solvedCurrent ? -1 : 0}
@@ -1399,67 +1498,75 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                     void handleSelectOption(idx);
                   }
                 }}
-                className={`group relative rounded-3xl border-2 overflow-hidden transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] ${
+                className={`group relative rounded-2xl sm:rounded-3xl border-2 overflow-hidden flex flex-col justify-between transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] ${
                   showAsCorrect
-                    ? 'bg-emerald-50/90 dark:bg-emerald-500/15 border-emerald-500 ring-4 ring-emerald-400/30 shadow-md'
+                    ? 'bg-emerald-50/90 dark:bg-emerald-500/15 border-emerald-500 ring-2 sm:ring-4 ring-emerald-400/30 shadow-md'
                     : isMarkedWrong
                       ? 'bg-rose-50/70 dark:bg-rose-500/10 border-rose-300 dark:border-rose-500/40 opacity-80'
-                      : 'bg-white dark:bg-[#1C1C1E] border-slate-200/90 dark:border-white/12 hover:border-[#007AFF] dark:hover:border-[#0A84FF] shadow-xs hover:shadow-md'
+                      : 'bg-white dark:bg-[#1C1C1E] border-slate-200/90 dark:border-white/12 hover:border-[#007AFF] dark:hover:border-[#0A84FF] shadow-[0_3px_0_rgba(15,23,42,0.06)] dark:shadow-[0_3px_0_rgba(0,0,0,0.3)] hover:shadow-md'
                 }`}
               >
                 <div className="relative aspect-[16/10] w-full bg-slate-100 dark:bg-zinc-900 overflow-hidden">
                   <AbhyasaMediaPlayer media={opt.media} compact />
 
                   <span
-                    className={`absolute top-2.5 left-2.5 w-8 h-8 rounded-xl text-xs font-extrabold flex items-center justify-center shadow-sm ${
+                    className={`absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-extrabold flex items-center justify-center shadow-sm ${
                       showAsCorrect
                         ? 'bg-emerald-600 text-white'
                         : isMarkedWrong
                           ? 'bg-rose-500 text-white'
-                          : 'bg-white/90 dark:bg-zinc-900/85 text-slate-800 dark:text-white border border-slate-200/80 dark:border-white/15'
+                          : 'bg-white/92 dark:bg-zinc-900/85 text-slate-800 dark:text-white border border-slate-200/80 dark:border-white/15'
                     }`}
                   >
                     {cardLetter}
                   </span>
 
                   {showAsCorrect && (
-                    <span className="absolute top-2.5 right-2.5 w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
-                      <CheckCircle2 className="w-5 h-5" />
+                    <span className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                      <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
                     </span>
                   )}
                   {isMarkedWrong && !showAsCorrect && (
-                    <span className="absolute top-2.5 right-2.5 w-8 h-8 rounded-xl bg-rose-500 text-white flex items-center justify-center shadow-sm">
-                      <XCircle className="w-5 h-5" />
+                    <span className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-rose-500 text-white flex items-center justify-center shadow-sm">
+                      <XCircle className="w-4 h-4 sm:w-5 sm:h-5" />
                     </span>
                   )}
                 </div>
 
-                <div className="p-4 flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="font-devanagari text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-snug">
+                <div className="p-2.5 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 flex-1">
+                  <div className="min-w-0 flex-1">
+                    <div className="font-devanagari text-[13px] sm:text-base lg:text-lg font-extrabold text-slate-900 dark:text-white leading-snug break-words">
                       {opt.sentence}
                     </div>
                     {opt.iast && (
-                      <div className="text-xs font-semibold text-slate-500 dark:text-zinc-400 mt-0.5">
+                      <div className="hidden sm:block text-xs font-semibold text-slate-500 dark:text-zinc-400 mt-0.5 leading-snug break-words">
                         {opt.iast}
                       </div>
                     )}
                   </div>
 
-                  {(() => {
-                    const optionAudio = (opt.audioText || opt.sentence).trim();
-                    return (
-                      <AudioSpeakerButton
-                        text={optionAudio}
-                        kind={/\s|[।॥?!]/.test(optionAudio) ? 'sentence' : 'sanskrit'}
-                        size="lg"
-                        variant="sky"
-                        ariaLabel={`Listen to option ${cardLetter}: ${opt.sentence}`}
-                        title={`Hear option ${cardLetter}`}
-                        className="w-11 h-11 p-0"
-                      />
-                    );
-                  })()}
+                  <div className="flex items-center justify-between sm:justify-end gap-2 mt-auto pt-1 sm:pt-0 sm:mt-0 shrink-0">
+                    {opt.iast && (
+                      <span className="sm:hidden text-[10px] font-semibold text-slate-500 dark:text-zinc-400 leading-tight line-clamp-2 break-words min-w-0">
+                        {opt.iast}
+                      </span>
+                    )}
+                    {(() => {
+                      const optionAudio = (opt.audioText || opt.sentence).trim();
+                      return (
+                        <AudioSpeakerButton
+                          text={optionAudio}
+                          audioItemKey={`abhyasa:${exercise.id}:q:${currentQuestion.id}:opt:${idx}`}
+                          kind={/\s|[।॥?!]/.test(optionAudio) ? 'sentence' : 'sanskrit'}
+                          size="sm"
+                          variant="sky"
+                          ariaLabel={`Listen to option ${cardLetter}: ${opt.sentence}`}
+                          title={`Hear option ${cardLetter}`}
+                          className="shrink-0 ml-auto"
+                        />
+                      );
+                    })()}
+                  </div>
                 </div>
               </motion.div>
             );

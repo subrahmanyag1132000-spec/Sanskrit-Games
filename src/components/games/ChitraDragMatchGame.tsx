@@ -386,20 +386,20 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
 
   if (finished) {
     return (
-      <div className="max-w-2xl mx-auto bg-white border-2 border-orange-200 rounded-[28px] p-7 sm:p-9 text-center space-y-6 shadow-[0_8px_0_#EA580C,0_20px_36px_-12px_rgba(234,88,12,0.22)]">
-        <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-gradient-to-br from-orange-100 to-amber-50 border-2 border-orange-300 text-4xl shadow-inner">
+      <div className="max-w-2xl mx-auto bg-white border-2 border-orange-200 rounded-[24px] sm:rounded-[28px] p-5 sm:p-8 text-center space-y-4 sm:space-y-6 shadow-[0_8px_0_#EA580C,0_20px_36px_-12px_rgba(234,88,12,0.22)]">
+        <div className="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-orange-100 to-amber-50 border-2 border-orange-300 text-3xl sm:text-4xl shadow-inner">
           🧩
         </div>
 
-        <div className="space-y-2">
-          <p className="text-sm font-bold text-orange-700">
+        <div className="space-y-1.5">
+          <p className="text-xs sm:text-sm font-bold text-orange-700">
             चित्र-मिलनम् Complete <span aria-hidden="true">·</span>{' '}
             {mode === 'vachana-match' ? 'एकवचनम् → बहुवचनम्' : 'Picture Vocabulary'}
           </p>
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900">
+          <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-slate-900">
             उत्तमम्! Puzzle Master!
           </h2>
-          <p className="text-slate-600 text-sm sm:text-base">
+          <p className="text-slate-600 text-xs sm:text-base">
             You matched all {rounds.length * 4} Sanskrit cards with{' '}
             {mistakes === 0 ? 'zero mistakes!' : `${mistakes} gentle retries.`}
           </p>
@@ -409,32 +409,32 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
           <EarnedStarsRow earned={earnedStars} size="md" />
         </div>
 
-        <div className="grid grid-cols-3 gap-3 max-w-md mx-auto">
-          <div className="rounded-2xl bg-orange-50 border border-orange-200 p-3.5">
-            <div className="text-xs font-bold text-orange-800">Score</div>
-            <div className="font-display text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-3 max-w-md mx-auto">
+          <div className="rounded-xl sm:rounded-2xl bg-orange-50 border border-orange-200 p-2.5 sm:p-3.5">
+            <div className="text-[11px] sm:text-xs font-bold text-orange-800">Score</div>
+            <div className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums mt-0.5">
               {score}
             </div>
           </div>
-          <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5">
-            <div className="text-xs font-bold text-amber-800">Stars</div>
-            <div className="font-display text-2xl font-extrabold text-amber-600 tabular-nums mt-0.5 inline-flex items-center gap-1">
-              +{earnedStars} <Star className="w-5 h-5 fill-amber-400 text-amber-500" />
+          <div className="rounded-xl sm:rounded-2xl bg-amber-50 border border-amber-200 p-2.5 sm:p-3.5">
+            <div className="text-[11px] sm:text-xs font-bold text-amber-800">Stars</div>
+            <div className="font-display text-xl sm:text-2xl font-extrabold text-amber-600 tabular-nums mt-0.5 inline-flex items-center gap-1">
+              +{earnedStars} <Star className="w-4 h-4 sm:w-5 sm:h-5 fill-amber-400 text-amber-500" />
             </div>
           </div>
-          <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5">
-            <div className="text-xs font-bold text-emerald-800">Coins</div>
-            <div className="font-display text-2xl font-extrabold text-emerald-700 tabular-nums mt-0.5 inline-flex items-center gap-1">
+          <div className="rounded-xl sm:rounded-2xl bg-emerald-50 border border-emerald-200 p-2.5 sm:p-3.5">
+            <div className="text-[11px] sm:text-xs font-bold text-emerald-800">Coins</div>
+            <div className="font-display text-xl sm:text-2xl font-extrabold text-emerald-700 tabular-nums mt-0.5 inline-flex items-center gap-1">
               +{estimatedCoins} <Coins className="w-4 h-4 text-amber-500" />
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-1">
           <button
             type="button"
             onClick={() => startNewSession(mode)}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-gradient-to-b from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white text-sm font-extrabold rounded-2xl shadow-[0_4px_0_#C2410C] cursor-pointer transition-all duration-300"
+            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] bg-gradient-to-b from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white text-sm font-extrabold rounded-2xl shadow-[0_4px_0_#C2410C] cursor-pointer transition-all duration-300"
           >
             <RotateCcw className="w-4 h-4" />
             Play Again
@@ -444,7 +444,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
             onClick={() =>
               startNewSession(mode === 'picture-match' ? 'vachana-match' : 'picture-match')
             }
-            className="inline-flex items-center gap-2 px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold rounded-2xl cursor-pointer transition-colors duration-300"
+            className="inline-flex items-center gap-2 px-4 py-2.5 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold rounded-2xl cursor-pointer transition-colors duration-300"
           >
             <Sparkles className="w-4 h-4 text-orange-600" />
             Try {mode === 'picture-match' ? 'एकवचनम् → बहुवचनम्' : 'Picture Word Match'}
@@ -457,18 +457,18 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
   if (!currentRound) return null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       {/* Mode Switcher & Live HUD */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white border-2 border-slate-200 rounded-[24px] p-4 shadow-sm">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-4 bg-white border-2 border-slate-200 rounded-2xl sm:rounded-[24px] p-3 sm:p-4 shadow-sm">
         <div
           role="group"
           aria-label="Choose matching game mode"
-          className="inline-flex items-center p-1 bg-slate-100 rounded-xl gap-1 self-start"
+          className="inline-flex items-center p-1 bg-slate-100 rounded-xl gap-1 self-start max-w-full overflow-x-auto no-scrollbar"
         >
           <button
             type="button"
             onClick={() => startNewSession('picture-match')}
-            className={`px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg transition-all duration-300 cursor-pointer whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-bold rounded-lg transition-all duration-300 cursor-pointer whitespace-nowrap ${
               mode === 'picture-match'
                 ? 'bg-white text-orange-800 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -479,7 +479,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
           <button
             type="button"
             onClick={() => startNewSession('vachana-match')}
-            className={`px-3.5 py-2 text-xs sm:text-sm font-bold rounded-lg transition-all duration-300 cursor-pointer whitespace-nowrap ${
+            className={`px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-bold rounded-lg transition-all duration-300 cursor-pointer whitespace-nowrap ${
               mode === 'vachana-match'
                 ? 'bg-white text-sky-800 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -489,7 +489,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs sm:text-sm font-bold text-slate-600 tabular-nums">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-4 text-xs sm:text-sm font-bold text-slate-600 tabular-nums">
           <span>
             Round <strong className="text-slate-900">{roundIdx + 1}/{rounds.length}</strong>
           </span>
@@ -525,22 +525,22 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -12 }}
           transition={{ duration: 0.3, ease: SMOOTH_EASE }}
-          className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start"
         >
-          {/* Left 7 Columns: 4 Answer Cards */}
-          <div className="lg:col-span-7 space-y-3">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 px-1">
-              <span>
+          {/* Left 7 Columns: 4 Answer Cards — 2 columns on mobile too! */}
+          <div className="lg:col-span-7 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold text-slate-500 px-1">
+              <span className="truncate">
                 {mode === 'vachana-match'
-                  ? '1. एकवचनम् (Singular) Cards — Tap a card to match'
-                  : '1. Picture Cards — Tap to place your selected word'}
+                  ? '1. एकवचनम् (Singular) Cards'
+                  : '1. Picture Cards — Tap to match'}
               </span>
-              <span className="tabular-nums">
+              <span className="tabular-nums shrink-0">
                 {matchedCountInRound}/{currentRound.items.length} matched
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4">
               {currentRound.items.map((item) => {
                 const isMatched = Boolean(matchedIds[item.id]);
                 const isJustMatched = justMatchedId === item.id;
@@ -578,7 +578,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                     whileHover={isMatched ? undefined : { y: -2 }}
                     whileTap={isMatched ? undefined : { scale: 0.985 }}
                     transition={{ duration: 0.3, ease: SMOOTH_EASE }}
-                    className={`relative rounded-[24px] border-2 p-4 flex flex-col justify-between gap-3 min-h-[178px] cursor-pointer touch-manipulation select-none outline-none focus-visible:ring-4 focus-visible:ring-orange-300 transition-[background-color,border-color,box-shadow] duration-300 ${
+                    className={`relative rounded-[18px] sm:rounded-[24px] border-2 p-2.5 sm:p-4 flex flex-col justify-between gap-2 sm:gap-3 min-h-[138px] sm:min-h-[172px] cursor-pointer touch-manipulation select-none outline-none focus-visible:ring-4 focus-visible:ring-orange-300 transition-[background-color,border-color,box-shadow] duration-300 ${
                       isMatched
                         ? 'bg-gradient-to-b from-emerald-50 via-white to-teal-50/70 border-emerald-400 shadow-[0_6px_18px_-6px_rgba(16,185,129,0.28),0_4px_0_#059669]'
                         : isWrong
@@ -590,13 +590,13 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                               : 'bg-white border-slate-200 shadow-[0_4px_0_#CBD5E1] hover:border-amber-300'
                     }`}
                   >
-                    <div className="flex items-start gap-3">
-                      <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-200 flex items-center justify-center shrink-0 shadow-sm">
+                    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-2 sm:gap-3 text-center sm:text-left">
+                      <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-200 flex items-center justify-center shrink-0 shadow-sm">
                         {item.wordRef ? (
-                          <WordVisual word={item.wordRef} size="md" />
+                          <WordVisual word={item.wordRef} size="sm" />
                         ) : (
                           <span
-                            className="text-3xl leading-none"
+                            className="text-2xl sm:text-3xl leading-none"
                             role="img"
                             aria-label={item.slotTitle}
                           >
@@ -605,16 +605,16 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                         )}
                       </div>
 
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[11px] font-bold text-slate-500 truncate">
+                      <div className="min-w-0 flex-1 w-full">
+                        <div className="text-[10px] sm:text-[11px] font-bold text-slate-500 truncate">
                           {item.slotSub}
                         </div>
                         {item.slotDevanagari && (
-                          <div className="font-devanagari text-2xl font-extrabold text-slate-900 leading-tight mt-0.5">
+                          <div className="font-devanagari text-lg sm:text-2xl font-extrabold text-slate-900 leading-tight mt-0.5 break-words">
                             {item.slotDevanagari}
                           </div>
                         )}
-                        <div className="font-display text-base sm:text-lg font-extrabold text-slate-900 leading-snug mt-0.5">
+                        <div className="font-display text-sm sm:text-lg font-extrabold text-slate-900 leading-snug mt-0.5 break-words">
                           {item.slotTitle}
                         </div>
                       </div>
@@ -628,15 +628,15 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                           initial={{ opacity: 0, y: 10, scale: 0.94 }}
                           animate={{ opacity: 1, y: 0, scale: [0.94, 1.03, 1] }}
                           transition={{ duration: 0.32, ease: SMOOTH_EASE }}
-                          className="rounded-2xl bg-emerald-100/85 border border-emerald-300 px-3.5 py-2.5 flex items-center justify-between gap-2"
+                          className="rounded-xl sm:rounded-2xl bg-emerald-100/85 border border-emerald-300 px-2 sm:px-3 py-2 flex items-center justify-between gap-1.5"
                         >
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 text-emerald-800 font-devanagari text-xl font-extrabold">
-                              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                              <span>{item.tileDevanagari}</span>
+                            <div className="flex items-center gap-1 text-emerald-800 font-devanagari text-base sm:text-xl font-extrabold leading-tight">
+                              <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" />
+                              <span className="truncate">{item.tileDevanagari}</span>
                             </div>
-                            <div className="text-xs font-bold text-emerald-700 truncate">
-                              {item.tilePhonetic} · {item.tileMeaning}
+                            <div className="text-[10px] sm:text-xs font-bold text-emerald-700 truncate">
+                              {item.tilePhonetic}
                             </div>
                           </div>
                           <AudioSpeakerButton
@@ -644,7 +644,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                             phoneticHint={item.tilePhonetic}
                             kind="sanskrit"
                             controlId={`chitra-matched-${item.id}`}
-                            size="md"
+                            size="xs"
                             variant="emerald"
                             ariaLabel={`Hear ${item.tileMeaning}`}
                           />
@@ -656,7 +656,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                           animate={{ opacity: 1 }}
                           exit={{ opacity: 0, y: -6 }}
                           transition={{ duration: 0.25, ease: SMOOTH_EASE }}
-                          className={`rounded-2xl border-2 px-3 py-3 text-center text-xs font-bold transition-all duration-300 ${
+                          className={`rounded-xl sm:rounded-2xl border-2 px-2 py-2 sm:py-2.5 text-center text-[11px] sm:text-xs font-bold transition-all duration-300 ${
                             isWrong
                               ? 'bg-rose-100/75 border-rose-300 text-rose-800'
                               : isSlotSelected
@@ -667,14 +667,14 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                           }`}
                         >
                           {isWrong
-                            ? 'Try another Sanskrit word'
+                            ? 'Try another word'
                             : isSlotSelected
-                              ? 'Selected — now tap its Sanskrit word'
+                              ? 'Selected — tap word'
                               : selectedTile
-                                ? `Tap to match ${selectedTile.tileDevanagari}`
+                                ? `Match ${selectedTile.tileDevanagari}`
                                 : mode === 'vachana-match'
-                                  ? 'Tap a बहुवचनम् word, then tap here'
-                                  : 'Tap a Sanskrit word, then tap here'}
+                                  ? 'Tap a plural word'
+                                  : 'Tap a word to match'}
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -685,105 +685,107 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
           </div>
 
           {/* Right 5 Columns: Smooth Tap-to-Select Sanskrit Word Tiles */}
-          <div className="lg:col-span-5 space-y-3">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-500 px-1">
+          <div className="lg:col-span-5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-[11px] sm:text-xs font-bold text-slate-500 px-1">
               <span>2. Sanskrit Word Tiles — Tap to Select</span>
-              <span>Tap speaker to listen</span>
+              <span className="shrink-0">Tap speaker</span>
             </div>
 
-            <div className="bg-gradient-to-b from-amber-50/75 via-white to-orange-50/45 border-2 border-amber-200 rounded-[24px] p-4 space-y-3 shadow-[0_5px_0_rgba(217,119,6,0.22)]">
-              {currentRound.tiles.map((tile) => {
-                const isUsed = Boolean(matchedIds[tile.id]);
-                const isSelected = selectedTileId === tile.id;
-                const isWrong = wrongTileId === tile.id;
+            <div className="bg-gradient-to-b from-amber-50/75 via-white to-orange-50/45 border-2 border-amber-200 rounded-[20px] sm:rounded-[24px] p-3 sm:p-4 space-y-2.5 sm:space-y-3 shadow-[0_5px_0_rgba(217,119,6,0.22)]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
+                {currentRound.tiles.map((tile) => {
+                  const isUsed = Boolean(matchedIds[tile.id]);
+                  const isSelected = selectedTileId === tile.id;
+                  const isWrong = wrongTileId === tile.id;
 
-                return (
-                  <motion.div
-                    key={tile.id}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={isSelected}
-                    aria-label={
-                      isUsed
-                        ? `${tile.tileDevanagari} (${tile.tilePhonetic}), matched. Tap to hear again.`
-                        : `Select Sanskrit word ${tile.tileDevanagari} (${tile.tilePhonetic})`
-                    }
-                    onClick={() => handleTileTap(tile)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleTileTap(tile);
+                  return (
+                    <motion.div
+                      key={tile.id}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isSelected}
+                      aria-label={
+                        isUsed
+                          ? `${tile.tileDevanagari} (${tile.tilePhonetic}), matched. Tap to hear again.`
+                          : `Select Sanskrit word ${tile.tileDevanagari} (${tile.tilePhonetic})`
                       }
-                    }}
-                    animate={
-                      isWrong
-                        ? { x: [0, -6, 6, -4, 4, 0], y: 0, scale: 1 }
-                        : isSelected
-                          ? { y: -3, scale: 1.02, x: 0 }
-                          : isUsed
-                            ? { y: 0, scale: 0.99, x: 0 }
-                            : { y: 0, scale: 1, x: 0 }
-                    }
-                    whileHover={isUsed ? undefined : { y: -2, scale: 1.01 }}
-                    whileTap={isUsed ? undefined : { scale: 0.985 }}
-                    transition={{ duration: 0.28, ease: SMOOTH_EASE }}
-                    className={`rounded-[20px] border-2 px-4 py-3.5 flex items-center justify-between gap-3 cursor-pointer touch-manipulation select-none outline-none focus-visible:ring-4 focus-visible:ring-orange-300 transition-[background-color,border-color,box-shadow,opacity] duration-300 ${
-                      isUsed
-                        ? 'bg-emerald-50/70 border-emerald-200 opacity-70 shadow-none'
-                        : isWrong
-                          ? 'bg-rose-50 border-rose-300 shadow-[0_6px_16px_-6px_rgba(244,63,94,0.22),0_4px_0_#E11D48]'
+                      onClick={() => handleTileTap(tile)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleTileTap(tile);
+                        }
+                      }}
+                      animate={
+                        isWrong
+                          ? { x: [0, -6, 6, -4, 4, 0], y: 0, scale: 1 }
                           : isSelected
-                            ? 'bg-gradient-to-b from-orange-50 via-white to-amber-50/90 border-orange-400 shadow-[0_12px_26px_-6px_rgba(249,115,22,0.34),0_4px_0_#EA580C] ring-4 ring-orange-200/80'
-                            : 'bg-white border-amber-200 hover:border-orange-300 shadow-[0_6px_14px_-8px_rgba(217,119,6,0.26),0_4px_0_#E5A93C]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      {isUsed && (
-                        <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" aria-hidden="true" />
-                      )}
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`font-devanagari text-2xl font-extrabold leading-tight ${
-                              isUsed ? 'text-emerald-900' : 'text-slate-900'
+                            ? { y: -3, scale: 1.02, x: 0 }
+                            : isUsed
+                              ? { y: 0, scale: 0.99, x: 0 }
+                              : { y: 0, scale: 1, x: 0 }
+                      }
+                      whileHover={isUsed ? undefined : { y: -2, scale: 1.01 }}
+                      whileTap={isUsed ? undefined : { scale: 0.985 }}
+                      transition={{ duration: 0.28, ease: SMOOTH_EASE }}
+                      className={`rounded-2xl sm:rounded-[20px] border-2 px-3 sm:px-4 py-2.5 sm:py-3.5 min-h-[58px] flex items-center justify-between gap-2.5 cursor-pointer touch-manipulation select-none outline-none focus-visible:ring-4 focus-visible:ring-orange-300 transition-[background-color,border-color,box-shadow,opacity] duration-300 ${
+                        isUsed
+                          ? 'bg-emerald-50/70 border-emerald-200 opacity-70 shadow-none'
+                          : isWrong
+                            ? 'bg-rose-50 border-rose-300 shadow-[0_6px_16px_-6px_rgba(244,63,94,0.22),0_4px_0_#E11D48]'
+                            : isSelected
+                              ? 'bg-gradient-to-b from-orange-50 via-white to-amber-50/90 border-orange-400 shadow-[0_12px_26px_-6px_rgba(249,115,22,0.34),0_4px_0_#EA580C] ring-4 ring-orange-200/80'
+                              : 'bg-white border-amber-200 hover:border-orange-300 shadow-[0_6px_14px_-8px_rgba(217,119,6,0.26),0_4px_0_#E5A93C]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {isUsed && (
+                          <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 shrink-0" aria-hidden="true" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`font-devanagari text-xl sm:text-2xl font-extrabold leading-tight ${
+                                isUsed ? 'text-emerald-900' : 'text-slate-900'
+                              }`}
+                            >
+                              {tile.tileDevanagari}
+                            </span>
+                            {isSelected && !isUsed && (
+                              <span className="text-[11px] font-extrabold text-orange-700">
+                                · Selected
+                              </span>
+                            )}
+                            {isUsed && (
+                              <span className="text-[11px] font-bold text-emerald-700">
+                                · Matched
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            className={`text-xs font-bold truncate mt-0.5 ${
+                              isUsed ? 'text-emerald-700' : 'text-orange-800'
                             }`}
                           >
-                            {tile.tileDevanagari}
-                          </span>
-                          {isSelected && !isUsed && (
-                            <span className="text-[11px] font-extrabold text-orange-700">
-                              · Selected
-                            </span>
-                          )}
-                          {isUsed && (
-                            <span className="text-[11px] font-bold text-emerald-700">
-                              · Matched
-                            </span>
-                          )}
-                        </div>
-                        <div
-                          className={`text-xs font-bold truncate mt-0.5 ${
-                            isUsed ? 'text-emerald-700' : 'text-orange-800'
-                          }`}
-                        >
-                          {tile.tilePhonetic}{' '}
-                          <span className="text-slate-400 font-medium">({tile.tileIast})</span>
+                            {tile.tilePhonetic}{' '}
+                            <span className="text-slate-400 font-medium">({tile.tileIast})</span>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <AudioSpeakerButton
-                      text={tile.tileDevanagari}
-                      phoneticHint={tile.tilePhonetic}
-                      kind="sanskrit"
-                      controlId={`chitra-tile-${tile.id}`}
-                      size="lg"
-                      variant={isUsed ? 'emerald' : isSelected ? 'solid-sky' : 'amber'}
-                      ariaLabel={`Listen to ${tile.tileDevanagari}`}
-                    />
-                  </motion.div>
-                );
-              })}
+                      <AudioSpeakerButton
+                        text={tile.tileDevanagari}
+                        phoneticHint={tile.tilePhonetic}
+                        kind="sanskrit"
+                        controlId={`chitra-tile-${tile.id}`}
+                        size="sm"
+                        variant={isUsed ? 'emerald' : isSelected ? 'solid-sky' : 'amber'}
+                        ariaLabel={`Listen to ${tile.tileDevanagari}`}
+                      />
+                    </motion.div>
+                  );
+                })}
+              </div>
 
               {lastTip && (
                 <motion.div
@@ -807,7 +809,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                 whileTap={{ y: 1, scale: 0.985 }}
                 transition={{ duration: 0.3, ease: SMOOTH_EASE }}
                 onClick={handleNextRound}
-                className="w-full inline-flex items-center justify-center gap-2 px-6 py-4 bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white text-base font-extrabold rounded-2xl shadow-[0_5px_0_#047857] cursor-pointer transition-colors duration-250"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white text-sm sm:text-base font-extrabold rounded-2xl shadow-[0_5px_0_#047857] cursor-pointer transition-colors duration-250"
               >
                 Next Puzzle Round ({roundIdx + 2}/{rounds.length})
                 <ArrowRight className="w-5 h-5" />

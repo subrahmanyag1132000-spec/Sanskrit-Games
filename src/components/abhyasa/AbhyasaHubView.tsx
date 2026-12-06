@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import {
+  ArrowLeft,
+  ArrowRight,
   BookOpenCheck,
   CheckCircle2,
   CloudCheck,
@@ -14,16 +16,22 @@ import { createSeedAbhyasaExercises } from '../../../shared/abhyasaSeedData';
 import {
   AbhyasaExercisePlayer,
   loadAbhyasaProgress,
+  loadGuestExerciseDraft,
   type AbhyasaSavedRecord,
 } from './AbhyasaExercisePlayer';
 import { AudioSpeakerButton } from '../AudioSpeakerButton';
 import { SafeImage } from '../SafeImage';
+import { ARCADE_TILE_SPRING, PALETTE_STYLES, TileProgressBar } from '../ArcadeTileElements';
 import { useLearnerAuth } from '../../contexts/LearnerAuthContext';
 import { playPop } from '../../utils/sound';
 
 interface AbhyasaHubViewProps {
-  initialExerciseId?: AbhyasaTopicId | null;
-  onClearInitialExercise?: () => void;
+  selectedSection?: 1 | 2 | 3 | 4 | null;
+  activeExerciseId?: AbhyasaTopicId | null;
+  onSelectSection?: (section: 1 | 2 | 3 | 4 | null) => void;
+  onSelectExercise?: (exerciseId: AbhyasaTopicId, section: 1 | 2 | 3 | 4) => void;
+  onExitExercise?: (section: 1 | 2 | 3 | 4) => void;
+  onBackHome?: () => void;
   onExerciseReward?: (exercise: AbhyasaExercise, score: number, total: number) => void;
   onOpenDashboard?: () => void;
   onOpenAdmin?: () => void;
@@ -40,67 +48,88 @@ const ACCENT_RING: Record<AbhyasaExercise['accentTheme'], string> = {
 };
 
 const ACCENT_CTA: Record<AbhyasaExercise['accentTheme'], string> = {
-  sky: 'bg-[#007AFF] hover:bg-[#0066D6] text-white',
-  emerald: 'bg-emerald-600 hover:bg-emerald-700 text-white',
-  rose: 'bg-rose-600 hover:bg-rose-700 text-white',
-  amber: 'bg-amber-600 hover:bg-amber-700 text-white',
-  violet: 'bg-violet-600 hover:bg-violet-700 text-white',
-  teal: 'bg-teal-600 hover:bg-teal-700 text-white',
-  orange: 'bg-orange-600 hover:bg-orange-700 text-white',
+  sky: 'bg-[#007AFF] text-white shadow-[0_2px_0_#0051A8]',
+  emerald: 'bg-emerald-600 text-white shadow-[0_2px_0_#047857]',
+  rose: 'bg-rose-600 text-white shadow-[0_2px_0_#BE123C]',
+  amber: 'bg-amber-600 text-white shadow-[0_2px_0_#B45309]',
+  violet: 'bg-violet-600 text-white shadow-[0_2px_0_#6D28D9]',
+  teal: 'bg-teal-600 text-white shadow-[0_2px_0_#0F766E]',
+  orange: 'bg-orange-600 text-white shadow-[0_2px_0_#C2410C]',
 };
 
 const SECTION_META: Array<{
   section: 1 | 2 | 3 | 4;
   sanskrit: string;
   english: string;
+  shortTitle: string;
   rangeLabel: string;
+  palette: keyof typeof PALETTE_STYLES;
+  emoji: string;
 }> = [
   {
     section: 1,
     sanskrit: 'प्रथमः विभागः',
-    english: 'Section 1 — Introductions & Demonstratives',
+    english: 'Introductions & Demonstratives',
+    shortTitle: 'Section 1',
     rangeLabel: '1.1 – 1.5',
+    palette: 'sky',
+    emoji: '👋',
   },
   {
     section: 2,
     sanskrit: 'द्वितीयः विभागः',
-    english: 'Section 2 — Pronouns & Yes/No Questions',
+    english: 'Pronouns & Yes/No Questions',
+    shortTitle: 'Section 2',
     rangeLabel: '2.1 – 2.2',
+    palette: 'emerald',
+    emoji: '🗣️',
   },
   {
     section: 3,
     sanskrit: 'तृतीयः विभागः',
-    english: 'Section 3 — Everyday Objects, Existence, Places & Possession',
+    english: 'Objects, Places & Possession',
+    shortTitle: 'Section 3',
     rangeLabel: '3.1 – 3.7',
+    palette: 'amber',
+    emoji: '🏡',
   },
   {
     section: 4,
     sanskrit: 'चतुर्थः विभागः',
-    english: 'Section 4 — Action Verbs (Present, Command, Self), Gender & Plurals',
+    english: 'Action Verbs, Gender & Plurals',
+    shortTitle: 'Section 4',
     rangeLabel: '4.1 – 4.7',
+    palette: 'violet',
+    emoji: '🚀',
   },
 ];
 
 export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
-  initialExerciseId = null,
-  onClearInitialExercise,
+  selectedSection = null,
+  activeExerciseId = null,
+  onSelectSection,
+  onSelectExercise,
+  onExitExercise,
+  onBackHome,
   onExerciseReward,
   onOpenDashboard,
   onOpenAdmin,
 }) => {
-  const { profile, attempts, openAuthModal } = useLearnerAuth();
+  const { profile, attempts, continueTarget, openAuthModal } = useLearnerAuth();
   const [exercises, setExercises] = useState<AbhyasaExercise[]>(() => createSeedAbhyasaExercises());
-  const [sectionFilter, setSectionFilter] = useState<'all' | 1 | 2 | 3 | 4>('all');
-  const [activeExerciseId, setActiveExerciseId] = useState<string | null>(initialExerciseId);
+  const [localSection, setLocalSection] = useState<1 | 2 | 3 | 4 | null>(selectedSection);
+  const [localExerciseId, setLocalExerciseId] = useState<AbhyasaTopicId | null>(activeExerciseId);
   const [savedLocalProgress, setSavedLocalProgress] = useState<Record<string, AbhyasaSavedRecord>>(
     () => loadAbhyasaProgress(),
   );
 
   useEffect(() => {
-    if (initialExerciseId) {
-      setActiveExerciseId(initialExerciseId);
-    }
-  }, [initialExerciseId]);
+    setLocalSection(selectedSection);
+  }, [selectedSection]);
+
+  useEffect(() => {
+    setLocalExerciseId(activeExerciseId);
+  }, [activeExerciseId]);
 
   useEffect(() => {
     let mounted = true;
@@ -119,16 +148,44 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
     };
   }, []);
 
-  const activeExercise = exercises.find((e) => e.id === activeExerciseId) ?? null;
+  const currentSection = onSelectSection ? selectedSection : localSection;
+  const currentExerciseId = onSelectExercise ? activeExerciseId : localExerciseId;
+
+  const openSection = (sec: 1 | 2 | 3 | 4 | null) => {
+    playPop();
+    if (onSelectSection) {
+      onSelectSection(sec);
+    } else {
+      setLocalSection(sec);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const openExercise = (exId: AbhyasaTopicId, sec: 1 | 2 | 3 | 4) => {
+    playPop();
+    if (onSelectExercise) {
+      onSelectExercise(exId, sec);
+    } else {
+      setLocalSection(sec);
+      setLocalExerciseId(exId);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const activeExercise = exercises.find((e) => e.id === currentExerciseId) ?? null;
 
   if (activeExercise) {
     return (
       <AbhyasaExercisePlayer
         exercise={activeExercise}
         onExit={() => {
-          setActiveExerciseId(null);
-          onClearInitialExercise?.();
           setSavedLocalProgress(loadAbhyasaProgress());
+          if (onExitExercise) {
+            onExitExercise(activeExercise.section);
+          } else {
+            setLocalExerciseId(null);
+            setLocalSection(activeExercise.section);
+          }
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onOpenDashboard={onOpenDashboard}
@@ -140,323 +197,342 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
     );
   }
 
-  const publishedCount = exercises.filter((e) => e.status === 'published').length;
-  const draftCount = exercises.length - publishedCount;
-  const totalReadyQuestions = exercises.reduce(
-    (sum, ex) => sum + (ex.status === 'published' ? ex.questions.length : 0),
-    0,
-  );
+  const activeSectionMeta = currentSection
+    ? SECTION_META.find((s) => s.section === currentSection) ?? null
+    : null;
 
-  const visibleSections =
-    sectionFilter === 'all'
-      ? SECTION_META
-      : SECTION_META.filter((s) => s.section === sectionFilter);
+  const sectionExercises = currentSection
+    ? exercises.filter((ex) => ex.section === currentSection).sort((a, b) => a.number - b.number)
+    : [];
 
   return (
-    <div className="space-y-8">
-      {/* Apple HIG Header Banner */}
-      <section className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="space-y-2 max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[#007AFF] dark:text-[#0A84FF]">
-            <BookOpenCheck className="w-4 h-4" />
-            <span>Visual Sanskrit Practice</span>
-            <span aria-hidden="true">·</span>
-            <span>4 Sections</span>
-            <span aria-hidden="true">·</span>
-            <span>Ages 5–14</span>
-          </div>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-            अभ्यासः — Visual Sanskrit Exercises
-          </h1>
-          <p className="text-sm sm:text-base text-slate-600 dark:text-zinc-400 leading-relaxed">
-            Observe each scene, compare all four picture cards, listen to authentic Sanskrit audio, and choose the matching complete Sanskrit sentence.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <div className="px-4 py-3 rounded-2xl bg-slate-50 dark:bg-zinc-800/80 border border-slate-200/80 dark:border-white/10 text-xs font-bold tabular-nums">
-            <div className="text-slate-500 dark:text-zinc-400">
-              {draftCount > 0 ? `Published Curriculum (${draftCount} Drafts)` : 'Published Curriculum'}
-            </div>
-            <div className="text-lg font-extrabold text-slate-900 dark:text-white">
-              {publishedCount} Ready · {totalReadyQuestions} Questions
-            </div>
-          </div>
-
-          {onOpenAdmin && (
-            <button
-              type="button"
-              onClick={() => {
-                playPop();
-                onOpenAdmin();
-              }}
-              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 text-xs font-bold cursor-pointer transition-colors"
-            >
-              <Settings2 className="w-4 h-4" />
-              Manage Content
-            </button>
-          )}
-        </div>
-      </section>
-
-      {/* Account Cloud Persistence Banner */}
-      {profile ? (
-        <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
-          <div className="flex items-center gap-2.5 font-semibold text-emerald-900 dark:text-emerald-200">
-            <CloudCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <span>
-              Signed in as <strong className="font-devanagari">{profile.nickname}</strong> — every question and score saves permanently to your account across devices.
-            </span>
-          </div>
-          {onOpenDashboard && (
-            <button
-              type="button"
-              onClick={() => {
-                playPop();
-                onOpenDashboard();
-              }}
-              className="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 hover:underline cursor-pointer"
-            >
-              Open मम अध्ययनम् →
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="rounded-2xl bg-sky-50/80 dark:bg-sky-500/10 border border-sky-200/90 dark:border-sky-500/30 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
-          <span className="font-semibold text-sky-950 dark:text-sky-200">
-            Sign in to save your अभ्यासः scores permanently across devices, resume unfinished exercises, and join the Global Leaderboard!
-          </span>
+    <div className="space-y-4 sm:space-y-5">
+      {/* Compact Parent Breadcrumb + Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
-            onClick={() => openAuthModal('login')}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-extrabold cursor-pointer"
-          >
-            <UserCheck className="w-4 h-4" />
-            Sign In / Create Account
-          </button>
-        </div>
-      )}
-
-      {/* Section Filter Tabs */}
-      <div
-        role="tablist"
-        aria-label="Filter Abhyāsa sections"
-        className="flex flex-wrap items-center gap-2"
-      >
-        {(
-          [
-            { id: 'all' as const, label: `All 4 Sections (${exercises.length})` },
-            { id: 1 as const, label: 'Section 1 (1.1–1.7)' },
-            { id: 2 as const, label: 'Section 2 (2.1–2.7)' },
-            { id: 3 as const, label: 'Section 3 (3.1–3.7)' },
-            { id: 4 as const, label: 'Section 4 (4.1–4.7)' },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={String(tab.id)}
-            type="button"
-            role="tab"
-            aria-selected={sectionFilter === tab.id}
             onClick={() => {
               playPop();
-              setSectionFilter(tab.id);
+              if (currentSection !== null) {
+                openSection(null);
+              } else {
+                onBackHome?.();
+              }
             }}
-            className={`min-h-[40px] px-4 py-2 rounded-2xl text-xs sm:text-sm font-extrabold border transition-all cursor-pointer ${
-              sectionFilter === tab.id
-                ? 'bg-[#007AFF] text-white border-[#007AFF] shadow-xs'
-                : 'bg-white dark:bg-[#1C1C1E] border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-300 hover:border-sky-300'
-            }`}
+            className="inline-flex items-center gap-1.5 min-h-[42px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/12 hover:bg-slate-50 dark:hover:bg-[#2C2C2E] active:scale-[0.97] text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-200 transition-all cursor-pointer shrink-0"
           >
-            {tab.label}
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>{currentSection !== null ? 'All Sections' : 'Home'}</span>
           </button>
-        ))}
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#007AFF] dark:text-[#0A84FF]">
+              <BookOpenCheck className="w-3.5 h-3.5 shrink-0" />
+              <span className="font-devanagari">
+                {activeSectionMeta ? activeSectionMeta.sanskrit : 'अभ्यासः'}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{activeSectionMeta ? activeSectionMeta.rangeLabel : '4 Sections'}</span>
+            </div>
+            <h1 className="font-display text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-tight truncate">
+              {activeSectionMeta
+                ? `${activeSectionMeta.shortTitle} — ${activeSectionMeta.english}`
+                : 'अभ्यासः — Visual Practice'}
+            </h1>
+          </div>
+        </div>
+
+        {onOpenAdmin && (
+          <button
+            type="button"
+            onClick={() => {
+              playPop();
+              onOpenAdmin();
+            }}
+            className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-bold cursor-pointer transition-colors shrink-0"
+          >
+            <Settings2 className="w-4 h-4" />
+            Manage
+          </button>
+        )}
       </div>
 
-      {/* Grouped Sections 1 to 4 */}
-      <div className="space-y-10">
-        {visibleSections.map((sec) => {
-          const secExercises = exercises.filter((ex) => ex.section === sec.section);
-          if (secExercises.length === 0) return null;
-          const secPublished = secExercises.filter((e) => e.status === 'published').length;
-
-          return (
-            <section key={sec.section} className="space-y-4">
-              <div className="flex flex-wrap items-end justify-between gap-2 pb-2 border-b border-slate-200/80 dark:border-white/10">
-                <div>
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#007AFF] dark:text-[#0A84FF]">
-                    <span className="font-devanagari text-sm">{sec.sanskrit}</span>
-                    <AudioSpeakerButton
-                      text={sec.sanskrit}
-                      size="xs"
-                      variant="subtle"
-                      ariaLabel={`Listen to section heading ${sec.sanskrit}`}
-                      title="Hear Sanskrit heading"
-                    />
-                    <span aria-hidden="true">·</span>
-                    <span>{sec.rangeLabel}</span>
-                  </div>
-                  <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white mt-0.5">
-                    {sec.english}
-                  </h2>
+      {/* Compact Continue Learning Bar */}
+      {profile ? (
+        continueTarget && (
+          <motion.button
+            type="button"
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.985 }}
+            transition={ARCADE_TILE_SPRING}
+            onClick={() => {
+              const targetEx = exercises.find((e) => e.id === continueTarget.topicId);
+              openExercise(continueTarget.topicId, targetEx?.section ?? (continueTarget.section as 1 | 2 | 3 | 4));
+            }}
+            className="w-full text-left rounded-2xl bg-gradient-to-r from-sky-50 via-white to-emerald-50/80 dark:from-sky-500/15 dark:via-[#1C1C1E] dark:to-emerald-500/12 border-2 border-sky-200/90 dark:border-sky-500/30 px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 cursor-pointer shadow-[0_3px_0_rgba(0,122,255,0.16)]"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <CloudCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[11px] font-bold text-[#007AFF] dark:text-[#0A84FF] truncate">
+                  {continueTarget.kind === 'resume_attempt'
+                    ? `Resume Section ${continueTarget.section} · ${continueTarget.topicCode} · Q${continueTarget.nextQuestionNumber}/${continueTarget.totalQuestions}`
+                    : `Up Next · Section ${continueTarget.section} · ${continueTarget.topicCode}`}
                 </div>
-                <span className="text-xs font-bold text-slate-500 dark:text-zinc-400 tabular-nums">
-                  {secPublished} published / {secExercises.length} exercises
-                </span>
+                <div className="font-devanagari text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
+                  {continueTarget.titleDevanagari}{' '}
+                  <span className="font-sans text-xs font-semibold text-slate-500 dark:text-zinc-400">
+                    ({continueTarget.titleEnglish})
+                  </span>
+                </div>
               </div>
+            </div>
+            <span className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 rounded-xl bg-[#007AFF] text-white text-xs font-extrabold shadow-[0_2px_0_#0051A8] shrink-0 whitespace-nowrap">
+              <Play className="w-3 h-3 fill-current" />
+              Continue
+            </span>
+          </motion.button>
+        )
+      ) : (
+        <button
+          type="button"
+          onClick={() => openAuthModal('login')}
+          className="w-full text-left rounded-2xl bg-sky-50/85 dark:bg-sky-500/10 border border-sky-200/90 dark:border-sky-500/30 px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-xs sm:text-sm cursor-pointer hover:border-sky-300 transition-colors"
+        >
+          <span className="font-semibold text-sky-950 dark:text-sky-200 truncate">
+            Sign in with Google to save &amp; resume अभ्यासः across devices
+          </span>
+          <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#007AFF] dark:text-[#0A84FF] shrink-0 whitespace-nowrap">
+            <UserCheck className="w-3.5 h-3.5" />
+            Sign in →
+          </span>
+        </button>
+      )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {secExercises.map((ex) => {
-                  const isPublished = ex.status === 'published';
-                  const cloudSummary = isPublished ? profile?.exerciseSummaries?.[ex.id] : undefined;
-                  const inProgressAttempt = isPublished
-                    ? attempts.find(
-                        (a) => a.exerciseId === ex.id && a.status === 'in_progress' && a.mode === 'practice',
-                      )
-                    : undefined;
-                  const localRec = isPublished && !profile ? savedLocalProgress[ex.id] : undefined;
+      {/* LEVEL 1: 4 Clean Section Tiles (Home -> अभ्यासः -> Section) */}
+      {currentSection === null ? (
+        <section aria-label="Abhyāsa curriculum sections">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+            {SECTION_META.map((sec) => {
+              const secExs = exercises.filter((ex) => ex.section === sec.section);
+              const publishedExs = secExs.filter((ex) => ex.status === 'published');
+              const completedCount = publishedExs.filter((ex) => {
+                if (profile) {
+                  return profile.exerciseSummaries?.[ex.id]?.status === 'completed';
+                }
+                return (savedLocalProgress[ex.id]?.completedCount ?? 0) > 0;
+              }).length;
+              const style = PALETTE_STYLES[sec.palette];
 
-                  const totalQ = ex.questions.length || ex.targetQuestionCount || 25;
-                  const bestScore = cloudSummary?.bestScore ?? localRec?.bestScore ?? 0;
-                  const latestScore = cloudSummary?.latestScore ?? localRec?.lastScore ?? null;
-                  const attemptsCount = cloudSummary?.attemptsCount ?? localRec?.completedCount ?? 0;
-                  const clampedBest = Math.min(bestScore, totalQ);
-                  const pct =
-                    inProgressAttempt && !cloudSummary
-                      ? Math.min(100, Math.round((inProgressAttempt.answeredCount / totalQ) * 100))
-                      : totalQ > 0
-                        ? Math.min(100, Math.round((clampedBest / totalQ) * 100))
-                        : 0;
+              return (
+                <motion.button
+                  key={sec.section}
+                  type="button"
+                  onClick={() => openSection(sec.section)}
+                  whileHover={{ y: -3, scale: 1.01 }}
+                  whileTap={{ y: 2, scale: 0.975 }}
+                  transition={ARCADE_TILE_SPRING}
+                  className={`group text-left h-full rounded-[18px] sm:rounded-[22px] border-2 p-3 sm:p-4 flex flex-col justify-between gap-3 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] ${style.surface} ${style.border} ${style.shadow3D}`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span
+                        className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl border-2 flex items-center justify-center text-lg sm:text-xl shrink-0 shadow-xs ${style.medallion}`}
+                      >
+                        {sec.emoji}
+                      </span>
+                      <span className={`text-[11px] font-extrabold tabular-nums ${style.accentText}`}>
+                        {sec.rangeLabel}
+                      </span>
+                    </div>
 
-                  const statusLabel = !isPublished
-                    ? 'Draft · Not Scored'
-                    : inProgressAttempt
-                      ? `In progress (${inProgressAttempt.answeredCount}/${totalQ})`
-                      : attemptsCount > 0
-                        ? 'Completed'
-                        : 'Not started';
-
-                  return (
-                    <motion.article
-                      key={ex.id}
-                      whileHover={{ y: -4 }}
-                      transition={{ type: 'spring', stiffness: 380, damping: 26 }}
-                      className={`bg-white dark:bg-[#1C1C1E] rounded-3xl border-2 overflow-hidden flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow ${ACCENT_RING[ex.accentTheme]}`}
-                    >
-                      <div>
-                        <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-zinc-900">
-                          <SafeImage
-                            src={ex.coverImageUrl}
-                            alt={`${ex.titleEnglish} visual illustration`}
-                            fallbackTitle={ex.titleEnglish}
-                            fallbackAccent="#007AFF"
-                            className="w-full h-full object-cover"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent" />
-                          <div className="absolute top-3 left-3 px-2.5 py-1 rounded-xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xs text-xs font-extrabold text-slate-900 dark:text-white shadow-xs tabular-nums">
-                            अभ्यासः {ex.code}
-                          </div>
-                          <div
-                            className={`absolute top-3 right-3 px-2.5 py-1 rounded-xl text-[11px] font-extrabold backdrop-blur-xs shadow-xs ${
-                              isPublished
-                                ? 'bg-emerald-600/90 text-white'
-                                : 'bg-amber-500/95 text-white'
-                            }`}
-                          >
-                            {isPublished
-                              ? `${ex.questions.length} Questions`
-                              : 'Draft · Not Scored'}
-                          </div>
-                          <AudioSpeakerButton
-                            text={ex.titleDevanagari}
-                            kind="sentence"
-                            size="md"
-                            variant="white"
-                            ariaLabel={`Hear title ${ex.titleDevanagari}`}
-                            title="Hear topic title"
-                            className="absolute bottom-3 right-3 w-10 h-10 p-0"
-                          />
-                        </div>
-
-                        <div className="p-5 space-y-2">
-                          <h3 className="font-devanagari text-xl font-extrabold text-slate-900 dark:text-white leading-snug">
-                            {ex.titleDevanagari}
-                          </h3>
-                          <div className="text-xs font-bold text-slate-700 dark:text-zinc-300">
-                            {ex.titleEnglish}
-                          </div>
-                          <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">
-                            {ex.subtitle}
-                          </p>
-                        </div>
+                    <div>
+                      <div className={`font-devanagari text-[11px] sm:text-xs font-bold ${style.accentText}`}>
+                        {sec.sanskrit}
                       </div>
+                      <h2 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight mt-0.5">
+                        {sec.shortTitle}
+                      </h2>
+                      <p className="text-[11px] sm:text-xs text-slate-600 dark:text-zinc-400 mt-0.5 leading-snug line-clamp-2">
+                        {sec.english}
+                      </p>
+                    </div>
+                  </div>
 
-                      <div className="px-5 pb-5 pt-2 space-y-3">
-                        {isPublished ? (
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between text-[11px] font-bold tabular-nums">
-                              <span className="text-slate-600 dark:text-zinc-300">{statusLabel}</span>
-                              {attemptsCount > 0 ? (
-                                <span className="text-slate-500 dark:text-zinc-400">
-                                  Best {clampedBest}/{totalQ}
-                                  {latestScore !== null
-                                    ? ` · Latest ${Math.min(latestScore, totalQ)}/${totalQ}`
-                                    : ''}{' '}
-                                  · {attemptsCount}×
-                                </span>
-                              ) : clampedBest === totalQ && totalQ > 0 ? (
-                                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                                  <CheckCircle2 className="w-3.5 h-3.5" />
-                                  Mastered
-                                </span>
-                              ) : null}
-                            </div>
-                            <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
-                              <div
-                                className="h-full rounded-full bg-gradient-to-r from-[#007AFF] to-emerald-500 transition-all"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="rounded-xl bg-amber-50/80 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/25 px-3 py-2 text-[11px] font-semibold text-amber-900 dark:text-amber-200">
-                            Draft exercise · Excluded from scores &amp; leaderboard until published by Admin.
-                          </div>
+                  <div className="space-y-2">
+                    <TileProgressBar
+                      current={completedCount}
+                      target={Math.max(1, publishedExs.length)}
+                      trackClass="bg-slate-200/80 dark:bg-zinc-800"
+                      fillClass="bg-gradient-to-r from-[#007AFF] to-emerald-500"
+                      statusText={`${publishedExs.length} topics`}
+                      rightText={`${completedCount}/${publishedExs.length}`}
+                    />
+                    <div className="flex items-center justify-between text-xs font-extrabold text-slate-700 dark:text-zinc-200 group-hover:text-[#007AFF] dark:group-hover:text-[#0A84FF] transition-colors">
+                      <span>Open {sec.shortTitle}</span>
+                      <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                    </div>
+                  </div>
+                </motion.button>
+              );
+            })}
+          </div>
+        </section>
+      ) : (
+        /* LEVEL 2: Topics Inside Selected Section (Every Entire Tile is Clickable!) */
+        <section aria-label={`Section ${currentSection} topics`} className="space-y-3">
+          {/* Quick Section Switcher Tabs */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {SECTION_META.map((sec) => (
+              <button
+                key={sec.section}
+                type="button"
+                onClick={() => openSection(sec.section)}
+                className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold border whitespace-nowrap shrink-0 transition-all active:scale-[0.97] cursor-pointer ${
+                  currentSection === sec.section
+                    ? 'bg-[#007AFF] text-white border-[#007AFF]'
+                    : 'bg-white dark:bg-[#1C1C1E] border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-300 hover:border-sky-300'
+                }`}
+              >
+                {sec.shortTitle} ({sec.rangeLabel})
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+            {sectionExercises.map((ex) => {
+              const isPublished = ex.status === 'published';
+              const cloudSummary = isPublished ? profile?.exerciseSummaries?.[ex.id] : undefined;
+              const inProgressAttempt = isPublished
+                ? attempts.find(
+                    (a) => a.exerciseId === ex.id && a.status === 'in_progress' && a.mode === 'practice',
+                  )
+                : undefined;
+              const guestDraft = isPublished && !profile ? loadGuestExerciseDraft(ex.id) : null;
+              const localRec = isPublished && !profile ? savedLocalProgress[ex.id] : undefined;
+
+              const totalQ = ex.questions.length || ex.targetQuestionCount || 25;
+              const bestScore = cloudSummary?.bestScore ?? localRec?.bestScore ?? 0;
+              const attemptsCount = cloudSummary?.attemptsCount ?? localRec?.completedCount ?? 0;
+              const clampedBest = Math.min(bestScore, totalQ);
+              const inProgressCount = inProgressAttempt?.answeredCount ?? guestDraft?.items.length ?? 0;
+              const pct =
+                inProgressCount > 0 && !cloudSummary
+                  ? Math.min(100, Math.round((inProgressCount / totalQ) * 100))
+                  : totalQ > 0
+                    ? Math.min(100, Math.round((clampedBest / totalQ) * 100))
+                    : 0;
+
+              const statusLabel = !isPublished
+                ? 'Draft'
+                : inProgressCount > 0
+                  ? `Q${inProgressCount}/${totalQ}`
+                  : attemptsCount > 0
+                    ? `Best ${clampedBest}/${totalQ}`
+                    : `${totalQ} Qs`;
+
+              return (
+                <motion.div
+                  key={ex.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openExercise(ex.id, ex.section)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      openExercise(ex.id, ex.section);
+                    }
+                  }}
+                  whileHover={{ y: -3, scale: 1.01 }}
+                  whileTap={{ y: 2, scale: 0.975 }}
+                  transition={ARCADE_TILE_SPRING}
+                  aria-label={`Open topic ${ex.code} ${ex.titleEnglish}`}
+                  className={`group bg-white dark:bg-[#1C1C1E] rounded-[18px] sm:rounded-[22px] border-2 overflow-hidden flex flex-col justify-between shadow-[0_4px_0_rgba(15,23,42,0.07)] dark:shadow-[0_4px_0_rgba(0,0,0,0.35)] hover:shadow-md transition-shadow cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] ${ACCENT_RING[ex.accentTheme]}`}
+                >
+                  <div>
+                    <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-zinc-900">
+                      <SafeImage
+                        src={ex.coverImageUrl}
+                        alt={`${ex.titleEnglish} visual illustration`}
+                        fallbackTitle={ex.titleEnglish}
+                        fallbackAccent="#007AFF"
+                        className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-transparent to-transparent" />
+                      <div className="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-white/95 dark:bg-zinc-900/90 text-[10px] sm:text-xs font-extrabold text-slate-900 dark:text-white shadow-xs tabular-nums">
+                        {ex.code}
+                      </div>
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        className="absolute bottom-1.5 right-1.5"
+                      >
+                        <AudioSpeakerButton
+                          text={ex.titleDevanagari}
+                          kind="sentence"
+                          size="sm"
+                          variant="white"
+                          ariaLabel={`Hear title ${ex.titleDevanagari}`}
+                          title="Hear topic title"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 sm:p-3 space-y-0.5">
+                      <h3 className="font-devanagari text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-snug line-clamp-2">
+                        {ex.titleDevanagari}
+                      </h3>
+                      <div className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-zinc-400 line-clamp-1">
+                        {ex.titleEnglish}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="px-2.5 pb-2.5 sm:px-3 sm:pb-3 pt-1 space-y-2">
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] font-bold tabular-nums">
+                        <span className="text-slate-600 dark:text-zinc-300 truncate">{statusLabel}</span>
+                        {clampedBest === totalQ && totalQ > 0 && isPublished && (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                         )}
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            playPop();
-                            setActiveExerciseId(ex.id);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
-                          className={`w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-extrabold shadow-xs cursor-pointer active:scale-[0.98] transition-all ${ACCENT_CTA[ex.accentTheme]}`}
-                        >
-                          {isPublished ? (
-                            <>
-                              <Play className="w-4 h-4 fill-current" />
-                              {inProgressAttempt
-                                ? `Resume (Q${inProgressAttempt.answeredCount + 1}/${totalQ})`
-                                : attemptsCount > 0
-                                  ? 'Practice Again'
-                                  : `Start ${totalQ} Questions`}
-                            </>
-                          ) : (
-                            <>
-                              <Sparkles className="w-4 h-4" />
-                              Preview Sample Template
-                            </>
-                          )}
-                        </button>
                       </div>
-                    </motion.article>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
-      </div>
+                      <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#007AFF] to-emerald-500 transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <span
+                      className={`w-full min-h-[38px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap ${ACCENT_CTA[ex.accentTheme]}`}
+                    >
+                      {isPublished ? (
+                        <>
+                          <Play className="w-3 h-3 fill-current shrink-0" />
+                          <span className="truncate">
+                            {inProgressCount > 0
+                              ? `Resume Q${inProgressCount + 1}`
+                              : attemptsCount > 0
+                                ? 'Practice Again'
+                                : 'Start'}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-3 h-3 shrink-0" />
+                          <span>Preview</span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </div>
   );
 };

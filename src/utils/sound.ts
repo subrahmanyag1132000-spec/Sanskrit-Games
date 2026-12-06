@@ -1,16 +1,23 @@
 import { setAmbientDucking } from './ambientAudio';
+import {
+  APPROVED_CLIENT_VOICE_CONFIG,
+  clearManagedAudioCaches,
+  ensureAudioManifestLoaded,
+  fetchPermanentStaticAudio,
+  resolveStudioAudioBytes,
+} from './audioAssetManager';
 
 // Studio Web Audio Engine:
-// 1. Mastered Studio AI Voice Bus (Gemini 3.8 TTS via /api/tts) with authentic Sanskrit pronunciation,
-//    separate language-aware routing (sa / en / kn / hi), EQ, compression & real-time lip-sync
-// 2. Realistic Bio-Acoustic Frog Sound Effect WAV Assets (/audio/frog-*.wav) on an isolated Frog/SFX Bus
+// 1. Mastered Studio AI Voice Bus (locked to approved `Kore` / `gemini-3.8-flash-tts`) with authentic
+//    Sanskrit pronunciation, separate language-aware routing (sa / en / kn / hi), EQ, compression & lip-sync
+// 2. Realistic Bio-Acoustic Frog Sound Effect WAV Assets (/audio/sound-effects/frog-*.wav) on an isolated SFX Bus
 // 3. Zero-overlap sequencing & automatic ambient nature ducking during narration:
 //    - Correct answer: speaks "उत्तमम्!" in authentic Sanskrit FIRST, then plays happy frog croak right AFTER
 //    - Incorrect answer: speaks "Uh-un! Na-na-na-na!" playfully FIRST, then plays gentle frog croak right AFTER
 //    - Moving to next word/question: plays realistic double "Croak! Croak!" cleanly before any new word speech
 
 export type SpeechLanguageMode = 'auto' | 'sanskrit' | 'kannada';
-export type StudioVoiceStyle = 'Kore' | 'Zephyr';
+export type StudioVoiceStyle = 'Kore';
 export type SpeechLanguage = 'sa' | 'en' | 'kn' | 'hi';
 export type SanskritSpeechKind = 'sanskrit' | 'sutra' | 'shloka' | 'subhashita' | 'sentence';
 
@@ -36,15 +43,30 @@ export interface CompanionSpeechState {
 type FrogAssetId = 'happy' | 'gentle' | 'next-double';
 type StaticVoiceAssetId = 'companion-correct-kore' | 'companion-wrong-kore';
 
-const FROG_AUDIO_URLS: Record<FrogAssetId, string> = {
-  happy: '/audio/frog-happy-croak.wav',
-  gentle: '/audio/frog-gentle-croak.wav',
-  'next-double': '/audio/frog-next-double-croak.wav',
+const FROG_AUDIO_URLS: Record<FrogAssetId, { primary: string; fallback: string }> = {
+  happy: {
+    primary: '/audio/sound-effects/frog-happy-croak.wav',
+    fallback: '/audio/frog-happy-croak.wav',
+  },
+  gentle: {
+    primary: '/audio/sound-effects/frog-gentle-croak.wav',
+    fallback: '/audio/frog-gentle-croak.wav',
+  },
+  'next-double': {
+    primary: '/audio/sound-effects/frog-next-double-croak.wav',
+    fallback: '/audio/frog-next-double-croak.wav',
+  },
 };
 
-const STATIC_VOICE_URLS: Record<StaticVoiceAssetId, string> = {
-  'companion-correct-kore': '/audio/companion-correct-kore.wav',
-  'companion-wrong-kore': '/audio/companion-wrong-kore.wav',
+const STATIC_VOICE_URLS: Record<StaticVoiceAssetId, { primary: string; fallback: string }> = {
+  'companion-correct-kore': {
+    primary: '/audio/frog-feedback/companion-correct-kore.wav',
+    fallback: '/audio/companion-correct-kore.wav',
+  },
+  'companion-wrong-kore': {
+    primary: '/audio/frog-feedback/companion-wrong-kore.wav',
+    fallback: '/audio/companion-wrong-kore.wav',
+  },
 };
 
 const VOICE_MODE_STORAGE_KEY = 'shabdafun_voice_mode_v1';
@@ -70,10 +92,6 @@ const mixListeners = new Set<(state: AudioMixState) => void>();
 const voiceStyleListeners = new Set<(voice: StudioVoiceStyle) => void>();
 const voiceNoticeListeners = new Set<(notice: StudioVoiceNotice) => void>();
 let lastNoticeEmittedAt = 0;
-
-// Client-side studio audio cache (supports WAV, MP3, OGG, M4A ArrayBuffers)
-const MAX_CLIENT_TTS_CACHE = 180;
-const clientWavCache = new Map<string, ArrayBuffer>();
 
 // Tracks Sanskrit texts currently queued/pending audio so speaker buttons can show subtle state
 const pendingAudioTexts = new Set<string>();
@@ -116,16 +134,14 @@ function loadSavedVoiceMode(): SpeechLanguageMode {
 }
 
 function loadSavedStudioVoice(): StudioVoiceStyle {
-  if (typeof window === 'undefined') return 'Kore';
-  try {
-    const saved = window.localStorage.getItem(STUDIO_VOICE_STORAGE_KEY);
-    if (saved === 'Kore' || saved === 'Zephyr') {
-      return saved;
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(STUDIO_VOICE_STORAGE_KEY);
+    } catch {
+      // Ignore storage issues
     }
-  } catch {
-    // Ignore storage issues
   }
-  return 'Kore';
+  return APPROVED_CLIENT_VOICE_CONFIG.voiceId;
 }
 
 function loadSavedAudioMix(): AudioMixState {
@@ -205,7 +221,8 @@ export function isAudioPendingForText(text: string): boolean {
 }
 
 export function clearClientTtsCache(): void {
-  clientWavCache.clear();
+  staticVoiceCache.clear();
+  clearManagedAudioCaches();
   pendingAudioTexts.clear();
   const empty = new Set<string>();
   pendingAudioListeners.forEach((fn) => fn(empty));
@@ -233,16 +250,17 @@ function emitStudioVoiceNotice(notice: StudioVoiceNotice): void {
   voiceNoticeListeners.forEach((fn) => fn(notice));
 }
 
-export function setStudioVoiceStyle(voice: StudioVoiceStyle): void {
-  studioVoiceStyle = voice;
+export function setStudioVoiceStyle(_voice: StudioVoiceStyle): void {
+  // Voice is strictly locked to ShabdaFun's originally approved voice (`Kore`).
+  studioVoiceStyle = APPROVED_CLIENT_VOICE_CONFIG.voiceId;
   if (typeof window !== 'undefined') {
     try {
-      window.localStorage.setItem(STUDIO_VOICE_STORAGE_KEY, voice);
+      window.localStorage.removeItem(STUDIO_VOICE_STORAGE_KEY);
     } catch {
       // Ignore storage issues
     }
   }
-  voiceStyleListeners.forEach((fn) => fn(voice));
+  voiceStyleListeners.forEach((fn) => fn(studioVoiceStyle));
 }
 
 export function setSfxMuted(muted: boolean): void {
@@ -530,13 +548,12 @@ async function fetchFrogWavBytes(assetId: FrogAssetId): Promise<ArrayBuffer> {
   const existing = frogRawInFlight.get(assetId);
   if (existing) return existing;
 
-  const url = FROG_AUDIO_URLS[assetId];
+  const urls = FROG_AUDIO_URLS[assetId];
   const job = (async () => {
-    const res = await fetch(url);
-    if (!res.ok) {
-      throw new Error(`Failed to load frog audio asset (${url}): HTTP ${res.status}`);
+    const bytes = await fetchPermanentStaticAudio(urls.primary, urls.fallback);
+    if (!bytes) {
+      throw new Error(`Failed to load frog audio asset (${urls.primary})`);
     }
-    const bytes = await res.arrayBuffer();
     frogRawCache.set(assetId, bytes);
     return bytes;
   })();
@@ -747,57 +764,6 @@ export function playVictory(): void {
 
 type TtsKind = SanskritSpeechKind | 'companion-correct' | 'companion-wrong' | 'instruction';
 
-function getClientCachedWav(key: string): ArrayBuffer | null {
-  const hit = clientWavCache.get(key);
-  if (!hit) return null;
-  clientWavCache.delete(key);
-  clientWavCache.set(key, hit);
-  return hit;
-}
-
-function setClientCachedWav(key: string, buf: ArrayBuffer): void {
-  if (clientWavCache.has(key)) {
-    clientWavCache.delete(key);
-  } else if (clientWavCache.size >= MAX_CLIENT_TTS_CACHE) {
-    const oldest = clientWavCache.keys().next().value;
-    if (oldest !== undefined) clientWavCache.delete(oldest);
-  }
-  clientWavCache.set(key, buf);
-}
-
-const clientInFlightNullableWav = new Map<string, Promise<ArrayBuffer | null>>();
-
-function isValidWebAudioBuffer(buf: ArrayBuffer): boolean {
-  if (buf.byteLength < 64) return false;
-  const v = new Uint8Array(buf, 0, Math.min(16, buf.byteLength));
-  // WAV: RIFF....WAVE
-  if (
-    v[0] === 0x52 &&
-    v[1] === 0x49 &&
-    v[2] === 0x46 &&
-    v[3] === 0x46 &&
-    v[8] === 0x57 &&
-    v[9] === 0x41 &&
-    v[10] === 0x56 &&
-    v[11] === 0x45
-  ) {
-    return true;
-  }
-  // MP3: ID3 tag or MPEG frame sync
-  if ((v[0] === 0x49 && v[1] === 0x44 && v[2] === 0x33) || (v[0] === 0xff && (v[1] & 0xe0) === 0xe0)) {
-    return true;
-  }
-  // OGG: OggS
-  if (v[0] === 0x4f && v[1] === 0x67 && v[2] === 0x67 && v[3] === 0x53) {
-    return true;
-  }
-  // M4A / MP4: ftyp
-  if (v[4] === 0x66 && v[5] === 0x74 && v[6] === 0x79 && v[7] === 0x70) {
-    return true;
-  }
-  return false;
-}
-
 function fetchStaticPreloadedVoice(assetId: StaticVoiceAssetId): Promise<ArrayBuffer | null> {
   const cached = staticVoiceCache.get(assetId);
   if (cached) return Promise.resolve(cached);
@@ -805,12 +771,11 @@ function fetchStaticPreloadedVoice(assetId: StaticVoiceAssetId): Promise<ArrayBu
   const inFlight = staticVoiceInFlight.get(assetId);
   if (inFlight) return inFlight;
 
+  const urls = STATIC_VOICE_URLS[assetId];
   const job = (async (): Promise<ArrayBuffer | null> => {
     try {
-      const res = await fetch(STATIC_VOICE_URLS[assetId], { cache: 'force-cache' });
-      if (!res.ok) return null;
-      const buf = await res.arrayBuffer();
-      if (!isValidWebAudioBuffer(buf)) return null;
+      const buf = await fetchPermanentStaticAudio(urls.primary, urls.fallback);
+      if (!buf) return null;
       staticVoiceCache.set(assetId, buf);
       return buf;
     } catch {
@@ -824,116 +789,62 @@ function fetchStaticPreloadedVoice(assetId: StaticVoiceAssetId): Promise<ArrayBu
   return job;
 }
 
-function sleepMs(ms: number): Promise<void> {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
 async function fetchStudioWav(
   text: string,
   kind: TtsKind,
-  voice: StudioVoiceStyle = studioVoiceStyle,
+  _voice: StudioVoiceStyle = APPROVED_CLIENT_VOICE_CONFIG.voiceId,
   language?: SpeechLanguage,
+  itemKey?: string,
+  forceAiSource?: boolean,
 ): Promise<ArrayBuffer | null> {
-  // Priority 1 zero-API fast path: pre-generated verified companion clips on static /audio/
-  if (voice === 'Kore' && kind === 'companion-correct') {
+  // Priority 1 zero-API fast path: pre-generated verified companion clips in `/audio/frog-feedback/`
+  if (kind === 'companion-correct' && !itemKey) {
     const staticClip = await fetchStaticPreloadedVoice('companion-correct-kore');
     if (staticClip) return staticClip;
   }
-  if (voice === 'Kore' && kind === 'companion-wrong') {
+  if (kind === 'companion-wrong' && !itemKey) {
     const staticClip = await fetchStaticPreloadedVoice('companion-wrong-kore');
     if (staticClip) return staticClip;
   }
 
   const effectiveLang: SpeechLanguage =
     language ?? (kind === 'companion-wrong' ? 'en' : kind === 'instruction' ? 'en' : 'sa');
-  const cacheKey = `v3|${effectiveLang}|${kind}|${voice}|${text}`;
-  const cached = getClientCachedWav(cacheKey);
-  if (cached) return cached;
 
-  const existing = clientInFlightNullableWav.get(cacheKey);
-  if (existing) return existing;
+  const outcome = await resolveStudioAudioBytes({
+    text,
+    kind,
+    language: effectiveLang,
+    itemKey,
+    forceAiSource,
+  });
 
-  const job = (async (): Promise<ArrayBuffer | null> => {
-    const retryDelaysMs = [0, 650, 1400];
+  if (outcome.ok) {
+    markTextPendingAudio(text, false);
+    return outcome.buffer;
+  }
 
-    for (let attempt = 0; attempt < retryDelaysMs.length; attempt += 1) {
-      if (retryDelaysMs[attempt] > 0) {
-        await sleepMs(retryDelaysMs[attempt]);
-      }
-
-      try {
-        const res = await fetch('/api/tts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, kind, voice, language: effectiveLang }),
-        });
-
-        const contentType = (res.headers.get('content-type') || '').toLowerCase();
-
-        // 202 Accepted: Audio is missing & free quota unavailable or awaiting review (strict ₹0 protection)
-        // Never show technical errors to children and never substitute browser TTS.
-        if (res.status === 202) {
-          markTextPendingAudio(text, true);
-          emitStudioVoiceNotice({
-            code: 'AUDIO_PENDING',
-            message: 'Audio for this word is being prepared — you can keep learning and playing!',
-            text,
-          });
-          return null;
-        }
-
-        if (!res.ok) {
-          if (res.status === 429 || (res.status >= 400 && res.status < 500)) {
-            markTextPendingAudio(text, true);
-            emitStudioVoiceNotice({
-              code: 'AUDIO_PENDING',
-              message: 'Audio for this word is being prepared — you can keep learning and playing!',
-              text,
-            });
-            return null;
-          }
-          continue;
-        }
-
-        const arrayBuffer = await res.arrayBuffer();
-        const isAudio = contentType.includes('audio/') || isValidWebAudioBuffer(arrayBuffer);
-
-        if (isAudio && arrayBuffer.byteLength >= 64) {
-          markTextPendingAudio(text, false);
-          setClientCachedWav(cacheKey, arrayBuffer);
-          return arrayBuffer;
-        }
-      } catch {
-        // Retry briefly on transient network hiccups
-      }
-    }
-
+  if (outcome.pending) {
     markTextPendingAudio(text, true);
     emitStudioVoiceNotice({
       code: 'AUDIO_PENDING',
-      message: 'Voice audio is resting right now — you can keep playing!',
+      message: 'Audio for this word is being prepared — you can keep learning and playing!',
       text,
     });
-    return null;
-  })();
-
-  clientInFlightNullableWav.set(cacheKey, job);
-  try {
-    return await job;
-  } finally {
-    clientInFlightNullableWav.delete(cacheKey);
   }
+  return null;
 }
 
 /**
- * Preloads ONLY essential Priority 1 static audio files at zero API cost:
+ * Preloads ONLY essential Priority 1 static audio files + the permanent audio manifest at zero API cost:
  * - Realistic frog croak WAV assets (happy, gentle, next-double)
  * - Verified pre-generated "उत्तमम्!" and "Uh-un! Na-na-na-na!" companion clips
+ * - Read-only manifest of permanently stored `/audio/<folder>/` assets
  * All other vocabulary & lesson clips are lazy-loaded strictly on demand.
  */
 export async function preloadCompanionVoices(): Promise<void> {
   if (typeof window === 'undefined') return;
   await Promise.allSettled([
+    ensureAudioManifestLoaded(),
     fetchFrogWavBytes('happy'),
     fetchFrogWavBytes('gentle'),
     fetchFrogWavBytes('next-double'),
@@ -961,8 +872,52 @@ async function playStudioWavBuffer(
     await ctx.resume().catch(() => {});
   }
 
-  // Clone the ArrayBuffer because decodeAudioData detaches its input buffer
-  const audioBuffer = await ctx.decodeAudioData(wavArrayBuffer.slice(0));
+  // Clone the ArrayBuffer because decodeAudioData detaches its input buffer.
+  // If Web Audio decodeAudioData fails on a recorded WebM/MP4 codec variant, fall back cleanly to HTMLAudioElement.
+  let audioBuffer: AudioBuffer;
+  try {
+    audioBuffer = await ctx.decodeAudioData(wavArrayBuffer.slice(0));
+  } catch {
+    if (reqId !== speechRequestId) return;
+    const blob = new Blob([wavArrayBuffer]);
+    const url = URL.createObjectURL(blob);
+    const el = new Audio(url);
+    el.volume = Math.max(0.05, Math.min(1, audioMix.voiceVolume));
+    await new Promise<void>((resolve) => {
+      let done = false;
+      const cleanup = () => {
+        if (done) return;
+        done = true;
+        try {
+          el.pause();
+          el.src = '';
+        } catch {
+          // Ignore
+        }
+        URL.revokeObjectURL(url);
+        if (activeSpeechCleanup === cleanup) activeSpeechCleanup = null;
+        releaseVoiceAudioSlot();
+        if (reqId === speechRequestId) {
+          setSpeechPlaybackState({ ...IDLE_SPEECH_PLAYBACK_STATE });
+        }
+        onSpeechState?.({ speaking: false, mouthOpen: 0 });
+        resolve();
+      };
+      activeSpeechCleanup = cleanup;
+      el.onended = () => {
+        cleanup();
+        if (onCompleteAfterVoice && reqId === speechRequestId) {
+          onCompleteAfterVoice();
+        }
+      };
+      el.onerror = cleanup;
+      if (reqId === speechRequestId) {
+        setSpeechPlaybackState({ ...speechPlaybackState, status: 'playing' });
+      }
+      el.play().catch(cleanup);
+    });
+    return;
+  }
   if (reqId !== speechRequestId) return;
 
   updateVoiceBusGain(0.02);
@@ -1256,6 +1211,8 @@ export function speakSanskrit(
   _phoneticFallback?: string,
   kind: SanskritSpeechKind = 'sanskrit',
   controlId?: string,
+  audioItemKey?: string,
+  forceAiSource?: boolean,
 ): void {
   if (audioMix.voiceMuted || audioMix.voiceVolume <= 0 || typeof window === 'undefined') {
     return;
@@ -1277,7 +1234,7 @@ export function speakSanskrit(
       : kind;
 
   const voice = studioVoiceStyle;
-  const wavPromise = fetchStudioWav(cleanText, effectiveKind, voice, 'sa');
+  const wavPromise = fetchStudioWav(cleanText, effectiveKind, voice, 'sa', audioItemKey, forceAiSource);
 
   scheduleNonOverlappingVoice(false, (reqId) => {
     setSpeechPlaybackState({
@@ -1318,6 +1275,8 @@ export function speakInstruction(
   text: string,
   language: Exclude<SpeechLanguage, 'sa'> = 'en',
   controlId?: string,
+  audioItemKey?: string,
+  forceAiSource?: boolean,
 ): void {
   if (audioMix.voiceMuted || audioMix.voiceVolume <= 0 || typeof window === 'undefined') {
     return;
@@ -1327,7 +1286,7 @@ export function speakInstruction(
   if (!cleanText) return;
 
   const voice = studioVoiceStyle;
-  const wavPromise = fetchStudioWav(cleanText, 'instruction', voice, language);
+  const wavPromise = fetchStudioWav(cleanText, 'instruction', voice, language, audioItemKey, forceAiSource);
 
   scheduleNonOverlappingVoice(false, (reqId) => {
     setSpeechPlaybackState({

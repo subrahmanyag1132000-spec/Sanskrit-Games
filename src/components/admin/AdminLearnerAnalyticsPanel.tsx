@@ -6,22 +6,51 @@ import {
   CheckCircle2,
   Clock,
   Lock,
+  Mic,
   RefreshCw,
   Search,
   ShieldCheck,
+  Swords,
   Trophy,
   Users,
 } from 'lucide-react';
+import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
 import { createSeedAbhyasaExercises } from '../../../shared/abhyasaSeedData';
 import type { AbhyasaExercise } from '../../../shared/abhyasaTypes';
-import { AGE_GROUP_LABELS, type LearnerProfile } from '../../../shared/learnerTypes';
+import {
+  AGE_GROUP_LABELS,
+  type ChallengeMatchRecord,
+  type LearnerAgeGroup,
+  type LearnerProfile,
+} from '../../../shared/learnerTypes';
+import { db } from '../../firebase';
 import { useLearnerAuth } from '../../contexts/LearnerAuthContext';
 import {
   fetchAdminLearnerAnalytics,
   type AdminLearnerAnalytics,
 } from '../../services/learnerCloudService';
 
-export const AdminLearnerAnalyticsPanel: React.FC = () => {
+interface LeaderboardEntry {
+  uid: string;
+  nickname: string;
+  ageGroup: LearnerAgeGroup;
+  totalPoints: number;
+  overallAccuracy: number;
+  totalStars: number;
+}
+
+interface PronunciationHistoryRow {
+  id: string;
+  wordDevanagari: string;
+  score: number;
+  passed: boolean;
+  feedback?: string;
+  createdAtIso?: string;
+}
+
+export const AdminLearnerAnalyticsPanel: React.FC<{
+  mode?: 'learners' | 'leaderboard-challenges';
+}> = ({ mode = 'learners' }) => {
   const { firebaseUser, isAdmin, openAuthModal } = useLearnerAuth();
   const [analytics, setAnalytics] = useState<AdminLearnerAnalytics | null>(null);
   const [loading, setLoading] = useState(false);
@@ -30,6 +59,10 @@ export const AdminLearnerAnalyticsPanel: React.FC = () => {
   const [learnerFilter, setLearnerFilter] = useState<'all' | 'incomplete'>('all');
   const [sectionFilter, setSectionFilter] = useState<'all' | 1 | 2 | 3 | 4>('all');
   const [selectedLearnerUid, setSelectedLearnerUid] = useState<string | null>(null);
+  const [pronunciationRows, setPronunciationRows] = useState<PronunciationHistoryRow[]>([]);
+  const [loadingPronunciation, setLoadingPronunciation] = useState(false);
+  const [leaderboardRows, setLeaderboardRows] = useState<LeaderboardEntry[]>([]);
+  const [challengeRows, setChallengeRows] = useState<ChallengeMatchRecord[]>([]);
   const [exercises, setExercises] = useState<AbhyasaExercise[]>(() => createSeedAbhyasaExercises());
 
   useEffect(() => {
@@ -64,8 +97,22 @@ export const AdminLearnerAnalyticsPanel: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await fetchAdminLearnerAnalytics();
+      const [data, lbSnap, chSnap] = await Promise.all([
+        fetchAdminLearnerAnalytics(),
+        getDocs(query(collection(db, 'leaderboardEntries'), orderBy('totalPoints', 'desc'), limit(50))).catch(
+          () => null,
+        ),
+        getDocs(query(collection(db, 'challengeMatches'), limit(50))).catch(() => null),
+      ]);
       setAnalytics(data);
+      if (lbSnap) {
+        setLeaderboardRows(lbSnap.docs.map((d) => d.data() as LeaderboardEntry));
+      }
+      if (chSnap) {
+        const list = chSnap.docs.map((d) => d.data() as ChallengeMatchRecord);
+        list.sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''));
+        setChallengeRows(list);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load learner analytics.');
     } finally {
@@ -78,6 +125,41 @@ export const AdminLearnerAnalyticsPanel: React.FC = () => {
       void loadAnalytics();
     }
   }, [isAdmin, loadAnalytics]);
+
+  // Fetch per-learner Pronunciation Assessment History when a learner is selected
+  useEffect(() => {
+    if (!isAdmin || !selectedLearnerUid) {
+      setPronunciationRows([]);
+      return;
+    }
+    let active = true;
+    setLoadingPronunciation(true);
+    getDocs(query(collection(db, 'users', selectedLearnerUid, 'pronunciationHistory'), limit(20)))
+      .then((snap) => {
+        if (!active) return;
+        const rows = snap.docs.map((d) => {
+          const data = d.data() as Record<string, unknown>;
+          return {
+            id: d.id,
+            wordDevanagari: String(data.wordDevanagari || data.word || '—'),
+            score: Number(data.score ?? data.overallScore ?? 0),
+            passed: Boolean(data.passed ?? Number(data.score ?? 0) >= 85),
+            feedback: typeof data.feedback === 'string' ? data.feedback : undefined,
+            createdAtIso: typeof data.createdAtIso === 'string' ? data.createdAtIso : undefined,
+          };
+        });
+        setPronunciationRows(rows);
+      })
+      .catch(() => {
+        if (active) setPronunciationRows([]);
+      })
+      .finally(() => {
+        if (active) setLoadingPronunciation(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, selectedLearnerUid]);
 
   const filteredLearners = useMemo<LearnerProfile[]>(() => {
     if (!analytics) return [];
@@ -137,6 +219,93 @@ export const AdminLearnerAnalyticsPanel: React.FC = () => {
         >
           {firebaseUser ? 'Switch to Administrator Account' : 'Sign In with Administrator Account'}
         </button>
+      </div>
+    );
+  }
+
+  if (mode === 'leaderboard-challenges') {
+    return (
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+              <Trophy className="w-5 h-5 text-amber-500" />
+              Leaderboard &amp; Challenge Match Management
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
+              Live verified rankings and peer Sanskrit challenge matches (child-safe nicknames only)
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadAnalytics()}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white dark:bg-[#2C2C2E] border border-slate-300 dark:border-white/12 text-xs font-bold cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Global Leaderboard Rankings */}
+          <section className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 rounded-xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-100 dark:border-white/10 text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+              <Trophy className="w-4 h-4 text-amber-500" />
+              Global Leaderboard ({leaderboardRows.length})
+            </div>
+            <div className="divide-y divide-slate-100 dark:divide-white/10 max-h-[420px] overflow-y-auto tabular-nums">
+              {leaderboardRows.length === 0 ? (
+                <div className="p-6 text-xs text-slate-500 text-center">No ranked learners yet.</div>
+              ) : (
+                leaderboardRows.map((row, idx) => (
+                  <div key={row.uid} className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <span className="font-black text-[#007AFF] mr-2">#{idx + 1}</span>
+                      <span className="font-extrabold text-slate-900 dark:text-white">{row.nickname}</span>
+                      <span className="text-[11px] text-slate-500 ml-2">
+                        ({AGE_GROUP_LABELS[row.ageGroup]?.label ?? row.ageGroup})
+                      </span>
+                    </div>
+                    <div className="font-extrabold text-slate-800 dark:text-zinc-200 shrink-0">
+                      {row.totalPoints} pts · {row.overallAccuracy}% · {row.totalStars} ⭐
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+
+          {/* Sanskrit Challenge Matches */}
+          <section className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 rounded-xl overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-100 dark:border-white/10 text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+              <Swords className="w-4 h-4 text-violet-500" />
+              Recent Sanskrit Challenge Matches ({challengeRows.length})
+            </div>
+            <div className="divide-y divide-slate-100 dark:divide-white/10 max-h-[420px] overflow-y-auto tabular-nums">
+              {challengeRows.length === 0 ? (
+                <div className="p-6 text-xs text-slate-500 text-center">No challenge matches created yet.</div>
+              ) : (
+                challengeRows.map((m) => (
+                  <div key={m.matchId} className="px-4 py-3 text-xs space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-slate-900 dark:text-white">
+                        {m.challengerNickname} vs {m.opponentNickname}
+                      </span>
+                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">
+                        {m.status}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+                      {m.exerciseTitle} · {m.challengerScore ?? 0}/{m.questionIds.length} vs{' '}
+                      {m.opponentScore ?? 0}/{m.questionIds.length}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+        </div>
       </div>
     );
   }
@@ -532,11 +701,43 @@ export const AdminLearnerAnalyticsPanel: React.FC = () => {
                           </div>
                         )}
                       </div>
+
+                      {/* Pronunciation Assessment History for Selected Learner */}
+                      <div className="space-y-1.5 pt-2 border-t border-slate-200 dark:border-white/10">
+                        <div className="text-xs font-extrabold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                          <Mic className="w-3.5 h-3.5 text-[#007AFF]" />
+                          Pronunciation Assessment History ({pronunciationRows.length})
+                        </div>
+                        {loadingPronunciation ? (
+                          <p className="text-xs text-slate-400">Loading pronunciation records...</p>
+                        ) : pronunciationRows.length === 0 ? (
+                          <p className="text-xs text-slate-500">No pronunciation studio checks saved yet.</p>
+                        ) : (
+                          <div className="space-y-1 max-h-[160px] overflow-y-auto pr-1">
+                            {pronunciationRows.slice(0, 10).map((row) => (
+                              <div
+                                key={row.id}
+                                className="rounded-lg bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 px-2.5 py-1.5 flex items-center justify-between text-xs tabular-nums"
+                              >
+                                <span className="font-devanagari font-bold text-slate-900 dark:text-white truncate">
+                                  {row.wordDevanagari}
+                                </span>
+                                <span
+                                  className={`font-extrabold shrink-0 ml-2 ${
+                                    row.passed ? 'text-emerald-600' : 'text-amber-600'
+                                  }`}
+                                >
+                                  {row.score}% {row.passed ? 'Mastered' : 'Practice'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </>
                   ) : (
                     <div className="h-full flex items-center justify-center text-center text-xs text-slate-500 dark:text-zinc-400 py-12">
-                      Select any learner on the left to inspect their exercise scores and attempt
-                      history.
+                      Select any learner on the left to inspect their exercise scores, pronunciation history, and attempt history.
                     </div>
                   )}
                 </div>

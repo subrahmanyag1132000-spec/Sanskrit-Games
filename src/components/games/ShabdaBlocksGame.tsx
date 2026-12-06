@@ -252,9 +252,9 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
 
   if (phase === 'TITLE_MENU') {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-10 max-w-3xl mx-auto">
-        <div className="flex flex-col md:flex-row gap-8 items-start">
-          <div className="w-full md:w-5/12 aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 shrink-0">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-7 max-w-3xl mx-auto">
+        <div className="flex flex-col md:flex-row gap-4 sm:gap-7 items-start">
+          <div className="w-full md:w-5/12 aspect-[16/10] md:aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 shrink-0">
             <img
               src="/src/assets/images/game_shabda_blocks_1795848753790.jpg"
               alt="Shabda Blocks colorful wooden letter blocks"
@@ -262,23 +262,23 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
               className="w-full h-full object-cover"
             />
           </div>
-          <div className="flex-1 space-y-5">
+          <div className="flex-1 w-full space-y-4">
             <div>
-              <p className="text-sm font-medium text-amber-700">
+              <p className="text-xs sm:text-sm font-medium text-amber-700">
                 Syllables & Script <span aria-hidden="true">·</span>{' '}
                 {SANSKRIT_WORDS.filter((w) => w.syllables.length >= 2 && w.syllables.length <= 5).length} Buildable Words{' '}
                 <span aria-hidden="true">·</span> Audio Helper
               </p>
-              <h2 className="font-display text-3xl font-extrabold text-slate-900 mt-1">
-                Shabda Blocks <span className="font-devanagari font-semibold text-amber-700 text-2xl ml-1">शब्द निर्माण</span>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
+                Shabda Blocks <span className="font-devanagari font-semibold text-amber-700 text-xl sm:text-2xl ml-1">शब्द निर्माण</span>
               </h2>
-              <p className="text-slate-600 mt-2 leading-relaxed">
+              <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
                 Snap wooden Devanagari syllable blocks together in order to build each Sanskrit word — watch out for the extra decoy block!
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
                 <span className="block text-xs font-semibold text-slate-500">Words per round</span>
                 <div className="inline-flex p-1 bg-slate-100 rounded-xl gap-1">
                   {([6, 10, 15] as const).map((n) => (
@@ -286,7 +286,7 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
                       key={n}
                       type="button"
                       onClick={() => setWordCount(n)}
-                      className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
+                      className={`px-3 py-1.5 min-h-[38px] text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
                         wordCount === n ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -296,13 +296,13 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
                 </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <span className="block text-xs font-semibold text-slate-500">Tile labels</span>
                 <div className="inline-flex p-1 bg-slate-100 rounded-xl gap-1">
                   <button
                     type="button"
                     onClick={() => setShowPhonetics(true)}
-                    className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-3 py-1.5 min-h-[38px] text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                       showPhonetics ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -311,7 +311,7 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
                   <button
                     type="button"
                     onClick={() => setShowPhonetics(false)}
-                    className={`px-3 py-1.5 text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-3 py-1.5 min-h-[38px] text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                       !showPhonetics ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -321,7 +321,7 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <label htmlFor="blocks-chapter" className="block text-xs font-semibold text-slate-500">
                 Book chapter (संस्कृत चित्रपदकोशः)
               </label>
@@ -329,7 +329,7 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
                 id="blocks-chapter"
                 value={topicFilter}
                 onChange={(e) => setTopicFilter(e.target.value as WordCategory | 'All')}
-                className="w-full sm:w-80 px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500 cursor-pointer"
+                className="w-full sm:w-80 px-3.5 py-2.5 min-h-[42px] bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-amber-500 cursor-pointer"
               >
                 <option value="All">
                   All Chapters ({SANSKRIT_WORDS.filter((w) => w.syllables.length >= 2 && w.syllables.length <= 5).length} words)
@@ -350,7 +350,7 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
             <button
               type="button"
               onClick={() => startGame(wordCount, topicFilter)}
-              className="px-6 py-3 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+              className="w-full sm:w-auto px-6 py-3 min-h-[44px] bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
             >
               Start Building Words
             </button>
@@ -362,39 +362,39 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
 
   if (phase === 'GAME_OVER') {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-8 sm:p-10 max-w-2xl mx-auto text-center animate-pop">
-        <div className="w-16 h-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-4">
-          <Trophy className="w-8 h-8" />
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-8 max-w-2xl mx-auto text-center animate-pop">
+        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-3.5">
+          <Trophy className="w-7 h-7 sm:w-8 sm:h-8" />
         </div>
-        <h2 className="font-display text-3xl font-extrabold text-slate-900">Master Block Builder!</h2>
-        <p className="text-slate-600 mt-2">
+        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">Master Block Builder!</h2>
+        <p className="text-sm sm:text-base text-slate-600 mt-1.5">
           You assembled all {totalWords} Sanskrit words out of Devanagari syllables!
         </p>
 
-        <div className="flex items-center justify-center gap-2 my-6" aria-label={`Earned ${earnedStars} out of 3 stars`}>
+        <div className="flex items-center justify-center gap-2 my-4 sm:my-6" aria-label={`Earned ${earnedStars} out of 3 stars`}>
           {[1, 2, 3].map((n) => (
-            <span key={n} className={`text-4xl ${n <= earnedStars ? '' : 'opacity-25 grayscale'}`}>
+            <span key={n} className={`text-3xl sm:text-4xl ${n <= earnedStars ? '' : 'opacity-25 grayscale'}`}>
               ⭐
             </span>
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-4 border-y border-slate-100 py-5 mb-7 max-w-sm mx-auto">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 border-y border-slate-100 py-4 mb-5 sm:mb-7 max-w-sm mx-auto">
           <div>
             <div className="text-xs font-medium text-slate-500">Total Score</div>
-            <div className="font-display text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{score}</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{score}</div>
           </div>
           <div>
             <div className="text-xs font-medium text-slate-500">Hints Used</div>
-            <div className="font-display text-2xl font-bold text-amber-700 tabular-nums mt-0.5">{hintsUsed}</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-amber-700 tabular-nums mt-0.5">{hintsUsed}</div>
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-3 flex-wrap">
+        <div className="flex items-center justify-center gap-2.5 sm:gap-3 flex-wrap">
           <button
             type="button"
             onClick={() => startGame(wordCount, topicFilter)}
-            className="inline-flex items-center gap-2 px-6 py-3 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
           >
             <RotateCcw className="w-4 h-4" />
             Play Again
@@ -402,7 +402,7 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
           <button
             type="button"
             onClick={() => setPhase('TITLE_MENU')}
-            className="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+            className="px-4 py-2.5 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
           >
             Change Topic / Length
           </button>
@@ -412,12 +412,12 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-5">
+    <div className="max-w-3xl mx-auto space-y-3.5 sm:space-y-5">
       {/* HUD */}
-      <div className="bg-white border border-slate-200 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4 text-sm font-semibold text-slate-700 tabular-nums">
+      <div className="bg-white border border-slate-200 rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+        <div className="flex items-center gap-2.5 sm:gap-4 text-xs sm:text-sm font-semibold text-slate-700 tabular-nums">
           <span>
-            Word <strong className="text-slate-900">{wordIdx + 1}</strong> / {totalWords}
+            Word <strong className="text-slate-900">{wordIdx + 1}</strong>/{totalWords}
           </span>
           <span aria-hidden="true" className="text-slate-300">·</span>
           <span>
@@ -425,18 +425,18 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => setShowPhonetics((s) => !s)}
-            className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
             {showPhonetics ? 'Hide Sounds' : 'Show Sounds'}
           </button>
           <button
             type="button"
             onClick={() => setPhase('TITLE_MENU')}
-            className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
           >
             Options
           </button>
@@ -444,7 +444,7 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
             type="button"
             onClick={handleHint}
             disabled={solvedNow}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-800 bg-amber-100 hover:bg-amber-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-amber-800 bg-amber-100 hover:bg-amber-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
           >
             <Lightbulb className="w-3.5 h-3.5" />
             Hint
@@ -454,28 +454,28 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
 
       {/* Wooden Table Stage */}
       {currentWord && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-7">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-7 space-y-4 sm:space-y-6">
           <motion.div
             key={`blocks-word-${wordIdx}-${currentWord.id}`}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, ease: 'easeOut' }}
-            className="text-center space-y-2"
+            className="text-center space-y-1.5"
           >
-            <div className="text-xs font-semibold text-slate-500">
+            <div className="text-[11px] sm:text-xs font-semibold text-slate-500">
               {getWordTopicLabel(currentWord)} <span aria-hidden="true">·</span> {currentWord.syllables.length} syllables
             </div>
-            <div className="flex items-center justify-center gap-3">
-              <WordVisual word={currentWord} size="xl" />
-              <h3 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900">
+            <div className="flex items-center justify-center gap-2.5 sm:gap-3">
+              <WordVisual word={currentWord} size="lg" />
+              <h3 className="font-display text-2xl sm:text-4xl font-extrabold text-slate-900">
                 {currentWord.english}
               </h3>
             </div>
-            <div className="flex items-center justify-center gap-3 pt-1">
+            <div className="flex items-center justify-center gap-2 pt-0.5">
               <AudioSpeakerButton
                 text={currentWord.devanagari}
                 phoneticHint={currentWord.phonetic}
-                size="md"
+                size="sm"
                 variant="sky"
                 label={`Hear Word (${showPhonetics ? currentWord.phonetic : 'Audio'})`}
                 ariaLabel={`Listen to Sanskrit word ${currentWord.devanagari}`}
@@ -483,11 +483,11 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
             </div>
           </motion.div>
 
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5">
-            <div className="text-xs font-semibold text-slate-500 text-center mb-3">
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 sm:p-5">
+            <div className="text-[11px] sm:text-xs font-semibold text-slate-500 text-center mb-2.5">
               Your Sanskrit Word Tray (tap a placed block to remove)
             </div>
-            <div className="flex items-center justify-center flex-wrap gap-3">
+            <div className="flex items-center justify-center flex-wrap gap-2 sm:gap-3">
               {currentWord.syllables.map((_, slotIdx) => {
                 const filled = placed[slotIdx];
                 return filled ? (
@@ -496,23 +496,23 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
                     type="button"
                     disabled={solvedNow}
                     onClick={() => handleRemovePlaced(filled)}
-                    className={`min-w-[80px] min-h-[80px] px-4 py-2 rounded-2xl border-2 flex flex-col items-center justify-center transition-all cursor-pointer animate-pop ${
+                    className={`min-w-[60px] sm:min-w-[78px] min-h-[60px] sm:min-h-[78px] px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl border-2 flex flex-col items-center justify-center transition-all cursor-pointer animate-pop ${
                       solvedNow
                         ? 'bg-emerald-600 border-emerald-700 text-white'
                         : 'bg-sky-600 border-sky-700 text-white hover:bg-sky-700'
                     }`}
                   >
-                    <span className="font-devanagari text-3xl font-bold">{filled.tile.dev}</span>
+                    <span className="font-devanagari text-2xl sm:text-3xl font-bold">{filled.tile.dev}</span>
                     {showPhonetics && (
-                      <span className="text-xs font-semibold opacity-90 mt-0.5">{filled.tile.rom}</span>
+                      <span className="text-[11px] sm:text-xs font-semibold opacity-90 mt-0.5">{filled.tile.rom}</span>
                     )}
                   </button>
                 ) : (
                   <div
                     key={slotIdx}
-                    className="min-w-[80px] min-h-[80px] px-4 py-2 rounded-2xl border-2 border-dashed border-slate-300 bg-white flex flex-col items-center justify-center text-slate-400"
+                    className="min-w-[60px] sm:min-w-[78px] min-h-[60px] sm:min-h-[78px] px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl border-2 border-dashed border-slate-300 bg-white flex flex-col items-center justify-center text-slate-400"
                   >
-                    <span className="text-lg font-bold tabular-nums">{slotIdx + 1}</span>
+                    <span className="text-base sm:text-lg font-bold tabular-nums">{slotIdx + 1}</span>
                   </div>
                 );
               })}
@@ -520,9 +520,9 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
           </div>
 
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-semibold text-slate-500">Tap blocks to build the word</span>
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between mb-2.5">
+              <span className="text-[11px] sm:text-xs font-semibold text-slate-500">Tap blocks to build the word</span>
+              <div className="flex items-center gap-3">
                 {placed.length > 0 && !solvedNow && (
                   <button
                     type="button"
@@ -532,7 +532,7 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
                       setPlaced([]);
                       setFeedback(null);
                     }}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                    className="inline-flex items-center gap-1 min-h-[34px] text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
                   >
                     <Undo2 className="w-3.5 h-3.5" />
                     Clear
@@ -544,7 +544,7 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
                     playPop();
                     setBank((prev) => shuffleArray(prev));
                   }}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
+                  className="inline-flex items-center gap-1 min-h-[34px] text-xs font-semibold text-slate-600 hover:text-slate-900 cursor-pointer"
                 >
                   <Shuffle className="w-3.5 h-3.5" />
                   Shuffle
@@ -552,20 +552,20 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
               </div>
             </div>
 
-            <div className="flex items-center justify-center flex-wrap gap-3.5 min-h-[92px]">
+            <div className="flex items-center justify-center flex-wrap gap-2.5 sm:gap-3.5 min-h-[72px] sm:min-h-[88px]">
               {bank.map((item, idx) => (
                 <button
                   key={item.uid}
                   type="button"
                   disabled={solvedNow}
                   onClick={() => handlePlaceTile(item)}
-                  className={`min-w-[80px] min-h-[80px] px-4 py-2 rounded-2xl border-2 flex flex-col items-center justify-center transition-all hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
+                  className={`min-w-[60px] sm:min-w-[78px] min-h-[60px] sm:min-h-[78px] px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl border-2 flex flex-col items-center justify-center transition-all hover:-translate-y-0.5 active:scale-95 cursor-pointer ${
                     BLOCK_COLORS[idx % BLOCK_COLORS.length]
                   }`}
                 >
-                  <span className="font-devanagari text-3xl font-bold">{item.tile.dev}</span>
+                  <span className="font-devanagari text-2xl sm:text-3xl font-bold">{item.tile.dev}</span>
                   {showPhonetics && (
-                    <span className="text-xs font-semibold opacity-80 mt-0.5">{item.tile.rom}</span>
+                    <span className="text-[11px] sm:text-xs font-semibold opacity-80 mt-0.5">{item.tile.rom}</span>
                   )}
                 </button>
               ))}

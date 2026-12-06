@@ -18,6 +18,7 @@ export interface AudioSpeakerButtonProps {
   kind?: SanskritSpeechKind;
   phoneticHint?: string;
   controlId?: string;
+  audioItemKey?: string;
   label?: string;
   ariaLabel?: string;
   title?: string;
@@ -29,10 +30,10 @@ export interface AudioSpeakerButtonProps {
 }
 
 const SIZE_STYLES: Record<NonNullable<AudioSpeakerButtonProps['size']>, string> = {
-  xs: 'min-w-[32px] min-h-[32px] px-2 py-1 text-[11px] rounded-lg gap-1',
-  sm: 'min-w-[36px] min-h-[36px] px-2.5 py-1.5 text-xs rounded-xl gap-1.5',
-  md: 'min-w-[40px] min-h-[40px] px-3 py-2 text-xs sm:text-sm rounded-xl gap-1.5',
-  lg: 'min-w-[44px] min-h-[44px] px-4 py-2.5 text-sm rounded-2xl gap-2',
+  xs: 'min-w-[36px] min-h-[36px] px-2 py-1 text-[11px] rounded-lg gap-1',
+  sm: 'min-w-[40px] min-h-[40px] px-2.5 py-1.5 text-xs rounded-xl gap-1.5',
+  md: 'min-w-[44px] min-h-[44px] px-3 py-2 text-xs sm:text-sm rounded-xl gap-1.5',
+  lg: 'min-w-[44px] min-h-[44px] px-3.5 sm:px-4 py-2 sm:py-2.5 text-xs sm:text-sm rounded-2xl gap-2',
 };
 
 const ICON_SIZES: Record<NonNullable<AudioSpeakerButtonProps['size']>, string> = {
@@ -93,6 +94,7 @@ export const AudioSpeakerButton: React.FC<AudioSpeakerButtonProps> = ({
   kind = 'sanskrit',
   phoneticHint,
   controlId,
+  audioItemKey,
   label,
   ariaLabel,
   title,
@@ -144,9 +146,9 @@ export const AudioSpeakerButton: React.FC<AudioSpeakerButtonProps> = ({
     }
     onBeforePlay?.();
     if (language === 'sa') {
-      speakSanskrit(cleanText, phoneticHint, kind, effectiveId);
+      speakSanskrit(cleanText, phoneticHint, kind, effectiveId, audioItemKey);
     } else {
-      speakInstruction(cleanText, language, effectiveId);
+      speakInstruction(cleanText, language, effectiveId, audioItemKey);
     }
   };
 

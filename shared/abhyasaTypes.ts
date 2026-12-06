@@ -201,6 +201,7 @@ export interface AbhyasaExercise {
   coverImageUrl: string;
   accentTheme: 'sky' | 'emerald' | 'rose' | 'amber' | 'violet' | 'teal' | 'orange';
   status: 'published' | 'draft';
+  archived?: boolean;
   targetQuestionCount: number;
   sourceNote?: string;
   questions: AbhyasaQuestion[];
@@ -215,6 +216,7 @@ export interface AbhyasaAssetItem {
   mimeType: string;
   sizeBytes: number;
   label: string;
+  altText?: string;
   uploadedAt: string;
 }
 

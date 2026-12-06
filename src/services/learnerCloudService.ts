@@ -5,8 +5,10 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
@@ -16,6 +18,7 @@ import {
   startAfter,
   type QueryDocumentSnapshot,
   type DocumentData,
+  type Unsubscribe,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import {
@@ -26,19 +29,24 @@ import {
 import { createSeedAbhyasaExercises } from '../../shared/abhyasaSeedData';
 import {
   calculateAccuracyPercent,
+  computeUpdatedStreak,
   determineChallengeWinner,
   getUtcDayKey,
   getUtcWeekKey,
+  mergeCloudArcadeProgress,
+  mergeExerciseSummaryWithAttempt,
   sanitizeNickname,
   SANSKRIT_BADGE_CATALOG,
   type AttemptMode,
   type ChallengeMatchRecord,
+  type CloudArcadeProgress,
   type ExerciseAttemptRecord,
   type ExerciseProgressSummary,
   type LeaderboardEntryRecord,
   type LearnerAgeGroup,
   type LearnerProfile,
   type LearnerRewardRecord,
+  type PronunciationAttemptRecord,
   type QuestionResponseRecord,
   type VerifiedAttemptResult,
 } from '../../shared/learnerTypes';
@@ -93,9 +101,97 @@ function mapUserDoc(data: DocumentData): LearnerProfile {
     exerciseSummaries: (data.exerciseSummaries && typeof data.exerciseSummaries === 'object'
       ? data.exerciseSummaries
       : {}) as Partial<Record<AbhyasaTopicId, ExerciseProgressSummary>>,
+    lastActiveSection:
+      typeof data.lastActiveSection === 'number' ? data.lastActiveSection : undefined,
+    lastActiveTopicId:
+      typeof data.lastActiveTopicId === 'string'
+        ? (data.lastActiveTopicId as AbhyasaTopicId)
+        : undefined,
+    lastActiveExerciseTitle:
+      typeof data.lastActiveExerciseTitle === 'string' ? data.lastActiveExerciseTitle : undefined,
+    lastActiveAttemptId:
+      typeof data.lastActiveAttemptId === 'string' ? data.lastActiveAttemptId : undefined,
+    lastCompletedQuestionIndex:
+      typeof data.lastCompletedQuestionIndex === 'number'
+        ? data.lastCompletedQuestionIndex
+        : undefined,
+    lastCompletedQuestionId:
+      typeof data.lastCompletedQuestionId === 'string' ? data.lastCompletedQuestionId : undefined,
+    lastCompletedExerciseId:
+      typeof data.lastCompletedExerciseId === 'string'
+        ? (data.lastCompletedExerciseId as AbhyasaTopicId)
+        : undefined,
+    currentStreak: typeof data.currentStreak === 'number' ? data.currentStreak : undefined,
+    longestStreak: typeof data.longestStreak === 'number' ? data.longestStreak : undefined,
+    lastStreakDateKey:
+      typeof data.lastStreakDateKey === 'string' ? data.lastStreakDateKey : undefined,
+    learningLevel: typeof data.learningLevel === 'number' ? data.learningLevel : undefined,
+    syncVersion: typeof data.syncVersion === 'number' ? data.syncVersion : 0,
     createdAtIso: tsToIso(data.createdAt),
     updatedAtIso: tsToIso(data.updatedAt),
     lastActivityAtIso: tsToIso(data.lastActivityAt),
+  };
+}
+
+function mapCloudArcadeDoc(data: DocumentData): CloudArcadeProgress {
+  return {
+    uid: String(data.uid || ''),
+    stars: Number(data.stars ?? 0),
+    coins: Number(data.coins ?? 0),
+    xp: Number(data.xp ?? 0),
+    gamesCompleted: Number(data.gamesCompleted ?? 0),
+    bestScores:
+      data.bestScores && typeof data.bestScores === 'object'
+        ? (data.bestScores as Record<string, number>)
+        : {},
+    bestStars:
+      data.bestStars && typeof data.bestStars === 'object'
+        ? (data.bestStars as Record<string, number>)
+        : {},
+    learnedWordIds: Array.isArray(data.learnedWordIds) ? data.learnedWordIds.map(String) : [],
+    practicedPronunciationIds: Array.isArray(data.practicedPronunciationIds)
+      ? data.practicedPronunciationIds.map(String)
+      : [],
+    pronunciationAttempts: Number(data.pronunciationAttempts ?? 0),
+    gamesPlayedIds: Array.isArray(data.gamesPlayedIds) ? data.gamesPlayedIds.map(String) : [],
+    completedDailyDates: Array.isArray(data.completedDailyDates)
+      ? data.completedDailyDates.map(String)
+      : [],
+    dailyResults:
+      data.dailyResults && typeof data.dailyResults === 'object'
+        ? (data.dailyResults as CloudArcadeProgress['dailyResults'])
+        : {},
+    unlockedRealmIds: Array.isArray(data.unlockedRealmIds)
+      ? data.unlockedRealmIds.map(String)
+      : ['lotus-pond'],
+    completedRealmIds: Array.isArray(data.completedRealmIds)
+      ? data.completedRealmIds.map(String)
+      : [],
+    activityHistory: Array.isArray(data.activityHistory)
+      ? (data.activityHistory as CloudArcadeProgress['activityHistory'])
+      : [],
+    syncVersion: Number(data.syncVersion ?? 0),
+    updatedAtIso: tsToIso(data.updatedAt),
+  };
+}
+
+function mapPronunciationDoc(data: DocumentData): PronunciationAttemptRecord {
+  return {
+    attemptId: String(data.attemptId || ''),
+    userId: String(data.userId || ''),
+    wordId: String(data.wordId || ''),
+    devanagari: String(data.devanagari || ''),
+    iast: String(data.iast || ''),
+    english: String(data.english || ''),
+    score: Number(data.score ?? 0),
+    transcriptionConfidence: Number(data.transcriptionConfidence ?? 0),
+    passed: Boolean(data.passed),
+    mastered: Boolean(data.mastered),
+    audioQuality: (data.audioQuality || 'unclear') as PronunciationAttemptRecord['audioQuality'],
+    heardText: String(data.heardText || ''),
+    issues: Array.isArray(data.issues) ? data.issues.map(String) : [],
+    feedback: String(data.feedback || ''),
+    attemptedAtIso: tsToIso(data.attemptedAt),
   };
 }
 
@@ -273,6 +369,11 @@ export async function createLearnerProfile(input: {
     weeklyPoints: 0,
     weekKey: weekKey,
     exerciseSummaries: {},
+    currentStreak: 1,
+    longestStreak: 1,
+    lastStreakDateKey: dayKey,
+    learningLevel: 1,
+    syncVersion: 1,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
     lastActivityAt: serverTimestamp(),
@@ -478,6 +579,19 @@ export async function startExerciseAttempt(params: {
     handleFirestoreError(err, OperationType.CREATE, `exerciseAttempts/${attemptId}`);
   }
 
+  // Record exact active section & topic on the learner profile for cross-device Continue Learning
+  if ((params.mode ?? 'practice') === 'practice') {
+    void updateLearnerResumePosition(params.uid, {
+      lastActiveSection: params.exercise.section,
+      lastActiveTopicId: params.exercise.id,
+      lastActiveExerciseTitle: params.exercise.titleDevanagari.slice(0, 120),
+      lastActiveAttemptId: attemptId,
+      lastCompletedQuestionIndex: 0,
+    }).catch(() => {
+      // Non-blocking checkpoint update
+    });
+  }
+
   return {
     attemptId,
     userId: params.uid,
@@ -507,6 +621,8 @@ export async function saveQuestionResponseCheckpoint(params: {
   attemptId: string;
   userId: string;
   exerciseId: AbhyasaTopicId;
+  exerciseSection?: number;
+  exerciseTitle?: string;
   questionId: string;
   questionOrder: number;
   selectedAnswerId: string;
@@ -568,6 +684,23 @@ export async function saveQuestionResponseCheckpoint(params: {
       `exerciseAttempts/${params.attemptId}/responses/${params.questionId}`,
     );
   }
+
+  // Persist exact question checkpoint onto users/{uid} so any other device resumes here immediately
+  const resumePatch: ResumePositionPatch = {
+    lastActiveTopicId: params.exerciseId,
+    lastActiveAttemptId: params.attemptId,
+    lastCompletedQuestionIndex: Math.max(0, Math.min(25, params.progressSnapshot.currentQuestionIndex)),
+    lastCompletedQuestionId: params.questionId.slice(0, 128),
+  };
+  if (typeof params.exerciseSection === 'number' && params.exerciseSection >= 1 && params.exerciseSection <= 4) {
+    resumePatch.lastActiveSection = params.exerciseSection;
+  }
+  if (params.exerciseTitle) {
+    resumePatch.lastActiveExerciseTitle = params.exerciseTitle.slice(0, 120);
+  }
+  void updateLearnerResumePosition(params.userId, resumePatch).catch(() => {
+    // Non-blocking profile checkpoint
+  });
 }
 
 export async function abandonExerciseAttempt(attemptId: string): Promise<void> {
@@ -663,7 +796,10 @@ export async function finalizeAndPersistAttempt(
   newlyEarnedBadges: LearnerRewardRecord[];
 }> {
   const token = await getAuthIdToken();
-  const prevBest = profile.exerciseSummaries?.[payload.exerciseId]?.bestScore ?? 0;
+
+  // Read fresh server profile so previousBestScore reflects any attempts completed on other devices
+  const latestProfileBeforeGrade = (await fetchLearnerProfile(profile.uid)) ?? profile;
+  const prevBest = latestProfileBeforeGrade.exerciseSummaries?.[payload.exerciseId]?.bestScore ?? 0;
 
   const res = await fetch('/api/learner/abhyasa/finalize-attempt', {
     method: 'POST',
@@ -692,143 +828,196 @@ export async function finalizeAndPersistAttempt(
   }
 
   const verified = data.verified;
-
-  // Write terminal attempt completion & ensure all verified question responses exist
-  const batch = writeBatch(db);
   const attRef = doc(db, 'exerciseAttempts', payload.attemptId);
+  const userRef = doc(db, 'users', profile.uid);
 
-  for (const r of verified.verifiedResponses) {
-    const respRef = doc(db, 'exerciseAttempts', payload.attemptId, 'responses', r.questionId);
-    batch.set(respRef, {
-      attemptId: payload.attemptId,
-      userId: profile.uid,
-      exerciseId: payload.exerciseId,
-      questionId: r.questionId,
-      questionOrder: r.questionOrder,
-      selectedAnswerId: r.selectedAnswerId,
-      firstSelectedAnswerId: r.firstSelectedAnswerId,
-      correctAnswerId: r.correctAnswerId,
-      isCorrect: r.isCorrect,
-      firstTryCorrect: r.firstTryCorrect,
-      attemptsCount: r.attemptsCount,
-      completed: r.completed,
-      answeredAt: serverTimestamp(),
-    });
+  // 1. Write verified question responses while attempt is still in_progress (idempotent per questionId)
+  try {
+    const preSnap = await getDoc(attRef);
+    if (preSnap.exists() && preSnap.data().status === 'in_progress') {
+      const respBatch = writeBatch(db);
+      for (const r of verified.verifiedResponses) {
+        const respRef = doc(db, 'exerciseAttempts', payload.attemptId, 'responses', r.questionId);
+        respBatch.set(respRef, {
+          attemptId: payload.attemptId,
+          userId: profile.uid,
+          exerciseId: payload.exerciseId,
+          questionId: r.questionId,
+          questionOrder: r.questionOrder,
+          selectedAnswerId: r.selectedAnswerId,
+          firstSelectedAnswerId: r.firstSelectedAnswerId,
+          correctAnswerId: r.correctAnswerId,
+          isCorrect: r.isCorrect,
+          firstTryCorrect: r.firstTryCorrect,
+          attemptsCount: r.attemptsCount,
+          completed: r.completed,
+          answeredAt: serverTimestamp(),
+        });
+      }
+      await respBatch.commit();
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `exerciseAttempts/${payload.attemptId}/responses`);
   }
 
-  batch.update(attRef, {
-    answeredCount: verified.answeredCount,
-    correctCount: verified.correctCount,
-    incorrectCount: verified.incorrectCount,
-    retriesCount: verified.retriesCount,
-    score: verified.score,
-    accuracy: verified.accuracy,
-    earnedStars: verified.earnedStars,
-    pointsAwarded: verified.pointsAwarded,
-    durationSec: verified.durationSec,
-    currentQuestionIndex: verified.totalQuestions,
-    status: 'completed',
-    verificationToken: verified.verificationToken,
-    completedAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-
-  // Compute updated learner profile aggregates accurately (no double-counting)
+  // 2. Atomically lock the attempt and merge verified totals inside a Firestore transaction
+  // Prevents simultaneous multi-device logins from overwriting each other or double-counting retries!
+  const seedExercises = createSeedAbhyasaExercises();
+  const exerciseMeta = seedExercises.find((e) => e.id === payload.exerciseId);
+  const nowIso = new Date().toISOString();
   const dayKey = getUtcDayKey();
   const weekKey = getUtcWeekKey();
-  const nextTotalQuestions = profile.totalQuestionsAttempted + verified.totalQuestions;
-  const nextTotalCorrect = profile.totalCorrectAnswers + verified.correctCount;
-  const nextTotalIncorrect = profile.totalIncorrectAnswers + verified.incorrectCount;
-  const nextOverallAccuracy = calculateAccuracyPercent(nextTotalCorrect, nextTotalQuestions);
 
-  const prevSummary = profile.exerciseSummaries?.[payload.exerciseId];
-  const nextBestScore = Math.max(prevSummary?.bestScore ?? 0, verified.score);
-  const nextBestAccuracy = Math.max(prevSummary?.bestAccuracy ?? 0, verified.accuracy);
-  const nextAttemptsCount = (prevSummary?.attemptsCount ?? 0) + 1;
-
-  const nextSummaries: Partial<Record<AbhyasaTopicId, ExerciseProgressSummary>> = {
-    ...(profile.exerciseSummaries || {}),
-    [payload.exerciseId]: {
-      exerciseId: payload.exerciseId,
-      status: 'completed',
-      bestScore: nextBestScore,
-      latestScore: verified.score,
-      bestAccuracy: nextBestAccuracy,
-      latestAccuracy: verified.accuracy,
-      attemptsCount: nextAttemptsCount,
-      totalQuestions: verified.totalQuestions,
-      lastAttemptAtIso: new Date().toISOString(),
-    },
-  };
-
-  const nextPracticePoints =
-    payload.mode === 'practice'
-      ? profile.practicePoints + verified.pointsAwarded
-      : profile.practicePoints;
-  const nextChallengePoints =
-    payload.mode === 'challenge'
-      ? profile.challengePoints + verified.pointsAwarded
-      : profile.challengePoints;
-  const nextTotalPoints = nextPracticePoints + nextChallengePoints;
-
-  const nextDailyPoints =
-    (profile.dailyKey === dayKey ? profile.dailyPoints : 0) + verified.pointsAwarded;
-  const nextWeeklyPoints =
-    (profile.weekKey === weekKey ? profile.weeklyPoints : 0) + verified.pointsAwarded;
-
-  const nextTotalExercisesCompleted = profile.totalExercisesCompleted + 1;
-  const nextTotalStars = profile.totalStars + verified.earnedStars;
-  const nextTotalCoins = profile.totalCoins + verified.coinsAwarded;
-
-  batch.update(doc(db, 'users', profile.uid), {
-    totalExercisesCompleted: nextTotalExercisesCompleted,
-    totalQuestionsAttempted: nextTotalQuestions,
-    totalCorrectAnswers: nextTotalCorrect,
-    totalIncorrectAnswers: nextTotalIncorrect,
-    overallAccuracy: nextOverallAccuracy,
-    totalStars: nextTotalStars,
-    totalCoins: nextTotalCoins,
-    practicePoints: nextPracticePoints,
-    challengePoints: nextChallengePoints,
-    totalPoints: nextTotalPoints,
-    challengeWins: profile.challengeWins,
-    challengePlayed: profile.challengePlayed,
-    dailyPoints: nextDailyPoints,
-    dailyKey: dayKey,
-    weeklyPoints: nextWeeklyPoints,
-    weekKey: weekKey,
-    exerciseSummaries: nextSummaries,
-    updatedAt: serverTimestamp(),
-    lastActivityAt: serverTimestamp(),
-  });
+  let updatedProfile: LearnerProfile = latestProfileBeforeGrade;
 
   try {
-    await batch.commit();
+    updatedProfile = await runTransaction(db, async (tx) => {
+      const [attSnap, userSnap] = await Promise.all([tx.get(attRef), tx.get(userRef)]);
+      if (!userSnap.exists()) {
+        throw new Error('Learner profile not found in cloud database.');
+      }
+
+      const freshProfile = mapUserDoc(userSnap.data());
+
+      // Idempotency guard: if this attempt was already finalized (e.g. double-tap or other device), return fresh profile without double-adding
+      if (attSnap.exists() && attSnap.data().status === 'completed') {
+        return freshProfile;
+      }
+
+      const nextTotalQuestions = freshProfile.totalQuestionsAttempted + verified.totalQuestions;
+      const nextTotalCorrect = freshProfile.totalCorrectAnswers + verified.correctCount;
+      const nextTotalIncorrect = freshProfile.totalIncorrectAnswers + verified.incorrectCount;
+      const nextOverallAccuracy = calculateAccuracyPercent(nextTotalCorrect, nextTotalQuestions);
+
+      const mergedSummary = mergeExerciseSummaryWithAttempt(
+        freshProfile.exerciseSummaries?.[payload.exerciseId],
+        {
+          exerciseId: payload.exerciseId,
+          score: verified.score,
+          accuracy: verified.accuracy,
+          totalQuestions: verified.totalQuestions,
+          completedAtIso: nowIso,
+        },
+      );
+
+      const nextSummaries: Partial<Record<AbhyasaTopicId, ExerciseProgressSummary>> = {
+        ...(freshProfile.exerciseSummaries || {}),
+        [payload.exerciseId]: mergedSummary,
+      };
+
+      const nextPracticePoints =
+        payload.mode === 'practice'
+          ? freshProfile.practicePoints + verified.pointsAwarded
+          : freshProfile.practicePoints;
+      const nextChallengePoints =
+        payload.mode === 'challenge'
+          ? freshProfile.challengePoints + verified.pointsAwarded
+          : freshProfile.challengePoints;
+      const nextTotalPoints = nextPracticePoints + nextChallengePoints;
+
+      const nextDailyPoints =
+        (freshProfile.dailyKey === dayKey ? freshProfile.dailyPoints : 0) + verified.pointsAwarded;
+      const nextWeeklyPoints =
+        (freshProfile.weekKey === weekKey ? freshProfile.weeklyPoints : 0) + verified.pointsAwarded;
+
+      const nextTotalExercisesCompleted = freshProfile.totalExercisesCompleted + 1;
+      const nextTotalStars = freshProfile.totalStars + verified.earnedStars;
+      const nextTotalCoins = freshProfile.totalCoins + verified.coinsAwarded;
+      const streak = computeUpdatedStreak(
+        freshProfile.currentStreak,
+        freshProfile.longestStreak,
+        freshProfile.lastStreakDateKey,
+        dayKey,
+      );
+      const nextSyncVersion = (freshProfile.syncVersion ?? 0) + 1;
+
+      tx.update(attRef, {
+        answeredCount: verified.answeredCount,
+        correctCount: verified.correctCount,
+        incorrectCount: verified.incorrectCount,
+        retriesCount: verified.retriesCount,
+        score: verified.score,
+        accuracy: verified.accuracy,
+        earnedStars: verified.earnedStars,
+        pointsAwarded: verified.pointsAwarded,
+        durationSec: verified.durationSec,
+        currentQuestionIndex: verified.totalQuestions,
+        status: 'completed',
+        verificationToken: verified.verificationToken,
+        completedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      const userUpdate: Record<string, unknown> = {
+        totalExercisesCompleted: nextTotalExercisesCompleted,
+        totalQuestionsAttempted: nextTotalQuestions,
+        totalCorrectAnswers: nextTotalCorrect,
+        totalIncorrectAnswers: nextTotalIncorrect,
+        overallAccuracy: nextOverallAccuracy,
+        totalStars: nextTotalStars,
+        totalCoins: nextTotalCoins,
+        practicePoints: nextPracticePoints,
+        challengePoints: nextChallengePoints,
+        totalPoints: nextTotalPoints,
+        challengeWins: freshProfile.challengeWins,
+        challengePlayed: freshProfile.challengePlayed,
+        dailyPoints: nextDailyPoints,
+        dailyKey: dayKey,
+        weeklyPoints: nextWeeklyPoints,
+        weekKey: weekKey,
+        exerciseSummaries: nextSummaries,
+        lastActiveTopicId: payload.exerciseId,
+        lastActiveExerciseTitle: payload.exerciseTitle.slice(0, 120),
+        lastActiveAttemptId: payload.attemptId,
+        lastCompletedQuestionIndex: verified.totalQuestions,
+        lastCompletedExerciseId: payload.exerciseId,
+        currentStreak: streak.currentStreak,
+        longestStreak: streak.longestStreak,
+        lastStreakDateKey: streak.lastStreakDateKey,
+        syncVersion: nextSyncVersion,
+        updatedAt: serverTimestamp(),
+        lastActivityAt: serverTimestamp(),
+      };
+      if (exerciseMeta?.section) {
+        userUpdate.lastActiveSection = exerciseMeta.section;
+      }
+
+      tx.update(userRef, userUpdate);
+
+      return {
+        ...freshProfile,
+        totalExercisesCompleted: nextTotalExercisesCompleted,
+        totalQuestionsAttempted: nextTotalQuestions,
+        totalCorrectAnswers: nextTotalCorrect,
+        totalIncorrectAnswers: nextTotalIncorrect,
+        overallAccuracy: nextOverallAccuracy,
+        totalStars: nextTotalStars,
+        totalCoins: nextTotalCoins,
+        practicePoints: nextPracticePoints,
+        challengePoints: nextChallengePoints,
+        totalPoints: nextTotalPoints,
+        dailyPoints: nextDailyPoints,
+        dailyKey: dayKey,
+        weeklyPoints: nextWeeklyPoints,
+        weekKey: weekKey,
+        exerciseSummaries: nextSummaries,
+        lastActiveSection: exerciseMeta?.section ?? freshProfile.lastActiveSection,
+        lastActiveTopicId: payload.exerciseId,
+        lastActiveExerciseTitle: payload.exerciseTitle.slice(0, 120),
+        lastActiveAttemptId: payload.attemptId,
+        lastCompletedQuestionIndex: verified.totalQuestions,
+        lastCompletedExerciseId: payload.exerciseId,
+        currentStreak: streak.currentStreak,
+        longestStreak: streak.longestStreak,
+        lastStreakDateKey: streak.lastStreakDateKey,
+        syncVersion: nextSyncVersion,
+        updatedAtIso: nowIso,
+        lastActivityAtIso: nowIso,
+      };
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `exerciseAttempts/${payload.attemptId}`);
   }
-
-  // Reload authoritative profile & sync leaderboard + award badges
-  const updatedProfile: LearnerProfile = {
-    ...profile,
-    totalExercisesCompleted: nextTotalExercisesCompleted,
-    totalQuestionsAttempted: nextTotalQuestions,
-    totalCorrectAnswers: nextTotalCorrect,
-    totalIncorrectAnswers: nextTotalIncorrect,
-    overallAccuracy: nextOverallAccuracy,
-    totalStars: nextTotalStars,
-    totalCoins: nextTotalCoins,
-    practicePoints: nextPracticePoints,
-    challengePoints: nextChallengePoints,
-    totalPoints: nextTotalPoints,
-    dailyPoints: nextDailyPoints,
-    dailyKey: dayKey,
-    weeklyPoints: nextWeeklyPoints,
-    weekKey: weekKey,
-    exerciseSummaries: nextSummaries,
-    updatedAtIso: new Date().toISOString(),
-    lastActivityAtIso: new Date().toISOString(),
-  };
 
   if (updatedProfile.leaderboardOptIn) {
     await upsertLeaderboardFromProfile(updatedProfile);
@@ -1348,47 +1537,62 @@ export async function submitChallengeAttemptResult(params: {
     responses: params.responses,
   });
 
-  // Update challengePlayed / challengeWins / victory bonus if won
-  const nextChallengePlayed = baseUpdated.challengePlayed + 1;
-  const nextChallengeWins = baseUpdated.challengeWins + (wonMatch ? 1 : 0);
-  const nextChallengePoints = baseUpdated.challengePoints + bonusPoints;
-  const nextTotalPoints = baseUpdated.practicePoints + nextChallengePoints;
+  // Transactionally update challengePlayed / challengeWins / victory bonus so concurrent devices never clobber totals
   const dayKey = getUtcDayKey();
   const weekKey = getUtcWeekKey();
+  const userRef = doc(db, 'users', params.profile.uid);
+  let finalProfile: LearnerProfile = baseUpdated;
 
   try {
-    await updateDoc(doc(db, 'users', params.profile.uid), {
-      totalExercisesCompleted: baseUpdated.totalExercisesCompleted,
-      totalQuestionsAttempted: baseUpdated.totalQuestionsAttempted,
-      totalCorrectAnswers: baseUpdated.totalCorrectAnswers,
-      totalIncorrectAnswers: baseUpdated.totalIncorrectAnswers,
-      overallAccuracy: baseUpdated.overallAccuracy,
-      totalStars: baseUpdated.totalStars,
-      totalCoins: baseUpdated.totalCoins + (wonMatch ? 50 : 0),
-      practicePoints: baseUpdated.practicePoints,
-      challengePoints: nextChallengePoints,
-      totalPoints: nextTotalPoints,
-      challengeWins: nextChallengeWins,
-      challengePlayed: nextChallengePlayed,
-      dailyPoints: (baseUpdated.dailyKey === dayKey ? baseUpdated.dailyPoints : 0) + bonusPoints,
-      dailyKey: dayKey,
-      weeklyPoints: (baseUpdated.weekKey === weekKey ? baseUpdated.weeklyPoints : 0) + bonusPoints,
-      weekKey: weekKey,
-      exerciseSummaries: baseUpdated.exerciseSummaries,
-      updatedAt: serverTimestamp(),
-      lastActivityAt: serverTimestamp(),
+    finalProfile = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(userRef);
+      if (!snap.exists()) return baseUpdated;
+      const freshUser = mapUserDoc(snap.data());
+      const nextChallengePlayed = freshUser.challengePlayed + 1;
+      const nextChallengeWins = freshUser.challengeWins + (wonMatch ? 1 : 0);
+      const nextChallengePoints = freshUser.challengePoints + bonusPoints;
+      const nextTotalPoints = freshUser.practicePoints + nextChallengePoints;
+      const nextDailyPoints =
+        (freshUser.dailyKey === dayKey ? freshUser.dailyPoints : 0) + bonusPoints;
+      const nextWeeklyPoints =
+        (freshUser.weekKey === weekKey ? freshUser.weeklyPoints : 0) + bonusPoints;
+      const nextCoins = freshUser.totalCoins + (wonMatch ? 50 : 0);
+      const nextSyncVersion = (freshUser.syncVersion ?? 0) + 1;
+
+      tx.update(userRef, {
+        totalCoins: nextCoins,
+        challengePoints: nextChallengePoints,
+        totalPoints: nextTotalPoints,
+        challengeWins: nextChallengeWins,
+        challengePlayed: nextChallengePlayed,
+        dailyPoints: nextDailyPoints,
+        dailyKey: dayKey,
+        weeklyPoints: nextWeeklyPoints,
+        weekKey: weekKey,
+        syncVersion: nextSyncVersion,
+        updatedAt: serverTimestamp(),
+        lastActivityAt: serverTimestamp(),
+      });
+
+      return {
+        ...freshUser,
+        totalCoins: nextCoins,
+        challengePoints: nextChallengePoints,
+        totalPoints: nextTotalPoints,
+        challengeWins: nextChallengeWins,
+        challengePlayed: nextChallengePlayed,
+        dailyPoints: nextDailyPoints,
+        dailyKey: dayKey,
+        weeklyPoints: nextWeeklyPoints,
+        weekKey: weekKey,
+        syncVersion: nextSyncVersion,
+        updatedAtIso: new Date().toISOString(),
+        lastActivityAtIso: new Date().toISOString(),
+      };
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${params.profile.uid}`);
   }
-
-  const finalProfile: LearnerProfile = {
-    ...baseUpdated,
-    challengePoints: nextChallengePoints,
-    totalPoints: nextTotalPoints,
-    challengeWins: nextChallengeWins,
-    challengePlayed: nextChallengePlayed,
-  };
 
   if (finalProfile.leaderboardOptIn) {
     await upsertLeaderboardFromProfile(finalProfile);
@@ -1555,4 +1759,331 @@ export async function fetchAdminLearnerAnalytics(): Promise<AdminLearnerAnalytic
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, 'users');
   }
+}
+
+// =============================================================================
+// 8. Cross-Device Resume Position, Cloud Arcade Sync, Pronunciation History & Real-Time Listeners
+// =============================================================================
+
+export interface ResumePositionPatch {
+  lastActiveSection?: number;
+  lastActiveTopicId?: AbhyasaTopicId;
+  lastActiveExerciseTitle?: string;
+  lastActiveAttemptId?: string;
+  lastCompletedQuestionIndex?: number;
+  lastCompletedQuestionId?: string;
+  learningLevel?: number;
+}
+
+/**
+ * Updates the learner's exact learning resume checkpoint and streak atomically
+ * using Action 3 rules (cannot touch scores, points, or stars).
+ */
+export async function updateLearnerResumePosition(
+  uid: string,
+  patch: ResumePositionPatch,
+): Promise<void> {
+  const userRef = doc(db, 'users', uid);
+  const dayKey = getUtcDayKey();
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const snap = await tx.get(userRef);
+      if (!snap.exists()) return;
+      const fresh = mapUserDoc(snap.data());
+      const streak = computeUpdatedStreak(
+        fresh.currentStreak,
+        fresh.longestStreak,
+        fresh.lastStreakDateKey,
+        dayKey,
+      );
+
+      const updatePayload: Record<string, unknown> = {
+        currentStreak: streak.currentStreak,
+        longestStreak: streak.longestStreak,
+        lastStreakDateKey: streak.lastStreakDateKey,
+        syncVersion: (fresh.syncVersion ?? 0) + 1,
+        updatedAt: serverTimestamp(),
+        lastActivityAt: serverTimestamp(),
+      };
+
+      if (typeof patch.lastActiveSection === 'number' && patch.lastActiveSection >= 1 && patch.lastActiveSection <= 4) {
+        updatePayload.lastActiveSection = Math.round(patch.lastActiveSection);
+      }
+      if (patch.lastActiveTopicId) {
+        updatePayload.lastActiveTopicId = patch.lastActiveTopicId;
+      }
+      if (patch.lastActiveExerciseTitle) {
+        updatePayload.lastActiveExerciseTitle = patch.lastActiveExerciseTitle.slice(0, 120);
+      }
+      if (patch.lastActiveAttemptId) {
+        updatePayload.lastActiveAttemptId = patch.lastActiveAttemptId.slice(0, 128);
+      }
+      if (typeof patch.lastCompletedQuestionIndex === 'number') {
+        updatePayload.lastCompletedQuestionIndex = Math.max(0, Math.min(25, Math.round(patch.lastCompletedQuestionIndex)));
+      }
+      if (patch.lastCompletedQuestionId) {
+        updatePayload.lastCompletedQuestionId = patch.lastCompletedQuestionId.slice(0, 128);
+      }
+      if (typeof patch.learningLevel === 'number' && patch.learningLevel >= 1 && patch.learningLevel <= 6) {
+        updatePayload.learningLevel = Math.round(patch.learningLevel);
+      }
+
+      tx.update(userRef, updatePayload);
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+  }
+}
+
+export async function fetchCloudArcadeProgress(uid: string): Promise<CloudArcadeProgress | null> {
+  const path = `users/${uid}/progress/arcade`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid, 'progress', 'arcade'));
+    if (!snap.exists()) return null;
+    return mapCloudArcadeDoc(snap.data());
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+}
+
+/**
+ * Conflict-safe transactional save of Arcade, Wordbook, Adventure Realms, and Daily progress.
+ * Reads the latest cloud snapshot inside a Firestore transaction, merges non-conflicting progress
+ * via mergeCloudArcadeProgress(), and commits with serverTimestamp() so simultaneous devices
+ * never overwrite each other's newer achievements or best scores.
+ */
+export async function saveCloudArcadeProgressTransaction(
+  uid: string,
+  localState: Omit<CloudArcadeProgress, 'uid' | 'syncVersion' | 'updatedAtIso'> & {
+    syncVersion?: number;
+  },
+): Promise<CloudArcadeProgress> {
+  const progressRef = doc(db, 'users', uid, 'progress', 'arcade');
+  const path = `users/${uid}/progress/arcade`;
+
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(progressRef);
+      const remote = snap.exists() ? mapCloudArcadeDoc(snap.data()) : null;
+      const merged = mergeCloudArcadeProgress(remote, {
+        ...localState,
+        uid,
+      });
+
+      const writePayload = {
+        uid: merged.uid,
+        stars: merged.stars,
+        coins: merged.coins,
+        xp: merged.xp,
+        gamesCompleted: merged.gamesCompleted,
+        bestScores: merged.bestScores,
+        bestStars: merged.bestStars,
+        learnedWordIds: merged.learnedWordIds.slice(0, 400),
+        practicedPronunciationIds: merged.practicedPronunciationIds.slice(0, 400),
+        pronunciationAttempts: merged.pronunciationAttempts,
+        gamesPlayedIds: merged.gamesPlayedIds.slice(0, 20),
+        completedDailyDates: merged.completedDailyDates.slice(0, 500),
+        dailyResults: merged.dailyResults,
+        unlockedRealmIds: merged.unlockedRealmIds.slice(0, 20),
+        completedRealmIds: merged.completedRealmIds.slice(0, 20),
+        activityHistory: merged.activityHistory.slice(0, 40),
+        syncVersion: merged.syncVersion,
+        updatedAt: serverTimestamp(),
+      };
+
+      if (snap.exists()) {
+        tx.update(progressRef, writePayload);
+      } else {
+        tx.set(progressRef, writePayload);
+      }
+
+      return merged;
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+/**
+ * Permanently appends an immutable Sanskrit pronunciation assessment record under the learner's UID.
+ */
+export async function savePronunciationAttemptRecord(
+  uid: string,
+  input: {
+    wordId: string;
+    devanagari: string;
+    iast: string;
+    english: string;
+    score: number;
+    transcriptionConfidence: number;
+    passed: boolean;
+    mastered: boolean;
+    audioQuality: PronunciationAttemptRecord['audioQuality'];
+    heardText: string;
+    issues: string[];
+    feedback: string;
+  },
+): Promise<PronunciationAttemptRecord> {
+  const attemptId = makeSafeId('pron');
+  const path = `users/${uid}/pronunciationHistory/${attemptId}`;
+  const cleanPayload = {
+    attemptId,
+    userId: uid,
+    wordId: input.wordId.slice(0, 64),
+    devanagari: input.devanagari.slice(0, 80),
+    iast: input.iast.slice(0, 80),
+    english: input.english.slice(0, 80),
+    score: Math.max(0, Math.min(100, Math.round(input.score))),
+    transcriptionConfidence: Math.max(0, Math.min(100, Math.round(input.transcriptionConfidence))),
+    passed: Boolean(input.passed),
+    mastered: Boolean(input.mastered),
+    audioQuality: input.audioQuality,
+    heardText: (input.heardText || '').slice(0, 160),
+    issues: (input.issues || []).slice(0, 12).map((s) => String(s).slice(0, 120)),
+    feedback: (input.feedback || '').slice(0, 300),
+    attemptedAt: serverTimestamp(),
+  };
+
+  try {
+    await setDoc(doc(db, 'users', uid, 'pronunciationHistory', attemptId), cleanPayload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+
+  return {
+    ...cleanPayload,
+    attemptedAtIso: new Date().toISOString(),
+  };
+}
+
+export async function fetchPronunciationHistory(
+  uid: string,
+  maxItems = 40,
+): Promise<PronunciationAttemptRecord[]> {
+  const path = `users/${uid}/pronunciationHistory`;
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, 'users', uid, 'pronunciationHistory'),
+        orderBy('attemptedAt', 'desc'),
+        limit(maxItems),
+      ),
+    );
+    return snap.docs.map((d) => mapPronunciationDoc(d.data()));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+}
+
+/**
+ * Real-time Firestore subscriptions for seamless multi-device synchronisation.
+ * Changes made on mobile appear automatically on laptop/tablet and vice versa.
+ */
+export function subscribeLearnerProfile(
+  uid: string,
+  onUpdate: (profile: LearnerProfile | null) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(db, 'users', uid),
+    (snap) => {
+      onUpdate(snap.exists() ? mapUserDoc(snap.data()) : null);
+    },
+    (err) => {
+      if (onError) onError(err);
+      else console.error('[Firestore] Profile listener error:', err);
+    },
+  );
+}
+
+export function subscribeLearnerAttempts(
+  uid: string,
+  onUpdate: (attempts: ExerciseAttemptRecord[]) => void,
+  onError?: (err: Error) => void,
+  maxItems = 50,
+): Unsubscribe {
+  const q = query(
+    collection(db, 'exerciseAttempts'),
+    where('userId', '==', uid),
+    limit(maxItems),
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => mapAttemptDoc(d.data()))
+        .sort((a, b) => (b.updatedAtIso || b.startedAtIso).localeCompare(a.updatedAtIso || a.startedAtIso));
+      onUpdate(list);
+    },
+    (err) => {
+      if (onError) onError(err);
+      else console.error('[Firestore] Attempts listener error:', err);
+    },
+  );
+}
+
+export function subscribeLearnerRewards(
+  uid: string,
+  onUpdate: (rewards: LearnerRewardRecord[]) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  const q = query(
+    collection(db, 'learnerRewards'),
+    where('userId', '==', uid),
+    limit(60),
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => mapRewardDoc(d.data()))
+        .sort((a, b) => b.earnedAtIso.localeCompare(a.earnedAtIso));
+      onUpdate(list);
+    },
+    (err) => {
+      if (onError) onError(err);
+      else console.error('[Firestore] Rewards listener error:', err);
+    },
+  );
+}
+
+export function subscribeCloudArcadeProgress(
+  uid: string,
+  onUpdate: (progress: CloudArcadeProgress | null) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(db, 'users', uid, 'progress', 'arcade'),
+    (snap) => {
+      onUpdate(snap.exists() ? mapCloudArcadeDoc(snap.data()) : null);
+    },
+    (err) => {
+      if (onError) onError(err);
+      else console.error('[Firestore] Arcade progress listener error:', err);
+    },
+  );
+}
+
+export function subscribePronunciationHistory(
+  uid: string,
+  onUpdate: (records: PronunciationAttemptRecord[]) => void,
+  onError?: (err: Error) => void,
+  maxItems = 40,
+): Unsubscribe {
+  const q = query(
+    collection(db, 'users', uid, 'pronunciationHistory'),
+    orderBy('attemptedAt', 'desc'),
+    limit(maxItems),
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      onUpdate(snap.docs.map((d) => mapPronunciationDoc(d.data())));
+    },
+    (err) => {
+      if (onError) onError(err);
+      else console.error('[Firestore] Pronunciation history listener error:', err);
+    },
+  );
 }

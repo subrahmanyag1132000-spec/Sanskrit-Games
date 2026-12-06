@@ -86,6 +86,48 @@
         "exerciseSummaries": {
           "type": "object"
         },
+        "lastActiveSection": {
+          "type": "number"
+        },
+        "lastActiveTopicId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "lastActiveExerciseTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "lastActiveAttemptId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lastCompletedQuestionIndex": {
+          "type": "number"
+        },
+        "lastCompletedQuestionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "lastCompletedExerciseId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "currentStreak": {
+          "type": "number"
+        },
+        "longestStreak": {
+          "type": "number"
+        },
+        "lastStreakDateKey": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "learningLevel": {
+          "type": "number"
+        },
+        "syncVersion": {
+          "type": "number"
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -678,16 +720,126 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "CloudArcadeProgress": {
+      "title": "CloudArcadeProgress",
+      "description": "UID-scoped cloud-synchronised arcade, wordbook, adventure realm, and daily streak progress.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stars": { "type": "number" },
+        "coins": { "type": "number" },
+        "xp": { "type": "number" },
+        "gamesCompleted": { "type": "number" },
+        "bestScores": { "type": "object" },
+        "bestStars": { "type": "object" },
+        "learnedWordIds": { "type": "array" },
+        "practicedPronunciationIds": { "type": "array" },
+        "pronunciationAttempts": { "type": "number" },
+        "gamesPlayedIds": { "type": "array" },
+        "completedDailyDates": { "type": "array" },
+        "dailyResults": { "type": "object" },
+        "unlockedRealmIds": { "type": "array" },
+        "completedRealmIds": { "type": "array" },
+        "activityHistory": { "type": "array" },
+        "syncVersion": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "stars",
+        "coins",
+        "xp",
+        "gamesCompleted",
+        "bestScores",
+        "bestStars",
+        "learnedWordIds",
+        "practicedPronunciationIds",
+        "pronunciationAttempts",
+        "gamesPlayedIds",
+        "completedDailyDates",
+        "dailyResults",
+        "unlockedRealmIds",
+        "completedRealmIds",
+        "activityHistory",
+        "syncVersion",
+        "updatedAt"
+      ]
+    },
+    "PronunciationAttempt": {
+      "title": "PronunciationAttempt",
+      "description": "Immutable Sanskrit pronunciation assessment record saved permanently per learner UID.",
+      "type": "object",
+      "properties": {
+        "attemptId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "wordId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "devanagari": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "iast": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "english": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "score": { "type": "number" },
+        "transcriptionConfidence": { "type": "number" },
+        "passed": { "type": "boolean" },
+        "mastered": { "type": "boolean" },
+        "audioQuality": {
+          "type": "string",
+          "enum": ["good", "fair", "unclear", "too_quiet", "too_short", "no_speech"]
+        },
+        "heardText": { "type": "string", "maxLength": 160 },
+        "issues": { "type": "array" },
+        "feedback": { "type": "string", "maxLength": 300 },
+        "attemptedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "attemptId",
+        "userId",
+        "wordId",
+        "devanagari",
+        "iast",
+        "english",
+        "score",
+        "transcriptionConfidence",
+        "passed",
+        "mastered",
+        "audioQuality",
+        "heardText",
+        "issues",
+        "feedback",
+        "attemptedAt"
+      ]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private learner profile and aggregated educational progress."
+      "description": "Private learner profile, resume checkpoint, and aggregated educational progress."
     },
     "/users/{userId}/private/{docId}": {
       "schema": { "$ref": "#/entities/PrivateAccountInfo" },
       "description": "Strictly isolated private account info (email/consent metadata)."
+    },
+    "/users/{userId}/progress/{docId}": {
+      "schema": { "$ref": "#/entities/CloudArcadeProgress" },
+      "description": "UID-scoped cloud-synchronised arcade, wordbook, realm, and daily streak progress."
+    },
+    "/users/{userId}/pronunciationHistory/{attemptId}": {
+      "schema": { "$ref": "#/entities/PronunciationAttempt" },
+      "description": "Immutable Sanskrit pronunciation assessment attempts per learner UID."
     },
     "/exerciseAttempts/{attemptId}": {
       "schema": { "$ref": "#/entities/ExerciseAttempt" },

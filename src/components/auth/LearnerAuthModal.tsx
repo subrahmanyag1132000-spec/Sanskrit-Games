@@ -1,14 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  Cloud,
+  CloudOff,
   Eye,
   EyeOff,
   KeyRound,
   LogOut,
   MailCheck,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
-  UserCheck,
   X,
 } from 'lucide-react';
 import { useLearnerAuth, type AuthModalTab } from '../../contexts/LearnerAuthContext';
@@ -55,6 +57,8 @@ export const LearnerAuthModal: React.FC = () => {
   const {
     firebaseUser,
     profile,
+    syncStatus,
+    lastSyncedAtIso,
     needsEmailVerification,
     authModalOpen,
     authModalTab,
@@ -69,6 +73,7 @@ export const LearnerAuthModal: React.FC = () => {
     completeOnboarding,
     updateSettings,
     signOutLearner,
+    refreshLearnerData,
   } = useLearnerAuth();
 
   const [tab, setTab] = useState<AuthModalTab>(authModalTab);
@@ -343,16 +348,43 @@ export const LearnerAuthModal: React.FC = () => {
           {/* Unauthenticated Login / Register / Reset Views */}
           {!firebaseUser && (
             <>
-              {/* Instant Google Sign-In */}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleGoogleSignIn()}
-                className="w-full min-h-[48px] px-4 py-3 rounded-2xl bg-[#007AFF] hover:bg-[#0066D6] active:scale-[0.98] disabled:opacity-60 text-white text-sm font-extrabold flex items-center justify-center gap-2.5 shadow-sm transition-all cursor-pointer"
-              >
-                <UserCheck className="w-4 h-4" />
-                {busy ? 'Connecting...' : 'Continue with Google (Instant Verified Account)'}
-              </button>
+              {/* Primary Google Sign-In for Instant Cross-Device Sync */}
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleGoogleSignIn()}
+                  className="w-full min-h-[50px] px-4 py-3 rounded-2xl bg-[#007AFF] hover:bg-[#0066D6] active:scale-[0.98] disabled:opacity-60 text-white text-sm font-extrabold flex items-center justify-center gap-2.5 shadow-[0_3px_0_#0051A8] transition-all cursor-pointer"
+                >
+                  <span
+                    className="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0"
+                    aria-hidden="true"
+                  >
+                    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24">
+                      <path
+                        fill="#4285F4"
+                        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                      />
+                    </svg>
+                  </span>
+                  {busy ? 'Connecting to Google...' : 'Sign in with Google'}
+                </button>
+                <p className="text-[11px] text-center text-slate-500 dark:text-zinc-400">
+                  Syncs your exact lesson, scores, stars, and pronunciation history across phone, tablet, and laptop.
+                </p>
+              </div>
 
               <div className="flex items-center gap-3 text-[11px] font-bold text-slate-400">
                 <div className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
@@ -738,16 +770,44 @@ export const LearnerAuthModal: React.FC = () => {
                 )}
               </div>
 
-              {profile && firebaseUser.email && (
-                <div className="pt-2 border-t border-slate-100 dark:border-white/10 flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
-                  <span>Signed in privately as {firebaseUser.email}</span>
-                  <button
-                    type="button"
-                    onClick={() => openAuthModal('reset')}
-                    className="font-bold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer"
-                  >
-                    Reset Password
-                  </button>
+              {profile && (
+                <div className="pt-3 border-t border-slate-100 dark:border-white/10 space-y-2">
+                  <div className="rounded-xl bg-slate-50 dark:bg-zinc-900/80 border border-slate-200/70 dark:border-white/10 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-slate-700 dark:text-zinc-200">
+                      {syncStatus === 'offline' ? (
+                        <CloudOff className="w-3.5 h-3.5 text-amber-500" />
+                      ) : (
+                        <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                      )}
+                      {syncStatus === 'syncing'
+                        ? 'Syncing cloud progress…'
+                        : syncStatus === 'offline'
+                          ? 'Offline — changes queued'
+                          : lastSyncedAtIso
+                            ? `Synced · ${new Date(lastSyncedAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                            : 'Cloud sync active'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void refreshLearnerData()}
+                      className="inline-flex items-center gap-1 font-bold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
+                      Sync Now
+                    </button>
+                  </div>
+                  {firebaseUser.email && (
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
+                      <span className="truncate">Google account (private): {firebaseUser.email}</span>
+                      <button
+                        type="button"
+                        onClick={() => openAuthModal('reset')}
+                        className="font-bold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer shrink-0 ml-2"
+                      >
+                        Reset Password
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </form>

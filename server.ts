@@ -3,20 +3,30 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GoogleGenAI } from '@google/genai';
+import { assessSanskritPronunciation } from './server/sanskritPronunciationAssessor.ts';
 import {
   checkLoginRateLimit,
   claimFirstRunAdminPasscode,
   extractBearerToken,
   getAdminAuthStatus,
+  getDeveloperProfileSafe,
   issueAdminBearerToken,
+  recordFailedLoginAttempt,
+  recoverDeveloperAccount,
   requireAdminAuth,
   resetLoginRateLimit,
   revokeAdminBearerToken,
+  setupDeveloperAccount,
+  updateDeveloperCredentials,
   verifyAdminPasscode,
+  verifyDeveloperCredentials,
+  type AuthenticatedDevRequest,
 } from './server/adminAuth.ts';
 import { AudioLibraryStore } from './server/audioLibraryStore.ts';
+import { APPROVED_VOICE_CONFIG } from './server/approvedVoiceConfig.ts';
 import { AbhyasaStore } from './server/abhyasaStore.ts';
+import { DevVoiceRecordingStore } from './server/devVoiceRecordingStore.ts';
+import { DeveloperCmsStore } from './server/developerCmsStore.ts';
 import {
   getMimeForFormat,
   type AudioPriority,
@@ -25,6 +35,13 @@ import {
   type TtsKind,
 } from './server/audioTypes.ts';
 import type { AbhyasaQuestion } from './shared/abhyasaTypes.ts';
+import type {
+  DevSiteSettings,
+  ItemAudioSourceMode,
+  RecordableItemType,
+  RecordingWorkflowStatus,
+  SanskritContentCategory,
+} from './shared/developerTypes.ts';
 import {
   extractBearerFromRequest,
   verifyFirebaseIdToken,
@@ -75,21 +92,6 @@ function resolveListenConfig(): { port: number; host: string } {
 
 const { port: PORT, host: HOST } = resolveListenConfig();
 const IS_PROD = process.env.NODE_ENV === 'production';
-
-// Server-side Gemini client for pronunciation checking (keeps API key strictly on server)
-function createGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) return null;
-  return new GoogleGenAI({
-    apiKey,
-    apiVersion: 'v1beta',
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-}
 
 function isQuotaExhaustedError(err: unknown): boolean {
   const status =
@@ -148,167 +150,6 @@ const ALLOWED_AUDIO_MIMES = new Set([
   'audio/flac',
 ]);
 
-function normalizeDevanagariForCompare(input: string): string {
-  return input
-    .normalize('NFC')
-    .replace(/[^\u0900-\u097F]/g, '')
-    .replace(/म्$/g, 'ं')
-    .replace(/ः$/g, '');
-}
-
-function devanagariToSimpleRoman(input: string): string {
-  const map: Record<string, string> = {
-    अ: 'a', आ: 'a', इ: 'i', ई: 'i', उ: 'u', ऊ: 'u', ऋ: 'ri', ए: 'e', ऐ: 'ai', ओ: 'o', औ: 'au',
-    क: 'ka', ख: 'kha', ग: 'ga', घ: 'gha', ङ: 'nga',
-    च: 'cha', छ: 'chha', ज: 'ja', झ: 'jha', ञ: 'nya',
-    ट: 'ta', ठ: 'tha', ड: 'da', ढ: 'dha', ण: 'na',
-    त: 'ta', थ: 'tha', द: 'da', ध: 'dha', न: 'na',
-    प: 'pa', फ: 'pha', ब: 'ba', भ: 'bha', म: 'ma',
-    य: 'ya', र: 'ra', ल: 'la', व: 'va', श: 'sha', ष: 'sha', स: 'sa', ह: 'ha', ळ: 'la',
-    'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u', 'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au',
-    'ं': 'm', 'ँ': 'n', 'ः': 'ha', '्': '',
-  };
-  let out = '';
-  const chars = Array.from(input.normalize('NFC'));
-  for (let i = 0; i < chars.length; i++) {
-    const ch = chars[i];
-    const next = chars[i + 1];
-    const mapped = map[ch];
-    if (!mapped) continue;
-    if (mapped.endsWith('a') && mapped.length > 1 && next && 'ािीुूृेैोौ्'.includes(next)) {
-      out += mapped.slice(0, -1);
-    } else {
-      out += mapped;
-    }
-  }
-  return out;
-}
-
-function normalizeRomanForCompare(input: string): string {
-  return input
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/ph/g, 'f')
-    .replace(/sh/g, 's')
-    .replace(/w/g, 'v')
-    .replace(/ee/g, 'i')
-    .replace(/oo/g, 'u')
-    .replace(/aa/g, 'a')
-    .replace(/chh/g, 'c')
-    .replace(/ch/g, 'c')
-    .replace(/[^a-z]/g, '')
-    .replace(/(.)\1+/g, '$1')
-    .replace(/ha$/, '')
-    .replace(/h$/, '');
-}
-
-function levenshtein(a: string, b: string): number {
-  if (a === b) return 0;
-  if (!a.length) return b.length;
-  if (!b.length) return a.length;
-  const dp: number[] = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    let prev = dp[0];
-    dp[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      const temp = dp[j];
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + cost);
-      prev = temp;
-    }
-  }
-  return dp[b.length];
-}
-
-function similarityRatio(a: string, b: string): number {
-  if (!a || !b) return 0;
-  const dist = levenshtein(a, b);
-  const maxLen = Math.max(a.length, b.length);
-  return Math.max(0, 1 - dist / maxLen);
-}
-
-function scorePronunciation(
-  heardRaw: string,
-  targetDevanagari: string,
-  targetIast: string,
-  targetPhonetic: string,
-): { score: number; passed: boolean; feedback: string; tip: string } {
-  const heardClean = heardRaw.trim();
-  if (!heardClean || heardClean.toLowerCase() === 'none' || heardClean === '[silence]') {
-    return {
-      score: 0,
-      passed: false,
-      feedback: 'We did not hear a word clearly—try speaking a little closer to your microphone.',
-      tip: `Tap Listen first, then say "${targetPhonetic}" slowly and clearly.`,
-    };
-  }
-
-  const heardWords = heardClean.split(/[\s,।.!?/]+/).filter(Boolean);
-  const candidates = Array.from(new Set([heardClean, ...heardWords]));
-
-  const normTargetDev = normalizeDevanagariForCompare(targetDevanagari);
-  const normTargetRomIast = normalizeRomanForCompare(targetIast);
-  const normTargetRomPhon = normalizeRomanForCompare(targetPhonetic);
-  const normTargetFromDev = normalizeRomanForCompare(devanagariToSimpleRoman(targetDevanagari));
-
-  let bestRatio = 0;
-
-  for (const cand of candidates) {
-    const candDev = normalizeDevanagariForCompare(cand);
-    if (candDev && normTargetDev) {
-      bestRatio = Math.max(bestRatio, similarityRatio(candDev, normTargetDev));
-    }
-
-    const candRoman = /[\u0900-\u097F]/.test(cand)
-      ? normalizeRomanForCompare(devanagariToSimpleRoman(cand))
-      : normalizeRomanForCompare(cand);
-
-    if (candRoman) {
-      bestRatio = Math.max(
-        bestRatio,
-        similarityRatio(candRoman, normTargetRomIast),
-        similarityRatio(candRoman, normTargetRomPhon),
-        similarityRatio(candRoman, normTargetFromDev),
-      );
-    }
-  }
-
-  const score = Math.min(100, Math.max(0, Math.round(bestRatio * 100)));
-  const passed = score >= 68;
-
-  if (score >= 90) {
-    return {
-      score,
-      passed: true,
-      feedback: 'Crystal clear Sanskrit pronunciation!',
-      tip: `You nailed every syllable of ${targetDevanagari} (${targetPhonetic}).`,
-    };
-  }
-  if (passed) {
-    return {
-      score,
-      passed: true,
-      feedback: 'Great job! Manduka understood your Sanskrit clearly.',
-      tip: `Try exaggerating the vowel sounds in "${targetPhonetic}" to hit 100%!`,
-    };
-  }
-  if (score >= 45) {
-    return {
-      score,
-      passed: false,
-      feedback: 'So close! Listen once more and match each syllable slowly.',
-      tip: `Break it down gently: "${targetPhonetic}".`,
-    };
-  }
-  return {
-    score,
-    passed: false,
-    feedback: 'Let’s try that word again together!',
-    tip: `Tap Listen to hear ${targetDevanagari}, then say "${targetPhonetic}" clearly.`,
-  };
-}
-
 const VALID_TTS_KINDS = new Set<TtsKind>([
   'sanskrit',
   'sutra',
@@ -324,12 +165,14 @@ async function startServer() {
   const app = express();
   const audioStore = new AudioLibraryStore(__dirname);
   const abhyasaStore = new AbhyasaStore(__dirname);
+  const devVoiceStore = new DevVoiceRecordingStore(__dirname);
+  const devCmsStore = new DeveloperCmsStore(__dirname);
 
-  // Serve pre-generated static audio assets directly (frog croaks + verified companion clips)
+  // Serve permanent static audio assets directly (frog croaks, companion clips, dev recordings, and organized folders)
   app.use(
     '/audio',
     express.static(path.resolve(__dirname, 'public/audio'), {
-      maxAge: '1d',
+      maxAge: '7d',
     }),
   );
 
@@ -341,6 +184,12 @@ async function startServer() {
       freeGenerationReady: quota.canGenerateNow,
       monthlyBudgetInr: 0,
       pronunciationAvailable: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      approvedVoice: {
+        providerId: APPROVED_VOICE_CONFIG.providerId,
+        modelId: APPROVED_VOICE_CONFIG.modelId,
+        voiceId: APPROVED_VOICE_CONFIG.voiceId,
+        sanskritLocale: APPROVED_VOICE_CONFIG.sanskritLocale,
+      },
     });
   });
 
@@ -350,8 +199,31 @@ async function startServer() {
     res.json(audioStore.getPublicAvailabilitySummary());
   });
 
+  // Public read-only manifest of permanently stored audio assets for direct cached playback
+  app.get('/api/audio/manifest', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.json(audioStore.getPublicAudioManifest());
+  });
+
+  // Public read-only manifest of ONLY published Developer Voice Recordings set to "My Recorded Voice"
+  app.get('/api/audio/dev-manifest', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    const settings = devCmsStore.getSettingsState().published;
+    const enabled = settings.audioPreferences?.preferDeveloperRecordingsWhenPublished !== false;
+    res.json({
+      enabled,
+      overrides: enabled ? devVoiceStore.getPublishedVoiceManifest() : [],
+    });
+  });
+
+  // Public read-only published Website Appearance, Sections & Games Configuration
+  app.get('/api/site-config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-cache');
+    res.json(devCmsStore.getPublicSiteConfig());
+  });
+
   /**
-   * Cache-first, ₹0-budget playback endpoint:
+   * Cache-first, ₹0-budget playback endpoint locked strictly to ShabdaFun's approved voice (`Kore`):
    * 1. Approved stored file -> instant playback (0 API calls)
    * 2. Existing stored file (pending review) -> instant playback (0 API calls)
    * 3. Free verified provider + remaining quota -> controlled queue -> save as pending_review
@@ -361,7 +233,6 @@ async function startServer() {
     try {
       const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
       const rawKind = req.body?.kind;
-      const rawVoice = req.body?.voice;
       const rawLanguage = req.body?.language;
 
       const kind: TtsKind =
@@ -369,7 +240,8 @@ async function startServer() {
           ? (rawKind as TtsKind)
           : 'sanskrit';
 
-      const voiceName: StudioVoiceName = rawVoice === 'Zephyr' ? 'Zephyr' : 'Kore';
+      // Strictly ignore any requested alternate voice; always use ShabdaFun's locked approved voice.
+      const voiceName: StudioVoiceName = APPROVED_VOICE_CONFIG.voiceId;
 
       const effectiveText =
         kind === 'companion-correct'
@@ -413,6 +285,12 @@ async function startServer() {
       res.setHeader('X-TTS-Source', result.source);
       res.setHeader('X-TTS-Asset-Id', result.asset.id);
       res.setHeader('X-TTS-Approval', result.asset.approvalStatus);
+      res.setHeader('X-TTS-Provider', result.asset.providerId || APPROVED_VOICE_CONFIG.providerId);
+      res.setHeader('X-TTS-Model', result.asset.modelId || APPROVED_VOICE_CONFIG.modelId);
+      res.setHeader('X-TTS-Voice', result.asset.voiceName);
+      if (result.asset.publicUrl) {
+        res.setHeader('X-TTS-Public-Url', result.asset.publicUrl);
+      }
       res.status(200).send(result.audioBuffer);
     } catch {
       res.status(202).json({
@@ -513,6 +391,30 @@ async function startServer() {
     res.status(200).send(buf);
   });
 
+  app.get('/api/admin/audio/assets/:id/download', requireAdminAuth, (req, res) => {
+    const asset = audioStore.getAssetById(String(req.params.id));
+    if (!asset || !asset.fileLocation) {
+      res.status(404).json({ error: 'No stored audio file found for this asset.' });
+      return;
+    }
+    const buf = audioStore.readAssetBuffer(asset);
+    if (!buf) {
+      res.status(404).json({ error: 'Audio file could not be read from storage.' });
+      return;
+    }
+    const safeBase = asset.id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 64) || 'shabdafun-audio';
+    const ext =
+      asset.fileFormat === 'mp3' || asset.fileFormat === 'ogg' || asset.fileFormat === 'm4a'
+        ? asset.fileFormat
+        : 'wav';
+    const safeFilename = `${safeBase}-v${asset.audioVersion || 1}.${ext}`;
+    res.setHeader('Content-Type', getMimeForFormat(asset.fileFormat));
+    res.setHeader('Content-Length', String(buf.length));
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(buf);
+  });
+
   app.post(
     '/api/admin/audio/assets/:id/approve',
     requireAdminAuth,
@@ -548,7 +450,8 @@ async function startServer() {
     requireAdminAuth,
     express.json({ limit: '16kb' }),
     async (req, res) => {
-      const voice: StudioVoiceName = req.body?.voice === 'Zephyr' ? 'Zephyr' : 'Kore';
+      // Strictly lock regeneration to ShabdaFun's approved voice (`Kore`).
+      const voice: StudioVoiceName = APPROVED_VOICE_CONFIG.voiceId;
       const outcome = await audioStore.adminGenerateOrRegenerate(String(req.params.id), voice);
       if (!outcome) {
         res.status(404).json({ error: 'Audio asset not found or cannot be TTS-generated (SFX).' });
@@ -855,6 +758,795 @@ async function startServer() {
   );
 
   // =========================================================================
+  // ShabdaFun Advanced Developer Control Panel API Routes (/api/dev/*)
+  // =========================================================================
+
+  const devActor = (req: express.Request): string =>
+    (req as AuthenticatedDevRequest).devSession?.username || 'developer';
+
+  // ---- Developer Account Setup, Login (Username + 6-Digit PIN), Lockout, Recovery & Credential Rotation ----
+  app.get('/api/dev/auth/status', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(getAdminAuthStatus(audioStore.libraryDir));
+  });
+
+  app.post('/api/dev/auth/setup', express.json({ limit: '16kb' }), (req, res) => {
+    const outcome = setupDeveloperAccount(audioStore.libraryDir, {
+      username: typeof req.body?.username === 'string' ? req.body.username : '',
+      pin: typeof req.body?.pin === 'string' ? req.body.pin : '',
+      confirmPin: typeof req.body?.confirmPin === 'string' ? req.body.confirmPin : '',
+      recoveryHint: typeof req.body?.recoveryHint === 'string' ? req.body.recoveryHint : '',
+      recoveryAnswer: typeof req.body?.recoveryAnswer === 'string' ? req.body.recoveryAnswer : '',
+    });
+    if (!outcome.ok) {
+      res.status(outcome.status).json({ error: outcome.error });
+      return;
+    }
+    const session = issueAdminBearerToken(outcome.username, outcome.tokenVersion);
+    devCmsStore.appendAudit({
+      actor: outcome.username,
+      module: 'account-security',
+      action: 'developer_account_setup',
+      summary: `Completed first-time developer account setup for "${outcome.username}".`,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(201).json({
+      ok: true,
+      token: session.token,
+      expiresAt: session.expiresAt,
+      username: session.username,
+    });
+  });
+
+  app.post('/api/dev/auth/login', express.json({ limit: '16kb' }), (req, res) => {
+    const ip = getClientIp(req);
+    const rate = checkLoginRateLimit(ip);
+    if (!rate.allowed) {
+      res.status(429).json({
+        error: `Account sign-in temporarily locked due to failed attempts. Try again in ${rate.retryAfterSec}s.`,
+        retryAfterSec: rate.retryAfterSec,
+      });
+      return;
+    }
+
+    const username = typeof req.body?.username === 'string' ? req.body.username : '';
+    const pin = typeof req.body?.pin === 'string' ? req.body.pin : '';
+    const verified = verifyDeveloperCredentials(audioStore.libraryDir, username, pin);
+    if (!verified.ok) {
+      const failState = recordFailedLoginAttempt(ip);
+      res.status(failState.locked ? 429 : 401).json({
+        error: failState.locked
+          ? `Too many failed attempts. Sign-in locked for ${failState.retryAfterSec}s.`
+          : `${verified.error} (${failState.remainingAttempts} attempt${failState.remainingAttempts === 1 ? '' : 's'} remaining)`,
+        retryAfterSec: failState.retryAfterSec,
+        remainingAttempts: failState.remainingAttempts,
+      });
+      return;
+    }
+
+    resetLoginRateLimit(ip);
+    const session = issueAdminBearerToken(verified.username, verified.tokenVersion);
+    devCmsStore.appendAudit({
+      actor: verified.username,
+      module: 'account-security',
+      action: 'developer_login',
+      summary: `Developer "${verified.username}" signed in.`,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      ok: true,
+      token: session.token,
+      expiresAt: session.expiresAt,
+      username: session.username,
+    });
+  });
+
+  app.post('/api/dev/auth/recover', express.json({ limit: '16kb' }), (req, res) => {
+    const ip = getClientIp(req);
+    const rate = checkLoginRateLimit(`recover:${ip}`);
+    if (!rate.allowed) {
+      res.status(429).json({
+        error: `Too many recovery attempts. Please wait ${rate.retryAfterSec}s before trying again.`,
+        retryAfterSec: rate.retryAfterSec,
+      });
+      return;
+    }
+
+    const outcome = recoverDeveloperAccount(audioStore.libraryDir, {
+      username: typeof req.body?.username === 'string' ? req.body.username : '',
+      recoveryAnswer: typeof req.body?.recoveryAnswer === 'string' ? req.body.recoveryAnswer : '',
+      newPin: typeof req.body?.newPin === 'string' ? req.body.newPin : '',
+      confirmNewPin: typeof req.body?.confirmNewPin === 'string' ? req.body.confirmNewPin : '',
+    });
+
+    if (!outcome.ok) {
+      if (outcome.status === 401) {
+        recordFailedLoginAttempt(`recover:${ip}`);
+      }
+      res.status(outcome.status).json({ error: outcome.error });
+      return;
+    }
+
+    resetLoginRateLimit(`recover:${ip}`);
+    resetLoginRateLimit(ip);
+    const session = issueAdminBearerToken(outcome.username, outcome.tokenVersion);
+    devCmsStore.appendAudit({
+      actor: outcome.username,
+      module: 'account-security',
+      action: 'developer_pin_recovered',
+      summary: `Developer PIN reset using recovery passphrase; previous sessions invalidated.`,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({
+      ok: true,
+      token: session.token,
+      expiresAt: session.expiresAt,
+      username: session.username,
+    });
+  });
+
+  app.post('/api/dev/auth/logout', requireAdminAuth, (req, res) => {
+    revokeAdminBearerToken(extractBearerToken(req));
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'account-security',
+      action: 'developer_logout',
+      summary: 'Developer signed out cleanly.',
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  });
+
+  app.get('/api/dev/auth/profile', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ profile: getDeveloperProfileSafe(audioStore.libraryDir) });
+  });
+
+  app.post('/api/dev/auth/change-credentials', requireAdminAuth, express.json({ limit: '16kb' }), (req, res) => {
+    const outcome = updateDeveloperCredentials(audioStore.libraryDir, {
+      currentPin: typeof req.body?.currentPin === 'string' ? req.body.currentPin : '',
+      newUsername: typeof req.body?.newUsername === 'string' ? req.body.newUsername : undefined,
+      newPin: typeof req.body?.newPin === 'string' ? req.body.newPin : undefined,
+      confirmNewPin: typeof req.body?.confirmNewPin === 'string' ? req.body.confirmNewPin : undefined,
+      newRecoveryHint: typeof req.body?.newRecoveryHint === 'string' ? req.body.newRecoveryHint : undefined,
+      newRecoveryAnswer: typeof req.body?.newRecoveryAnswer === 'string' ? req.body.newRecoveryAnswer : undefined,
+    });
+    if (!outcome.ok) {
+      res.status(outcome.status).json({ error: outcome.error });
+      return;
+    }
+
+    // Issue fresh session token matching the incremented tokenVersion
+    revokeAdminBearerToken(extractBearerToken(req));
+    const session = issueAdminBearerToken(outcome.username, outcome.tokenVersion);
+    devCmsStore.appendAudit({
+      actor: outcome.username,
+      module: 'account-security',
+      action: 'credentials_updated',
+      summary: 'Updated developer account credentials and rotated active session token.',
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      token: session.token,
+      expiresAt: session.expiresAt,
+      username: session.username,
+      profile: getDeveloperProfileSafe(audioStore.libraryDir),
+    });
+  });
+
+  // ---- Dashboard Overview & Audit Log ----
+  app.get('/api/dev/overview', requireAdminAuth, (_req, res) => {
+    const exercises = abhyasaStore.listExercisesWithValidation();
+    const publishedTopics = exercises.filter((e) => e.exercise.status === 'published' && !e.exercise.archived).length;
+    const totalQuestions = exercises.reduce((sum, e) => sum + e.exercise.questions.length, 0);
+    const audioOverview = audioStore.getOverview();
+    const voiceStats = devVoiceStore.getStats();
+    const games = devCmsStore.listGames();
+    const sanskritItems = devCmsStore.listSanskritContent();
+    const mediaAssets = abhyasaStore.listAssets();
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      topicsTotal: exercises.length,
+      topicsPublished: publishedTopics,
+      totalQuestions,
+      mediaAssetsTotal: mediaAssets.length,
+      sanskritContentTotal: sanskritItems.length,
+      gamesEnabled: games.filter((g) => g.enabled).length,
+      gamesTotal: games.length,
+      aiAudio: {
+        totalCatalog: audioOverview.counts.total,
+        stored: audioOverview.storageSummary.totalStoredOnDisk,
+        approved: audioOverview.counts.approved,
+        voiceId: APPROVED_VOICE_CONFIG.voiceId,
+      },
+      devVoice: voiceStats,
+      recentAudit: devCmsStore.listAuditLog(12),
+    });
+  });
+
+  app.get('/api/dev/audit', requireAdminAuth, (req, res) => {
+    const limit = Number(req.query.limit ?? 100);
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ entries: devCmsStore.listAuditLog(Number.isFinite(limit) ? limit : 100) });
+  });
+
+  // ---- Direct Voice Recording Studio Routes ----
+  app.get('/api/dev/recordings', requireAdminAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      recordings: devVoiceStore.listRecordings({
+        section: typeof req.query.section === 'string' ? req.query.section : undefined,
+        topicId: typeof req.query.topicId === 'string' ? req.query.topicId : undefined,
+        status: typeof req.query.status === 'string' ? req.query.status : undefined,
+        itemType: typeof req.query.itemType === 'string' ? req.query.itemType : undefined,
+        search: typeof req.query.search === 'string' ? req.query.search : undefined,
+      }),
+      stats: devVoiceStore.getStats(),
+    });
+  });
+
+  app.post('/api/dev/recordings/upload', requireAdminAuth, express.json({ limit: '16mb' }), (req, res) => {
+    const rawSection = req.body?.section;
+    const section: 1 | 2 | 3 | 4 | 'general' =
+      rawSection === 1 || rawSection === 2 || rawSection === 3 || rawSection === 4
+        ? rawSection
+        : rawSection === '1' || rawSection === '2' || rawSection === '3' || rawSection === '4'
+          ? (Number(rawSection) as 1 | 2 | 3 | 4)
+          : 'general';
+
+    const rawOptIdx = req.body?.optionIndex;
+    const optionIndex =
+      rawOptIdx === 0 || rawOptIdx === 1 || rawOptIdx === 2 || rawOptIdx === 3
+        ? (rawOptIdx as 0 | 1 | 2 | 3)
+        : undefined;
+
+    const result = devVoiceStore.saveRecording({
+      itemKey: typeof req.body?.itemKey === 'string' ? req.body.itemKey : '',
+      section,
+      topicId: typeof req.body?.topicId === 'string' ? req.body.topicId : undefined,
+      topicCode: typeof req.body?.topicCode === 'string' ? req.body.topicCode : undefined,
+      questionId: typeof req.body?.questionId === 'string' ? req.body.questionId : undefined,
+      optionIndex,
+      itemType: (typeof req.body?.itemType === 'string' ? req.body.itemType : 'vocabulary') as RecordableItemType,
+      label: typeof req.body?.label === 'string' ? req.body.label : '',
+      sanskritText: typeof req.body?.sanskritText === 'string' ? req.body.sanskritText : '',
+      englishHint: typeof req.body?.englishHint === 'string' ? req.body.englishHint : undefined,
+      audioBase64: typeof req.body?.audioBase64 === 'string' ? req.body.audioBase64 : '',
+      durationSec: typeof req.body?.durationSec === 'number' ? req.body.durationSec : undefined,
+      recordedBy: devActor(req),
+      notes: typeof req.body?.notes === 'string' ? req.body.notes : undefined,
+      submitForReview: Boolean(req.body?.submitForReview),
+    });
+
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'voice-studio',
+      action: 'recording_saved',
+      targetId: result.asset.id,
+      summary: `Saved v${result.asset.currentRecording?.version ?? 1} voice recording for "${result.asset.label}" (${result.asset.workflowStatus}).`,
+    });
+    res.status(201).json({ ok: true, recording: result.asset, stats: devVoiceStore.getStats() });
+  });
+
+  app.get('/api/dev/recordings/:id/stream', requireAdminAuth, (req, res) => {
+    const version = req.query.version ? Number(req.query.version) : undefined;
+    const data = devVoiceStore.readRecordingBuffer(
+      String(req.params.id),
+      Number.isFinite(version) ? version : undefined,
+    );
+    if (!data) {
+      res.status(404).json({ error: 'Recorded audio file not found.' });
+      return;
+    }
+    res.setHeader('Content-Type', data.mimeType);
+    res.setHeader('Content-Length', String(data.buf.length));
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(data.buf);
+  });
+
+  app.get('/api/dev/recordings/:id/download', requireAdminAuth, (req, res) => {
+    const version = req.query.version ? Number(req.query.version) : undefined;
+    const data = devVoiceStore.readRecordingBuffer(
+      String(req.params.id),
+      Number.isFinite(version) ? version : undefined,
+    );
+    if (!data) {
+      res.status(404).json({ error: 'Recorded audio file not found.' });
+      return;
+    }
+    res.setHeader('Content-Type', data.mimeType);
+    res.setHeader('Content-Length', String(data.buf.length));
+    res.setHeader('Content-Disposition', `attachment; filename="${data.filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(data.buf);
+  });
+
+  app.post('/api/dev/recordings/:id/status', requireAdminAuth, express.json({ limit: '16kb' }), (req, res) => {
+    const status = req.body?.status as RecordingWorkflowStatus;
+    const allowed: RecordingWorkflowStatus[] = ['not_recorded', 'recorded', 'pending_review', 'approved', 'published'];
+    if (!allowed.includes(status)) {
+      res.status(400).json({ error: 'Invalid workflow status.' });
+      return;
+    }
+    const mode =
+      req.body?.audioSourceMode === 'my_voice' || req.body?.audioSourceMode === 'ai_approved'
+        ? (req.body.audioSourceMode as ItemAudioSourceMode)
+        : undefined;
+
+    const result = devVoiceStore.updateWorkflowStatus(String(req.params.id), status, { audioSourceMode: mode });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'voice-studio',
+      action: `recording_${status}`,
+      targetId: result.asset.id,
+      summary: `Set recording "${result.asset.label}" status to ${status} (source: ${result.asset.audioSourceMode}).`,
+    });
+    res.json({ ok: true, recording: result.asset, stats: devVoiceStore.getStats() });
+  });
+
+  app.post('/api/dev/recordings/:id/source-mode', requireAdminAuth, express.json({ limit: '16kb' }), (req, res) => {
+    const mode = req.body?.mode;
+    if (mode !== 'my_voice' && mode !== 'ai_approved') {
+      res.status(400).json({ error: 'Source mode must be "my_voice" or "ai_approved".' });
+      return;
+    }
+    const result = devVoiceStore.setAudioSourceMode(String(req.params.id), mode);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'voice-studio',
+      action: 'audio_source_switched',
+      targetId: result.asset.id,
+      summary: `Switched "${result.asset.label}" to ${mode === 'my_voice' ? 'My Recorded Voice' : 'Approved AI Voice (Kore)'}.`,
+    });
+    res.json({ ok: true, recording: result.asset, stats: devVoiceStore.getStats() });
+  });
+
+  app.post('/api/dev/recordings/:id/restore', requireAdminAuth, express.json({ limit: '16kb' }), (req, res) => {
+    const version = Number(req.body?.version);
+    if (!Number.isInteger(version) || version < 1) {
+      res.status(400).json({ error: 'Valid version number is required.' });
+      return;
+    }
+    const result = devVoiceStore.restoreVersion(String(req.params.id), version);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'voice-studio',
+      action: 'recording_version_restored',
+      targetId: result.asset.id,
+      summary: `Restored version v${version} for "${result.asset.label}".`,
+    });
+    res.json({ ok: true, recording: result.asset, stats: devVoiceStore.getStats() });
+  });
+
+  app.delete('/api/dev/recordings/:id', requireAdminAuth, (req, res) => {
+    const existing = devVoiceStore.getById(String(req.params.id));
+    const result = devVoiceStore.deleteRecording(String(req.params.id));
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'voice-studio',
+      action: 'recording_deleted',
+      targetId: result.deletedId,
+      summary: `Deleted developer voice recording "${existing?.label ?? result.deletedId}" (AI audio preserved).`,
+    });
+    res.json({ ok: true, deletedId: result.deletedId, stats: devVoiceStore.getStats() });
+  });
+
+  // ---- Section Manager Routes ----
+  app.get('/api/dev/sections', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ sections: devCmsStore.listSections() });
+  });
+
+  app.put('/api/dev/sections/:sectionNum', requireAdminAuth, express.json({ limit: '32kb' }), (req, res) => {
+    const num = Number(req.params.sectionNum);
+    if (num !== 1 && num !== 2 && num !== 3 && num !== 4) {
+      res.status(400).json({ error: 'Section number must be 1, 2, 3, or 4.' });
+      return;
+    }
+    const result = devCmsStore.updateSection(num as 1 | 2 | 3 | 4, {
+      titleSanskrit: req.body?.titleSanskrit,
+      titleEnglish: req.body?.titleEnglish,
+      description: req.body?.description,
+      order: req.body?.order,
+      enabled: req.body?.enabled,
+      status: req.body?.status,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'sections',
+      action: 'section_updated',
+      targetId: `section-${num}`,
+      summary: `Updated Section ${num}: "${result.section.titleEnglish}".`,
+    });
+    res.json({ ok: true, section: result.section, sections: devCmsStore.listSections() });
+  });
+
+  // ---- Topic Manager Routes (Full CRUD + Duplicate + Reorder + Archive + Restore) ----
+  app.post('/api/dev/topics', requireAdminAuth, express.json({ limit: '64kb' }), (req, res) => {
+    const result = abhyasaStore.createTopic({
+      section: Number(req.body?.section) as 1 | 2 | 3 | 4,
+      code: typeof req.body?.code === 'string' ? req.body.code : '',
+      titleDevanagari: typeof req.body?.titleDevanagari === 'string' ? req.body.titleDevanagari : '',
+      titleEnglish: typeof req.body?.titleEnglish === 'string' ? req.body.titleEnglish : '',
+      subtitle: typeof req.body?.subtitle === 'string' ? req.body.subtitle : undefined,
+      targetQuestionCount: typeof req.body?.targetQuestionCount === 'number' ? req.body.targetQuestionCount : undefined,
+      accentTheme: req.body?.accentTheme,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'topics',
+      action: 'topic_created',
+      targetId: result.exercise.id,
+      summary: `Created topic ${result.exercise.code} · "${result.exercise.titleEnglish}".`,
+    });
+    res.status(201).json({ ok: true, exercise: result.exercise, validation: result.validation });
+  });
+
+  app.put('/api/dev/topics/:exerciseId', requireAdminAuth, express.json({ limit: '64kb' }), (req, res) => {
+    const result = abhyasaStore.updateTopicMeta(String(req.params.exerciseId), {
+      section: typeof req.body?.section === 'number' ? (req.body.section as 1 | 2 | 3 | 4) : undefined,
+      code: req.body?.code,
+      titleDevanagari: req.body?.titleDevanagari,
+      titleEnglish: req.body?.titleEnglish,
+      subtitle: req.body?.subtitle,
+      targetQuestionCount: req.body?.targetQuestionCount,
+      accentTheme: req.body?.accentTheme,
+      archived: typeof req.body?.archived === 'boolean' ? req.body.archived : undefined,
+      sourceNote: req.body?.sourceNote,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'topics',
+      action: 'topic_updated',
+      targetId: result.exercise.id,
+      summary: `Updated topic ${result.exercise.code} · "${result.exercise.titleEnglish}".`,
+    });
+    res.json({ ok: true, exercise: result.exercise, validation: result.validation });
+  });
+
+  app.post('/api/dev/topics/:exerciseId/duplicate', requireAdminAuth, (req, res) => {
+    const result = abhyasaStore.duplicateTopic(String(req.params.exerciseId));
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'topics',
+      action: 'topic_duplicated',
+      targetId: result.exercise.id,
+      summary: `Duplicated topic to "${result.exercise.titleEnglish}".`,
+    });
+    res.status(201).json({ ok: true, exercise: result.exercise, validation: result.validation });
+  });
+
+  app.post('/api/dev/topics/reorder', requireAdminAuth, express.json({ limit: '64kb' }), (req, res) => {
+    const orderedIds = Array.isArray(req.body?.orderedIds)
+      ? req.body.orderedIds.filter((id: unknown): id is string => typeof id === 'string')
+      : [];
+    abhyasaStore.reorderTopics(orderedIds);
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'topics',
+      action: 'topics_reordered',
+      summary: `Reordered ${orderedIds.length} topics.`,
+    });
+    res.json({ ok: true, items: abhyasaStore.listExercisesWithValidation() });
+  });
+
+  app.post('/api/dev/topics/:exerciseId/restore', requireAdminAuth, (req, res) => {
+    const result = abhyasaStore.restorePreviousTopicVersion(String(req.params.exerciseId));
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'topics',
+      action: 'topic_restored',
+      targetId: result.exercise.id,
+      summary: `Restored previous saved snapshot for "${result.exercise.titleEnglish}".`,
+    });
+    res.json({ ok: true, exercise: result.exercise, validation: result.validation });
+  });
+
+  app.delete('/api/dev/topics/:exerciseId', requireAdminAuth, (req, res) => {
+    const result = abhyasaStore.deleteTopic(String(req.params.exerciseId));
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'topics',
+      action: 'topic_deleted',
+      targetId: result.deletedId,
+      summary: `Deleted topic "${result.deletedId}".`,
+    });
+    res.json({ ok: true, deletedId: result.deletedId });
+  });
+
+  // ---- Image & Video Media Manager Routes ----
+  app.get('/api/dev/media', requireAdminAuth, (_req, res) => {
+    const assets = abhyasaStore.listAssets().map((a) => ({
+      ...a,
+      usageCount: abhyasaStore.countMediaUsage(a.url),
+    }));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ assets });
+  });
+
+  app.post('/api/dev/media/upload', requireAdminAuth, express.json({ limit: '36mb' }), (req, res) => {
+    const result = abhyasaStore.uploadMediaAsset({
+      base64Data: typeof req.body?.base64Data === 'string' ? req.body.base64Data : '',
+      label: typeof req.body?.label === 'string' ? req.body.label : undefined,
+      altText: typeof req.body?.altText === 'string' ? req.body.altText : undefined,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'media-manager',
+      action: 'media_uploaded',
+      targetId: result.asset.id,
+      summary: `Uploaded ${result.asset.mediaType} asset "${result.asset.label}".`,
+    });
+    res.status(201).json({ ok: true, asset: { ...result.asset, usageCount: 0 } });
+  });
+
+  app.put('/api/dev/media/:assetId', requireAdminAuth, express.json({ limit: '32kb' }), (req, res) => {
+    const result = abhyasaStore.updateMediaAssetMeta(String(req.params.assetId), {
+      label: typeof req.body?.label === 'string' ? req.body.label : undefined,
+      altText: typeof req.body?.altText === 'string' ? req.body.altText : undefined,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json({ ok: true, asset: { ...result.asset, usageCount: abhyasaStore.countMediaUsage(result.asset.url) } });
+  });
+
+  app.post('/api/dev/media/:assetId/replace', requireAdminAuth, express.json({ limit: '36mb' }), (req, res) => {
+    const result = abhyasaStore.replaceMediaAsset(String(req.params.assetId), {
+      base64Data: typeof req.body?.base64Data === 'string' ? req.body.base64Data : '',
+      label: typeof req.body?.label === 'string' ? req.body.label : undefined,
+      altText: typeof req.body?.altText === 'string' ? req.body.altText : undefined,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'media-manager',
+      action: 'media_replaced',
+      targetId: result.asset.id,
+      summary: `Replaced media asset "${result.asset.label}" across linked slots.`,
+    });
+    res.json({ ok: true, asset: { ...result.asset, usageCount: abhyasaStore.countMediaUsage(result.asset.url) } });
+  });
+
+  app.delete('/api/dev/media/:assetId', requireAdminAuth, (req, res) => {
+    const force = req.query.force === 'true';
+    const result = abhyasaStore.deleteMediaAsset(String(req.params.assetId), force);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'media-manager',
+      action: 'media_deleted',
+      targetId: result.deletedId,
+      summary: `Deleted media asset "${result.deletedId}".`,
+    });
+    res.json({ ok: true, deletedId: result.deletedId });
+  });
+
+  // ---- Sanskrit Content Editor Routes ----
+  app.get('/api/dev/sanskrit-content', requireAdminAuth, (req, res) => {
+    const category = typeof req.query.category === 'string' ? req.query.category : undefined;
+    const search = typeof req.query.search === 'string' ? req.query.search : undefined;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ items: devCmsStore.listSanskritContent(category, search) });
+  });
+
+  app.post('/api/dev/sanskrit-content', requireAdminAuth, express.json({ limit: '64kb' }), (req, res) => {
+    const result = devCmsStore.upsertSanskritContent({
+      id: typeof req.body?.id === 'string' ? req.body.id : undefined,
+      category: (typeof req.body?.category === 'string' ? req.body.category : 'vocabulary') as SanskritContentCategory,
+      section: req.body?.section ?? null,
+      topicId: typeof req.body?.topicId === 'string' ? req.body.topicId : undefined,
+      title: typeof req.body?.title === 'string' ? req.body.title : '',
+      sanskritText: typeof req.body?.sanskritText === 'string' ? req.body.sanskritText : '',
+      iast: typeof req.body?.iast === 'string' ? req.body.iast : undefined,
+      englishMeaning: typeof req.body?.englishMeaning === 'string' ? req.body.englishMeaning : '',
+      grammarNote: typeof req.body?.grammarNote === 'string' ? req.body.grammarNote : undefined,
+      singularForm: typeof req.body?.singularForm === 'string' ? req.body.singularForm : undefined,
+      pluralForm: typeof req.body?.pluralForm === 'string' ? req.body.pluralForm : undefined,
+      imageUrl: typeof req.body?.imageUrl === 'string' ? req.body.imageUrl : undefined,
+      videoUrl: typeof req.body?.videoUrl === 'string' ? req.body.videoUrl : undefined,
+      altText: typeof req.body?.altText === 'string' ? req.body.altText : undefined,
+      status: req.body?.status === 'published' ? 'published' : 'draft',
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'sanskrit-content',
+      action: req.body?.id ? 'content_updated' : 'content_created',
+      targetId: result.item.id,
+      summary: `Saved ${result.item.category} item "${result.item.title}" (${result.item.status}).`,
+    });
+    res.json({ ok: true, item: result.item });
+  });
+
+  app.post('/api/dev/sanskrit-content/:id/restore', requireAdminAuth, (req, res) => {
+    const result = devCmsStore.restoreSanskritContentPrevious(String(req.params.id));
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'sanskrit-content',
+      action: 'content_restored',
+      targetId: result.item.id,
+      summary: `Restored previous version of "${result.item.title}".`,
+    });
+    res.json({ ok: true, item: result.item });
+  });
+
+  app.delete('/api/dev/sanskrit-content/:id', requireAdminAuth, (req, res) => {
+    const result = devCmsStore.deleteSanskritContent(String(req.params.id));
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'sanskrit-content',
+      action: 'content_deleted',
+      targetId: String(req.params.id),
+      summary: `Deleted Sanskrit content item "${req.params.id}".`,
+    });
+    res.json({ ok: true });
+  });
+
+  // ---- Game Manager Routes ----
+  app.get('/api/dev/games', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ games: devCmsStore.listGames() });
+  });
+
+  app.put('/api/dev/games/:id', requireAdminAuth, express.json({ limit: '32kb' }), (req, res) => {
+    const result = devCmsStore.updateGame(String(req.params.id), {
+      title: req.body?.title,
+      sanskritTitle: req.body?.sanskritTitle,
+      description: req.body?.description,
+      instructions: req.body?.instructions,
+      enabled: req.body?.enabled,
+      order: req.body?.order,
+      questionCount: req.body?.questionCount,
+      difficulty: req.body?.difficulty,
+      ageGroups: req.body?.ageGroups,
+      status: req.body?.status,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'games',
+      action: 'game_updated',
+      targetId: result.game.id,
+      summary: `Updated game "${result.game.title}" (enabled: ${result.game.enabled}, status: ${result.game.status}).`,
+    });
+    res.json({ ok: true, game: result.game, games: devCmsStore.listGames() });
+  });
+
+  app.post('/api/dev/games/reorder', requireAdminAuth, express.json({ limit: '16kb' }), (req, res) => {
+    const orderedIds = Array.isArray(req.body?.orderedIds)
+      ? req.body.orderedIds.filter((id: unknown): id is string => typeof id === 'string')
+      : [];
+    const games = devCmsStore.reorderGames(orderedIds);
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'games',
+      action: 'games_reordered',
+      summary: `Reordered ${orderedIds.length} arcade games.`,
+    });
+    res.json({ ok: true, games });
+  });
+
+  // ---- Website Appearance & Settings Routes (Draft / Publish / Restore Previous) ----
+  app.get('/api/dev/settings', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(devCmsStore.getSettingsState());
+  });
+
+  app.put('/api/dev/settings/draft', requireAdminAuth, express.json({ limit: '64kb' }), (req, res) => {
+    const result = devCmsStore.saveSettingsDraft(req.body?.settings as DevSiteSettings);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'site-settings',
+      action: 'settings_draft_saved',
+      summary: 'Saved website appearance & settings draft.',
+    });
+    res.json({ ok: true, ...devCmsStore.getSettingsState() });
+  });
+
+  app.post('/api/dev/settings/publish', requireAdminAuth, (req, res) => {
+    devCmsStore.publishSettings();
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'site-settings',
+      action: 'settings_published',
+      summary: 'Published website appearance & settings live to ShabdaFun.',
+    });
+    res.json({ ok: true, ...devCmsStore.getSettingsState() });
+  });
+
+  app.post('/api/dev/settings/restore', requireAdminAuth, (req, res) => {
+    const result = devCmsStore.restorePreviousSettings();
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor: devActor(req),
+      module: 'site-settings',
+      action: 'settings_restored',
+      summary: 'Restored previous published website appearance & settings snapshot.',
+    });
+    res.json({ ok: true, ...devCmsStore.getSettingsState() });
+  });
+
+  // =========================================================================
   // Authoritative Server-Side Learner Scoring & Fair Challenge Validation
   // =========================================================================
 
@@ -1013,12 +1705,12 @@ async function startServer() {
   );
 
   // =========================================================================
-  // Pronunciation Studio Microphone Check (Preserved)
+  // Pronunciation Studio Microphone Assessment (Acoustic + Sanskrit Phonetic)
   // =========================================================================
 
   app.post(
     '/api/pronunciation-check',
-    express.json({ limit: '6mb' }),
+    express.json({ limit: '8mb' }),
     async (req, res) => {
       try {
         const audioBase64Raw =
@@ -1031,8 +1723,8 @@ async function startServer() {
           typeof req.body?.targetDevanagari === 'string' ? req.body.targetDevanagari.trim() : '';
         const targetIast =
           typeof req.body?.targetIast === 'string' ? req.body.targetIast.trim() : '';
-        const targetPhonetic =
-          typeof req.body?.targetPhonetic === 'string' ? req.body.targetPhonetic.trim() : '';
+        const targetEnglish =
+          typeof req.body?.targetEnglish === 'string' ? req.body.targetEnglish.trim() : '';
 
         if (!ALLOWED_AUDIO_MIMES.has(baseMime)) {
           res.status(400).json({ error: 'Unsupported audio recording format.' });
@@ -1041,7 +1733,7 @@ async function startServer() {
         if (
           !audioBase64Raw ||
           audioBase64Raw.length < 100 ||
-          audioBase64Raw.length > 5_500_000 ||
+          audioBase64Raw.length > 7_500_000 ||
           !/^[A-Za-z0-9+/=]+$/.test(audioBase64Raw)
         ) {
           res
@@ -1053,52 +1745,33 @@ async function startServer() {
           !targetDevanagari ||
           targetDevanagari.length > 120 ||
           targetIast.length > 120 ||
-          targetPhonetic.length > 120
+          targetEnglish.length > 120
         ) {
           res.status(400).json({ error: 'Invalid target Sanskrit word.' });
           return;
         }
 
-        const ai = createGeminiClient();
-        if (!ai) {
+        const audioBuffer = Buffer.from(audioBase64Raw, 'base64');
+        if (audioBuffer.length < 256) {
           res
-            .status(500)
-            .json({ error: 'Pronunciation checking service is currently unavailable.' });
+            .status(400)
+            .json({ error: 'Recording was too short. Please speak clearly and try again.' });
           return;
         }
 
-        const response = await ai.models.generateContent({
-          model: 'gemini-3.5-transcribe',
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  inlineData: {
-                    mimeType: baseMime,
-                    data: audioBase64Raw,
-                  },
-                },
-                {
-                  text: 'Listen carefully to this short child recording of a spoken Sanskrit word. Output ONLY the exact word(s) spoken in Devanagari script (or plain letters if non-Sanskrit). If only silence or background noise is heard, output NONE. Do not add explanations.',
-                },
-              ],
-            },
-          ],
-        });
+        // Reuse existing permanently stored approved Kore reference audio (strictly read-only; never regenerates TTS)
+        const referenceAudio = audioStore.getStoredReferenceAudio(targetDevanagari);
 
-        const heardText = (response.text ?? '').trim().replace(/^["'`]+|["'`]+$/g, '');
-        const evaluation = scorePronunciation(
-          heardText,
+        const assessment = await assessSanskritPronunciation({
+          audioBuffer,
+          mimeType: baseMime,
           targetDevanagari,
-          targetIast || targetDevanagari,
-          targetPhonetic || targetIast || targetDevanagari,
-        );
-
-        res.status(200).json({
-          heardText: heardText && heardText.toUpperCase() !== 'NONE' ? heardText : '',
-          ...evaluation,
+          targetIast: targetIast || undefined,
+          targetEnglish: targetEnglish || undefined,
+          referenceAudio,
         });
+
+        res.status(200).json(assessment);
       } catch (err: unknown) {
         if (isQuotaExhaustedError(err)) {
           res.status(429).json({
@@ -1106,9 +1779,9 @@ async function startServer() {
           });
           return;
         }
-        console.info('[Pronunciation API] Temporary evaluation issue');
+        console.error('[Pronunciation API] Assessment error:', err instanceof Error ? err.message : err);
         res.status(500).json({
-          error: 'Could not check your recording right now. Please try speaking again!',
+          error: 'Unable to assess clearly right now. Please try again.',
         });
       }
     },
@@ -1155,12 +1828,28 @@ async function startServer() {
                 .replace(
                   'setupForwardConsoleHandler(transport, forwardConsole);',
                   '/* Console WebSocket forwarding disabled via DISABLE_HMR=true */',
+                )
+                .replace(
+                  'else throw new SendBeforeConnectError("send was called before connect");',
+                  'else return;',
                 );
               res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
               res.setHeader('Cache-Control', 'no-cache');
               res.status(200).send(patchedCode);
               return;
             }
+          }
+          if (hmrDisabled && req.path === '/@vite-plugin-pwa/pwa-entry-point-loaded') {
+            const devPwaClient = `export default function registerDevSW() {
+  if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/dev-sw.js?dev-sw', { scope: '/', type: 'module' }).catch(() => {});
+  }
+}
+`;
+            res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-cache');
+            res.status(200).send(devPwaClient);
+            return;
           }
           vite.middlewares(req, res, next);
         })

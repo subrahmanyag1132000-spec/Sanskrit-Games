@@ -1,0 +1,10 @@
+{
+  "monthlySpendingLimitInr": 0,
+  "activeProviderId": "gemini-free-tier",
+  "allowLearnerOnDemandFreeGeneration": true,
+  "conservativeDailyRequestCap": 18,
+  "conservativeMonthlyRequestCap": 300,
+  "conservativeMonthlyCharCap": 15000,
+  "requireAdminApprovalForGeneratedPlayback": false,
+  "updatedAt": "2026-12-05T12:57:38.431Z"
+}

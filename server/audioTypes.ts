@@ -12,7 +12,7 @@ export type TtsKind =
   | 'sfx';
 
 export type SpeechLanguage = 'sa' | 'en' | 'kn' | 'hi';
-export type StudioVoiceName = 'Kore' | 'Zephyr';
+export type StudioVoiceName = 'Kore';
 export type AudioFileFormat = 'wav' | 'mp3' | 'ogg' | 'm4a';
 export type AudioPriority = 1 | 2 | 3;
 
@@ -44,6 +44,12 @@ export interface AudioAssetRecord {
   linkedLesson?: string;
   voiceName: string;
   providerName: string;
+  providerId?: string;
+  modelId?: string;
+  resolvedLocale?: string;
+  storageFolder?: string;
+  publicUrl?: string | null;
+  assetVersionKey?: string;
   fileLocation: string | null;
   fileFormat: AudioFileFormat | null;
   fileSizeBytes: number;

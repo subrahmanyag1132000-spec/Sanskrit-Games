@@ -9,6 +9,7 @@ import type {
   TtsKind,
 } from './audioTypes.ts';
 import { normalizeSourceText } from './audioTypes.ts';
+import { APPROVED_VOICE_CONFIG } from './approvedVoiceConfig.ts';
 
 export interface TtsSynthesizeRequest {
   sourceText: string;
@@ -193,7 +194,7 @@ function buildSanskritPhoneticGuardrails(profile: SanskritPhoneticProfile): stri
   return rules.join(' ');
 }
 
-type GeminiTtsModelName = 'gemini-3.8-flash-tts' | 'gemini-3.8-flash-lite-tts';
+type GeminiTtsModelName = typeof APPROVED_VOICE_CONFIG.modelId;
 
 function getTodayKey(): string {
   return new Date().toISOString().slice(0, 10);
@@ -246,10 +247,8 @@ function parseRetryDelayMs(err: unknown): number {
 }
 
 export function buildSanskritAwarePrompt(req: TtsSynthesizeRequest): { spokenText: string; style: string } {
-  const timbre =
-    req.voiceName === 'Zephyr'
-      ? 'bright, warm, clear native Indian female Sanskrit scholar'
-      : 'warm, calm, resonant native Indian female Sanskrit scholar';
+  // Strictly locked to ShabdaFun's approved natural voice timbre (`Kore`).
+  const timbre = 'warm, calm, resonant native Indian female Sanskrit scholar';
 
   if (req.kind === 'companion-correct') {
     return {
@@ -262,9 +261,7 @@ export function buildSanskritAwarePrompt(req: TtsSynthesizeRequest): { spokenTex
     return {
       spokenText: 'Uh-un! ... Na, na, na, na!',
       style:
-        req.voiceName === 'Zephyr'
-          ? 'Crystal-clear studio recording of a playful, warm, gentle, friendly female voice softly teasing a child to try again—with a clear natural pause after Uh-un and a bouncy lighthearted rhythm on Na, na, na, na. Encouraging and kind, never stern, robotic, or scary.'
-          : 'Crystal-clear studio recording of a warm, pleasant, playful lower-register female voice encouraging a child to try again—with a clear natural pause after Uh-un and a gentle, rhythmic, friendly cadence on Na, na, na, na. Never harsh or metallic.',
+        'Crystal-clear studio recording of a warm, pleasant, playful lower-register female voice encouraging a child to try again—with a clear natural pause after Uh-un and a gentle, rhythmic, friendly cadence on Na, na, na, na. Never harsh or metallic.',
     };
   }
 
@@ -326,9 +323,7 @@ export function buildSanskritAwarePrompt(req: TtsSynthesizeRequest): { spokenTex
   return {
     spokenText: req.sourceText.trim(),
     style:
-      req.voiceName === 'Zephyr'
-        ? 'Crystal-clear, bright, warm, friendly female narrator speaking clearly to children.'
-        : 'Crystal-clear, warm, pleasant lower-register female narrator speaking clearly to children.',
+      'Crystal-clear, warm, pleasant lower-register female narrator speaking clearly to children.',
   };
 }
 
@@ -346,12 +341,12 @@ export class GeminiFreeTierTtsAdapter implements TtsProviderAdapter {
   readonly supportedLanguages = ['sa', 'en', 'kn', 'hi'] as const;
 
   private lastSeenApiKey = '';
+  private cachedClient: GoogleGenAI | null = null;
   private modelCooldownUntil: Record<GeminiTtsModelName, number> = {
-    'gemini-3.8-flash-tts': 0,
-    'gemini-3.8-flash-lite-tts': 0,
+    [APPROVED_VOICE_CONFIG.modelId]: 0,
   };
   private rejectedLocales = new Set<string>();
-  private verifiedSanskritLocale: string | null = 'sa-IN';
+  private verifiedSanskritLocale: string | null = APPROVED_VOICE_CONFIG.sanskritLocale;
 
   private getApiKey(): string {
     return process.env.GEMINI_API_KEY?.trim() ?? '';
@@ -361,10 +356,25 @@ export class GeminiFreeTierTtsAdapter implements TtsProviderAdapter {
     const key = this.getApiKey();
     if (key !== this.lastSeenApiKey) {
       this.lastSeenApiKey = key;
-      this.modelCooldownUntil['gemini-3.8-flash-tts'] = 0;
-      this.modelCooldownUntil['gemini-3.8-flash-lite-tts'] = 0;
+      this.cachedClient = null;
+      this.modelCooldownUntil[APPROVED_VOICE_CONFIG.modelId] = 0;
     }
     return key;
+  }
+
+  private getClient(apiKey: string): GoogleGenAI {
+    if (!this.cachedClient) {
+      this.cachedClient = new GoogleGenAI({
+        apiKey,
+        apiVersion: 'v1beta',
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+    }
+    return this.cachedClient;
   }
 
   isConfigured(): boolean {
@@ -373,12 +383,9 @@ export class GeminiFreeTierTtsAdapter implements TtsProviderAdapter {
 
   private getCooldownRemainingSec(): number {
     const now = Date.now();
-    const minUntil = Math.min(
-      this.modelCooldownUntil['gemini-3.8-flash-tts'],
-      this.modelCooldownUntil['gemini-3.8-flash-lite-tts'],
-    );
-    if (minUntil <= now) return 0;
-    return Math.max(1, Math.ceil((minUntil - now) / 1000));
+    const until = this.modelCooldownUntil[APPROVED_VOICE_CONFIG.modelId];
+    if (until <= now) return 0;
+    return Math.max(1, Math.ceil((until - now) / 1000));
   }
 
   getQuotaStatus(settings: AudioBudgetSettings, usage: MonthlyUsageRecord): ProviderQuotaStatus {
@@ -482,18 +489,11 @@ export class GeminiFreeTierTtsAdapter implements TtsProviderAdapter {
       };
     }
 
-    const ai = new GoogleGenAI({
-      apiKey,
-      apiVersion: 'v1beta',
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
-      },
-    });
+    const ai = this.getClient(apiKey);
 
     const now = Date.now();
-    const modelOrder: GeminiTtsModelName[] = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'];
+    // Strictly pinned to ShabdaFun's approved model (`gemini-3.8-flash-tts`) — never fall back to a different model or voice.
+    const modelOrder: GeminiTtsModelName[] = [APPROVED_VOICE_CONFIG.modelId];
     const availableModels = modelOrder.filter((m) => this.modelCooldownUntil[m] <= now);
     if (availableModels.length === 0) {
       return {
@@ -505,7 +505,11 @@ export class GeminiFreeTierTtsAdapter implements TtsProviderAdapter {
       };
     }
 
-    const { spokenText, style } = buildSanskritAwarePrompt(req);
+    const lockedReq: TtsSynthesizeRequest = {
+      ...req,
+      voiceName: APPROVED_VOICE_CONFIG.voiceId,
+    };
+    const { spokenText, style } = buildSanskritAwarePrompt(lockedReq);
     let lastError: TtsSynthesizeOutcome = {
       ok: false,
       retryable: true,
@@ -534,7 +538,7 @@ export class GeminiFreeTierTtsAdapter implements TtsProviderAdapter {
               speechConfig: {
                 ...(locale ? { languageCode: locale } : {}),
                 voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName: req.voiceName },
+                  prebuiltVoiceConfig: { voiceName: APPROVED_VOICE_CONFIG.voiceId },
                 },
               },
             },

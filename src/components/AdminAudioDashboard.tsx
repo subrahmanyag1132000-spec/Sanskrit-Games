@@ -48,6 +48,12 @@ interface AudioAssetRecord {
   linkedLesson?: string;
   voiceName: string;
   providerName: string;
+  providerId?: string;
+  modelId?: string;
+  resolvedLocale?: string;
+  storageFolder?: string;
+  publicUrl?: string | null;
+  assetVersionKey?: string;
   fileLocation: string | null;
   fileFormat: 'wav' | 'mp3' | 'ogg' | 'm4a' | null;
   fileSizeBytes: number;
@@ -107,6 +113,27 @@ interface ProviderQuotaStatus {
 }
 
 interface AdminOverview {
+  approvedVoice?: {
+    providerId: string;
+    providerDisplayName: string;
+    modelId: string;
+    voiceId: string;
+    sanskritLocale: string;
+    storageRoot: string;
+    publicUrlPrefix: string;
+  };
+  storageSummary?: {
+    storageRoot: string;
+    publicUrlPrefix: string;
+    totalStoredOnDisk: number;
+    folderCounts: Record<string, { total: number; stored: number }>;
+    audit?: {
+      preservedPreGenerated: number;
+      migratedKoreFiles: number;
+      quarantinedZephyrFiles: number;
+      reconciledMissingLinks: number;
+    };
+  };
   counts: {
     total: number;
     approved: number;
@@ -193,6 +220,7 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
   const [playingAssetId, setPlayingAssetId] = useState<string | null>(null);
   const audioElRef = useRef<HTMLAudioElement | null>(null);
   const activeObjectUrlRef = useRef<string | null>(null);
+  const isMountedRef = useRef(true);
 
   // Per-row busy state
   const [busyAssetId, setBusyAssetId] = useState<string | null>(null);
@@ -229,20 +257,32 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
     setBanner({ kind, text });
   }, []);
 
-  const stopPreview = useCallback(() => {
-    if (audioElRef.current) {
-      audioElRef.current.pause();
-      audioElRef.current.src = '';
+  const stopPreview = useCallback((skipStateUpdate = false) => {
+    const audio = audioElRef.current;
+    audioElRef.current = null;
+    if (audio) {
+      // Detach listeners BEFORE mutating src so resetting src never fires audio.onerror recursively
+      audio.onended = null;
+      audio.onerror = null;
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
     }
     if (activeObjectUrlRef.current) {
       URL.revokeObjectURL(activeObjectUrlRef.current);
       activeObjectUrlRef.current = null;
     }
-    setPlayingAssetId(null);
+    if (!skipStateUpdate && isMountedRef.current) {
+      setPlayingAssetId(null);
+    }
   }, []);
 
   useEffect(() => {
-    return () => stopPreview();
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      stopPreview(true);
+    };
   }, [stopPreview]);
 
   useEffect(() => {
@@ -363,20 +403,27 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
         return;
       }
       const blob = await res.blob();
+      if (!isMountedRef.current) return;
       const url = URL.createObjectURL(blob);
       activeObjectUrlRef.current = url;
       const audio = new Audio(url);
       audioElRef.current = audio;
       setPlayingAssetId(asset.id);
-      audio.onended = () => stopPreview();
+      audio.onended = () => {
+        if (audioElRef.current !== audio) return;
+        stopPreview();
+      };
       audio.onerror = () => {
+        if (audioElRef.current !== audio) return;
         stopPreview();
         showToast('error', 'Audio file failed to play in browser.');
       };
       await audio.play();
     } catch {
       stopPreview();
-      showToast('error', 'Preview playback failed.');
+      if (isMountedRef.current) {
+        showToast('error', 'Preview playback failed.');
+      }
     }
   };
 
@@ -608,6 +655,33 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
       showToast('success', `Exported missing audio list as ${format.toUpperCase()}.`);
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Export failed.');
+    }
+  };
+
+  const handleDownloadAsset = async (asset: AudioAssetRecord) => {
+    if (!token || !asset.fileLocation) return;
+    setBusyAssetId(asset.id);
+    try {
+      const res = await fetch(`/api/admin/audio/assets/${encodeURIComponent(asset.id)}/download`, {
+        headers: authHeaders(),
+      });
+      if (!res.ok) throw new Error('Could not download audio recording.');
+      const blob = await res.blob();
+      const ext = asset.fileFormat || 'wav';
+      const safeName = `${asset.id.replace(/[^a-zA-Z0-9_-]/g, '-')}-v${asset.audioVersion}.${ext}`;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = safeName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('success', `Downloaded ${safeName}`);
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Download failed.');
+    } finally {
+      setBusyAssetId(null);
     }
   };
 
@@ -1050,6 +1124,55 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
         </div>
       )}
 
+      {/* Locked Approved Voice Configuration & Permanent Storage Summary */}
+      {overview?.approvedVoice && (
+        <section className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Lock className="w-4 h-4 text-emerald-700" />
+              <h2 className="font-display text-base font-extrabold text-emerald-950">
+                Locked Approved Voice & Permanent Storage
+              </h2>
+            </div>
+            <span className="px-2.5 py-1 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold">
+              {overview.storageSummary?.totalStoredOnDisk ?? 0} Stored Permanently on Disk
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+            <div className="bg-white/90 border border-emerald-200/80 rounded-xl px-3 py-2">
+              <div className="text-[11px] font-semibold text-slate-500">Provider</div>
+              <div className="font-bold text-slate-900 mt-0.5 truncate">
+                {overview.approvedVoice.providerDisplayName}
+              </div>
+            </div>
+            <div className="bg-white/90 border border-emerald-200/80 rounded-xl px-3 py-2">
+              <div className="text-[11px] font-semibold text-slate-500">Pinned Model</div>
+              <div className="font-mono font-bold text-slate-900 mt-0.5">
+                {overview.approvedVoice.modelId}
+              </div>
+            </div>
+            <div className="bg-white/90 border border-emerald-200/80 rounded-xl px-3 py-2">
+              <div className="text-[11px] font-semibold text-slate-500">Approved Voice ID</div>
+              <div className="font-mono font-bold text-emerald-800 mt-0.5">
+                {overview.approvedVoice.voiceId}
+              </div>
+            </div>
+            <div className="bg-white/90 border border-emerald-200/80 rounded-xl px-3 py-2">
+              <div className="text-[11px] font-semibold text-slate-500">Sanskrit Locale</div>
+              <div className="font-mono font-bold text-slate-900 mt-0.5">
+                {overview.approvedVoice.sanskritLocale}
+              </div>
+            </div>
+            <div className="bg-white/90 border border-emerald-200/80 rounded-xl px-3 py-2">
+              <div className="text-[11px] font-semibold text-slate-500">Permanent Storage Root</div>
+              <div className="font-mono font-bold text-slate-900 mt-0.5">
+                {overview.approvedVoice.storageRoot}/
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Provider Quota & Strict ₹0 Budget Controls */}
       {quota && settings && (
         <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
@@ -1430,10 +1553,20 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
                     </span>
                     <span>v{asset.audioVersion}</span>
                     <span>Voice: {asset.voiceName}</span>
+                    {asset.modelId && (
+                      <span>
+                        Model: <code className="font-mono text-slate-700">{asset.modelId}</code>
+                      </span>
+                    )}
                     <span>Provider: {asset.providerName}</span>
                     {asset.fileFormat && (
                       <span>
                         {asset.fileFormat.toUpperCase()} ({formatBytes(asset.fileSizeBytes)})
+                      </span>
+                    )}
+                    {asset.fileLocation && (
+                      <span title={asset.publicUrl ?? asset.fileLocation}>
+                        Path: <code className="font-mono text-emerald-700">{asset.fileLocation}</code>
                       </span>
                     )}
                     <span title={asset.cacheKey}>
@@ -1489,6 +1622,19 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
                     >
                       {isPlaying ? <Square className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
                       {isPlaying ? 'Stop' : 'Preview'}
+                    </button>
+                  )}
+
+                  {/* Download */}
+                  {hasFile && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleDownloadAsset(asset)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-50 text-slate-800 text-xs font-semibold cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Download
                     </button>
                   )}
 

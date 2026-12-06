@@ -26,19 +26,15 @@ import {
 } from '../utils/ambientAudio';
 import {
   getAudioMixState,
-  getStudioVoiceStyle,
   playFrogHappyRibbit,
   playPop,
   setSfxMuted,
   setSfxVolume,
-  setStudioVoiceStyle,
   setVoiceMuted,
   setVoiceVolume,
   speakSanskrit,
   subscribeAudioMix,
-  subscribeStudioVoiceStyle,
   type AudioMixState,
-  type StudioVoiceStyle,
 } from '../utils/sound';
 import {
   getThemeState,
@@ -93,19 +89,16 @@ export const AtmosphericAudioPanel: React.FC = () => {
   const [open, setOpen] = useState(false);
   const [ambient, setAmbient] = useState<AmbientAudioState>(() => getAmbientAudioState());
   const [mix, setMix] = useState<AudioMixState>(() => getAudioMixState());
-  const [studioVoice, setStudioVoice] = useState<StudioVoiceStyle>(() => getStudioVoiceStyle());
   const [themePref, setThemePref] = useState<ThemePreference>(() => getThemeState().preference);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const unsubAmbient = subscribeAmbientAudio(setAmbient);
     const unsubMix = subscribeAudioMix(setMix);
-    const unsubVoice = subscribeStudioVoiceStyle(setStudioVoice);
     const unsubTheme = subscribeTheme((state) => setThemePref(state.preference));
     return () => {
       unsubAmbient();
       unsubMix();
-      unsubVoice();
       unsubTheme();
     };
   }, []);
@@ -144,7 +137,8 @@ export const AtmosphericAudioPanel: React.FC = () => {
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label="Sound and appearance controls"
-        className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] ${
+        title="Sound and appearance controls"
+        className={`inline-flex items-center justify-center gap-1.5 min-w-[38px] min-h-[38px] lg:min-w-0 px-2 lg:px-2.5 py-1.5 text-xs font-semibold rounded-xl border transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] ${
           isAmbientAudible
             ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-950/70'
             : 'bg-white/90 dark:bg-[#2C2C2E] border-slate-200/90 dark:border-white/12 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-[#3A3A3C]'
@@ -161,10 +155,10 @@ export const AtmosphericAudioPanel: React.FC = () => {
             }`}
           />
         )}
-        <span className="hidden sm:inline">Controls</span>
+        <span className="hidden lg:inline">Controls</span>
         {isAmbientAudible && (
-          <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
-            ({activeAmbientCount})
+          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+            {activeAmbientCount}
           </span>
         )}
       </button>
@@ -351,28 +345,6 @@ export const AtmosphericAudioPanel: React.FC = () => {
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
                   Voice &amp; Frog SFX
                 </span>
-                <div className="inline-flex items-center p-0.5 bg-slate-100 dark:bg-[#2C2C2E] rounded-lg gap-0.5">
-                  {(['Kore', 'Zephyr'] as const).map((voice) => (
-                    <button
-                      key={voice}
-                      type="button"
-                      onClick={() => {
-                        setStudioVoice(voice);
-                        setStudioVoiceStyle(voice);
-                        if (!mix.voiceMuted) {
-                          speakSanskrit('नमस्ते', 'namastay');
-                        }
-                      }}
-                      className={`px-2 py-0.5 text-[11px] font-bold rounded-md transition-colors cursor-pointer ${
-                        studioVoice === voice
-                          ? 'bg-white dark:bg-[#1C1C1E] text-[#007AFF] dark:text-[#0A84FF] shadow-xs'
-                          : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-white'
-                      }`}
-                    >
-                      {voice === 'Kore' ? 'Warm' : 'Bright'}
-                    </button>
-                  ))}
-                </div>
               </div>
 
               {/* Studio Voice Narration Channel */}

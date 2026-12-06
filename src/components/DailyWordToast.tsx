@@ -84,7 +84,7 @@ export const DailyWordToast: React.FC<DailyWordToastProps> = ({
           onMouseLeave={() => setIsPaused(false)}
           onFocusCapture={() => setIsPaused(true)}
           onBlurCapture={() => setIsPaused(false)}
-          className="fixed bottom-[74px] md:bottom-6 left-4 right-4 sm:left-auto sm:right-6 sm:w-[360px] z-40 rounded-[22px] border-2 border-amber-300/90 dark:border-amber-500/40 bg-gradient-to-b from-amber-50/95 via-white to-orange-50/90 dark:from-[#262118]/95 dark:via-[#1C1C1E]/95 dark:to-[#1C1C1E]/95 shadow-[0_6px_0_rgba(217,119,6,0.26),0_20px_32px_-12px_rgba(15,23,42,0.28)] overflow-hidden backdrop-blur-md"
+          className="fixed bottom-[72px] sm:bottom-[76px] left-4 right-4 sm:left-auto sm:right-6 sm:w-[360px] z-40 rounded-[22px] border-2 border-amber-300/90 dark:border-amber-500/40 bg-gradient-to-b from-amber-50/95 via-white to-orange-50/90 dark:from-[#262118]/95 dark:via-[#1C1C1E]/95 dark:to-[#1C1C1E]/95 shadow-[0_6px_0_rgba(217,119,6,0.26),0_20px_32px_-12px_rgba(15,23,42,0.28)] overflow-hidden backdrop-blur-md"
         >
           {/* Subtle top glossy sheen matching arcade tiles */}
           <div

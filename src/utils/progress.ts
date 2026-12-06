@@ -36,6 +36,8 @@ export interface PlayerProgress {
 }
 
 const STORAGE_KEY = 'shabdafun_progress_v1';
+const UID_STORAGE_PREFIX = 'shabdafun_progress_uid_v1_';
+const GUEST_MIGRATED_BY_UID_KEY = 'shabdafun_guest_migrated_uid_v1';
 
 export const DEFAULT_PROGRESS: PlayerProgress = {
   stars: 0,
@@ -69,11 +71,9 @@ export function computePlayerXp(p: Pick<
   return Math.max(typeof p.xp === 'number' ? p.xp : 0, derived);
 }
 
-export function loadProgress(): PlayerProgress {
-  if (typeof window === 'undefined') return DEFAULT_PROGRESS;
+function parseProgressJson(raw: string | null): PlayerProgress {
+  if (!raw) return DEFAULT_PROGRESS;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_PROGRESS;
     const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
     const stars = typeof parsed.stars === 'number' ? parsed.stars : 0;
     const learnedWordIds = Array.isArray(parsed.learnedWordIds) ? parsed.learnedWordIds : [];
@@ -127,13 +127,156 @@ export function loadProgress(): PlayerProgress {
   }
 }
 
-export function saveProgress(progress: PlayerProgress): void {
+export function loadProgress(uid?: string | null): PlayerProgress {
+  if (typeof window === 'undefined') return DEFAULT_PROGRESS;
+  try {
+    const key = uid ? `${UID_STORAGE_PREFIX}${uid}` : STORAGE_KEY;
+    return parseProgressJson(window.localStorage.getItem(key));
+  } catch {
+    return DEFAULT_PROGRESS;
+  }
+}
+
+export function saveProgress(progress: PlayerProgress, uid?: string | null): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    const key = uid ? `${UID_STORAGE_PREFIX}${uid}` : STORAGE_KEY;
+    window.localStorage.setItem(key, JSON.stringify(progress));
   } catch {
     // Ignore storage quota issues
   }
+}
+
+export function hasSubstantiveProgress(p: PlayerProgress): boolean {
+  return (
+    p.stars > 0 ||
+    p.gamesCompleted > 0 ||
+    p.learnedWordIds.length > 0 ||
+    p.practicedPronunciationIds.length > 0 ||
+    p.completedDailyDates.length > 0 ||
+    p.completedRealmIds.length > 0
+  );
+}
+
+/**
+ * Safely returns unclaimed local guest progress ONLY if it has real progress and
+ * has never been migrated to another authenticated UID on this browser.
+ */
+export function getMigratableGuestProgress(targetUid: string): PlayerProgress | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const alreadyMigratedBy = window.localStorage.getItem(GUEST_MIGRATED_BY_UID_KEY);
+    if (alreadyMigratedBy && alreadyMigratedBy !== targetUid) {
+      return null;
+    }
+    const guest = parseProgressJson(window.localStorage.getItem(STORAGE_KEY));
+    return hasSubstantiveProgress(guest) ? guest : null;
+  } catch {
+    return null;
+  }
+}
+
+export function markGuestProgressMigrated(uid: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(GUEST_MIGRATED_BY_UID_KEY, uid);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function playerProgressToCloudPayload(p: PlayerProgress) {
+  const bestScores: Record<string, number> = {};
+  for (const [k, v] of Object.entries(p.bestScores ?? {})) {
+    if (typeof v === 'number' && Number.isFinite(v)) bestScores[k] = Math.max(0, Math.round(v));
+  }
+  const bestStars: Record<string, number> = {};
+  for (const [k, v] of Object.entries(p.bestStars ?? {})) {
+    if (typeof v === 'number' && Number.isFinite(v)) bestStars[k] = Math.min(3, Math.max(0, Math.round(v)));
+  }
+  return {
+    stars: Math.max(0, Math.round(p.stars)),
+    coins: Math.max(0, Math.round(p.coins)),
+    xp: computePlayerXp(p),
+    gamesCompleted: Math.max(0, Math.round(p.gamesCompleted)),
+    bestScores,
+    bestStars,
+    learnedWordIds: Array.from(new Set(p.learnedWordIds)).slice(0, 400),
+    practicedPronunciationIds: Array.from(new Set(p.practicedPronunciationIds)).slice(0, 400),
+    pronunciationAttempts: Math.max(0, Math.round(p.pronunciationAttempts)),
+    gamesPlayedIds: Array.from(new Set(p.gamesPlayedIds)).slice(0, 20),
+    completedDailyDates: Array.from(new Set(p.completedDailyDates)).slice(0, 500),
+    dailyResults: p.dailyResults ?? {},
+    unlockedRealmIds: Array.from(new Set(['lotus-pond', ...p.unlockedRealmIds])).slice(0, 20),
+    completedRealmIds: Array.from(new Set(p.completedRealmIds)).slice(0, 20),
+    activityHistory: (p.activityHistory ?? []).slice(0, 40).map((entry) => ({
+      id: entry.id,
+      title: entry.title.slice(0, 120),
+      kind: entry.kind,
+      ...(typeof entry.score === 'number' ? { score: entry.score } : {}),
+      starsEarned: Math.max(0, Math.round(entry.starsEarned)),
+      coinsEarned: Math.max(0, Math.round(entry.coinsEarned)),
+      timestamp: Number.isFinite(Date.parse(entry.timestamp)) ? Date.parse(entry.timestamp) : Date.now(),
+    })),
+  };
+}
+
+export function cloudProgressToPlayerProgress(
+  cloud: {
+    stars: number;
+    coins: number;
+    xp: number;
+    gamesCompleted: number;
+    bestScores: Record<string, number>;
+    bestStars: Record<string, number>;
+    learnedWordIds: string[];
+    practicedPronunciationIds: string[];
+    pronunciationAttempts: number;
+    gamesPlayedIds: string[];
+    completedDailyDates: string[];
+    dailyResults: Record<string, DailyChallengeRecord>;
+    unlockedRealmIds: string[];
+    completedRealmIds: string[];
+    activityHistory: Array<{
+      id: string;
+      title: string;
+      kind: ActivityLogEntry['kind'];
+      score?: number;
+      starsEarned: number;
+      coinsEarned: number;
+      timestamp: number;
+    }>;
+  },
+  studentName: string,
+): PlayerProgress {
+  const mapped: PlayerProgress = {
+    stars: cloud.stars,
+    coins: cloud.coins,
+    xp: cloud.xp,
+    studentName,
+    gamesCompleted: cloud.gamesCompleted,
+    bestScores: cloud.bestScores as Partial<Record<GameId, number>>,
+    bestStars: cloud.bestStars as Partial<Record<GameId, number>>,
+    learnedWordIds: cloud.learnedWordIds,
+    practicedPronunciationIds: cloud.practicedPronunciationIds,
+    pronunciationAttempts: cloud.pronunciationAttempts,
+    gamesPlayedIds: cloud.gamesPlayedIds as GameId[],
+    completedDailyDates: cloud.completedDailyDates,
+    dailyResults: cloud.dailyResults,
+    unlockedRealmIds: Array.from(new Set(['lotus-pond', ...cloud.unlockedRealmIds])),
+    completedRealmIds: cloud.completedRealmIds,
+    activityHistory: (cloud.activityHistory ?? []).slice(0, 20).map((entry) => ({
+      id: entry.id,
+      title: entry.title,
+      kind: entry.kind,
+      ...(typeof entry.score === 'number' ? { score: entry.score } : {}),
+      starsEarned: entry.starsEarned,
+      coinsEarned: entry.coinsEarned,
+      timestamp: new Date(entry.timestamp || Date.now()).toISOString(),
+    })),
+  };
+  mapped.xp = computePlayerXp(mapped);
+  return mapped;
 }
 
 export function appendActivity(

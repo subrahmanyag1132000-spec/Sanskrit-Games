@@ -105,7 +105,12 @@ service cloud.firestore {
           'totalStars', 'totalCoins', 'practicePoints', 'challengePoints',
           'totalPoints', 'challengeWins', 'challengePlayed',
           'dailyPoints', 'dailyKey', 'weeklyPoints', 'weekKey',
-          'exerciseSummaries', 'createdAt', 'updatedAt', 'lastActivityAt'
+          'exerciseSummaries',
+          'lastActiveSection', 'lastActiveTopicId', 'lastActiveExerciseTitle',
+          'lastActiveAttemptId', 'lastCompletedQuestionIndex', 'lastCompletedQuestionId',
+          'lastCompletedExerciseId', 'currentStreak', 'longestStreak',
+          'lastStreakDateKey', 'learningLevel', 'syncVersion',
+          'createdAt', 'updatedAt', 'lastActivityAt'
         ])
         && data.uid is string && data.uid == uid && isValidId(data.uid)
         && data.nickname is string && data.nickname.size() >= 2 && data.nickname.size() <= 32
@@ -131,6 +136,18 @@ service cloud.firestore {
         && isNonNegInt(data.weeklyPoints, 500000)
         && data.weekKey is string && data.weekKey.size() >= 1 && data.weekKey.size() <= 16
         && data.exerciseSummaries is map && data.exerciseSummaries.size() <= 24
+        && (!('lastActiveSection' in data) || (isNonNegInt(data.lastActiveSection, 4) && data.lastActiveSection >= 1))
+        && (!('lastActiveTopicId' in data) || isValidExerciseId(data.lastActiveTopicId))
+        && (!('lastActiveExerciseTitle' in data) || (data.lastActiveExerciseTitle is string && data.lastActiveExerciseTitle.size() <= 120))
+        && (!('lastActiveAttemptId' in data) || (data.lastActiveAttemptId is string && data.lastActiveAttemptId.size() <= 128))
+        && (!('lastCompletedQuestionIndex' in data) || isNonNegInt(data.lastCompletedQuestionIndex, 25))
+        && (!('lastCompletedQuestionId' in data) || (data.lastCompletedQuestionId is string && data.lastCompletedQuestionId.size() <= 128))
+        && (!('lastCompletedExerciseId' in data) || isValidExerciseId(data.lastCompletedExerciseId))
+        && (!('currentStreak' in data) || isNonNegInt(data.currentStreak, 10000))
+        && (!('longestStreak' in data) || isNonNegInt(data.longestStreak, 10000))
+        && (!('lastStreakDateKey' in data) || (data.lastStreakDateKey is string && data.lastStreakDateKey.size() <= 16))
+        && (!('learningLevel' in data) || (isNonNegInt(data.learningLevel, 6) && data.learningLevel >= 1))
+        && (!('syncVersion' in data) || isNonNegInt(data.syncVersion, 10000000))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp
         && data.lastActivityAt is timestamp;
@@ -143,6 +160,78 @@ service cloud.firestore {
         && (!('email' in data) || (data.email is string && data.email.size() <= 160))
         && (!('parentConsentAt' in data) || data.parentConsentAt is timestamp)
         && data.updatedAt is timestamp;
+    }
+
+    function isValidArcadeProgress(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'stars', 'coins', 'xp', 'gamesCompleted',
+          'bestScores', 'bestStars', 'learnedWordIds',
+          'practicedPronunciationIds', 'pronunciationAttempts',
+          'gamesPlayedIds', 'completedDailyDates', 'dailyResults',
+          'unlockedRealmIds', 'completedRealmIds', 'activityHistory',
+          'syncVersion', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'stars', 'coins', 'xp', 'gamesCompleted',
+          'bestScores', 'bestStars', 'learnedWordIds',
+          'practicedPronunciationIds', 'pronunciationAttempts',
+          'gamesPlayedIds', 'completedDailyDates', 'dailyResults',
+          'unlockedRealmIds', 'completedRealmIds', 'activityHistory',
+          'syncVersion', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == uid && isValidId(data.uid)
+        && isNonNegInt(data.stars, 500000)
+        && isNonNegInt(data.coins, 5000000)
+        && isNonNegInt(data.xp, 10000000)
+        && isNonNegInt(data.gamesCompleted, 100000)
+        && data.bestScores is map && data.bestScores.size() <= 20
+        && data.bestStars is map && data.bestStars.size() <= 20
+        && data.learnedWordIds is list && data.learnedWordIds.size() <= 400
+        && data.practicedPronunciationIds is list && data.practicedPronunciationIds.size() <= 400
+        && isNonNegInt(data.pronunciationAttempts, 100000)
+        && data.gamesPlayedIds is list && data.gamesPlayedIds.size() <= 20
+        && data.completedDailyDates is list && data.completedDailyDates.size() <= 500
+        && data.dailyResults is map && data.dailyResults.size() <= 500
+        && data.unlockedRealmIds is list && data.unlockedRealmIds.size() <= 20
+        && data.completedRealmIds is list && data.completedRealmIds.size() <= 20
+        && data.activityHistory is list && data.activityHistory.size() <= 50
+        && isNonNegInt(data.syncVersion, 10000000)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPronunciationAttempt(data, uid, attemptId) {
+      return data.keys().hasAll([
+          'attemptId', 'userId', 'wordId', 'devanagari', 'iast', 'english',
+          'score', 'transcriptionConfidence', 'passed', 'mastered',
+          'audioQuality', 'heardText', 'issues', 'feedback', 'attemptedAt'
+        ])
+        && data.keys().hasOnly([
+          'attemptId', 'userId', 'wordId', 'devanagari', 'iast', 'english',
+          'score', 'transcriptionConfidence', 'passed', 'mastered',
+          'audioQuality', 'heardText', 'issues', 'feedback', 'attemptedAt'
+        ])
+        && data.attemptId is string && data.attemptId == attemptId && isValidId(data.attemptId)
+        && data.userId is string && data.userId == uid && isValidId(data.userId)
+        && data.wordId is string && data.wordId.size() >= 1 && data.wordId.size() <= 64
+        && data.devanagari is string && data.devanagari.size() >= 1 && data.devanagari.size() <= 80
+        && data.iast is string && data.iast.size() >= 1 && data.iast.size() <= 80
+        && data.english is string && data.english.size() >= 1 && data.english.size() <= 80
+        && isNonNegInt(data.score, 100)
+        && isNonNegInt(data.transcriptionConfidence, 100)
+        && data.passed is bool
+        && data.mastered is bool
+        && data.audioQuality is string && (
+          data.audioQuality == 'good'
+          || data.audioQuality == 'fair'
+          || data.audioQuality == 'unclear'
+          || data.audioQuality == 'too_quiet'
+          || data.audioQuality == 'too_short'
+          || data.audioQuality == 'no_speech'
+        )
+        && data.heardText is string && data.heardText.size() <= 160
+        && data.issues is list && data.issues.size() <= 12
+        && data.feedback is string && data.feedback.size() <= 300
+        && data.attemptedAt is timestamp;
     }
 
     function isValidExerciseAttempt(data, attemptId) {
@@ -366,7 +455,7 @@ service cloud.firestore {
             && (
               // Action 1: Update profile settings (nickname, age group, avatar, consent, privacy)
               incoming().diff(existing()).affectedKeys().hasOnly([
-                'nickname', 'ageGroup', 'avatarSeed', 'parentConsentConfirmed', 'leaderboardOptIn', 'updatedAt'
+                'nickname', 'ageGroup', 'avatarSeed', 'parentConsentConfirmed', 'leaderboardOptIn', 'syncVersion', 'updatedAt'
               ])
               ||
               // Action 2: Sync verified progress metrics after completing an exercise or challenge
@@ -378,7 +467,23 @@ service cloud.firestore {
                   'totalStars', 'totalCoins', 'practicePoints', 'challengePoints',
                   'totalPoints', 'challengeWins', 'challengePlayed',
                   'dailyPoints', 'dailyKey', 'weeklyPoints', 'weekKey',
-                  'exerciseSummaries', 'updatedAt', 'lastActivityAt'
+                  'exerciseSummaries',
+                  'lastActiveSection', 'lastActiveTopicId', 'lastActiveExerciseTitle',
+                  'lastActiveAttemptId', 'lastCompletedQuestionIndex', 'lastCompletedQuestionId',
+                  'lastCompletedExerciseId', 'currentStreak', 'longestStreak',
+                  'lastStreakDateKey', 'learningLevel', 'syncVersion',
+                  'updatedAt', 'lastActivityAt'
+                ])
+              )
+              ||
+              // Action 3: Save exact learning position / resume checkpoint & streak without modifying scores
+              (
+                incoming().lastActivityAt == request.time
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'lastActiveSection', 'lastActiveTopicId', 'lastActiveExerciseTitle',
+                  'lastActiveAttemptId', 'lastCompletedQuestionIndex', 'lastCompletedQuestionId',
+                  'currentStreak', 'longestStreak', 'lastStreakDateKey',
+                  'learningLevel', 'syncVersion', 'updatedAt', 'lastActivityAt'
                 ])
               )
             )
@@ -407,6 +512,43 @@ service cloud.firestore {
               && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'parentConsentAt', 'updatedAt'])
             )
           );
+      }
+
+      // Cross-device cloud-synchronised Arcade, Wordbook, Realms & Daily Progress
+      match /progress/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && docId == 'arcade' && (isOwner(userId) || isAdmin());
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && docId == 'arcade'
+          && isOwner(userId)
+          && isValidArcadeProgress(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && docId == 'arcade'
+          && isValidArcadeProgress(incoming(), userId)
+          && (
+            isAdmin()
+            || (
+              isOwner(userId)
+              && incoming().uid == existing().uid
+              && incoming().updatedAt == request.time
+            )
+          );
+      }
+
+      // Permanent Pronunciation Assessment History (Append-Only per UID)
+      match /pronunciationHistory/{attemptId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(attemptId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isBootstrappedAdmin());
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(attemptId)
+          && isOwner(userId)
+          && isValidPronunciationAttempt(incoming(), userId, attemptId)
+          && incoming().attemptedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(request.auth.uid));
       }
     }
 

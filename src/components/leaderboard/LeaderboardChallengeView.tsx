@@ -88,18 +88,20 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
   const [exercises, setExercises] = useState<AbhyasaExercise[]>(() => createSeedAbhyasaExercises());
   const [activeTab, setActiveTab] = useState<'leaderboard' | 'challenges'>('leaderboard');
 
-  // Leaderboard filters — default to learner's own age group for fair comparison
+  // Leaderboard filters — internally scope to learner's own age group when signed in
   const [timeframe, setTimeframe] = useState<LeaderboardTimeframe>('all-time');
   const [category, setCategory] = useState<LeaderboardCategory>('overall');
   const [categorySection, setCategorySection] = useState<'all' | 1 | 2 | 3 | 4>('all');
   const [ageGroupFilter, setAgeGroupFilter] = useState<LearnerAgeGroup | 'all'>(
-    () => profile?.ageGroup ?? '8-10',
+    () => profile?.ageGroup ?? 'all',
   );
   const [userChangedAgeFilter, setUserChangedAgeFilter] = useState(false);
 
   useEffect(() => {
     if (profile && !userChangedAgeFilter) {
       setAgeGroupFilter(profile.ageGroup);
+    } else if (!profile && !userChangedAgeFilter) {
+      setAgeGroupFilter('all');
     }
   }, [profile, userChangedAgeFilter]);
 
@@ -364,30 +366,29 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
       : `Best / ${categoryMaxScore}`;
 
   return (
-    <div className="space-y-7">
-      {/* Top Arena Header */}
-      <section className="relative overflow-hidden rounded-[30px] border-2 border-amber-300/80 dark:border-amber-500/35 bg-gradient-to-br from-amber-50 via-white to-sky-50/80 dark:from-[#241D12] dark:via-[#1C1C1E] dark:to-[#132030] p-6 sm:p-8 shadow-[0_7px_0_#D97706,0_18px_36px_-12px_rgba(217,119,6,0.25)]">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-2.5 max-w-2xl">
-            <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
+    <div className="space-y-5 sm:space-y-6">
+      {/* Compact Top Arena Header */}
+      <section className="relative overflow-hidden rounded-2xl sm:rounded-[28px] border-2 border-amber-300/80 dark:border-amber-500/35 bg-gradient-to-br from-amber-50 via-white to-sky-50/80 dark:from-[#241D12] dark:via-[#1C1C1E] dark:to-[#132030] p-4 sm:p-6 shadow-[0_5px_0_#D97706,0_14px_26px_-12px_rgba(217,119,6,0.22)]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5 max-w-2xl">
+            <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
               <Trophy className="w-4 h-4" />
               <span>अग्रसूची &amp; संस्कृतस्पर्धा · Verified Rankings</span>
             </div>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
-              Global Leaderboard &amp; Challenge Arena
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
+              Leaderboard &amp; Challenge Arena
             </h1>
-            <p className="text-sm sm:text-base text-slate-600 dark:text-zinc-300 leading-relaxed">
-              Compete fairly within your age group using server-verified अभ्यासः scores, climb the
-              3D podium, or challenge another Sanskrit learner on the exact same visual question set.
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-300 leading-relaxed">
+              Compete fairly in your age group with verified अभ्यासः scores, climb the podium, or challenge another learner!
             </p>
           </div>
 
           {/* Mode Switcher */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <div
               role="tablist"
               aria-label="Leaderboard and Challenge views"
-              className="inline-flex p-1.5 rounded-2xl bg-white/90 dark:bg-[#2C2C2E] border border-slate-200 dark:border-white/10 shadow-xs gap-1"
+              className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex p-1 rounded-2xl bg-white/90 dark:bg-[#2C2C2E] border border-slate-200 dark:border-white/10 shadow-xs gap-1"
             >
               <button
                 type="button"
@@ -397,7 +398,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                   playPop();
                   setActiveTab('leaderboard');
                 }}
-                className={`inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-xl text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === 'leaderboard'
                     ? 'bg-gradient-to-b from-amber-500 to-orange-500 text-white shadow-[0_3px_0_#B45309]'
                     : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white'
@@ -414,7 +415,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                   playPop();
                   setActiveTab('challenges');
                 }}
-                className={`relative inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 rounded-xl text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                className={`relative inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === 'challenges'
                     ? 'bg-gradient-to-b from-[#007AFF] to-indigo-600 text-white shadow-[0_3px_0_#1D4ED8]'
                     : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white'
@@ -458,44 +459,11 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
       {/* ===================================================================== */}
       {activeTab === 'leaderboard' && (
         <div className="space-y-6">
-          {/* Controls Bar: Age Group, Timeframe, Refresh */}
-          <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 rounded-3xl p-4 sm:p-5 space-y-4 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {/* Age Group Fairness Filter */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-zinc-400 mr-1">
-                  Age Group:
-                </span>
-                {(
-                  [
-                    { id: '5-7', label: 'Ages 5–7' },
-                    { id: '8-10', label: 'Ages 8–10' },
-                    { id: '11-14', label: 'Ages 11–14' },
-                    { id: 'all', label: 'All Ages (Overall)' },
-                  ] as const
-                ).map((group) => (
-                  <button
-                    key={group.id}
-                    type="button"
-                    onClick={() => {
-                      playPop();
-                      setUserChangedAgeFilter(true);
-                      setAgeGroupFilter(group.id);
-                    }}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                      ageGroupFilter === group.id
-                        ? 'bg-[#007AFF] text-white shadow-xs'
-                        : 'bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-[#3A3A3C]'
-                    }`}
-                  >
-                    {group.label}
-                    {profile?.ageGroup === group.id && ' (Yours)'}
-                  </button>
-                ))}
-              </div>
-
+          {/* Controls Bar: Timeframe, Refresh & Topic */}
+          <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 space-y-3 shadow-xs">
+            <div className="flex items-center justify-between gap-2">
               {/* Timeframe Switch (for Overall Points) */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center justify-between w-full gap-2">
                 <div
                   role="group"
                   aria-label="Leaderboard timeframe"
@@ -516,7 +484,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                         playPop();
                         setTimeframe(tf.id);
                       }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                      className={`min-h-[34px] px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                         timeframe === tf.id && category === 'overall'
                           ? 'bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-white shadow-xs'
                           : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
@@ -532,23 +500,23 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                   onClick={() => void loadLeaderboard()}
                   disabled={loadingBoard}
                   aria-label="Refresh leaderboard"
-                  className="min-h-[36px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] hover:bg-slate-200 dark:hover:bg-[#3A3A3C] text-slate-700 dark:text-zinc-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] hover:bg-slate-200 dark:hover:bg-[#3A3A3C] text-slate-700 dark:text-zinc-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${loadingBoard ? 'animate-spin' : ''}`} />
-                  Refresh
+                  <span className="hidden sm:inline">Refresh</span>
                 </button>
               </div>
             </div>
 
             {/* Category Selector: Overall + Published Abhyāsas across Sections 1–4 */}
-            <div className="pt-3 border-t border-slate-100 dark:border-white/10 space-y-2.5">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-400 dark:text-zinc-500 mr-1">
-                  Topic Filter:
+            <div className="pt-2.5 border-t border-slate-100 dark:border-white/10 space-y-2">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
+                <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-400 dark:text-zinc-500 mr-1 shrink-0">
+                  Topic:
                 </span>
                 {(
                   [
-                    { id: 'all', label: `All Published (${publishedExercises.length})` },
+                    { id: 'all', label: `All (${publishedExercises.length})` },
                     { id: 1, label: 'Sec 1' },
                     { id: 2, label: 'Sec 2' },
                     { id: 3, label: 'Sec 3' },
@@ -562,7 +530,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                       playPop();
                       setCategorySection(sec.id);
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                    className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       categorySection === sec.id
                         ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
                         : 'bg-slate-100 dark:bg-[#2C2C2E] text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-[#3A3A3C]'
@@ -572,14 +540,14 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                   </button>
                 ))}
               </div>
-              <div className="flex items-center gap-2 overflow-x-auto pb-1">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                 <button
                   type="button"
                   onClick={() => {
                     playPop();
                     setCategory('overall');
                   }}
-                  className={`shrink-0 min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  className={`shrink-0 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                     category === 'overall'
                       ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
                       : 'bg-white dark:bg-[#2C2C2E] border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-300 hover:border-amber-300'
@@ -595,7 +563,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                       playPop();
                       setCategory(ex.id);
                     }}
-                    className={`shrink-0 min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`shrink-0 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
                       category === ex.id
                         ? 'bg-[#007AFF] text-white border-[#007AFF] shadow-xs'
                         : 'bg-white dark:bg-[#2C2C2E] border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-300 hover:border-sky-300'
@@ -761,7 +729,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                     className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-zinc-200 text-sm font-bold cursor-pointer"
                   >
                     <Users className="w-4 h-4" />
-                    Check All Ages
+                    Show All Learners
                   </button>
                 )}
               </div>

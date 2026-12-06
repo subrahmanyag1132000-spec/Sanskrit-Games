@@ -22,6 +22,15 @@ import {
   SEED_AUDIO_SPECS,
 } from './audioTypes.ts';
 import { getTtsProviderAdapter } from './ttsProviderAdapter.ts';
+import {
+  APPROVED_VOICE_CONFIG,
+  AUDIO_STORAGE_FOLDERS,
+  computeVersionedAssetKey,
+  enforceApprovedVoiceId,
+  resolveAudioStorageFolder,
+  resolveLocaleForLanguage,
+  type AudioStorageFolder,
+} from './approvedVoiceConfig.ts';
 import { createSeedAbhyasaExercises } from '../shared/abhyasaSeedData.ts';
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB strict cap
@@ -66,6 +75,7 @@ function sanitizeAssetId(raw: string): string {
 export class AudioLibraryStore {
   readonly libraryDir: string;
   readonly filesDir: string;
+  readonly quarantineDir: string;
   readonly publicAudioDir: string;
   readonly legacyTtsCacheDir: string;
 
@@ -76,6 +86,15 @@ export class AudioLibraryStore {
   private assets: AudioAssetRecord[] = [];
   private usage: MonthlyUsageRecord;
   private settings: AudioBudgetSettings;
+
+  // Startup migration & reconciliation audit summary
+  private storageAudit = {
+    preservedPreGenerated: 0,
+    migratedKoreFiles: 0,
+    quarantinedZephyrFiles: 0,
+    reconciledMissingLinks: 0,
+    lastReconciledAt: '',
+  };
 
   // In-memory decoded/raw file LRU cache for fast repeat playback
   private memoryFileCache = new Map<string, Buffer>();
@@ -92,6 +111,7 @@ export class AudioLibraryStore {
   constructor(rootDir: string) {
     this.libraryDir = path.resolve(rootDir, 'audio-library');
     this.filesDir = path.resolve(this.libraryDir, 'files');
+    this.quarantineDir = path.resolve(this.libraryDir, 'quarantine-zephyr');
     this.publicAudioDir = path.resolve(rootDir, 'public', 'audio');
     this.legacyTtsCacheDir = path.resolve(rootDir, '.tts-cache');
 
@@ -100,14 +120,23 @@ export class AudioLibraryStore {
     this.settingsPath = path.join(this.libraryDir, 'settings.json');
 
     fs.mkdirSync(this.filesDir, { recursive: true });
+    this.ensureOrganizedPublicAudioFolders();
 
     this.settings = this.loadSettings();
     this.usage = this.loadUsage();
     this.assets = this.loadCatalog();
     this.seedInitialCatalog();
+    this.reconcileAndMigrateStorage();
     this.persistCatalog();
     this.persistUsage();
     this.persistSettings();
+  }
+
+  private ensureOrganizedPublicAudioFolders(): void {
+    fs.mkdirSync(this.publicAudioDir, { recursive: true });
+    for (const folder of AUDIO_STORAGE_FOLDERS) {
+      fs.mkdirSync(path.join(this.publicAudioDir, folder), { recursive: true });
+    }
   }
 
   private defaultSettings(): AudioBudgetSettings {
@@ -309,22 +338,298 @@ export class AudioLibraryStore {
   }
 
   private writeLibraryAudioFile(
-    assetId: string,
+    asset: Pick<AudioAssetRecord, 'id' | 'kind' | 'category' | 'linkedLesson' | 'sourceText'>,
     version: number,
     format: AudioFileFormat,
     buf: Buffer,
-  ): string {
-    const cleanId = sanitizeAssetId(assetId) || crypto.randomBytes(6).toString('hex');
+  ): { fileLocation: string; publicUrl: string; storageFolder: AudioStorageFolder } {
+    const cleanId = sanitizeAssetId(asset.id) || crypto.randomBytes(6).toString('hex');
+    const storageFolder = resolveAudioStorageFolder(asset);
+    const folderDir = path.resolve(this.publicAudioDir, storageFolder);
+    if (!folderDir.startsWith(this.publicAudioDir + path.sep)) {
+      throw new Error('Resolved audio folder escaped confined public/audio directory.');
+    }
     const filename = `${cleanId}-v${version}.${format}`;
-    const resolved = path.resolve(this.filesDir, filename);
-    if (!resolved.startsWith(this.filesDir + path.sep)) {
+    const resolved = path.resolve(folderDir, filename);
+    if (!resolved.startsWith(folderDir + path.sep)) {
       throw new Error('Resolved audio path escaped confined storage directory.');
     }
-    fs.mkdirSync(this.filesDir, { recursive: true });
+    fs.mkdirSync(folderDir, { recursive: true });
     fs.writeFileSync(resolved, buf);
-    const relativeLocation = `audio-library/files/${filename}`;
-    this.putMemoryCache(relativeLocation, buf);
-    return relativeLocation;
+    const fileLocation = `public/audio/${storageFolder}/${filename}`;
+    const publicUrl = `${APPROVED_VOICE_CONFIG.publicUrlPrefix}/${storageFolder}/${filename}`;
+    this.putMemoryCache(fileLocation, buf);
+    return { fileLocation, publicUrl, storageFolder };
+  }
+
+  /**
+   * Reconciles catalog metadata against actual files on disk, organizes all genuine approved
+   * Kore & frog audio into permanent `public/audio/<folder>/` storage, and quarantines any
+   * accidental `Zephyr` recordings so they can never be served to learners.
+   */
+  private reconcileAndMigrateStorage(): void {
+    const now = new Date().toISOString();
+    let preservedPreGenerated = 0;
+    let migratedKoreFiles = 0;
+    let quarantinedZephyrFiles = 0;
+    let reconciledMissingLinks = 0;
+
+    // Step 1: Drop any accidental Zephyr-only catalog rows and quarantine their files
+    const keptAssets: AudioAssetRecord[] = [];
+    for (const asset of this.assets) {
+      if (asset.voiceName === 'Zephyr') {
+        if (asset.fileLocation) {
+          const src = this.resolveSafeFilePath(asset.fileLocation);
+          if (src && fs.existsSync(src)) {
+            this.quarantineLegacyFile(src);
+            quarantinedZephyrFiles += 1;
+          }
+        }
+        continue;
+      }
+      keptAssets.push(asset);
+    }
+    this.assets = keptAssets;
+
+    // Step 2: Preserve & organize pre-generated frog/companion assets into subfolders
+    // while keeping root `public/audio/*.wav` files untouched for backward compatibility.
+    const staticFileBySeedId = new Map<string, string>();
+    for (const spec of SEED_AUDIO_SPECS) {
+      if (spec.staticPublicFile) {
+        staticFileBySeedId.set(spec.id, spec.staticPublicFile);
+      }
+    }
+
+    // Track filenames in `audio-library/files/` that are verified genuine Kore recordings
+    const verifiedLegacyKoreFilenames = new Set<string>([
+      'p1-instr-namaste-v1.wav',
+      'p2-vocab-gaja-v2.wav',
+    ]);
+
+    for (const asset of this.assets) {
+      const folder = resolveAudioStorageFolder(asset);
+      asset.storageFolder = folder;
+      asset.resolvedLocale = resolveLocaleForLanguage(asset.languageCode);
+
+      if (asset.kind === 'sfx') {
+        asset.voiceName = APPROVED_VOICE_CONFIG.sfxVoiceId;
+        asset.providerId = 'pregenerated-local';
+        asset.modelId = 'bio-acoustic-sfx-v1';
+      } else if (asset.generationStatus === 'uploaded') {
+        asset.providerId = 'admin-upload';
+        asset.modelId = asset.modelId || 'human-upload';
+      } else {
+        asset.voiceName = APPROVED_VOICE_CONFIG.voiceId;
+        asset.providerId = APPROVED_VOICE_CONFIG.providerId;
+        asset.modelId = APPROVED_VOICE_CONFIG.modelId;
+      }
+
+      // 2a. Organize the 5 pre-generated approved frog/companion WAVs into `frog-feedback/` and `sound-effects/`
+      const staticName = staticFileBySeedId.get(asset.id);
+      if (staticName) {
+        const rootSrc = path.resolve(this.publicAudioDir, staticName);
+        const targetDir = path.resolve(this.publicAudioDir, folder);
+        const targetPath = path.resolve(targetDir, staticName);
+        if (
+          targetPath.startsWith(this.publicAudioDir + path.sep) &&
+          !fs.existsSync(targetPath) &&
+          rootSrc.startsWith(this.publicAudioDir + path.sep) &&
+          fs.existsSync(rootSrc)
+        ) {
+          fs.mkdirSync(targetDir, { recursive: true });
+          fs.copyFileSync(rootSrc, targetPath);
+        }
+        if (fs.existsSync(targetPath)) {
+          const stat = fs.statSync(targetPath);
+          asset.fileLocation = `public/audio/${folder}/${staticName}`;
+          asset.publicUrl = `${APPROVED_VOICE_CONFIG.publicUrlPrefix}/${folder}/${staticName}`;
+          asset.fileFormat = 'wav';
+          asset.fileSizeBytes = stat.size;
+          asset.generationStatus = 'pregenerated';
+          asset.approvalStatus = 'approved';
+          asset.lastVerifiedAt = asset.lastVerifiedAt || now;
+          preservedPreGenerated += 1;
+        }
+      }
+
+      // 2b. Recover & migrate genuine Kore recordings previously stored in `audio-library/files/`
+      // Specifically recovers `p1-instr-namaste-v1.wav` and `p2-vocab-gaja-v2.wav` even when
+      // `catalog.json` had stale `fileLocation` or outdated pointer, plus any existing Kore fileLocation.
+      const candidateLegacyNames: Array<{ filename: string; version: number; autoApprove: boolean }> = [];
+      if (asset.id === 'p1-instr-namaste') {
+        candidateLegacyNames.push({ filename: 'p1-instr-namaste-v1.wav', version: 1, autoApprove: true });
+      } else if (asset.id === 'p2-vocab-gaja') {
+        candidateLegacyNames.push({ filename: 'p2-vocab-gaja-v2.wav', version: 2, autoApprove: true });
+      } else if (asset.fileLocation && asset.fileLocation.startsWith('audio-library/files/')) {
+        const base = path.basename(asset.fileLocation);
+        candidateLegacyNames.push({
+          filename: base,
+          version: asset.audioVersion || 1,
+          autoApprove: asset.approvalStatus === 'approved',
+        });
+      }
+
+      for (const candidate of candidateLegacyNames) {
+        const legacyFull = path.resolve(this.filesDir, candidate.filename);
+        const targetFilename = candidate.filename;
+        const targetPath = path.resolve(this.publicAudioDir, folder, targetFilename);
+
+        // If already migrated into `public/audio/<folder>/`, link it cleanly
+        if (
+          targetPath.startsWith(this.publicAudioDir + path.sep) &&
+          fs.existsSync(targetPath)
+        ) {
+          const stat = fs.statSync(targetPath);
+          if (stat.size >= 64) {
+            verifiedLegacyKoreFilenames.add(candidate.filename);
+            asset.fileLocation = `public/audio/${folder}/${targetFilename}`;
+            asset.publicUrl = `${APPROVED_VOICE_CONFIG.publicUrlPrefix}/${folder}/${targetFilename}`;
+            asset.fileFormat = detectAudioFormatFromMagicBytes(fs.readFileSync(targetPath)) ?? 'wav';
+            asset.fileSizeBytes = stat.size;
+            asset.audioVersion = Math.max(asset.audioVersion || 1, candidate.version);
+            asset.providerName = APPROVED_VOICE_CONFIG.providerDisplayName;
+            asset.generationStatus = asset.generationStatus === 'uploaded' ? 'uploaded' : 'generated';
+            if (candidate.autoApprove && asset.approvalStatus !== 'rejected') {
+              asset.approvalStatus = 'approved';
+              asset.lastVerifiedAt = asset.lastVerifiedAt || now;
+            }
+            break;
+          }
+        }
+
+        // Otherwise migrate from `audio-library/files/` into permanent `public/audio/<folder>/`
+        if (
+          legacyFull.startsWith(this.filesDir + path.sep) &&
+          fs.existsSync(legacyFull) &&
+          targetPath.startsWith(this.publicAudioDir + path.sep)
+        ) {
+          try {
+            const buf = fs.readFileSync(legacyFull);
+            const detected = detectAudioFormatFromMagicBytes(buf);
+            if (detected && buf.length >= 64) {
+              fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+              fs.writeFileSync(targetPath, buf);
+              verifiedLegacyKoreFilenames.add(candidate.filename);
+              asset.fileLocation = `public/audio/${folder}/${targetFilename}`;
+              asset.publicUrl = `${APPROVED_VOICE_CONFIG.publicUrlPrefix}/${folder}/${targetFilename}`;
+              asset.fileFormat = detected;
+              asset.fileSizeBytes = buf.length;
+              asset.audioVersion = Math.max(asset.audioVersion || 1, candidate.version);
+              asset.providerName = APPROVED_VOICE_CONFIG.providerDisplayName;
+              asset.generationStatus = asset.generationStatus === 'uploaded' ? 'uploaded' : 'generated';
+              if (candidate.autoApprove && asset.approvalStatus !== 'rejected') {
+                asset.approvalStatus = 'approved';
+                asset.lastVerifiedAt = asset.lastVerifiedAt || now;
+              } else if (asset.approvalStatus === 'unreviewed' || asset.approvalStatus === 'outdated') {
+                asset.approvalStatus = 'pending_review';
+              }
+              asset.lastError = null;
+              migratedKoreFiles += 1;
+              break;
+            }
+          } catch {
+            // Fall through to disk verification
+          }
+        }
+      }
+
+      // 2c. Verify that any remaining `fileLocation` actually exists on disk
+      if (asset.fileLocation) {
+        const resolved = this.resolveSafeFilePath(asset.fileLocation);
+        if (resolved && fs.existsSync(resolved)) {
+          const stat = fs.statSync(resolved);
+          if (stat.size >= 64) {
+            asset.fileSizeBytes = stat.size;
+            if (asset.fileLocation.startsWith('public/audio/')) {
+              const rel = asset.fileLocation.slice('public/audio/'.length);
+              asset.publicUrl = `${APPROVED_VOICE_CONFIG.publicUrlPrefix}/${rel}`;
+            }
+          } else {
+            asset.fileLocation = null;
+            asset.publicUrl = null;
+            asset.fileFormat = null;
+            asset.fileSizeBytes = 0;
+            asset.generationStatus = 'missing';
+            asset.approvalStatus = 'unreviewed';
+            reconciledMissingLinks += 1;
+          }
+        } else {
+          // Dangling link (file does not exist on disk): cleanly mark missing
+          asset.fileLocation = null;
+          asset.publicUrl = null;
+          asset.fileFormat = null;
+          asset.fileSizeBytes = 0;
+          if (asset.generationStatus !== 'pending' && asset.generationStatus !== 'queued') {
+            asset.generationStatus = 'missing';
+          }
+          if (asset.approvalStatus === 'approved' || asset.approvalStatus === 'pending_review' || asset.approvalStatus === 'outdated') {
+            asset.approvalStatus = 'unreviewed';
+          }
+          reconciledMissingLinks += 1;
+        }
+      } else {
+        asset.publicUrl = null;
+      }
+
+      // 2d. Compute stable versioned asset identifier incorporating provider + model + voice + profile + version
+      asset.assetVersionKey = computeVersionedAssetKey({
+        sourceText: asset.sourceText,
+        languageCode: asset.languageCode,
+        kind: asset.kind,
+        providerId: asset.providerId,
+        modelId: asset.modelId,
+        voiceId: asset.voiceName,
+        pronunciationProfile: asset.pronunciationProfile,
+        audioVersion: asset.audioVersion,
+      });
+    }
+
+    // Step 3: Quarantine any unreferenced files sitting in `audio-library/files/`
+    // (these are the 7 accidental Zephyr recordings from earlier sessions).
+    try {
+      if (fs.existsSync(this.filesDir)) {
+        const entries = fs.readdirSync(this.filesDir);
+        for (const entry of entries) {
+          if (!entry.endsWith('.wav') && !entry.endsWith('.mp3') && !entry.endsWith('.ogg') && !entry.endsWith('.m4a')) {
+            continue;
+          }
+          if (verifiedLegacyKoreFilenames.has(entry)) {
+            continue;
+          }
+          const full = path.resolve(this.filesDir, entry);
+          if (full.startsWith(this.filesDir + path.sep) && fs.statSync(full).isFile()) {
+            this.quarantineLegacyFile(full);
+            quarantinedZephyrFiles += 1;
+          }
+        }
+      }
+    } catch {
+      // Ignore filesystem errors during quarantine sweep
+    }
+
+    this.storageAudit = {
+      preservedPreGenerated,
+      migratedKoreFiles,
+      quarantinedZephyrFiles,
+      reconciledMissingLinks,
+      lastReconciledAt: now,
+    };
+  }
+
+  private quarantineLegacyFile(sourcePath: string): void {
+    try {
+      fs.mkdirSync(this.quarantineDir, { recursive: true });
+      const base = path.basename(sourcePath);
+      const destPath = path.resolve(this.quarantineDir, base);
+      if (!destPath.startsWith(this.quarantineDir + path.sep)) return;
+      if (!fs.existsSync(destPath)) {
+        fs.renameSync(sourcePath, destPath);
+      } else {
+        fs.unlinkSync(sourcePath);
+      }
+    } catch {
+      // Non-fatal quarantine failure
+    }
   }
 
   /**
@@ -397,14 +702,26 @@ export class AudioLibraryStore {
             const buf = fs.readFileSync(legacyPath);
             const detected = detectAudioFormatFromMagicBytes(buf);
             if (detected && buf.length > 64) {
-              fileLocation = this.writeLibraryAudioFile(spec.id, 1, detected, buf);
+              const written = this.writeLibraryAudioFile(
+                {
+                  id: spec.id,
+                  kind: spec.kind,
+                  category: spec.category,
+                  linkedLesson: spec.linkedLesson,
+                  sourceText: normalized,
+                },
+                1,
+                detected,
+                buf,
+              );
+              fileLocation = written.fileLocation;
               fileFormat = detected;
               fileSizeBytes = buf.length;
               generationStatus = 'generated';
               approvalStatus = spec.autoApproveIfFoundInLegacyCache
                 ? 'approved'
                 : 'pending_review';
-              providerName = 'Gemini Free-Tier TTS (sa-IN Verified)';
+              providerName = APPROVED_VOICE_CONFIG.providerDisplayName;
               lastVerifiedAt = spec.autoApproveIfFoundInLegacyCache ? now : null;
             }
           } catch {
@@ -512,12 +829,24 @@ export class AudioLibraryStore {
           const buf = fs.readFileSync(legacyPath);
           const detected = detectAudioFormatFromMagicBytes(buf);
           if (detected && buf.length > 64) {
-            fileLocation = this.writeLibraryAudioFile(id, 1, detected, buf);
+            const written = this.writeLibraryAudioFile(
+              {
+                id,
+                kind: params.kind,
+                category: params.category,
+                linkedLesson: params.linkedLesson,
+                sourceText: normalized,
+              },
+              1,
+              detected,
+              buf,
+            );
+            fileLocation = written.fileLocation;
             fileFormat = detected;
             fileSizeBytes = buf.length;
             generationStatus = 'generated';
             approvalStatus = 'pending_review';
-            providerName = 'Gemini Free-Tier TTS (sa-IN Verified)';
+            providerName = APPROVED_VOICE_CONFIG.providerDisplayName;
           }
         } catch {
           // Leave missing if legacy file unreadable
@@ -696,7 +1025,30 @@ export class AudioLibraryStore {
       },
     };
 
+    const folderCounts: Record<string, { total: number; stored: number }> = {};
+    for (const folder of AUDIO_STORAGE_FOLDERS) {
+      folderCounts[folder] = { total: 0, stored: 0 };
+    }
+    let totalStoredOnDisk = 0;
+    for (const a of this.assets) {
+      const f = a.storageFolder || resolveAudioStorageFolder(a);
+      if (!folderCounts[f]) folderCounts[f] = { total: 0, stored: 0 };
+      folderCounts[f].total += 1;
+      if (a.fileLocation) {
+        folderCounts[f].stored += 1;
+        totalStoredOnDisk += 1;
+      }
+    }
+
     return {
+      approvedVoice: APPROVED_VOICE_CONFIG,
+      storageSummary: {
+        storageRoot: APPROVED_VOICE_CONFIG.storageRoot,
+        publicUrlPrefix: APPROVED_VOICE_CONFIG.publicUrlPrefix,
+        totalStoredOnDisk,
+        folderCounts,
+        audit: this.storageAudit,
+      },
       counts: {
         total,
         approved,
@@ -769,9 +1121,50 @@ export class AudioLibraryStore {
   }
 
   /**
+   * Read-only lookup of an already-stored Sanskrit reference recording (approved voice)
+   * for pronunciation comparison. Never generates or regenerates TTS audio.
+   */
+  getStoredReferenceAudio(
+    sourceText: string,
+  ): { buffer: Buffer; mimeType: string; assetId: string } | null {
+    const normalized = normalizeSourceText(sourceText);
+    if (!normalized) return null;
+
+    // Prefer approved Sanskrit vocabulary/word assets with a stored file
+    const candidates = this.assets.filter(
+      (a) =>
+        a.languageCode === 'sa' &&
+        Boolean(a.fileLocation) &&
+        normalizeSourceText(a.sourceText) === normalized,
+    );
+
+    if (candidates.length === 0) return null;
+
+    const preferred =
+      candidates.find((a) => a.approvalStatus === 'approved' && a.kind === 'sanskrit') ??
+      candidates.find((a) => a.approvalStatus === 'approved') ??
+      candidates.find((a) => a.kind === 'sanskrit') ??
+      candidates[0];
+
+    const buffer = this.readAssetBuffer(preferred);
+    if (!buffer || buffer.length < 64) return null;
+
+    const format = preferred.fileFormat ?? 'wav';
+    const mimeType =
+      format === 'mp3' ? 'audio/mpeg' : format === 'ogg' ? 'audio/ogg' : 'audio/wav';
+
+    return {
+      buffer,
+      mimeType,
+      assetId: preferred.id,
+    };
+  }
+
+  /**
    * Public summary of which cache keys are currently ready vs pending (zero secrets exposed).
    */
   getPublicAvailabilitySummary(): {
+    approvedVoice: typeof APPROVED_VOICE_CONFIG;
     approvedTexts: string[];
     pendingTexts: string[];
     freeGenerationAvailable: boolean;
@@ -784,10 +1177,66 @@ export class AudioLibraryStore {
       .filter((a) => !a.fileLocation && (a.generationStatus === 'pending' || a.generationStatus === 'failed'))
       .map((a) => a.sourceText);
     return {
+      approvedVoice: APPROVED_VOICE_CONFIG,
       approvedTexts,
       pendingTexts,
       freeGenerationAvailable:
         this.settings.allowLearnerOnDemandFreeGeneration && quota.canGenerateNow,
+    };
+  }
+
+  /**
+   * Public read-only manifest of permanently stored audio assets with direct `/audio/<folder>/<file>`
+   * URLs so the frontend Central Audio Asset Manager can load and cache recordings directly with
+   * zero TTS API calls. Exposes zero secrets or admin fields.
+   */
+  getPublicAudioManifest(): {
+    approvedVoice: typeof APPROVED_VOICE_CONFIG;
+    totalCatalog: number;
+    totalStored: number;
+    freeGenerationAvailable: boolean;
+    assets: Array<{
+      id: string;
+      sourceText: string;
+      languageCode: SpeechLanguage;
+      kind: TtsKind;
+      storageFolder: string;
+      publicUrl: string;
+      voiceName: string;
+      modelId: string;
+      audioVersion: number;
+      approvalStatus: AudioAssetRecord['approvalStatus'];
+      cacheKey: string;
+    }>;
+  } {
+    const quota = this.getProviderQuotaStatus();
+    const playable = this.assets.filter(
+      (a) =>
+        Boolean(a.publicUrl) &&
+        Boolean(a.fileLocation) &&
+        (a.approvalStatus === 'approved' ||
+          (!this.settings.requireAdminApprovalForGeneratedPlayback &&
+            a.approvalStatus === 'pending_review')),
+    );
+    return {
+      approvedVoice: APPROVED_VOICE_CONFIG,
+      totalCatalog: this.assets.length,
+      totalStored: playable.length,
+      freeGenerationAvailable:
+        this.settings.allowLearnerOnDemandFreeGeneration && quota.canGenerateNow,
+      assets: playable.map((a) => ({
+        id: a.id,
+        sourceText: a.sourceText,
+        languageCode: a.languageCode,
+        kind: a.kind,
+        storageFolder: a.storageFolder || resolveAudioStorageFolder(a),
+        publicUrl: a.publicUrl as string,
+        voiceName: a.voiceName,
+        modelId: a.modelId || APPROVED_VOICE_CONFIG.modelId,
+        audioVersion: a.audioVersion,
+        approvalStatus: a.approvalStatus,
+        cacheKey: a.cacheKey,
+      })),
     };
   }
 
@@ -797,27 +1246,27 @@ export class AudioLibraryStore {
     kind: TtsKind;
     voiceName: StudioVoiceName;
   }): AudioAssetRecord {
+    const lockedVoice: StudioVoiceName = APPROVED_VOICE_CONFIG.voiceId;
     const normalized = normalizeSourceText(params.sourceText);
     const profile = getPronunciationProfile(params.languageCode, params.kind);
     const cacheKey = computeStableCacheKey({
       sourceText: normalized,
       languageCode: params.languageCode,
       kind: params.kind,
-      voiceName: params.voiceName,
+      voiceName: lockedVoice,
       pronunciationProfile: profile,
     });
 
     const exactMatch = this.assets.find((a) => a.cacheKey === cacheKey);
     if (exactMatch) return exactMatch;
 
-    // Also check if an approved admin-uploaded recording exists for the exact same text+language+kind
-    // (human uploads should serve learners regardless of AI voice style toggle!)
+    // Also check if an approved recording exists for the exact same text+language+kind
     const uploadedApproved = this.assets.find(
       (a) =>
         a.sourceText === normalized &&
         a.languageCode === params.languageCode &&
         a.kind === params.kind &&
-        a.generationStatus === 'uploaded' &&
+        (a.generationStatus === 'uploaded' || a.generationStatus === 'pregenerated') &&
         a.approvalStatus === 'approved' &&
         Boolean(a.fileLocation),
     );
@@ -848,8 +1297,17 @@ export class AudioLibraryStore {
               ? 'Classroom Instructions'
               : 'On-Demand Vocabulary';
 
+    const assetId = `audio-${shortHash}`;
+    const storageFolder = resolveAudioStorageFolder({
+      id: assetId,
+      kind: params.kind,
+      category,
+      sourceText: normalized,
+    });
+
     // Check if an unmigrated legacy v3 WAV exists in `.tts-cache/`
     let fileLocation: string | null = null;
+    let publicUrl: string | null = null;
     let fileFormat: AudioFileFormat | null = null;
     let fileSizeBytes = 0;
     let generationStatus: AudioAssetRecord['generationStatus'] = 'missing';
@@ -860,7 +1318,7 @@ export class AudioLibraryStore {
       sourceText: normalized,
       languageCode: params.languageCode,
       kind: params.kind,
-      voiceName: params.voiceName,
+      voiceName: lockedVoice,
     });
     const legacyPath = path.resolve(this.legacyTtsCacheDir, `${legacyHash}.wav`);
     if (legacyPath.startsWith(this.legacyTtsCacheDir + path.sep) && fs.existsSync(legacyPath)) {
@@ -868,12 +1326,19 @@ export class AudioLibraryStore {
         const buf = fs.readFileSync(legacyPath);
         const detected = detectAudioFormatFromMagicBytes(buf);
         if (detected && buf.length > 64) {
-          fileLocation = this.writeLibraryAudioFile(`item-${shortHash}`, 1, detected, buf);
+          const written = this.writeLibraryAudioFile(
+            { id: assetId, kind: params.kind, category, sourceText: normalized },
+            1,
+            detected,
+            buf,
+          );
+          fileLocation = written.fileLocation;
+          publicUrl = written.publicUrl;
           fileFormat = detected;
           fileSizeBytes = buf.length;
           generationStatus = 'generated';
           approvalStatus = 'pending_review';
-          providerName = 'Gemini Free-Tier TTS (sa-IN Verified)';
+          providerName = APPROVED_VOICE_CONFIG.providerDisplayName;
         }
       } catch {
         // Leave missing
@@ -881,14 +1346,27 @@ export class AudioLibraryStore {
     }
 
     const record: AudioAssetRecord = {
-      id: `audio-${shortHash}`,
+      id: assetId,
       sourceText: normalized,
       languageCode: params.languageCode,
       kind: params.kind,
       priority,
       category,
-      voiceName: params.voiceName,
+      voiceName: lockedVoice,
       providerName,
+      providerId: APPROVED_VOICE_CONFIG.providerId,
+      modelId: APPROVED_VOICE_CONFIG.modelId,
+      resolvedLocale: resolveLocaleForLanguage(params.languageCode),
+      storageFolder,
+      publicUrl,
+      assetVersionKey: computeVersionedAssetKey({
+        sourceText: normalized,
+        languageCode: params.languageCode,
+        kind: params.kind,
+        voiceId: lockedVoice,
+        pronunciationProfile: profile,
+        audioVersion: 1,
+      }),
       fileLocation,
       fileFormat,
       fileSizeBytes,
@@ -963,16 +1441,18 @@ export class AudioLibraryStore {
     sourceText: string;
     languageCode: SpeechLanguage;
     kind: TtsKind;
-    voiceName: StudioVoiceName;
+    voiceName?: StudioVoiceName;
     callerIp: string;
     isAdminTrigger?: boolean;
     forceRegenerate?: boolean;
   }): Promise<ResolvePlaybackResult> {
+    // Strictly lock to ShabdaFun's originally approved voice (`Kore`).
+    const lockedVoice: StudioVoiceName = APPROVED_VOICE_CONFIG.voiceId;
     const asset = this.findOrCreateAsset({
       sourceText: params.sourceText,
       languageCode: params.languageCode,
       kind: params.kind,
-      voiceName: params.voiceName,
+      voiceName: lockedVoice,
     });
 
     if (!params.isAdminTrigger) {
@@ -1065,7 +1545,7 @@ export class AudioLibraryStore {
       return existingJob;
     }
 
-    const jobPromise = this.enqueueControlledGeneration(asset, params.voiceName, Boolean(params.forceRegenerate));
+    const jobPromise = this.enqueueControlledGeneration(asset, lockedVoice, Boolean(params.forceRegenerate));
     this.inFlightByCacheKey.set(inflightKey, jobPromise);
     try {
       return await jobPromise;
@@ -1191,8 +1671,8 @@ export class AudioLibraryStore {
 
         this.recordGenerationAttempt(asset.sourceText.length, true);
         const nextVersion = incrementVersion || asset.fileLocation ? asset.audioVersion + 1 : asset.audioVersion;
-        const storedLocation = this.writeLibraryAudioFile(
-          asset.id,
+        const written = this.writeLibraryAudioFile(
+          asset,
           nextVersion,
           detectedFormat,
           outcome.audioBuffer,
@@ -1200,11 +1680,26 @@ export class AudioLibraryStore {
 
         const now = new Date().toISOString();
         asset.audioVersion = nextVersion;
-        asset.fileLocation = storedLocation;
+        asset.fileLocation = written.fileLocation;
+        asset.publicUrl = written.publicUrl;
+        asset.storageFolder = written.storageFolder;
         asset.fileFormat = detectedFormat;
         asset.fileSizeBytes = outcome.audioBuffer.length;
         asset.providerName = outcome.providerName;
-        asset.voiceName = voiceName;
+        asset.providerId = APPROVED_VOICE_CONFIG.providerId;
+        asset.modelId = outcome.modelUsed;
+        asset.resolvedLocale = outcome.resolvedLocale;
+        asset.voiceName = APPROVED_VOICE_CONFIG.voiceId;
+        asset.assetVersionKey = computeVersionedAssetKey({
+          sourceText: asset.sourceText,
+          languageCode: asset.languageCode,
+          kind: asset.kind,
+          providerId: asset.providerId,
+          modelId: asset.modelId,
+          voiceId: asset.voiceName,
+          pronunciationProfile: asset.pronunciationProfile,
+          audioVersion: nextVersion,
+        });
         asset.generationStatus = 'generated';
         // CRITICAL (Section 8): Never auto-approve generated audio just because API succeeded!
         asset.approvalStatus = 'pending_review';
@@ -1442,12 +1937,27 @@ export class AudioLibraryStore {
     }
 
     const nextVersion = asset.audioVersion + 1;
-    const storedLocation = this.writeLibraryAudioFile(asset.id, nextVersion, format, buf);
+    const written = this.writeLibraryAudioFile(asset, nextVersion, format, buf);
     asset.audioVersion = nextVersion;
-    asset.fileLocation = storedLocation;
+    asset.fileLocation = written.fileLocation;
+    asset.publicUrl = written.publicUrl;
+    asset.storageFolder = written.storageFolder;
     asset.fileFormat = format;
     asset.fileSizeBytes = buf.length;
     asset.providerName = 'admin-upload';
+    asset.providerId = 'admin-upload';
+    asset.modelId = 'human-upload';
+    asset.resolvedLocale = resolveLocaleForLanguage(asset.languageCode);
+    asset.assetVersionKey = computeVersionedAssetKey({
+      sourceText: asset.sourceText,
+      languageCode: asset.languageCode,
+      kind: asset.kind,
+      providerId: 'admin-upload',
+      modelId: 'human-upload',
+      voiceId: asset.voiceName,
+      pronunciationProfile: asset.pronunciationProfile,
+      audioVersion: nextVersion,
+    });
     asset.generationStatus = 'uploaded';
     asset.approvalStatus = params.autoApprove ? 'approved' : 'pending_review';
     asset.lastVerifiedAt = params.autoApprove ? now : null;
@@ -1466,10 +1976,11 @@ export class AudioLibraryStore {
 
   async adminGenerateOrRegenerate(
     id: string,
-    voiceName: StudioVoiceName = 'Kore',
+    _voiceName: StudioVoiceName = APPROVED_VOICE_CONFIG.voiceId,
   ): Promise<ResolvePlaybackResult | null> {
     const asset = this.getAssetById(id);
     if (!asset || asset.kind === 'sfx') return null;
+    const lockedVoice: StudioVoiceName = APPROVED_VOICE_CONFIG.voiceId;
 
     const quota = this.getProviderQuotaStatus();
     if (!quota.canGenerateNow) {
@@ -1485,14 +1996,13 @@ export class AudioLibraryStore {
       };
     }
 
-    // Recompute cache key if switching voice on regeneration
-    if (asset.voiceName !== voiceName) {
-      asset.voiceName = voiceName;
+    if (asset.voiceName !== lockedVoice) {
+      asset.voiceName = lockedVoice;
       asset.cacheKey = computeStableCacheKey({
         sourceText: asset.sourceText,
         languageCode: asset.languageCode,
         kind: asset.kind,
-        voiceName,
+        voiceName: lockedVoice,
         pronunciationProfile: asset.pronunciationProfile,
       });
       this.persistCatalog();
@@ -1504,7 +2014,7 @@ export class AudioLibraryStore {
       return existingJob;
     }
 
-    const jobPromise = this.enqueueControlledGeneration(asset, voiceName, true);
+    const jobPromise = this.enqueueControlledGeneration(asset, lockedVoice, true);
     this.inFlightByCacheKey.set(inflightKey, jobPromise);
     try {
       return await jobPromise;
