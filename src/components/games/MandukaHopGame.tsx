@@ -1,6 +1,15 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import { RotateCcw, Trophy, CheckCircle2, AlertCircle, Sparkles } from 'lucide-react';
+import {
+  RotateCcw,
+  Trophy,
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  Volume2,
+  Loader2,
+  Star,
+} from 'lucide-react';
 import {
   CATEGORIES,
   SANSKRIT_WORDS,
@@ -8,13 +17,20 @@ import {
   type WordCategory,
 } from '../../data/sanskritData';
 import {
+  getSpeechPlaybackState,
   playHop,
   playNextWordFrogCroak,
   playPop,
+  playPreparedSanskritClue,
   playVictory,
+  prepareSanskritClueAudio,
   speakCompanionFeedback,
+  speakSanskrit,
+  subscribeSpeechPlaybackState,
+  type SpeechPlaybackState,
 } from '../../utils/sound';
-import { AudioSpeakerButton } from '../AudioSpeakerButton';
+import { useStarEconomy } from '../../contexts/StarEconomyContext';
+import { useLearnerAuth } from '../../contexts/LearnerAuthContext';
 import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
 import { MandukaFrog, type FrogPose } from '../MandukaFrog';
 import { WordVisual } from '../WordVisual';
@@ -93,12 +109,24 @@ const SPLASH_DROPS = [
 
 export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) => {
   const prefersReducedMotion = useReducedMotion();
+  const {
+    wallet: starWallet,
+    walletLoaded: starWalletLoaded,
+    isSignedIn,
+    getClueCost,
+    unlockClue,
+    refundClue,
+  } = useStarEconomy();
+  const { openAuthModal } = useLearnerAuth();
 
   const [phase, setPhase] = useState<GamePhase>('TITLE_MENU');
   const [readingMode, setReadingMode] = useState<ReadingMode>('with-sounds');
   const [questionCount, setQuestionCount] = useState<RoundCountOption>(12);
   const [topicFilter, setTopicFilter] = useState<WordCategory | 'All'>('All');
   const [rounds, setRounds] = useState<RoundQuestion[]>(() => buildRounds(12, 'All'));
+  const [roundSessionId, setRoundSessionId] = useState<string>(
+    () => `mh_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+  );
   const [roundIdx, setRoundIdx] = useState(0);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
@@ -109,6 +137,14 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
   const [feedback, setFeedback] = useState<{ type: 'correct' | 'wrong'; message: string } | null>(null);
   const [isAdvancing, setIsAdvancing] = useState(false);
   const [isSplashing, setIsSplashing] = useState(false);
+
+  // Star-gated Sanskrit clue state (strictly scoped per question within the current round session)
+  const [unlockedQuestionKeys, setUnlockedQuestionKeys] = useState<Record<string, boolean>>({});
+  const [showClueConfirm, setShowClueConfirm] = useState(false);
+  const [isUnlockingClue, setIsUnlockingClue] = useState(false);
+  const [clueNotice, setClueNotice] = useState<{ kind: 'error' | 'info'; message: string } | null>(null);
+  const [speechState, setSpeechState] = useState<SpeechPlaybackState>(() => getSpeechPlaybackState());
+  const unlockInFlightRef = useRef(false);
 
   // Frog animation & pond geometry state
   const [lastSolvedWord, setLastSolvedWord] = useState<SanskritWord | null>(null);
@@ -128,6 +164,13 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
 
   const totalHops = rounds.length;
   const currentRound = rounds[roundIdx];
+
+  useEffect(() => subscribeSpeechPlaybackState(setSpeechState), []);
+
+  useEffect(() => {
+    setShowClueConfirm(false);
+    setClueNotice(null);
+  }, [roundIdx, phase]);
 
   const clearTimers = useCallback(() => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
@@ -201,6 +244,12 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
       playPop();
       const built = buildRounds(count, topic);
       setRounds(built);
+      setRoundSessionId(`mh_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`);
+      setUnlockedQuestionKeys({});
+      setShowClueConfirm(false);
+      setClueNotice(null);
+      setIsUnlockingClue(false);
+      unlockInFlightRef.current = false;
       setRoundIdx(0);
       setScore(0);
       setStreak(0);
@@ -221,6 +270,163 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
     },
     [questionCount, topicFilter, clearTimers],
   );
+
+  const currentClueKey = currentRound ? `word:${currentRound.target.id}` : '';
+  const currentQuestionUnlockKey = currentRound ? `${roundIdx}:${currentRound.target.id}` : '';
+  const currentClueControlId = currentRound
+    ? `manduka-clue-${roundSessionId}-${roundIdx}-${currentRound.target.id}`
+    : '';
+  const { cost: currentClueCost } = currentClueKey ? getClueCost(currentClueKey) : { cost: 3 };
+  const isCurrentClueUnlocked = Boolean(
+    currentQuestionUnlockKey && unlockedQuestionKeys[currentQuestionUnlockKey],
+  );
+  const isClueControlActive =
+    Boolean(currentClueControlId) &&
+    speechState.activeControlId === currentClueControlId &&
+    speechState.status !== 'idle';
+  const isClueLoading =
+    isUnlockingClue || (isClueControlActive && speechState.status === 'loading');
+  const isCluePlaying = isClueControlActive && speechState.status === 'playing';
+  const availableStars = starWallet?.balance ?? 0;
+
+  const handleConfirmUnlockClue = useCallback(async () => {
+    if (!currentRound || unlockInFlightRef.current) return;
+
+    const targetWord = currentRound.target;
+    const targetRoundIdx = roundIdx;
+    const targetClueKey = `word:${targetWord.id}`;
+    const targetUnlockKey = `${targetRoundIdx}:${targetWord.id}`;
+    const targetControlId = `manduka-clue-${roundSessionId}-${targetRoundIdx}-${targetWord.id}`;
+    const { cost: effectiveCost } = getClueCost(targetClueKey);
+
+    if (effectiveCost > 0 && !isSignedIn) {
+      setShowClueConfirm(true);
+      return;
+    }
+
+    unlockInFlightRef.current = true;
+    setIsUnlockingClue(true);
+    setClueNotice(null);
+
+    try {
+      // Step 1: Preflight-verify approved Sanskrit clue audio BEFORE deducting any stars
+      const prep = await prepareSanskritClueAudio(targetWord.devanagari, targetClueKey);
+      if (!prep.ok) {
+        const errorMsg =
+          prep.reason === 'muted'
+            ? 'Voice audio is currently muted. No stars were charged.'
+            : 'Sanskrit clue audio is unavailable right now. No stars were charged.';
+        setClueNotice({ kind: 'error', message: errorMsg });
+        setShowClueConfirm(false);
+        return;
+      }
+
+      // Free clue while signed out: play directly and mark unlocked for this question
+      if (effectiveCost === 0 && !isSignedIn) {
+        const started = await playPreparedSanskritClue(prep.prepared, targetControlId);
+        if (!started) {
+          setClueNotice({
+            kind: 'error',
+            message: 'Could not start the Sanskrit clue right now. No stars were charged.',
+          });
+          setShowClueConfirm(false);
+          return;
+        }
+        setUnlockedQuestionKeys((prev) => ({ ...prev, [targetUnlockKey]: true }));
+        setShowClueConfirm(false);
+        return;
+      }
+
+      // Step 2: Server-authoritative atomic balance verification & star deduction
+      const unlockResult = await unlockClue({
+        clueKey: targetClueKey,
+        roundSessionId,
+        questionIndex: targetRoundIdx,
+        wordLabel: `${targetWord.devanagari} (${targetWord.english})`,
+      });
+
+      if (!unlockResult.ok) {
+        if (unlockResult.code === 'INSUFFICIENT_STARS' && 'shortfall' in unlockResult) {
+          setClueNotice({
+            kind: 'error',
+            message: `You need ${unlockResult.shortfall} more ⭐ to unlock this clue.`,
+          });
+        } else {
+          setClueNotice({
+            kind: 'error',
+            message: unlockResult.error,
+          });
+        }
+        setShowClueConfirm(false);
+        return;
+      }
+
+      // Step 3: Play the preflighted Sanskrit clue; refund immediately if playback fails to start
+      const started = await playPreparedSanskritClue(prep.prepared, targetControlId);
+      if (!started) {
+        if (!unlockResult.alreadyUnlocked && unlockResult.costCharged > 0 && unlockResult.unlockReceiptId) {
+          await refundClue(
+            unlockResult.unlockReceiptId,
+            'Sanskrit clue audio failed to start playback',
+          );
+          setClueNotice({
+            kind: 'error',
+            message: `Could not start the Sanskrit clue. Your ${unlockResult.costCharged} ⭐ were refunded.`,
+          });
+        } else {
+          setClueNotice({
+            kind: 'error',
+            message: 'Could not start the Sanskrit clue right now. No stars were charged.',
+          });
+        }
+        setShowClueConfirm(false);
+        return;
+      }
+
+      setUnlockedQuestionKeys((prev) => ({ ...prev, [targetUnlockKey]: true }));
+      setShowClueConfirm(false);
+      setClueNotice(null);
+    } finally {
+      unlockInFlightRef.current = false;
+      setIsUnlockingClue(false);
+    }
+  }, [currentRound, roundIdx, roundSessionId, getClueCost, isSignedIn, unlockClue, refundClue]);
+
+  const handleClueButtonClick = useCallback(() => {
+    if (!currentRound || isUnlockingClue) return;
+
+    // Already unlocked for this exact question -> free replay without spending more stars
+    if (isCurrentClueUnlocked) {
+      setClueNotice(null);
+      setShowClueConfirm(false);
+      void speakSanskrit(
+        currentRound.target.devanagari,
+        currentRound.target.phonetic,
+        'sanskrit',
+        currentClueControlId,
+        currentClueKey,
+      );
+      return;
+    }
+
+    // Free clue (developer set cost to 0) -> play immediately without star confirmation prompt
+    if (currentClueCost === 0) {
+      void handleConfirmUnlockClue();
+      return;
+    }
+
+    // Paid clue -> show compact confirmation prompt showing exact star cost
+    setClueNotice(null);
+    setShowClueConfirm((prev) => !prev);
+  }, [
+    currentRound,
+    isUnlockingClue,
+    isCurrentClueUnlocked,
+    currentClueControlId,
+    currentClueKey,
+    currentClueCost,
+    handleConfirmUnlockClue,
+  ]);
 
   const handleChoosePad = useCallback(
     (word: SanskritWord) => {
@@ -684,7 +890,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
     <div className="max-w-4xl mx-auto space-y-3.5 sm:space-y-5">
       {/* Tidy HUD strip */}
       <div className="bg-white border border-slate-200 rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
-        <div className="flex items-center gap-2.5 sm:gap-4 text-xs sm:text-sm font-semibold text-slate-700 tabular-nums">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3.5 text-xs sm:text-sm font-semibold text-slate-700 tabular-nums">
           <span>
             Pad <strong className="text-slate-900">{roundIdx + 1}</strong>/{totalHops}
           </span>
@@ -696,6 +902,45 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
           <span>
             Streak: <strong className="text-amber-600">{streak}</strong>
           </span>
+          <span aria-hidden="true" className="text-slate-300">·</span>
+          {isSignedIn ? (
+            <span
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold"
+              title="Available stars for Sanskrit clues"
+            >
+              <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+              <span>{starWalletLoaded ? availableStars : '…'}</span>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => openAuthModal('login')}
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold transition-colors cursor-pointer"
+              title="Sign in with Google to use your earned stars"
+            >
+              <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+              <span>Sign in</span>
+            </button>
+          )}
+          {currentRound && (
+            <DeveloperEditTrigger
+              size="xs"
+              label="Clue ⭐"
+              target={{
+                itemKey: `word:${currentRound.target.id}`,
+                sectionLabel: 'Games',
+                topicLabel: 'Maṇḍūka Hop',
+                itemLabel: `${currentRound.target.devanagari} (${currentRound.target.english})`,
+                sanskritText: currentRound.target.devanagari,
+                phoneticHint: currentRound.target.phonetic,
+                defaultEmoji: currentRound.target.emoji,
+                supportsVisual: true,
+                supportsAudio: true,
+                supportsClueStars: true,
+                initialTab: 'stars',
+              }}
+            />
+          )}
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
@@ -784,30 +1029,135 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                 {currentRound.target.english}
               </h3>
             </div>
-            <div className="mt-2.5 flex items-center justify-center gap-2">
-              <AudioSpeakerButton
-                text={currentRound.target.devanagari}
-                phoneticHint={currentRound.target.phonetic}
-                audioItemKey={`word:${currentRound.target.id}`}
-                size="sm"
-                variant="sky"
-                label="Hear Sanskrit Clue"
-                ariaLabel={`Hear Sanskrit pronunciation clue for ${currentRound.target.english}`}
-              />
-              <DeveloperEditTrigger
-                size="xs"
-                target={{
-                  itemKey: `word:${currentRound.target.id}`,
-                  sectionLabel: 'Games',
-                  topicLabel: 'Maṇḍūka Hop',
-                  itemLabel: `${currentRound.target.devanagari} (${currentRound.target.english})`,
-                  sanskritText: currentRound.target.devanagari,
-                  phoneticHint: currentRound.target.phonetic,
-                  defaultEmoji: currentRound.target.emoji,
-                  supportsVisual: true,
-                  supportsAudio: true,
-                }}
-              />
+            <div className="mt-2.5 flex flex-col items-center gap-2">
+              <div className="flex items-center justify-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleClueButtonClick}
+                  disabled={isUnlockingClue}
+                  aria-label={
+                    isCurrentClueUnlocked
+                      ? `Replay unlocked Sanskrit clue for ${currentRound.target.english}`
+                      : currentClueCost === 0
+                        ? `Hear free Sanskrit clue for ${currentRound.target.english}`
+                        : `Hear Sanskrit clue for ${currentRound.target.english} for ${currentClueCost} stars`
+                  }
+                  aria-pressed={isClueControlActive}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[38px] text-xs sm:text-sm font-bold rounded-xl border transition-all cursor-pointer select-none whitespace-nowrap disabled:opacity-60 disabled:cursor-wait ${
+                    isCluePlaying
+                      ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
+                      : isCurrentClueUnlocked
+                        ? 'bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-800'
+                        : 'bg-sky-50 hover:bg-sky-100 border-sky-200 text-sky-900'
+                  }`}
+                >
+                  {isClueLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  ) : (
+                    <Volume2 className={`w-4 h-4 shrink-0 ${isCluePlaying ? 'animate-pulse' : ''}`} />
+                  )}
+                  <span>
+                    {isClueLoading
+                      ? 'Preparing Clue…'
+                      : isCluePlaying
+                        ? 'Playing Clue'
+                        : isCurrentClueUnlocked
+                          ? 'Replay Sanskrit Clue · Unlocked ✓'
+                          : currentClueCost === 0
+                            ? 'Hear Sanskrit Clue – Free'
+                            : `Hear Sanskrit Clue – ${currentClueCost} ⭐`}
+                  </span>
+                </button>
+                <DeveloperEditTrigger
+                  size="xs"
+                  target={{
+                    itemKey: `word:${currentRound.target.id}`,
+                    sectionLabel: 'Games',
+                    topicLabel: 'Maṇḍūka Hop',
+                    itemLabel: `${currentRound.target.devanagari} (${currentRound.target.english})`,
+                    sanskritText: currentRound.target.devanagari,
+                    phoneticHint: currentRound.target.phonetic,
+                    defaultEmoji: currentRound.target.emoji,
+                    supportsVisual: true,
+                    supportsAudio: true,
+                    supportsClueStars: true,
+                  }}
+                />
+              </div>
+
+              {/* Compact star confirmation box when learner taps a paid Sanskrit clue */}
+              {showClueConfirm && !isCurrentClueUnlocked && currentClueCost > 0 && (
+                <div
+                  role="dialog"
+                  aria-label="Confirm Sanskrit clue star cost"
+                  className="w-full max-w-sm rounded-xl border border-amber-200 bg-amber-50/95 px-3.5 py-2.5 text-center shadow-xs animate-pop"
+                >
+                  {!isSignedIn ? (
+                    <>
+                      <p className="text-xs sm:text-sm font-semibold text-amber-950">
+                        Sign in with Google to use your ⭐ stars for Sanskrit clues.
+                      </p>
+                      <div className="mt-2 flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowClueConfirm(false);
+                            openAuthModal('login');
+                          }}
+                          className="px-3 py-1.5 min-h-[34px] rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                        >
+                          Sign In
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowClueConfirm(false)}
+                          className="px-3 py-1.5 min-h-[34px] rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-xs sm:text-sm font-bold text-amber-950">
+                        Listen to the Sanskrit clue for {currentClueCost} ⭐?
+                      </p>
+                      <p className="text-[11px] font-medium text-amber-800 mt-0.5 tabular-nums">
+                        Your balance: {starWalletLoaded ? availableStars : '…'} ⭐
+                      </p>
+                      <div className="mt-2 flex items-center justify-center gap-2">
+                        <button
+                          type="button"
+                          disabled={isUnlockingClue}
+                          onClick={() => void handleConfirmUnlockClue()}
+                          className="px-3.5 py-1.5 min-h-[34px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                          {isUnlockingClue ? 'Checking…' : 'Confirm'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isUnlockingClue}
+                          onClick={() => setShowClueConfirm(false)}
+                          className="px-3.5 py-1.5 min-h-[34px] rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Clear inline notice for insufficient stars or unavailable audio (no negative balance) */}
+              {clueNotice && (
+                <div
+                  role="status"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs font-semibold"
+                >
+                  <AlertCircle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                  <span>{clueNotice.message}</span>
+                </div>
+              )}
             </div>
           </motion.div>
         )}

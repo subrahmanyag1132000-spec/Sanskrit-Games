@@ -190,12 +190,20 @@ export const MandukaFrog: React.FC<MandukaFrogProps> = ({
             strokeWidth="2.6"
           />
           <ellipse
+            cx="47"
+            cy={isJumping ? '45' : '49'}
+            rx="14"
+            ry="6.5"
+            fill="#86EFAC"
+            opacity="0.32"
+          />
+          <ellipse
             cx="54"
             cy={isJumping ? '57' : '62'}
             rx="15.5"
             ry="11.5"
             fill="#FEF9C3"
-            opacity="0.94"
+            opacity="0.96"
           />
 
           {/* Left front paw */}
@@ -291,6 +299,14 @@ export const MandukaFrog: React.FC<MandukaFrogProps> = ({
               stroke="#14532D"
               strokeWidth="2.5"
             />
+            <ellipse
+              cx="54"
+              cy={isJumping ? '35' : '37'}
+              rx="15"
+              ry="5"
+              fill="#86EFAC"
+              opacity="0.3"
+            />
 
             {/* Eye bumps */}
             <circle cx="39" cy="27" r="12" fill="#22C55E" stroke="#14532D" strokeWidth="2.6" />
@@ -350,6 +366,28 @@ export const MandukaFrog: React.FC<MandukaFrogProps> = ({
                 <circle cx={isJumping ? '70' : '69.5'} cy={isJumping ? '25.5' : '27'} r="4.2" fill="#0F172A" />
                 <circle cx="37.8" cy="24.8" r="1.6" fill="#FFFFFF" />
                 <circle cx="67.8" cy="24.8" r="1.6" fill="#FFFFFF" />
+                <circle cx="41.4" cy="29" r="0.8" fill="#FFFFFF" opacity="0.7" />
+                <circle cx="71.4" cy="29" r="0.8" fill="#FFFFFF" opacity="0.7" />
+                {!prefersReducedMotion && pose === 'idle' && (
+                  <g className="animate-frog-blink" style={{ transformOrigin: '54px 27px' }}>
+                    <circle cx="39" cy="27" r="8.4" fill="#22C55E" />
+                    <path
+                      d="M31 27.5 C34.5 29.8, 43.5 29.8, 47 27.5"
+                      stroke="#14532D"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                    <circle cx="69" cy="27" r="8.4" fill="#22C55E" />
+                    <path
+                      d="M61 27.5 C64.5 29.8, 73.5 29.8, 77 27.5"
+                      stroke="#14532D"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      fill="none"
+                    />
+                  </g>
+                )}
               </>
             )}
 

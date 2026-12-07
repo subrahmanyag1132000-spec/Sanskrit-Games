@@ -14,6 +14,7 @@ import { AbhyasaStore } from './server/abhyasaStore.ts';
 import { DevVoiceRecordingStore } from './server/devVoiceRecordingStore.ts';
 import { DeveloperCmsStore } from './server/developerCmsStore.ts';
 import { ContextualMediaStore } from './server/contextualMediaStore.ts';
+import { StarEconomyStore } from './server/starEconomyStore.ts';
 import type { ContextualAbhyasaBinding, ContextualMediaKind } from './shared/contextualMediaTypes.ts';
 import {
   getMimeForFormat,
@@ -156,6 +157,7 @@ async function startServer() {
   const devVoiceStore = new DevVoiceRecordingStore(__dirname);
   const devCmsStore = new DeveloperCmsStore(__dirname);
   const contextualMediaStore = new ContextualMediaStore(__dirname);
+  const starEconomyStore = new StarEconomyStore(__dirname);
   // Strict single-developer middleware: verifies Firebase Google Sign-In ID token + allowlist on EVERY protected route
   const requireAdminAuth = createRequireAuthorizedDeveloper({ rootDir: __dirname });
 
@@ -249,6 +251,34 @@ async function startServer() {
   app.get('/api/site-config', (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.json(devCmsStore.getPublicSiteConfig());
+  });
+
+  // Public read-only developer-configured Global Audio Settings applied automatically to all learners
+  app.get('/api/audio-settings', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(devCmsStore.getGlobalAudioSettings());
+  });
+
+  // Explicitly deny any non-GET mutation attempts on the public read-only audio settings endpoint
+  app.all('/api/audio-settings', (_req, res) => {
+    res.status(403).json({
+      error: 'Access denied. Only the authorized developer may modify audio settings.',
+      code: 'DEVELOPER_FORBIDDEN',
+    });
+  });
+
+  // Public read-only Manduka's Pond clue star pricing configuration
+  app.get('/api/stars/config', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(starEconomyStore.getPricingConfig());
+  });
+
+  // Explicitly deny any non-GET mutation attempts on the public clue pricing endpoint
+  app.all('/api/stars/config', (_req, res) => {
+    res.status(403).json({
+      error: 'Access denied. Only the authorized developer may change clue star costs.',
+      code: 'DEVELOPER_FORBIDDEN',
+    });
   });
 
   /**
@@ -1450,6 +1480,106 @@ async function startServer() {
     res.json({ ok: true, ...devCmsStore.getSettingsState() });
   });
 
+  // ---- Developer-Only Global Audio Settings (Nature Ambience, Voice & Frog SFX) ----
+  app.get('/api/dev/audio-settings', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ settings: devCmsStore.getGlobalAudioSettings() });
+  });
+
+  app.put('/api/dev/audio-settings', requireAdminAuth, express.json({ limit: '16kb' }), (req, res) => {
+    const actor = devActor(req);
+    const result = devCmsStore.updateGlobalAudioSettings(req.body, actor);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, settings: result.settings });
+  });
+
+  // ---- Developer-Only Star Economy & Clue Cost Controls (/api/dev/stars/*) ----
+  app.get('/api/dev/stars/config', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ pricing: starEconomyStore.getPricingConfig() });
+  });
+
+  app.put('/api/dev/stars/config', requireAdminAuth, express.json({ limit: '64kb' }), (req, res) => {
+    const actor = devActor(req);
+    const result = starEconomyStore.updatePricingConfig(req.body, actor);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor,
+      module: 'site-settings',
+      action: 'update_clue_star_pricing',
+      summary: `Updated clue star pricing (default ${result.pricing.defaultCost} ⭐, ${Object.keys(result.pricing.perClueCosts).length} custom overrides).`,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, pricing: result.pricing });
+  });
+
+  app.get('/api/dev/stars/learners', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      learners: starEconomyStore.listLearnerWallets(),
+      pricing: starEconomyStore.getPricingConfig(),
+    });
+  });
+
+  app.get('/api/dev/stars/learners/:uid/transactions', requireAdminAuth, (req, res) => {
+    const targetUid = String(req.params.uid || '').trim();
+    const limit = Number(req.query.limit ?? 100);
+    const result = starEconomyStore.getLearnerTransactionsForDeveloper(
+      targetUid,
+      Number.isFinite(limit) ? limit : 100,
+    );
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      wallet: result.wallet,
+      transactions: result.transactions,
+    });
+  });
+
+  app.post('/api/dev/stars/adjust', requireAdminAuth, express.json({ limit: '16kb' }), async (req, res) => {
+    const actor = devActor(req);
+    const targetUid = typeof req.body?.targetUid === 'string' ? req.body.targetUid.trim() : '';
+    const delta = req.body?.delta;
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason : '';
+    const displayName = typeof req.body?.displayName === 'string' ? req.body.displayName : undefined;
+    const email = typeof req.body?.email === 'string' ? req.body.email : undefined;
+
+    const result = await starEconomyStore.adjustLearnerBalance({
+      targetUid,
+      delta,
+      reason,
+      actorEmail: actor,
+      displayName,
+      email,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    devCmsStore.appendAudit({
+      actor,
+      module: 'site-settings',
+      action: 'adjust_learner_stars',
+      summary: `Adjusted learner ${targetUid.slice(0, 10)} by ${delta > 0 ? `+${delta}` : delta} ⭐ (${reason.slice(0, 80)}).`,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      wallet: result.wallet,
+      transaction: result.transaction,
+    });
+  });
+
   // =========================================================================
   // Contextual Per-Item Media Editing & 30-Day Recycle Bin (/api/dev/*)
   // =========================================================================
@@ -1715,6 +1845,121 @@ async function startServer() {
       return null;
     }
   };
+
+  // =========================================================================
+  // Server-Authoritative Learner Star Wallet & Clue Hint Transactions (/api/stars/*)
+  // Every route cryptographically verifies the learner's Firebase ID token and uses
+  // strictly the verified token UID (never trusts frontend-supplied UID, cost, or balance).
+  // =========================================================================
+
+  app.get('/api/stars/wallet', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const learner = await requireLearnerFirebaseAuth(req, res);
+    if (!learner) return;
+
+    const displayName =
+      typeof req.query.displayName === 'string' ? req.query.displayName.trim().slice(0, 64) : undefined;
+    const { wallet, recentTransactions } = await starEconomyStore.getLearnerWallet(
+      learner.uid,
+      { email: learner.email, displayName },
+      40,
+    );
+    res.json({
+      wallet,
+      recentTransactions,
+      pricing: starEconomyStore.getPricingConfig(),
+    });
+  });
+
+  app.post('/api/stars/sync-initial', express.json({ limit: '16kb' }), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const learner = await requireLearnerFirebaseAuth(req, res);
+    if (!learner) return;
+
+    const existingStars = Number(req.body?.existingStars ?? 0);
+    const displayName =
+      typeof req.body?.displayName === 'string' ? req.body.displayName.trim().slice(0, 64) : undefined;
+    const result = await starEconomyStore.syncLegacyInitialStars({
+      uid: learner.uid,
+      email: learner.email,
+      displayName,
+      existingStars,
+    });
+    res.json({
+      ...result,
+      pricing: starEconomyStore.getPricingConfig(),
+    });
+  });
+
+  app.post('/api/stars/earn', express.json({ limit: '16kb' }), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const learner = await requireLearnerFirebaseAuth(req, res);
+    if (!learner) return;
+
+    const result = await starEconomyStore.recordEarnedStars({
+      uid: learner.uid,
+      email: learner.email,
+      displayName:
+        typeof req.body?.displayName === 'string' ? req.body.displayName.trim().slice(0, 64) : undefined,
+      activity: typeof req.body?.activity === 'string' ? req.body.activity.trim() : '',
+      stars: req.body?.stars,
+      reason: typeof req.body?.reason === 'string' ? req.body.reason : '',
+      eventId: typeof req.body?.eventId === 'string' ? req.body.eventId : '',
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json(result);
+  });
+
+  app.post('/api/stars/unlock-clue', express.json({ limit: '16kb' }), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const learner = await requireLearnerFirebaseAuth(req, res);
+    if (!learner) return;
+
+    const result = await starEconomyStore.unlockClue({
+      uid: learner.uid,
+      email: learner.email,
+      displayName:
+        typeof req.body?.displayName === 'string' ? req.body.displayName.trim().slice(0, 64) : undefined,
+      clueKey: typeof req.body?.clueKey === 'string' ? req.body.clueKey : '',
+      roundSessionId: typeof req.body?.roundSessionId === 'string' ? req.body.roundSessionId : '',
+      questionIndex: req.body?.questionIndex,
+      wordLabel: typeof req.body?.wordLabel === 'string' ? req.body.wordLabel : undefined,
+    });
+
+    if (!result.ok) {
+      if (result.code === 'INSUFFICIENT_STARS') {
+        res.status(409).json(result);
+        return;
+      }
+      const status = 'status' in result ? result.status : 400;
+      res.status(status).json({ error: result.error, code: result.code });
+      return;
+    }
+    res.json(result);
+  });
+
+  app.post('/api/stars/refund-clue', express.json({ limit: '16kb' }), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const learner = await requireLearnerFirebaseAuth(req, res);
+    if (!learner) return;
+
+    const unlockReceiptId =
+      typeof req.body?.unlockReceiptId === 'string' ? req.body.unlockReceiptId : '';
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason : undefined;
+    const result = await starEconomyStore.refundFailedCluePlayback({
+      uid: learner.uid,
+      unlockReceiptId,
+      reason,
+    });
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json(result);
+  });
 
   app.post(
     '/api/learner/abhyasa/validate-answer',

@@ -553,13 +553,13 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
       {/* Compact Header Row */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
-          <p className="text-xs sm:text-sm font-bold text-rose-700">
+          <p className="text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-400">
             वाक्-अभ्यासः <span aria-hidden="true">·</span> {practicedWordIds.length} Sanskrit words spoken accurately
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mt-0.5">
+          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5">
             Sanskrit Pronunciation Studio
           </h1>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 max-w-2xl">
             Listen to our studio Sanskrit teacher, speak clearly into your microphone, and get real feedback on vowel length, visarga, and syllables!
           </p>
         </div>
@@ -570,7 +570,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
             playPop();
             onBackHome();
           }}
-          className="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 bg-white border-2 border-slate-200 hover:bg-slate-50 rounded-xl cursor-pointer self-start md:self-auto"
+          className="arcade-press bevel-highlight min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#182030] border-2 border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-[#212A3E] rounded-xl shadow-[0_3px_0_rgba(148,163,184,0.3)] dark:shadow-[0_3px_0_rgba(0,0,0,0.4)] cursor-pointer self-start md:self-auto"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Arcade
@@ -578,7 +578,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
       </div>
 
       {/* Topic Filter Strip — Scrollable on Mobile */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap p-1.5 bg-slate-200/70 rounded-2xl">
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap p-1.5 bg-[#EFECE4] dark:bg-[#141B29] border border-slate-200/70 dark:border-white/10 rounded-2xl">
         {filterTabs.map((tab) => (
           <button
             key={tab.id}
@@ -590,10 +590,10 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
               setErrorMessage(null);
               revokeLastRecording();
             }}
-            className={`min-h-[38px] px-3 py-1.5 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`arcade-press min-h-[40px] px-3 py-1.5 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer whitespace-nowrap shrink-0 ${
               filter === tab.id
-                ? 'bg-white text-slate-900 shadow-[0_2px_0_rgba(148,163,184,0.35)]'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bevel-highlight bg-white dark:bg-[#212A3E] text-rose-700 dark:text-rose-300 shadow-[0_2px_0_rgba(225,29,72,0.28)]'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             {tab.label}
@@ -612,18 +612,18 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
 
       {/* Main 3D Pronunciation Practice Stage */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
-        <div className="lg:col-span-7 bg-gradient-to-b from-rose-50/70 via-white to-amber-50/40 border-2 border-rose-200 rounded-2xl sm:rounded-[28px] p-4 sm:p-6 shadow-[0_5px_0_#E11D48,0_14px_24px_-10px_rgba(225,29,72,0.18)] space-y-4 sm:space-y-5">
+        <div className="bevel-highlight lg:col-span-7 bg-gradient-to-b from-rose-50/75 via-white to-amber-50/35 dark:from-[#261620] dark:via-[#182030] dark:to-[#1E1A18] border-2 border-rose-200 dark:border-rose-500/35 rounded-2xl sm:rounded-[28px] p-4 sm:p-6 shadow-[0_5px_0_#E11D48,0_14px_24px_-10px_rgba(225,29,72,0.18)] space-y-4 sm:space-y-5">
           <AnimatePresence mode="wait">
             <motion.div
               key={currentWord.id}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
+              transition={{ duration: 0.18 }}
               className="space-y-4"
             >
               {/* Word Metadata Row */}
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-500">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-500 dark:text-slate-400">
                 <span>
                   {currentWord.category} <span aria-hidden="true">·</span>{' '}
                   {currentWord.vachana === 'bahuvachana' ? 'बहुवचनम्' : 'एकवचनम्'}{' '}
@@ -631,8 +631,8 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                 </span>
                 <div className="flex items-center gap-2">
                   {isAlreadyMastered && (
-                    <span className="inline-flex items-center gap-1 text-emerald-700 font-extrabold">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-extrabold">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                       Spoken Mastered
                     </span>
                   )}
@@ -654,34 +654,34 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
 
               {/* Word Visual + Large Devanagari Readout */}
               <div className="flex items-center gap-3.5 sm:gap-5">
-                <div className="w-16 h-16 sm:w-22 sm:h-22 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-amber-50 to-rose-50 border-2 border-rose-200 flex items-center justify-center shrink-0 shadow-inner">
+                <div className="bevel-highlight w-16 h-16 sm:w-22 sm:h-22 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-amber-50 to-rose-50 dark:from-[#212A3E] dark:to-[#2B1A26] border-2 border-rose-200 dark:border-rose-500/35 flex items-center justify-center shrink-0 shadow-inner">
                   <WordVisual word={currentWord} size="md" />
                 </div>
 
                 <div className="space-y-0.5 sm:space-y-1 min-w-0">
-                  <h2 className="font-devanagari text-3xl sm:text-5xl font-extrabold text-slate-900 leading-tight break-words">
+                  <h2 className="font-devanagari text-3xl sm:text-5xl font-extrabold text-slate-900 dark:text-white leading-tight break-words">
                     {currentWord.devanagari}
                   </h2>
-                  <p className="text-sm sm:text-lg font-extrabold text-rose-700">
+                  <p className="text-sm sm:text-lg font-extrabold text-rose-700 dark:text-rose-400">
                     {wordBlueprint.iast}
                   </p>
-                  <p className="font-display text-base sm:text-xl font-extrabold text-slate-800">
+                  <p className="font-display text-base sm:text-xl font-extrabold text-slate-800 dark:text-slate-200">
                     {currentWord.english}
                   </p>
                 </div>
               </div>
 
               {/* Accurate Syllable & Vowel-Length Guide */}
-              <div className="rounded-2xl bg-white/90 border border-rose-100 p-3 sm:p-4 space-y-2.5">
+              <div className="bevel-highlight rounded-2xl bg-white/95 dark:bg-[#212A3E]/90 border border-rose-100 dark:border-rose-500/25 p-3 sm:p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    <div className="text-[10px] sm:text-[11px] font-bold text-slate-400 dark:text-slate-400 uppercase tracking-wider">
                       Syllable &amp; Vowel-Length Guide
                     </div>
-                    <div className="font-devanagari text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5">
+                    <div className="font-devanagari text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">
                       {wordBlueprint.syllables.map((s) => s.devanagari).join(' · ')}
                     </div>
-                    <div className="text-xs font-semibold text-slate-600 mt-0.5">
+                    <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 mt-0.5">
                       {wordBlueprint.syllables
                         .map((s) => {
                           const lenTag =
@@ -704,10 +704,10 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                     variant="solid-sky"
                     label="Listen First"
                     ariaLabel={`Listen to Sanskrit pronunciation of ${currentWord.devanagari}`}
-                    className="min-h-[44px] px-4 shadow-[0_3px_0_#0369A1]"
+                    className="min-h-[44px] px-4 shadow-[0_3px_0_#1E3A8A]"
                   />
                 </div>
-                <p className="text-[11px] sm:text-xs font-medium text-slate-500 border-t border-slate-100 pt-2">
+                <p className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-white/10 pt-2">
                   {wordBlueprint.summaryCue}
                 </p>
               </div>
@@ -715,7 +715,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
           </AnimatePresence>
 
           {/* Microphone Capture Control + Live Level Visualizer */}
-          <div className="rounded-2xl bg-white border-2 border-slate-200 p-3.5 sm:p-5 space-y-3.5">
+          <div className="bevel-highlight rounded-2xl bg-white dark:bg-[#212A3E] border-2 border-slate-200 dark:border-slate-700/80 p-3.5 sm:p-5 space-y-3.5">
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <motion.button
                 type="button"
@@ -724,9 +724,9 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                 whileTap={{ scale: 0.96 }}
                 transition={MINI_TILE_SPRING}
                 onClick={isRecording ? stopRecording : () => void startRecording()}
-                className={`min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm sm:text-base font-extrabold rounded-2xl transition-all cursor-pointer whitespace-nowrap disabled:opacity-60 ${
+                className={`bevel-highlight min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 text-sm sm:text-base font-extrabold rounded-2xl transition-all cursor-pointer whitespace-nowrap disabled:opacity-60 ${
                   isRecording
-                    ? 'bg-gradient-to-b from-rose-500 to-rose-600 text-white shadow-[0_4px_0_#BE123C] ring-4 ring-rose-200'
+                    ? 'bg-gradient-to-b from-rose-500 to-rose-600 text-white shadow-[0_4px_0_#BE123C] ring-4 ring-rose-200 dark:ring-rose-500/35'
                     : 'bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-[0_4px_0_#047857]'
                 }`}
               >
@@ -749,8 +749,8 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
               </motion.button>
 
               {/* Live 8-bar Microphone Audio Meter */}
-              <div className="flex items-center justify-center gap-1.5 h-10 px-3 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="text-[11px] font-bold text-slate-500 mr-1.5">
+              <div className="flex items-center justify-center gap-1.5 h-10 px-3 rounded-xl bg-slate-50 dark:bg-[#182030] border border-slate-200 dark:border-slate-700/80">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-1.5">
                   {isRecording ? 'Mic Live' : 'Mic Ready'}
                 </span>
                 {Array.from({ length: 8 }).map((_, i) => {
@@ -760,7 +760,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                     <span
                       key={i}
                       className={`w-1.5 rounded-full transition-all duration-75 ${
-                        active ? 'bg-rose-500' : 'bg-slate-200'
+                        active ? 'bg-rose-500 dark:bg-rose-400' : 'bg-slate-200 dark:bg-slate-700'
                       }`}
                       style={{ height: `${10 + i * 3}px` }}
                     />
@@ -772,9 +772,9 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
             {errorMessage && (
               <div
                 role="alert"
-                className="rounded-xl bg-amber-50 border border-amber-200 p-3 flex items-start gap-2 text-xs sm:text-sm font-semibold text-amber-900"
+                className="rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-500/35 p-3 flex items-start gap-2 text-xs sm:text-sm font-semibold text-amber-900 dark:text-amber-200"
               >
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <span>{errorMessage}</span>
               </div>
             )}
@@ -784,35 +784,37 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                className={`rounded-2xl border-2 p-3.5 sm:p-4 space-y-3 ${
+                className={`bevel-highlight rounded-2xl border-2 p-3.5 sm:p-4 space-y-3 ${
                   !result.assessable
-                    ? 'bg-slate-50 border-slate-300'
+                    ? 'bg-slate-50 dark:bg-[#182030] border-slate-300 dark:border-slate-700'
                     : result.passed
-                      ? 'bg-emerald-50/90 border-emerald-300'
-                      : 'bg-amber-50/90 border-amber-300'
+                      ? 'bg-emerald-50/90 dark:bg-emerald-950/35 border-emerald-300 dark:border-emerald-500/40'
+                      : 'bg-amber-50/90 dark:bg-amber-950/35 border-amber-300 dark:border-amber-500/40'
                 }`}
               >
                 {/* Top Score Row: Pronunciation Accuracy vs Recognition */}
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     {!result.assessable ? (
-                      <span className="inline-flex items-center gap-1.5 font-display text-base sm:text-lg font-extrabold text-slate-700">
-                        <AlertCircle className="w-5 h-5 text-amber-600" />
+                      <span className="inline-flex items-center gap-1.5 font-display text-base sm:text-lg font-extrabold text-slate-700 dark:text-slate-200">
+                        <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400" />
                         Could Not Assess Clearly
                       </span>
                     ) : (
                       <>
                         <span
                           className={`font-display text-xl sm:text-2xl font-extrabold tabular-nums ${
-                            result.passed ? 'text-emerald-700' : 'text-amber-800'
+                            result.passed
+                              ? 'text-emerald-700 dark:text-emerald-300'
+                              : 'text-amber-800 dark:text-amber-300'
                           }`}
                         >
                           {result.score}% Pronunciation
                         </span>
                         {result.mastered && (
-                          <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700">
+                          <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
                             <Star className="w-4 h-4 fill-amber-400 text-amber-500" />
-                            <Coins className="w-3.5 h-3.5 text-amber-600 ml-0.5" />
+                            <Coins className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 ml-0.5" />
                             Spoken Mastered!
                           </span>
                         )}
@@ -821,13 +823,13 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                   </div>
 
                   {result.assessable && (result.phoneticHeard || result.heardText) && (
-                    <span className="text-xs font-semibold text-slate-600">
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                       Heard:{' '}
-                      <strong className="text-slate-900">
+                      <strong className="text-slate-900 dark:text-white">
                         {result.phoneticHeard || result.heardText}
                       </strong>
                       {result.wordMatched && !result.passed && result.transcriptionConfidence >= 65 && (
-                        <span className="text-amber-700 font-bold ml-1.5">
+                        <span className="text-amber-700 dark:text-amber-300 font-bold ml-1.5">
                           (Word recognized, pronunciation needs polish)
                         </span>
                       )}
@@ -837,7 +839,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
 
                 {/* Accuracy Progress Bar (only when assessable) */}
                 {result.assessable && (
-                  <div className="h-2 w-full rounded-full bg-white/80 overflow-hidden border border-slate-200/70">
+                  <div className="h-2.5 w-full rounded-full bg-white/85 dark:bg-slate-900/60 overflow-hidden border border-slate-200/70 dark:border-white/10">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${
                         result.passed
@@ -851,8 +853,8 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
 
                 {/* Encouraging Child-Friendly Feedback + Coaching Tip */}
                 <div className="space-y-1">
-                  <p className="text-sm font-extrabold text-slate-900">{result.feedback}</p>
-                  <p className="text-xs sm:text-sm font-medium text-slate-700">{result.tip}</p>
+                  <p className="text-sm font-extrabold text-slate-900 dark:text-white">{result.feedback}</p>
+                  <p className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300">{result.tip}</p>
                 </div>
 
                 {/* Per-Syllable Pronunciation Breakdown */}
@@ -863,23 +865,23 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                         key={`${syl.syllable}-${idx}`}
                         className={`rounded-xl border px-3 py-2 flex items-start gap-2 ${
                           syl.status === 'correct'
-                            ? 'bg-white/90 border-emerald-200'
+                            ? 'bg-white/95 dark:bg-[#182030] border-emerald-200 dark:border-emerald-500/35'
                             : syl.status === 'incorrect'
-                              ? 'bg-white/95 border-rose-200'
-                              : 'bg-white/95 border-amber-200'
+                              ? 'bg-white/95 dark:bg-[#182030] border-rose-200 dark:border-rose-500/35'
+                              : 'bg-white/95 dark:bg-[#182030] border-amber-200 dark:border-amber-500/35'
                         }`}
                       >
                         {syl.status === 'correct' ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                         ) : (
-                          <XCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                          <XCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                         )}
                         <div className="min-w-0">
-                          <div className="text-xs font-extrabold text-slate-900">
+                          <div className="text-xs font-extrabold text-slate-900 dark:text-white">
                             <span className="font-devanagari text-sm mr-1">{syl.syllable}</span>
-                            <span className="text-slate-500 font-semibold">({syl.expectedIast})</span>
+                            <span className="text-slate-500 dark:text-slate-400 font-semibold">({syl.expectedIast})</span>
                           </div>
-                          <div className="text-[11px] font-medium text-slate-600 leading-snug">
+                          <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 leading-snug">
                             {syl.note}
                           </div>
                         </div>
@@ -896,10 +898,10 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                         key={b.label}
                         className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
                           b.status === 'correct'
-                            ? 'bg-emerald-100/70 text-emerald-800 border-emerald-200'
+                            ? 'bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/35'
                             : b.status === 'needs_work'
-                              ? 'bg-amber-100/70 text-amber-900 border-amber-200'
-                              : 'bg-rose-100/70 text-rose-800 border-rose-200'
+                              ? 'bg-amber-100/80 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-500/35'
+                              : 'bg-rose-100/80 dark:bg-rose-950/60 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-500/35'
                         }`}
                       >
                         {b.status === 'correct' ? '✓' : '!'} {b.label}
@@ -909,7 +911,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                 )}
 
                 {/* Quick Replay Teacher Audio / Hear Self / Try Again Row */}
-                <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-200/70">
+                <div className="flex flex-wrap items-center gap-2 pt-1.5 border-t border-slate-200/70 dark:border-white/10">
                   <AudioSpeakerButton
                     text={currentWord.devanagari}
                     phoneticHint={currentWord.phonetic}
@@ -924,9 +926,9 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                     <button
                       type="button"
                       onClick={replayLearnerRecording}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl cursor-pointer"
+                      className="arcade-press min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#182030] hover:bg-slate-50 dark:hover:bg-[#27324A] border border-slate-200 dark:border-slate-700 rounded-xl cursor-pointer"
                     >
-                      <Play className="w-3.5 h-3.5 text-rose-600" />
+                      <Play className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                       {isReplayingSelf ? 'Playing Yours…' : 'Hear My Attempt'}
                     </button>
                   )}
@@ -936,7 +938,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                       type="button"
                       disabled={isRecording || isAnalyzing}
                       onClick={() => void startRecording()}
-                      className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-xl cursor-pointer disabled:opacity-50"
+                      className="arcade-press min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-extrabold text-emerald-800 dark:text-emerald-200 bg-emerald-100 dark:bg-emerald-950/60 hover:bg-emerald-200 dark:hover:bg-emerald-900/60 border border-emerald-300 dark:border-emerald-500/40 rounded-xl cursor-pointer disabled:opacity-50"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       Try Again
@@ -952,7 +954,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
             <button
               type="button"
               onClick={handlePrevWord}
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 bg-white border-2 border-slate-200 hover:border-slate-300 text-slate-700 text-xs sm:text-sm font-bold rounded-xl cursor-pointer"
+              className="arcade-press bevel-highlight min-h-[44px] inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 bg-white dark:bg-[#212A3E] border-2 border-slate-200 dark:border-slate-700 hover:border-slate-300 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold rounded-xl shadow-[0_3px_0_rgba(148,163,184,0.28)] dark:shadow-[0_3px_0_rgba(0,0,0,0.35)] cursor-pointer"
             >
               <ArrowLeft className="w-4 h-4" />
               Previous
@@ -960,7 +962,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
             <button
               type="button"
               onClick={handleNextWord}
-              className="min-h-[44px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 bg-gradient-to-b from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-xs sm:text-sm font-extrabold rounded-xl shadow-[0_3px_0_#C2410C] cursor-pointer"
+              className="arcade-press bevel-highlight min-h-[44px] inline-flex items-center gap-1.5 px-4 sm:px-5 py-2 bg-gradient-to-b from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white text-xs sm:text-sm font-extrabold rounded-xl shadow-[0_3px_0_#C2410C] cursor-pointer"
             >
               Next Word
               <ArrowRight className="w-4 h-4" />
@@ -969,12 +971,12 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
         </div>
 
         {/* Right 5 Columns: Quick Word Picker List — 2 Columns on Mobile */}
-        <div className="lg:col-span-5 bg-white border-2 border-slate-200 rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 shadow-sm space-y-3">
+        <div className="bevel-highlight lg:col-span-5 bg-white dark:bg-[#182030] border-2 border-slate-200 dark:border-slate-700/80 rounded-2xl sm:rounded-[24px] p-3.5 sm:p-5 shadow-[0_4px_0_rgba(148,163,184,0.28)] dark:shadow-[0_4px_0_rgba(0,0,0,0.45)] space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-900">
+            <h3 className="font-display text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
               Choose a Word
             </h3>
-            <span className="text-xs font-bold text-slate-500 tabular-nums">
+            <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
               {filteredWords.length} words
             </span>
           </div>
@@ -988,30 +990,30 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                   key={word.id}
                   type="button"
                   onClick={() => selectWordWithHop(word, false)}
-                  className={`min-h-[54px] text-left rounded-xl sm:rounded-2xl border-2 p-2 sm:p-3 flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                  className={`arcade-press min-h-[54px] text-left rounded-xl sm:rounded-2xl border-2 p-2 sm:p-3 flex items-center justify-between gap-2 transition-all cursor-pointer ${
                     active
-                      ? 'bg-rose-50 border-rose-400 shadow-[0_2px_0_#E11D48]'
+                      ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-400 dark:border-rose-500 shadow-[0_2px_0_#E11D48]'
                       : mastered
-                        ? 'bg-emerald-50/50 border-emerald-200 hover:border-emerald-300'
-                        : 'bg-slate-50/70 border-slate-200 hover:border-sky-300 hover:bg-white'
+                        ? 'bg-emerald-50/55 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-500/35 hover:border-emerald-300'
+                        : 'bg-slate-50/80 dark:bg-[#212A3E] border-slate-200 dark:border-slate-700/80 hover:border-blue-300 dark:hover:border-blue-500/50 hover:bg-white dark:hover:bg-[#253047]'
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0">
+                    <span className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-white dark:bg-[#182030] border border-slate-200 dark:border-slate-700 flex items-center justify-center shrink-0">
                       <WordVisual word={word} size="xs" />
                     </span>
                     <div className="min-w-0">
-                      <div className="font-devanagari text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                      <div className="font-devanagari text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
                         {word.devanagari}
                       </div>
-                      <div className="text-[11px] sm:text-xs font-semibold text-slate-600 truncate">
+                      <div className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300 truncate">
                         {word.english}
                       </div>
                     </div>
                   </div>
 
                   {mastered && (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   )}
                 </button>
               );

@@ -218,14 +218,14 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                 onBackHome?.();
               }
             }}
-            className="inline-flex items-center gap-1.5 min-h-[42px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/12 hover:bg-slate-50 dark:hover:bg-[#2C2C2E] active:scale-[0.97] text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-200 transition-all cursor-pointer shrink-0"
+            className="arcade-press inline-flex items-center gap-1.5 min-h-[42px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#182030] border border-slate-200 dark:border-white/12 hover:bg-slate-50 dark:hover:bg-[#212A3E] text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 transition-all cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
             <span>{isShowingCategoryGrid ? 'Home' : 'All Categories'}</span>
           </button>
 
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold text-teal-700 dark:text-teal-400">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#0F766E] dark:text-teal-300">
               <BookOpen className="w-3.5 h-3.5 shrink-0" />
               <span className="font-devanagari">
                 {currentCategory ? CATEGORY_VISUALS[currentCategory].sanskrit : 'चित्रपदकोशः'}
@@ -252,7 +252,7 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
             }}
             placeholder="Search English or Sanskrit word..."
             aria-label="Search Sanskrit words"
-            className="w-full min-h-[42px] pl-10 pr-4 py-2 bg-white dark:bg-[#1C1C1E] border-2 border-slate-200 dark:border-white/12 rounded-xl text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-sky-500 shadow-xs"
+            className="w-full min-h-[42px] pl-10 pr-4 py-2 bg-white dark:bg-[#182030] border-2 border-slate-200 dark:border-white/12 rounded-xl text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#0F766E] dark:focus:border-teal-400 shadow-xs"
           />
         </div>
       </div>
@@ -283,7 +283,7 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                       >
                         {meta.emoji}
                       </span>
-                      <span className="text-[11px] font-extrabold text-slate-500 dark:text-zinc-400 tabular-nums">
+                      <span className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 tabular-nums">
                         {stat.total} words
                       </span>
                     </div>
@@ -302,12 +302,12 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                     <TileProgressBar
                       current={stat.learned}
                       target={Math.max(1, stat.total)}
-                      trackClass="bg-slate-200/75 dark:bg-zinc-800"
-                      fillClass="bg-gradient-to-r from-teal-400 to-emerald-500"
+                      trackClass="bg-slate-200/75 dark:bg-[#212A3E]"
+                      fillClass="bg-gradient-to-r from-[#0F766E] to-[#10B981]"
                       statusText="Learned"
                       rightText={`${stat.learned}/${stat.total}`}
                     />
-                    <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-700 dark:text-zinc-300 group-hover:text-[#007AFF] dark:group-hover:text-[#0A84FF] transition-colors">
+                    <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-700 dark:text-slate-300 group-hover:text-[#0F766E] dark:group-hover:text-teal-300 transition-colors">
                       <span>Explore</span>
                       <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                     </div>
@@ -326,19 +326,19 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                 setBrowseAllMode(true);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="min-h-[42px] px-5 py-2 rounded-xl bg-white dark:bg-[#1C1C1E] border-2 border-slate-200 dark:border-white/12 hover:border-sky-400 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-zinc-100 cursor-pointer active:scale-[0.98] transition-all"
+              className="arcade-press min-h-[44px] px-5 py-2 rounded-xl bg-white dark:bg-[#182030] border-2 border-teal-200 dark:border-teal-500/35 hover:border-[#0F766E] text-xs sm:text-sm font-extrabold text-[#0F766E] dark:text-teal-300 cursor-pointer transition-all shadow-[0_3px_0_rgba(15,118,110,0.16)]"
             >
               Browse All {SANSKRIT_WORDS.length} Words Together →
             </button>
           </div>
 
           {/* Interactive Sanskrit Word Cousins Strip (Preserved Inside Words Category) */}
-          <div className="bg-white dark:bg-[#1C1C1E] border-2 border-slate-200/90 dark:border-white/10 rounded-[20px] sm:rounded-[24px] p-3.5 sm:p-4 space-y-3">
+          <div className="bevel-highlight bg-white dark:bg-[#182030] border-2 border-slate-200/90 dark:border-white/10 rounded-[20px] sm:rounded-[24px] p-3.5 sm:p-4 space-y-3 shadow-[0_4px_0_rgba(15,23,42,0.05)] dark:shadow-[0_4px_0_rgba(0,0,0,0.35)]">
             <div>
               <h2 className="font-display text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
                 Surprising Sanskrit Word Cousins
               </h2>
-              <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                 Tap any tile to hear ancient Sanskrit words related to everyday English.
               </p>
             </div>
@@ -404,7 +404,7 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                       <div className={`text-xs font-extrabold truncate ${style.accentText}`}>
                         {word.phonetic} → {word.english}
                       </div>
-                      <p className="text-[11px] text-slate-600 dark:text-zinc-400 leading-snug line-clamp-2 mt-0.5">
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-snug line-clamp-2 mt-0.5">
                         {word.funFact}
                       </p>
                     </div>
@@ -422,7 +422,7 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
             <div
               role="group"
               aria-label="Filter by grammatical number"
-              className="flex items-center p-1 bg-slate-200/75 dark:bg-[#2C2C2E] rounded-xl gap-1 overflow-x-auto no-scrollbar max-w-full"
+              className="flex items-center p-1 bg-[#EAE3D2] dark:bg-[#212A3E] rounded-xl gap-1 overflow-x-auto no-scrollbar max-w-full"
             >
               {(
                 [
@@ -441,8 +441,8 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                   }}
                   className={`min-h-[36px] px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
                     vachanaFilter === tab.id
-                      ? 'bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-white shadow-xs'
-                      : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white'
+                      ? 'bg-white dark:bg-[#182030] text-[#0F766E] dark:text-teal-300 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   {tab.label}
@@ -458,7 +458,7 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                   setVachanaFilter('all');
                   setVisibleCount(PAGE_SIZE);
                 }}
-                className="min-h-[36px] text-xs font-bold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer"
+                className="min-h-[36px] text-xs font-bold text-[#0F766E] dark:text-teal-300 hover:underline cursor-pointer"
               >
                 Reset filters
               </button>
@@ -466,8 +466,8 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
           </div>
 
           {filteredWords.length === 0 ? (
-            <div className="bg-white dark:bg-[#1C1C1E] border-2 border-slate-200 dark:border-white/10 rounded-2xl p-8 text-center">
-              <p className="text-slate-600 dark:text-zinc-300 font-semibold">
+            <div className="bg-white dark:bg-[#182030] border-2 border-slate-200 dark:border-white/10 rounded-2xl p-8 text-center">
+              <p className="text-slate-600 dark:text-slate-300 font-semibold">
                 No Sanskrit words matched your filter.
               </p>
               <button
@@ -477,7 +477,7 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                   setVachanaFilter('all');
                   chooseCategory(null);
                 }}
-                className="mt-3 min-h-[40px] px-4 py-2 text-sm font-bold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer"
+                className="mt-3 min-h-[40px] px-4 py-2 text-sm font-bold text-[#0F766E] dark:text-teal-300 hover:underline cursor-pointer"
               >
                 Back to Vocabulary Categories
               </button>
@@ -541,8 +541,8 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                       </AnimatePresence>
 
                       <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] font-bold text-slate-500">
-                          <span className="font-devanagari text-slate-600 truncate">
+                        <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                          <span className="font-devanagari text-slate-600 dark:text-slate-300 truncate">
                             {word.vachana === 'bahuvachana' ? 'बहुवचनम्' : 'एकवचनम्'}
                           </span>
                           <button
@@ -553,12 +553,14 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                             }}
                             aria-label={isLearned ? `Unmark ${word.english} as learned` : `Mark ${word.english} as learned`}
                             className={`inline-flex items-center gap-1 min-h-[32px] px-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer transition-colors shrink-0 ${
-                              isLearned ? 'text-emerald-700 bg-emerald-50/80' : 'text-slate-500 hover:text-slate-900'
+                              isLearned
+                                ? 'text-[#15803D] bg-emerald-50/90 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                             }`}
                           >
                             {isLearned ? (
                               <>
-                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                                <CheckCircle2 className="w-3.5 h-3.5 text-[#15803D] dark:text-emerald-400" />
                                 <span className="hidden sm:inline">Learned</span>
                               </>
                             ) : (
@@ -577,13 +579,13 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                             <WordVisual word={word} size="sm" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <h2 className="font-devanagari text-lg sm:text-xl font-extrabold text-slate-900 leading-tight break-words">
+                            <h2 className="font-devanagari text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white leading-tight break-words">
                               {word.devanagari}
                             </h2>
                             <p className={`text-[11px] sm:text-xs font-bold mt-0.5 break-words ${style.accentText}`}>
                               {word.phonetic}
                             </p>
-                            <p className="font-display text-xs sm:text-sm font-extrabold text-slate-900 mt-0.5 leading-snug line-clamp-2">
+                            <p className="font-display text-xs sm:text-sm font-extrabold text-slate-900 dark:text-slate-100 mt-0.5 leading-snug line-clamp-2">
                               {word.english}
                             </p>
                           </div>
@@ -591,10 +593,10 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                       </div>
 
                       <div
-                        className="pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2"
+                        className="pt-2 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <span className="font-devanagari text-[11px] font-bold text-slate-600 truncate">
+                        <span className="font-devanagari text-[11px] font-bold text-slate-600 dark:text-slate-300 truncate">
                           {word.syllables.map((s) => s.dev).join(' + ')}
                         </span>
 
@@ -616,7 +618,7 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                             phoneticHint={word.phonetic}
                             audioItemKey={`word:${word.id}`}
                             size="sm"
-                            variant="sky"
+                            variant="teal"
                             ariaLabel={`Listen to ${word.english} (${word.devanagari}) in Sanskrit`}
                             title="Hear pronunciation"
                           />
@@ -633,8 +635,8 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                               }}
                               className={`min-w-[38px] min-h-[38px] w-9 h-9 rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
                                 isSpoken
-                                  ? 'bg-emerald-100 text-emerald-800 shadow-[0_2px_0_#10B981]'
-                                  : 'bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 shadow-[0_2px_0_#FB7185]'
+                                  ? 'bg-emerald-100 dark:bg-emerald-950/70 text-[#15803D] dark:text-emerald-300 shadow-[0_2px_0_#10B981]'
+                                  : 'bg-white dark:bg-[#212A3E] hover:bg-rose-50 dark:hover:bg-rose-950/40 text-[#E11D48] dark:text-rose-300 border border-rose-200 dark:border-rose-500/35 shadow-[0_2px_0_#FB7185]'
                               }`}
                               aria-label={`Practice speaking ${word.english} with microphone`}
                               title="Practice speaking with microphone"
@@ -660,7 +662,7 @@ export const WordbookView: React.FC<WordbookViewProps> = ({
                       playPop();
                       setVisibleCount((prev) => prev + PAGE_SIZE);
                     }}
-                    className="min-h-[44px] px-6 py-2.5 bg-white dark:bg-[#1C1C1E] border-2 border-sky-300 dark:border-sky-500/40 hover:border-sky-400 text-sky-900 dark:text-sky-200 text-sm font-extrabold rounded-2xl shadow-[0_3px_0_#0284C7] transition-all cursor-pointer tabular-nums"
+                    className="min-h-[44px] px-6 py-2.5 bg-white dark:bg-[#182030] border-2 border-teal-300 dark:border-teal-500/40 hover:border-[#0F766E] text-[#0F766E] dark:text-teal-300 text-sm font-extrabold rounded-2xl shadow-[0_3px_0_#0F766E] transition-all cursor-pointer tabular-nums"
                   >
                     Show More Words ({remaining} remaining)
                   </motion.button>

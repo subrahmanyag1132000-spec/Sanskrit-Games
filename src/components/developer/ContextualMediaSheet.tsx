@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Save,
   Square,
+  Star,
   Trash2,
   Upload,
   Volume2,
@@ -18,6 +19,7 @@ import {
 import type { ContextualMediaKind, ContextualMediaOverride } from '../../../shared/contextualMediaTypes';
 import { useDeveloperMode } from '../../contexts/DeveloperModeContext';
 import { speakInstruction, speakSanskrit } from '../../utils/sound';
+import { DeveloperClueStarControls } from './DeveloperClueStarControls';
 
 interface StagedFileDraft {
   kind: ContextualMediaKind;
@@ -67,6 +69,7 @@ export const ContextualMediaSheet: React.FC = () => {
     recycleBinCount,
   } = useDeveloperMode();
 
+  const [sheetSection, setSheetSection] = useState<'media' | 'stars'>('media');
   const [visualTab, setVisualTab] = useState<'image' | 'video'>('image');
   const [draftImage, setDraftImage] = useState<StagedFileDraft | null>(null);
   const [draftVideo, setDraftVideo] = useState<StagedFileDraft | null>(null);
@@ -149,6 +152,7 @@ export const ContextualMediaSheet: React.FC = () => {
     setBusyAction(null);
 
     if (editTarget) {
+      setSheetSection(editTarget.supportsClueStars && editTarget.initialTab === 'stars' ? 'stars' : 'media');
       const current = getItemOverride(editTarget.itemKey);
       if (current?.activeVisualMode === 'video' || (!current?.image && current?.video)) {
         setVisualTab('video');
@@ -156,7 +160,7 @@ export const ContextualMediaSheet: React.FC = () => {
         setVisualTab('image');
       }
     }
-  }, [editTarget?.itemKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [editTarget?.itemKey, editTarget?.initialTab, editTarget?.supportsClueStars]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Cleanup object URLs & active mic stream on unmount
   useEffect(() => {
@@ -754,7 +758,53 @@ export const ContextualMediaSheet: React.FC = () => {
           </div>
         </div>
 
+        {/* Optional Contextual Section Switcher for Manduka's Pond Clues (Developer-Only) */}
+        {editTarget.supportsClueStars && (
+          <div className="px-4 pt-3">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200/80">
+              <button
+                type="button"
+                onClick={() => setSheetSection('media')}
+                className={`py-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  sheetSection === 'media'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Media &amp; Audio
+              </button>
+              <button
+                type="button"
+                onClick={() => setSheetSection('stars')}
+                className={`inline-flex items-center justify-center gap-1 py-1.5 px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  sheetSection === 'stars'
+                    ? 'bg-white text-amber-800 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
+                Clue Stars &amp; Learners
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="p-4 space-y-4">
+          {editTarget.supportsClueStars && sheetSection === 'stars' ? (
+            <>
+              <DeveloperClueStarControls editTarget={editTarget} />
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={closeItemEditor}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </>
+          ) : (
+          <>
           {/* 1. VISUAL MEDIA SECTION (Image / Video) — mirrors reference layout */}
           {supportsVisual && (
             <div className="space-y-3">
@@ -1071,6 +1121,8 @@ export const ContextualMediaSheet: React.FC = () => {
               {busyAction === 'save' ? 'Saving & Publishing…' : 'Save Changes'}
             </button>
           </div>
+          </>
+          )}
         </div>
       </div>
     </div>

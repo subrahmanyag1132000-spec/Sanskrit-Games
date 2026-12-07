@@ -37,34 +37,39 @@ export const FrogCompanionBanner: React.FC<FrogCompanionBannerProps> = ({
 
   const containerStyle =
     mood === 'correct'
-      ? 'bg-emerald-50 border-emerald-200 text-emerald-950'
+      ? 'bg-emerald-50/95 border-emerald-300/80 text-emerald-950 dark:bg-emerald-950/45 dark:border-emerald-500/40 dark:text-emerald-100'
       : mood === 'wrong'
-        ? 'bg-amber-50 border-amber-200 text-amber-950'
+        ? 'bg-rose-50/90 border-rose-200/90 text-rose-950 dark:bg-rose-950/35 dark:border-rose-500/35 dark:text-rose-100'
         : mood === 'hopping'
-          ? 'bg-teal-50/90 border-teal-200 text-teal-950'
-          : 'bg-sky-50/70 border-sky-200/80 text-slate-800';
+          ? 'bg-teal-50/95 border-teal-200/90 text-teal-950 dark:bg-teal-950/40 dark:border-teal-500/35 dark:text-teal-100'
+          : 'bg-[#EFF6FF]/95 border-[#BFDBFE] text-slate-900 dark:bg-[#172554]/45 dark:border-[#3B82F6]/35 dark:text-slate-100';
 
   const titleColor =
     mood === 'correct'
-      ? 'text-emerald-800'
+      ? 'text-emerald-800 dark:text-emerald-300'
       : mood === 'wrong'
-        ? 'text-amber-800'
+        ? 'text-rose-800 dark:text-rose-300'
         : mood === 'hopping'
-          ? 'text-teal-800'
-          : 'text-sky-800';
+          ? 'text-teal-800 dark:text-teal-300'
+          : 'text-[#1D4ED8] dark:text-[#60A5FA]';
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className={`rounded-2xl border px-4 py-3 flex items-center gap-3.5 transition-colors ${containerStyle}`}
+      className={`bevel-highlight rounded-2xl border px-4 py-3 flex items-center gap-3.5 transition-colors shadow-[0_4px_12px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_6px_14px_-4px_rgba(0,0,0,0.38)] ${containerStyle}`}
     >
-      {/* Animated Frog perched on a mini pond lily pad */}
+      {/* Animated Frog perched on a mini 3D pond lily pad */}
       <div className="relative flex flex-col items-center justify-end w-16 h-14 shrink-0">
-        {/* Mini lily pad */}
+        {/* Soft pond ripple */}
         <div
           aria-hidden="true"
-          className="absolute bottom-0.5 w-14 h-3.5 rounded-full bg-emerald-600/85 border border-emerald-300/80"
+          className="absolute bottom-0 w-16 h-3.5 rounded-full bg-teal-400/20 dark:bg-teal-400/10"
+        />
+        {/* 3D Mini lily pad */}
+        <div
+          aria-hidden="true"
+          className="absolute bottom-0.5 w-14 h-3.5 rounded-full bg-gradient-to-b from-emerald-500 to-emerald-700 border border-emerald-300/80 dark:border-emerald-400/40 shadow-[0_2px_0_#064E3B]"
         />
 
         {/* Excited jump animation on correct answer or playful next-word hop */}
@@ -111,7 +116,7 @@ export const FrogCompanionBanner: React.FC<FrogCompanionBannerProps> = ({
           {message}
         </div>
         {subtext && (
-          <p className="text-xs sm:text-sm font-medium text-slate-600 mt-0.5 leading-snug">
+          <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
             {subtext}
           </p>
         )}

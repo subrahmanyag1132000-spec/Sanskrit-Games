@@ -12,7 +12,27 @@ import {
 } from '../server/developerAccessControl.ts';
 import { verifyFirebaseIdToken } from '../server/firebaseTokenVerifier.ts';
 import { ContextualMediaStore } from '../server/contextualMediaStore.ts';
+import { DeveloperCmsStore } from '../server/developerCmsStore.ts';
 import { parseRouteFromHash } from '../src/utils/navigationHistory.ts';
+import {
+  applySavedGlobalAmbientSettings,
+  getAmbientAudioState,
+  setAmbientDeveloperWriteAuthorized,
+  setAmbientMuted,
+  setAmbientVolume,
+  stopAllAmbient,
+  toggleAmbientTrack,
+} from '../src/utils/ambientAudio.ts';
+import {
+  applySavedGlobalAudioMix,
+  getAudioMixState,
+  setSfxMuted,
+  setSfxVolume,
+  setSoundDeveloperWriteAuthorized,
+  setSoundMuted,
+  setVoiceMuted,
+  setVoiceVolume,
+} from '../src/utils/sound.ts';
 
 const TEST_PROJECT_ID = 'project-72608a36-885b-4647-945';
 const TEST_KID = 'test-google-kid-1';
@@ -170,9 +190,20 @@ async function runTests() {
     }
 
     // =========================================================================
-    // Scenario 3: Direct Developer URL routing catches every admin/dev hash
+    // Scenario 3: Direct Developer & Audio Settings URL routing catches every admin/dev/settings hash
     // =========================================================================
-    for (const devHash of ['#/admin', '#/developer', '#/dev', '#/admin-audio']) {
+    for (const devHash of [
+      '#/admin',
+      '#/developer',
+      '#/dev',
+      '#/admin-audio',
+      '#/settings',
+      '#/audio-settings',
+      '#/controls',
+      '#/audio-controls',
+      '#/appearance',
+      '#/SETTINGS',
+    ]) {
       const parsed = parseRouteFromHash(devHash);
       assert.equal(
         parsed.view,
@@ -275,7 +306,108 @@ async function runTests() {
     assert.equal(evalNull.authorized, false);
     assert.equal(evalNull.status, 401);
 
-    console.log('✅ All 5 Single-Authorized-Developer access control scenarios passed!');
+    // =========================================================================
+    // Scenario 6: Developer-Only Global Audio Settings persistence, validation & client write locks
+    // =========================================================================
+    const cmsStore = new DeveloperCmsStore(tempRoot);
+    const initialAudio = cmsStore.getGlobalAudioSettings();
+    assert.equal(initialAudio.ambient.tracks.birds, false);
+    assert.equal(initialAudio.voiceMuted, false);
+    assert.equal(initialAudio.sfxMuted, false);
+
+    // Reject malformed audio payloads cleanly with 400
+    assert.equal(cmsStore.updateGlobalAudioSettings(null, 'subrahmanyag2000@gmail.com').ok, false);
+    assert.equal(cmsStore.updateGlobalAudioSettings([], 'subrahmanyag2000@gmail.com').ok, false);
+    assert.equal(
+      cmsStore.updateGlobalAudioSettings(
+        { ambient: { tracks: { birds: 'yes' } } },
+        'subrahmanyag2000@gmail.com',
+      ).ok,
+      false,
+    );
+    assert.equal(
+      cmsStore.updateGlobalAudioSettings(
+        { voiceVolume: Number.NaN },
+        'subrahmanyag2000@gmail.com',
+      ).ok,
+      false,
+    );
+
+    // Authorized developer updates global audio settings & persists cleanly to disk
+    const updatedAudioRes = cmsStore.updateGlobalAudioSettings(
+      {
+        ambient: {
+          tracks: { birds: true, pond: false, breeze: false, chimes: true },
+          volume: 0.42,
+          muted: false,
+        },
+        voiceVolume: 0.88,
+        voiceMuted: false,
+        sfxVolume: 0.65,
+        sfxMuted: false,
+      },
+      ownerResult.req.authorizedDeveloper!.email,
+    );
+    assert.equal(updatedAudioRes.ok, true);
+    if (updatedAudioRes.ok) {
+      assert.equal(updatedAudioRes.settings.ambient.tracks.birds, true);
+      assert.equal(updatedAudioRes.settings.ambient.tracks.chimes, true);
+      assert.equal(updatedAudioRes.settings.ambient.volume, 0.42);
+      assert.equal(updatedAudioRes.settings.voiceVolume, 0.88);
+      assert.equal(updatedAudioRes.settings.sfxVolume, 0.65);
+    }
+
+    // Reload store from disk to verify permanent persistence for learners
+    const reloadedStore = new DeveloperCmsStore(tempRoot);
+    const reloadedAudio = reloadedStore.getGlobalAudioSettings();
+    assert.equal(reloadedAudio.ambient.tracks.birds, true);
+    assert.equal(reloadedAudio.ambient.tracks.chimes, true);
+    assert.equal(reloadedAudio.voiceVolume, 0.88);
+    assert.equal(reloadedAudio.sfxVolume, 0.65);
+
+    // Client-side write locks: learners cannot mutate audio state via frontend functions
+    setAmbientDeveloperWriteAuthorized(false);
+    setSoundDeveloperWriteAuthorized(false);
+    applySavedGlobalAmbientSettings(reloadedAudio.ambient);
+    applySavedGlobalAudioMix({
+      voiceVolume: reloadedAudio.voiceVolume,
+      voiceMuted: reloadedAudio.voiceMuted,
+      sfxVolume: reloadedAudio.sfxVolume,
+      sfxMuted: reloadedAudio.sfxMuted,
+    });
+
+    toggleAmbientTrack('pond');
+    setAmbientVolume(0.05);
+    setAmbientMuted(true);
+    stopAllAmbient();
+    setVoiceVolume(0.1);
+    setVoiceMuted(true);
+    setSfxVolume(0.1);
+    setSfxMuted(true);
+    setSoundMuted(true);
+
+    const lockedAmbient = getAmbientAudioState();
+    const lockedMix = getAudioMixState();
+    assert.equal(lockedAmbient.tracks.birds, true, 'Learner must not be able to turn off developer ambient tracks');
+    assert.equal(lockedAmbient.tracks.pond, false, 'Learner must not be able to toggle pond track');
+    assert.equal(lockedAmbient.volume, 0.42, 'Learner must not be able to change ambient volume');
+    assert.equal(lockedAmbient.muted, false, 'Learner must not be able to mute developer ambient audio');
+    assert.equal(lockedMix.voiceVolume, 0.88, 'Learner must not be able to change voice volume');
+    assert.equal(lockedMix.voiceMuted, false, 'Learner must not be able to mute voice');
+    assert.equal(lockedMix.sfxVolume, 0.65, 'Learner must not be able to change SFX volume');
+    assert.equal(lockedMix.sfxMuted, false, 'Learner must not be able to mute SFX');
+
+    // When backend-verified developer authorizes writes, mutators succeed
+    setAmbientDeveloperWriteAuthorized(true);
+    setSoundDeveloperWriteAuthorized(true);
+    toggleAmbientTrack('pond');
+    setVoiceVolume(0.92);
+    assert.equal(getAmbientAudioState().tracks.pond, true);
+    assert.equal(getAudioMixState().voiceVolume, 0.92);
+    setAmbientDeveloperWriteAuthorized(false);
+    setSoundDeveloperWriteAuthorized(false);
+
+    console.log('✅ All 6 Single-Authorized-Developer & Audio Settings access control scenarios passed!');
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }

@@ -368,17 +368,17 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
   return (
     <div className="space-y-5 sm:space-y-6">
       {/* Compact Top Arena Header */}
-      <section className="relative overflow-hidden rounded-2xl sm:rounded-[28px] border-2 border-amber-300/80 dark:border-amber-500/35 bg-gradient-to-br from-amber-50 via-white to-sky-50/80 dark:from-[#241D12] dark:via-[#1C1C1E] dark:to-[#132030] p-4 sm:p-6 shadow-[0_5px_0_#D97706,0_14px_26px_-12px_rgba(217,119,6,0.22)]">
+      <section className="bevel-highlight relative overflow-hidden rounded-2xl sm:rounded-[28px] border-2 border-violet-300/80 dark:border-violet-500/35 bg-gradient-to-br from-amber-50/75 via-white to-violet-50/85 dark:from-[#211A30] dark:via-[#182030] dark:to-[#241D14] p-4 sm:p-6 shadow-[0_5px_0_#6D28D9,0_14px_26px_-12px_rgba(109,40,217,0.22)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-              <Trophy className="w-4 h-4" />
+            <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-violet-700 dark:text-violet-300">
+              <Trophy className="w-4 h-4 text-amber-500" />
               <span>अग्रसूची &amp; संस्कृतस्पर्धा · Verified Rankings</span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
               Leaderboard &amp; Challenge Arena
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-300 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Compete fairly in your age group with verified अभ्यासः scores, climb the podium, or challenge another learner!
             </p>
           </div>
@@ -388,7 +388,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
             <div
               role="tablist"
               aria-label="Leaderboard and Challenge views"
-              className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex p-1 rounded-2xl bg-white/90 dark:bg-[#2C2C2E] border border-slate-200 dark:border-white/10 shadow-xs gap-1"
+              className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex p-1 rounded-2xl bg-[#EFECE4]/90 dark:bg-[#141B29] border border-slate-200 dark:border-white/10 shadow-xs gap-1"
             >
               <button
                 type="button"
@@ -398,10 +398,10 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                   playPop();
                   setActiveTab('leaderboard');
                 }}
-                className={`inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                className={`arcade-press inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === 'leaderboard'
-                    ? 'bg-gradient-to-b from-amber-500 to-orange-500 text-white shadow-[0_3px_0_#B45309]'
-                    : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bevel-highlight bg-gradient-to-b from-amber-500 to-orange-500 text-white shadow-[0_3px_0_#C2410C]'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Trophy className="w-4 h-4" />
@@ -415,10 +415,10 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                   playPop();
                   setActiveTab('challenges');
                 }}
-                className={`relative inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
+                className={`arcade-press relative inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
                   activeTab === 'challenges'
-                    ? 'bg-gradient-to-b from-[#007AFF] to-indigo-600 text-white shadow-[0_3px_0_#1D4ED8]'
-                    : 'text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bevel-highlight bg-gradient-to-b from-violet-600 to-purple-700 text-white shadow-[0_3px_0_#4C1D95]'
+                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Swords className="w-4 h-4" />
@@ -460,14 +460,14 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
       {activeTab === 'leaderboard' && (
         <div className="space-y-6">
           {/* Controls Bar: Timeframe, Refresh & Topic */}
-          <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 space-y-3 shadow-xs">
+          <div className="bevel-highlight bg-white dark:bg-[#182030] border border-slate-200 dark:border-slate-700/80 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 space-y-3 shadow-xs">
             <div className="flex items-center justify-between gap-2">
               {/* Timeframe Switch (for Overall Points) */}
               <div className="flex items-center justify-between w-full gap-2">
                 <div
                   role="group"
                   aria-label="Leaderboard timeframe"
-                  className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] gap-1"
+                  className="inline-flex p-1 rounded-xl bg-[#EFECE4] dark:bg-[#141B29] gap-1"
                 >
                   {(
                     [
@@ -486,8 +486,8 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                       }}
                       className={`min-h-[34px] px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                         timeframe === tf.id && category === 'overall'
-                          ? 'bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-white shadow-xs'
-                          : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                          ? 'bg-white dark:bg-[#212A3E] text-slate-900 dark:text-white shadow-xs'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       {tf.label}
@@ -500,7 +500,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                   onClick={() => void loadLeaderboard()}
                   disabled={loadingBoard}
                   aria-label="Refresh leaderboard"
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] hover:bg-slate-200 dark:hover:bg-[#3A3A3C] text-slate-700 dark:text-zinc-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                  className="arcade-press min-h-[38px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-[#212A3E] hover:bg-slate-200 dark:hover:bg-[#2A364F] text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${loadingBoard ? 'animate-spin' : ''}`} />
                   <span className="hidden sm:inline">Refresh</span>
@@ -511,7 +511,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
             {/* Category Selector: Overall + Published Abhyāsas across Sections 1–4 */}
             <div className="pt-2.5 border-t border-slate-100 dark:border-white/10 space-y-2">
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
-                <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-400 dark:text-zinc-500 mr-1 shrink-0">
+                <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-400 dark:text-slate-400 mr-1 shrink-0">
                   Topic:
                 </span>
                 {(
@@ -530,10 +530,10 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                       playPop();
                       setCategorySection(sec.id);
                     }}
-                    className={`min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                    className={`arcade-press min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       categorySection === sec.id
-                        ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-                        : 'bg-slate-100 dark:bg-[#2C2C2E] text-slate-600 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-[#3A3A3C]'
+                        ? 'bg-[#1D4ED8] dark:bg-blue-500 text-white shadow-xs'
+                        : 'bg-slate-100 dark:bg-[#212A3E] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-[#2A364F]'
                     }`}
                   >
                     {sec.label}
@@ -547,10 +547,10 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                     playPop();
                     setCategory('overall');
                   }}
-                  className={`shrink-0 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                  className={`arcade-press shrink-0 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
                     category === 'overall'
-                      ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
-                      : 'bg-white dark:bg-[#2C2C2E] border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-300 hover:border-amber-300'
+                      ? 'bg-amber-500 text-white border-amber-500 shadow-[0_2px_0_#B45309]'
+                      : 'bg-white dark:bg-[#212A3E] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-amber-300'
                   }`}
                 >
                   Overall Points
@@ -563,10 +563,10 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                       playPop();
                       setCategory(ex.id);
                     }}
-                    className={`shrink-0 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`arcade-press shrink-0 min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
                       category === ex.id
-                        ? 'bg-[#007AFF] text-white border-[#007AFF] shadow-xs'
-                        : 'bg-white dark:bg-[#2C2C2E] border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-300 hover:border-sky-300'
+                        ? 'bg-[#1D4ED8] text-white border-[#1D4ED8] shadow-[0_2px_0_#1E3A8A]'
+                        : 'bg-white dark:bg-[#212A3E] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-blue-300'
                     }`}
                   >
                     <span>{ex.code}</span>
@@ -580,23 +580,23 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
           {/* Logged-in Learner's Own Rank Banner (Shown even if outside Top 10) */}
           {firebaseUser && profile ? (
             profile.leaderboardOptIn ? (
-              <div className="rounded-2xl border-2 border-sky-300/90 dark:border-sky-500/40 bg-gradient-to-r from-sky-50 via-white to-indigo-50/70 dark:from-[#132234] dark:via-[#1C1C1E] dark:to-[#1B1830] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+              <div className="bevel-highlight rounded-2xl border-2 border-blue-300/90 dark:border-blue-500/40 bg-gradient-to-r from-blue-50 via-white to-violet-50/75 dark:from-[#152236] dark:via-[#182030] dark:to-[#1E1932] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 shadow-[0_4px_0_rgba(29,78,216,0.2)]">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-12 h-12 rounded-2xl bg-sky-100 dark:bg-sky-900/50 border-2 border-sky-200 dark:border-sky-700 flex items-center justify-center text-2xl shrink-0">
+                  <div className="w-12 h-12 rounded-2xl bg-blue-100 dark:bg-blue-900/50 border-2 border-blue-200 dark:border-blue-700 flex items-center justify-center text-2xl shrink-0">
                     {AVATAR_EMBLEMS[profile.avatarSeed % AVATAR_EMBLEMS.length]}
                   </div>
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-xs font-extrabold uppercase tracking-wider text-[#007AFF] dark:text-[#0A84FF]">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-[#1D4ED8] dark:text-[#60A5FA]">
                         Your Current Standing
                       </span>
-                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200">
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200">
                         {AGE_GROUP_LABELS[profile.ageGroup].label}
                       </span>
                     </div>
                     <p className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
                       {profile.nickname}{' '}
-                      <span className="text-sm font-bold text-slate-500 dark:text-zinc-400">
+                      <span className="text-sm font-bold text-slate-500 dark:text-slate-400">
                         {myRankIndex >= 0
                           ? `· Rank #${myRankIndex + 1} of ${entries.length}`
                           : '· Complete an अभ्यासः to enter this ranking'}
@@ -606,7 +606,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                 </div>
 
                 <div className="flex flex-wrap items-center gap-4 text-sm font-extrabold tabular-nums">
-                  <div className="text-center px-3 py-1.5 rounded-xl bg-white dark:bg-[#2C2C2E] border border-slate-200 dark:border-white/10">
+                  <div className="text-center px-3 py-1.5 rounded-xl bg-white dark:bg-[#212A3E] border border-slate-200 dark:border-slate-700">
                     <div className="text-[10px] font-bold uppercase text-slate-400">{metricLabel}</div>
                     <div className="text-base text-amber-600 dark:text-amber-400">
                       {myEntry
@@ -616,7 +616,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                           : profile.exerciseSummaries?.[category]?.bestScore ?? 0}
                     </div>
                   </div>
-                  <div className="text-center px-3 py-1.5 rounded-xl bg-white dark:bg-[#2C2C2E] border border-slate-200 dark:border-white/10">
+                  <div className="text-center px-3 py-1.5 rounded-xl bg-white dark:bg-[#212A3E] border border-slate-200 dark:border-slate-700">
                     <div className="text-[10px] font-bold uppercase text-slate-400">Stars</div>
                     <div className="text-base text-slate-900 dark:text-white">{profile.totalStars} ⭐</div>
                   </div>
@@ -624,7 +624,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                     type="button"
                     onClick={() => openChallengeModalFor(null)}
                     disabled={eligibleOpponents.length === 0}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] disabled:opacity-45 text-white text-xs font-extrabold shadow-[0_3px_0_#0051A8] cursor-pointer disabled:cursor-not-allowed"
+                    className="arcade-press bevel-highlight inline-flex items-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-gradient-to-b from-violet-600 to-purple-700 hover:from-violet-700 hover:to-purple-800 disabled:opacity-45 text-white text-xs font-extrabold shadow-[0_3px_0_#4C1D95] cursor-pointer disabled:cursor-not-allowed"
                   >
                     <Swords className="w-4 h-4" />
                     Challenge a Learner
@@ -632,16 +632,16 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                 </div>
               </div>
             ) : (
-              <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1C1C1E] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="bevel-highlight rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#182030] p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[#212A3E] flex items-center justify-center shrink-0">
                     <EyeOff className="w-5 h-5 text-slate-500" />
                   </div>
                   <div>
                     <p className="text-sm font-extrabold text-slate-900 dark:text-white">
                       Private Mode Active — You are hidden from the public leaderboard
                     </p>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       Your scores are permanently saved in मम अध्ययनम्. You can opt in anytime using only your safe nickname.
                     </p>
                   </div>
@@ -649,21 +649,21 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                 <button
                   type="button"
                   onClick={() => openAuthModal('settings')}
-                  className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-extrabold cursor-pointer"
+                  className="arcade-press px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-extrabold cursor-pointer"
                 >
                   Privacy Settings
                 </button>
               </div>
             )
           ) : (
-            <div className="rounded-2xl border-2 border-dashed border-sky-300 dark:border-sky-600/50 bg-sky-50/70 dark:bg-sky-950/30 p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="rounded-2xl border-2 border-dashed border-blue-300 dark:border-blue-600/50 bg-blue-50/70 dark:bg-blue-950/30 p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <UserCheck className="w-6 h-6 text-[#007AFF] shrink-0" />
+                <UserCheck className="w-6 h-6 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
                 <div>
                   <p className="text-sm font-extrabold text-slate-900 dark:text-white">
                     Sign in to save your permanent rank &amp; challenge other learners
                   </p>
-                  <p className="text-xs text-slate-600 dark:text-zinc-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     Only your chosen Sanskrit nickname and age group ever appear on the leaderboard — never your email or real name.
                   </p>
                 </div>
@@ -671,7 +671,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
               <button
                 type="button"
                 onClick={() => openAuthModal('login')}
-                className="px-4 py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-extrabold shadow-[0_3px_0_#0051A8] cursor-pointer"
+                className="arcade-press bevel-highlight px-4 py-2.5 rounded-xl bg-gradient-to-b from-[#1D4ED8] to-[#1E40AF] hover:from-[#1E40AF] hover:to-[#1E3A8A] text-white text-xs font-extrabold shadow-[0_3px_0_#1E3A8A] cursor-pointer"
               >
                 Sign In / Create Account
               </button>
@@ -686,15 +686,15 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
 
           {/* Loading State */}
           {loadingBoard ? (
-            <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 rounded-3xl p-12 text-center space-y-3">
-              <RefreshCw className="w-7 h-7 text-[#007AFF] animate-spin mx-auto" />
-              <p className="text-sm font-bold text-slate-600 dark:text-zinc-400">
+            <div className="bevel-highlight bg-white dark:bg-[#182030] border border-slate-200 dark:border-slate-700/80 rounded-3xl p-12 text-center space-y-3">
+              <RefreshCw className="w-7 h-7 text-[#1D4ED8] dark:text-[#60A5FA] animate-spin mx-auto" />
+              <p className="text-sm font-bold text-slate-600 dark:text-slate-300">
                 Loading verified Sanskrit rankings...
               </p>
             </div>
           ) : entries.length === 0 ? (
             /* Honest Empty State — Zero Mock Learners */
-            <div className="bg-white dark:bg-[#1C1C1E] border-2 border-slate-200 dark:border-white/10 rounded-[28px] p-8 sm:p-12 text-center space-y-5">
+            <div className="bevel-highlight bg-white dark:bg-[#182030] border-2 border-slate-200 dark:border-slate-700/80 rounded-[28px] p-8 sm:p-12 text-center space-y-5">
               <div className="w-24 h-24 rounded-3xl bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-200 dark:border-amber-700/40 mx-auto flex items-center justify-center">
                 <MandukaFrog pose="happy" className="w-16 h-14" />
               </div>
@@ -702,7 +702,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                 <h2 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
                   Be the First on This Podium!
                 </h2>
-                <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                   No opted-in learners have recorded a verified score in this filter yet. Complete
                   any visual अभ्यासः while signed in to claim the Gold Trophy!
                 </p>
@@ -714,7 +714,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                     playPop();
                     onOpenAbhyasa(category === 'overall' ? undefined : category);
                   }}
-                  className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-2xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-extrabold shadow-[0_4px_0_#0051A8] cursor-pointer"
+                  className="arcade-press bevel-highlight inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-2xl bg-gradient-to-b from-[#1D4ED8] to-[#1E40AF] hover:from-[#1E40AF] hover:to-[#1E3A8A] text-white text-sm font-extrabold shadow-[0_4px_0_#1E3A8A] cursor-pointer"
                 >
                   <BookOpenCheck className="w-4 h-4" />
                   Start अभ्यासः Now
@@ -726,7 +726,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                       setUserChangedAgeFilter(true);
                       setAgeGroupFilter('all');
                     }}
-                    className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-zinc-200 text-sm font-bold cursor-pointer"
+                    className="arcade-press inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-[#212A3E] text-slate-700 dark:text-slate-200 text-sm font-bold cursor-pointer"
                   >
                     <Users className="w-4 h-4" />
                     Show All Learners
@@ -762,20 +762,20 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                     const styles =
                       rank === 1
                         ? {
-                            card: 'bg-gradient-to-b from-amber-50 via-yellow-50/80 to-white dark:from-[#332710] dark:via-[#261E11] dark:to-[#1C1C1E] border-amber-400 dark:border-amber-500/70 shadow-[0_8px_0_#D97706,0_20px_32px_-12px_rgba(217,119,6,0.35)] md:min-h-[260px]',
+                            card: 'bevel-highlight bg-gradient-to-b from-amber-50 via-yellow-50/80 to-white dark:from-[#332710] dark:via-[#261E11] dark:to-[#182030] border-amber-400 dark:border-amber-500/70 shadow-[0_8px_0_#D97706,0_20px_32px_-12px_rgba(217,119,6,0.35)] md:min-h-[260px]',
                             badge: 'bg-amber-500 text-white',
                             trophyColor: 'text-amber-500',
                             label: '1st · Gold Trophy',
                           }
                         : rank === 2
                           ? {
-                              card: 'bg-gradient-to-b from-slate-100 via-slate-50 to-white dark:from-[#262930] dark:via-[#202228] dark:to-[#1C1C1E] border-slate-300 dark:border-slate-500/60 shadow-[0_6px_0_#64748B,0_16px_26px_-12px_rgba(100,116,139,0.28)] md:min-h-[224px]',
+                              card: 'bevel-highlight bg-gradient-to-b from-slate-100 via-slate-50 to-white dark:from-[#262D3B] dark:via-[#1E2638] dark:to-[#182030] border-slate-300 dark:border-slate-500/60 shadow-[0_6px_0_#64748B,0_16px_26px_-12px_rgba(100,116,139,0.28)] md:min-h-[224px]',
                               badge: 'bg-slate-500 text-white',
                               trophyColor: 'text-slate-400',
                               label: '2nd · Silver Trophy',
                             }
                           : {
-                              card: 'bg-gradient-to-b from-orange-50 via-amber-50/40 to-white dark:from-[#2C1E15] dark:via-[#231A14] dark:to-[#1C1C1E] border-orange-300 dark:border-orange-500/50 shadow-[0_6px_0_#C2410C,0_16px_26px_-12px_rgba(194,65,12,0.25)] md:min-h-[208px]',
+                              card: 'bevel-highlight bg-gradient-to-b from-orange-50 via-amber-50/40 to-white dark:from-[#2C1E15] dark:via-[#231A14] dark:to-[#182030] border-orange-300 dark:border-orange-500/50 shadow-[0_6px_0_#C2410C,0_16px_26px_-12px_rgba(194,65,12,0.25)] md:min-h-[208px]',
                               badge: 'bg-orange-600 text-white',
                               trophyColor: 'text-orange-500',
                               label: '3rd · Bronze Trophy',
@@ -789,7 +789,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                         transition={{ delay: rank * 0.06 }}
                         whileHover={{ y: -4 }}
                         className={`${orderClass} relative rounded-[28px] border-2 p-5 flex flex-col items-center justify-between text-center gap-3 ${styles.card} ${
-                          isMe ? 'ring-4 ring-sky-400/50' : ''
+                          isMe ? 'ring-4 ring-blue-400/50' : ''
                         }`}
                       >
                         <div className="flex items-center gap-1.5">
@@ -806,16 +806,16 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                         </div>
 
                         <div className="space-y-1.5">
-                          <div className="w-16 h-16 mx-auto rounded-2xl bg-white dark:bg-[#2C2C2E] border-2 border-slate-200 dark:border-white/15 flex items-center justify-center text-3xl shadow-sm">
+                          <div className="w-16 h-16 mx-auto rounded-2xl bg-white dark:bg-[#212A3E] border-2 border-slate-200 dark:border-white/15 flex items-center justify-center text-3xl shadow-sm">
                             {AVATAR_EMBLEMS[entry.avatarSeed % AVATAR_EMBLEMS.length]}
                           </div>
                           <h3 className="font-display text-lg font-extrabold text-slate-900 dark:text-white truncate max-w-[200px]">
                             {entry.nickname}
                             {isMe && (
-                              <span className="ml-1.5 text-[11px] font-bold text-[#007AFF]">(You)</span>
+                              <span className="ml-1.5 text-[11px] font-bold text-[#1D4ED8] dark:text-[#60A5FA]">(You)</span>
                             )}
                           </h3>
-                          <p className="text-[11px] font-bold text-slate-500 dark:text-zinc-400">
+                          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
                             {AGE_GROUP_LABELS[entry.ageGroup].label}
                           </p>
                         </div>
@@ -823,11 +823,11 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                         <div className="w-full pt-2 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between text-xs font-extrabold tabular-nums">
                           <span className="text-amber-600 dark:text-amber-400 text-base">
                             {scoreVal}{' '}
-                            <span className="text-[11px] font-bold text-slate-500 dark:text-zinc-400">
+                            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
                               {category === 'overall' ? 'pts' : `/${categoryMaxScore}`}
                             </span>
                           </span>
-                          <span className="text-slate-600 dark:text-zinc-300">
+                          <span className="text-slate-600 dark:text-slate-300">
                             {entry.totalStars} ⭐ · {entry.challengeWins}W
                           </span>
                         </div>
@@ -836,7 +836,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                           <button
                             type="button"
                             onClick={() => openChallengeModalFor(entry)}
-                            className="w-full min-h-[36px] py-1.5 px-3 rounded-xl bg-white/90 dark:bg-[#2C2C2E] hover:bg-[#007AFF] hover:text-white border border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-200 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            className="arcade-press w-full min-h-[36px] py-1.5 px-3 rounded-xl bg-white/90 dark:bg-[#212A3E] hover:bg-violet-600 hover:text-white border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                           >
                             <Swords className="w-3.5 h-3.5" />
                             Challenge
@@ -849,12 +849,12 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
               </section>
 
               {/* Full Ranked List with Load More Pagination */}
-              <section className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 rounded-3xl overflow-hidden shadow-xs">
+              <section className="bevel-highlight bg-white dark:bg-[#182030] border border-slate-200 dark:border-slate-700/80 rounded-3xl overflow-hidden shadow-xs">
                 <div className="px-5 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between gap-3">
                   <h2 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
                     Verified Learner Standings ({entries.length})
                   </h2>
-                  <span className="text-xs font-bold text-slate-500 dark:text-zinc-400">
+                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
                     {metricLabel} · Server-Verified
                   </span>
                 </div>
@@ -870,7 +870,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                         key={entry.uid}
                         className={`px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 transition-colors ${
                           isMe
-                            ? 'bg-sky-50/90 dark:bg-sky-950/40'
+                            ? 'bg-blue-50/90 dark:bg-blue-950/40'
                             : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.03]'
                         }`}
                       >
@@ -883,13 +883,13 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                                   ? 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100'
                                   : rank === 3
                                     ? 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300'
-                                    : 'bg-slate-100 text-slate-600 dark:bg-[#2C2C2E] dark:text-zinc-300'
+                                    : 'bg-slate-100 text-slate-600 dark:bg-[#212A3E] dark:text-slate-300'
                             }`}
                           >
                             #{rank}
                           </div>
 
-                          <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] flex items-center justify-center text-xl shrink-0">
+                          <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-[#212A3E] flex items-center justify-center text-xl shrink-0">
                             {AVATAR_EMBLEMS[entry.avatarSeed % AVATAR_EMBLEMS.length]}
                           </div>
 
@@ -899,12 +899,12 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                                 {entry.nickname}
                               </span>
                               {isMe && (
-                                <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-[#007AFF] text-white">
+                                <span className="text-[10px] font-black uppercase px-1.5 py-0.5 rounded bg-[#1D4ED8] text-white">
                                   You
                                 </span>
                               )}
                             </div>
-                            <div className="text-xs font-semibold text-slate-500 dark:text-zinc-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                               <span>{AGE_GROUP_LABELS[entry.ageGroup].label}</span>
                               <span aria-hidden="true">·</span>
                               <span>{entry.exercisesCompleted} completed</span>
@@ -931,7 +931,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                             <button
                               type="button"
                               onClick={() => openChallengeModalFor(entry)}
-                              className="min-h-[36px] px-3 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 hover:bg-[#007AFF] text-[#007AFF] dark:text-sky-300 hover:text-white border border-sky-200 dark:border-sky-800 text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                              className="arcade-press min-h-[36px] px-3 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-950/50 hover:bg-violet-600 text-violet-700 dark:text-violet-300 hover:text-white border border-violet-200 dark:border-violet-700 text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                             >
                               <Swords className="w-3.5 h-3.5" />
                               <span className="hidden sm:inline">Challenge</span>
@@ -951,7 +951,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                         playPop();
                         setVisibleCount((c) => c + PAGE_SIZE);
                       }}
-                      className="min-h-[40px] px-5 py-2 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] hover:bg-slate-200 dark:hover:bg-[#3A3A3C] text-slate-800 dark:text-zinc-100 text-xs font-extrabold cursor-pointer"
+                      className="arcade-press min-h-[40px] px-5 py-2 rounded-xl bg-slate-100 dark:bg-[#212A3E] hover:bg-slate-200 dark:hover:bg-[#2A364F] text-slate-800 dark:text-slate-100 text-xs font-extrabold cursor-pointer"
                     >
                       Load More Learners ({entries.length - visibleCount} remaining)
                     </button>
@@ -969,19 +969,19 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
       {activeTab === 'challenges' && (
         <div className="space-y-6">
           {!firebaseUser || !profile ? (
-            <div className="bg-white dark:bg-[#1C1C1E] border-2 border-slate-200 dark:border-white/10 rounded-[28px] p-8 sm:p-12 text-center space-y-4">
-              <Swords className="w-10 h-10 text-[#007AFF] mx-auto" />
+            <div className="bevel-highlight bg-white dark:bg-[#182030] border-2 border-slate-200 dark:border-slate-700/80 rounded-[28px] p-8 sm:p-12 text-center space-y-4">
+              <Swords className="w-10 h-10 text-violet-600 dark:text-violet-400 mx-auto" />
               <h2 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
                 Sign In to Challenge Other Sanskrit Learners
               </h2>
-              <p className="text-sm text-slate-600 dark:text-zinc-400 max-w-md mx-auto">
+              <p className="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
                 Both learners receive the exact same server-seeded visual questions and equal time
                 limit. Results, winners, and challenge points are permanently saved.
               </p>
               <button
                 type="button"
                 onClick={() => openAuthModal('login')}
-                className="min-h-[44px] px-5 py-2.5 rounded-2xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-extrabold shadow-[0_4px_0_#0051A8] cursor-pointer"
+                className="arcade-press bevel-highlight min-h-[44px] px-5 py-2.5 rounded-2xl bg-gradient-to-b from-violet-600 to-purple-700 hover:from-violet-700 hover:to-purple-800 text-white text-sm font-extrabold shadow-[0_4px_0_#4C1D95] cursor-pointer"
               >
                 Sign In / Create Learner Account
               </button>
@@ -989,17 +989,17 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
           ) : (
             <>
               {/* Challenge Action Bar */}
-              <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
+              <div className="bevel-highlight bg-white dark:bg-[#182030] border border-slate-200 dark:border-slate-700/80 rounded-3xl p-5 flex flex-wrap items-center justify-between gap-4 shadow-xs">
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 flex items-center justify-center shrink-0">
-                    <Swords className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
+                  <div className="w-12 h-12 rounded-2xl bg-violet-50 dark:bg-violet-950/50 border border-violet-200 dark:border-violet-700 flex items-center justify-center shrink-0">
+                    <Swords className="w-6 h-6 text-violet-600 dark:text-violet-400" />
                   </div>
                   <div>
                     <h2 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
                       Your Challenge Record: {profile.challengeWins} Wins · {profile.challengePlayed} Played
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-zinc-400">
-                      Challenge Points: <strong className="text-indigo-600 dark:text-indigo-300">{profile.challengePoints} pts</strong> · Equal question sets · Server-verified scoring
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Challenge Points: <strong className="text-violet-700 dark:text-violet-300">{profile.challengePoints} pts</strong> · Equal question sets · Server-verified scoring
                     </p>
                   </div>
                 </div>
@@ -1009,7 +1009,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                     type="button"
                     onClick={() => void loadChallenges()}
                     disabled={loadingMatches}
-                    className="min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-zinc-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="arcade-press min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-[#212A3E] text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <RefreshCw className={`w-3.5 h-3.5 ${loadingMatches ? 'animate-spin' : ''}`} />
                     Refresh
@@ -1017,7 +1017,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                   <button
                     type="button"
                     onClick={() => openChallengeModalFor(null)}
-                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-extrabold shadow-[0_3px_0_#0051A8] inline-flex items-center gap-1.5 cursor-pointer"
+                    className="arcade-press bevel-highlight min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-b from-violet-600 to-purple-700 hover:from-violet-700 hover:to-purple-800 text-white text-xs font-extrabold shadow-[0_3px_0_#4C1D95] inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <Swords className="w-4 h-4" />
                     New Challenge
@@ -1042,7 +1042,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                     {incomingInvites.map((m) => (
                       <div
                         key={m.matchId}
-                        className="rounded-2xl border-2 border-amber-300 dark:border-amber-600/60 bg-amber-50/70 dark:bg-amber-950/25 p-5 space-y-3.5"
+                        className="bevel-highlight rounded-2xl border-2 border-amber-300 dark:border-amber-600/60 bg-amber-50/70 dark:bg-amber-950/25 p-5 space-y-3.5"
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
@@ -1052,11 +1052,11 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                             <h4 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
                               {m.challengerNickname}
                             </h4>
-                            <p className="font-devanagari text-sm font-bold text-[#007AFF] dark:text-[#0A84FF]">
+                            <p className="font-devanagari text-sm font-bold text-[#1D4ED8] dark:text-[#60A5FA]">
                               {m.exerciseTitle}
                             </p>
                           </div>
-                          <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white dark:bg-[#2C2C2E] border border-amber-200 dark:border-white/10 tabular-nums">
+                          <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-white dark:bg-[#212A3E] border border-amber-200 dark:border-white/10 tabular-nums">
                             {m.questionIds.length} Q · {Math.round(m.timeLimitSec / 60)}m
                           </span>
                         </div>
@@ -1066,7 +1066,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                             type="button"
                             disabled={busyMatchId === m.matchId}
                             onClick={() => void handleRespondInvite(m.matchId, 'accepted')}
-                            className="flex-1 min-h-[40px] py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-[0_3px_0_#047857] cursor-pointer disabled:opacity-50"
+                            className="arcade-press bevel-highlight flex-1 min-h-[40px] py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-[0_3px_0_#047857] cursor-pointer disabled:opacity-50"
                           >
                             <Check className="w-4 h-4" />
                             Accept Challenge
@@ -1075,7 +1075,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                             type="button"
                             disabled={busyMatchId === m.matchId}
                             onClick={() => void handleRespondInvite(m.matchId, 'declined')}
-                            className="min-h-[40px] py-2 px-3.5 rounded-xl bg-white dark:bg-[#2C2C2E] border border-slate-300 dark:border-white/12 text-slate-700 dark:text-zinc-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            className="arcade-press min-h-[40px] py-2 px-3.5 rounded-xl bg-white dark:bg-[#212A3E] border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                           >
                             <X className="w-4 h-4" />
                             Decline
@@ -1090,12 +1090,12 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
               {/* Active Accepted Challenges */}
               <section className="space-y-3">
                 <h3 className="font-display text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#007AFF]" />
+                  <Sparkles className="w-4 h-4 text-violet-600 dark:text-violet-400" />
                   Active Challenges ({activeAcceptedMatches.length})
                 </h3>
 
                 {activeAcceptedMatches.length === 0 ? (
-                  <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1C1C1E] p-6 text-center text-sm text-slate-500 dark:text-zinc-400">
+                  <div className="bevel-highlight rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#182030] p-6 text-center text-sm text-slate-500 dark:text-slate-400">
                     No active challenges right now. Pick a learner from the Leaderboard or tap{' '}
                     <strong>New Challenge</strong> above!
                   </div>
@@ -1110,35 +1110,35 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                       return (
                         <div
                           key={m.matchId}
-                          className="rounded-2xl border-2 border-sky-200 dark:border-sky-600/40 bg-white dark:bg-[#1C1C1E] p-5 space-y-4 shadow-xs"
+                          className="bevel-highlight rounded-2xl border-2 border-violet-200 dark:border-violet-500/40 bg-white dark:bg-[#182030] p-5 space-y-4 shadow-[0_4px_0_rgba(109,40,217,0.16)]"
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div>
-                              <span className="text-[11px] font-black uppercase text-[#007AFF]">
+                              <span className="text-[11px] font-black uppercase text-violet-700 dark:text-violet-300">
                                 Head-to-Head Match
                               </span>
                               <h4 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
                                 You vs. {otherName}
                               </h4>
-                              <p className="font-devanagari text-sm font-bold text-slate-600 dark:text-zinc-300">
+                              <p className="font-devanagari text-sm font-bold text-slate-600 dark:text-slate-300">
                                 {m.exerciseTitle}
                               </p>
                             </div>
-                            <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 tabular-nums">
+                            <span className="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 tabular-nums">
                               {m.questionIds.length} Q · {Math.round(m.timeLimitSec / 60)}m
                             </span>
                           </div>
 
                           <div className="grid grid-cols-2 gap-2 text-xs font-bold">
-                            <div className="rounded-xl bg-slate-50 dark:bg-[#2C2C2E] p-2.5">
+                            <div className="rounded-xl bg-slate-50 dark:bg-[#212A3E] p-2.5">
                               <div className="text-slate-400">Your Turn</div>
                               <div className={myDone ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
                                 {myDone ? 'Submitted ✓' : 'Ready to Play'}
                               </div>
                             </div>
-                            <div className="rounded-xl bg-slate-50 dark:bg-[#2C2C2E] p-2.5">
+                            <div className="rounded-xl bg-slate-50 dark:bg-[#212A3E] p-2.5">
                               <div className="text-slate-400">{otherName}</div>
-                              <div className={otherDone ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-zinc-400'}>
+                              <div className={otherDone ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'}>
                                 {otherDone ? 'Submitted ✓' : 'Waiting...'}
                               </div>
                             </div>
@@ -1151,7 +1151,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                                 playPop();
                                 setPlayingMatch(m);
                               }}
-                              className="w-full min-h-[42px] py-2.5 px-4 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-extrabold shadow-[0_3px_0_#0051A8] inline-flex items-center justify-center gap-2 cursor-pointer"
+                              className="arcade-press bevel-highlight w-full min-h-[42px] py-2.5 px-4 rounded-xl bg-gradient-to-b from-violet-600 to-purple-700 hover:from-violet-700 hover:to-purple-800 text-white text-sm font-extrabold shadow-[0_3px_0_#4C1D95] inline-flex items-center justify-center gap-2 cursor-pointer"
                             >
                               <Play className="w-4 h-4 fill-current" />
                               Play Challenge Now
@@ -1179,17 +1179,17 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                     {outgoingInvites.map((m) => (
                       <div
                         key={m.matchId}
-                        className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1C1C1E] p-4 flex items-center justify-between gap-3"
+                        className="bevel-highlight rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#182030] p-4 flex items-center justify-between gap-3"
                       >
                         <div>
                           <div className="text-sm font-extrabold text-slate-900 dark:text-white">
                             Waiting for {m.opponentNickname}
                           </div>
-                          <div className="text-xs text-slate-500 dark:text-zinc-400">
+                          <div className="text-xs text-slate-500 dark:text-slate-400">
                             <span className="font-devanagari">{m.exerciseTitle}</span> · {m.questionIds.length} Q
                           </div>
                         </div>
-                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#2C2C2E] text-slate-600 dark:text-zinc-300">
+                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#212A3E] text-slate-600 dark:text-slate-300">
                           Pending
                         </span>
                       </div>
@@ -1206,7 +1206,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                 </h3>
 
                 {completedMatches.length === 0 ? (
-                  <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#1C1C1E] p-6 text-center text-sm text-slate-500 dark:text-zinc-400">
+                  <div className="bevel-highlight rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#182030] p-6 text-center text-sm text-slate-500 dark:text-slate-400">
                     Completed challenge results and trophies will be permanently saved here.
                   </div>
                 ) : (
@@ -1216,7 +1216,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                         return (
                           <div
                             key={m.matchId}
-                            className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white/70 dark:bg-[#1C1C1E] p-4 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400"
+                            className="rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white/70 dark:bg-[#182030] p-4 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400"
                           >
                             <span>
                               {m.challengerNickname} vs. {m.opponentNickname} (<span className="font-devanagari">{m.exerciseTitle}</span>)
@@ -1238,10 +1238,10 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                       return (
                         <div
                           key={m.matchId}
-                          className={`rounded-2xl border-2 p-5 space-y-4 ${
+                          className={`bevel-highlight rounded-2xl border-2 p-5 space-y-4 ${
                             iWon
-                              ? 'border-amber-300 dark:border-amber-600/60 bg-gradient-to-r from-amber-50/80 via-white to-emerald-50/60 dark:from-[#2A2212] dark:via-[#1C1C1E] dark:to-[#13241D]'
-                              : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#1C1C1E]'
+                              ? 'border-amber-300 dark:border-amber-600/60 bg-gradient-to-r from-amber-50/80 via-white to-emerald-50/60 dark:from-[#2A2212] dark:via-[#182030] dark:to-[#13241D]'
+                              : 'border-slate-200 dark:border-slate-700/80 bg-white dark:bg-[#182030]'
                           }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1251,8 +1251,8 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                                   iWon
                                     ? 'bg-amber-500 text-white'
                                     : isDraw
-                                      ? 'bg-sky-500 text-white'
-                                      : 'bg-slate-200 dark:bg-[#2C2C2E] text-slate-700 dark:text-zinc-300'
+                                      ? 'bg-[#1D4ED8] text-white'
+                                      : 'bg-slate-200 dark:bg-[#212A3E] text-slate-700 dark:text-slate-300'
                                 }`}
                               >
                                 <Trophy className="w-3.5 h-3.5" />
@@ -1262,7 +1262,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                                     ? 'Friendly Draw'
                                     : `Winner: ${winnerName}`}
                               </span>
-                              <p className="font-devanagari text-sm font-bold text-slate-700 dark:text-zinc-200 mt-1">
+                              <p className="font-devanagari text-sm font-bold text-slate-700 dark:text-slate-200 mt-1">
                                 {m.exerciseTitle} · {m.questionIds.length} Questions
                               </p>
                             </div>
@@ -1297,7 +1297,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                                   className={`rounded-xl p-3.5 border flex items-center justify-between ${
                                     isWinnerRow
                                       ? 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-300 dark:border-amber-700'
-                                      : 'bg-slate-50 dark:bg-[#2C2C2E] border-slate-200 dark:border-white/10'
+                                      : 'bg-slate-50 dark:bg-[#212A3E] border-slate-200 dark:border-slate-700'
                                   }`}
                                 >
                                   <div>
@@ -1305,10 +1305,10 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                                       {isWinnerRow && <Crown className="w-4 h-4 text-amber-500" />}
                                       {p.name}
                                       {p.uid === profile.uid && (
-                                        <span className="text-[10px] font-bold text-[#007AFF]">(You)</span>
+                                        <span className="text-[10px] font-bold text-[#1D4ED8] dark:text-[#60A5FA]">(You)</span>
                                       )}
                                     </div>
-                                    <div className="text-xs text-slate-500 dark:text-zinc-400">
+                                    <div className="text-xs text-slate-500 dark:text-slate-400">
                                       Accuracy: {p.acc ?? 0}% · Time: {formatDuration(p.dur)}
                                     </div>
                                   </div>
@@ -1340,11 +1340,11 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-lg rounded-3xl bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/12 p-6 shadow-2xl space-y-5"
+              className="bevel-highlight w-full max-w-lg rounded-3xl bg-white dark:bg-[#182030] border border-slate-200 dark:border-slate-700 p-6 shadow-2xl space-y-5"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#007AFF]">
+                  <span className="text-xs font-extrabold uppercase tracking-wider text-violet-700 dark:text-violet-300">
                     Fair Head-to-Head Match
                   </span>
                   <h3 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
@@ -1355,7 +1355,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                   type="button"
                   onClick={() => setChallengeModalOpen(false)}
                   aria-label="Close challenge modal"
-                  className="p-2 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                  className="p-2 rounded-xl bg-slate-100 dark:bg-[#212A3E] text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1372,7 +1372,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
               ) : (
                 <form onSubmit={handleSendChallenge} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-zinc-400 mb-1.5">
+                    <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400 mb-1.5">
                       Choose Opponent
                     </label>
                     <select
@@ -1383,7 +1383,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                         setSelectedOpponent(found);
                       }}
                       required
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#2C2C2E] text-sm font-bold text-slate-900 dark:text-white"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#212A3E] text-sm font-bold text-slate-900 dark:text-white"
                     >
                       {eligibleOpponents.map((op) => (
                         <option key={op.uid} value={op.uid}>
@@ -1394,7 +1394,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                   </div>
 
                   <div>
-                    <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-zinc-400 mb-1.5">
+                    <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400 mb-1.5">
                       Choose अभ्यासः Topic
                     </label>
                     <select
@@ -1410,7 +1410,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                         }
                       }}
                       required
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#2C2C2E] text-sm font-bold text-slate-900 dark:text-white font-devanagari"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#212A3E] text-sm font-bold text-slate-900 dark:text-white font-devanagari"
                     >
                       {([1, 2, 3, 4] as const).map((sec) => {
                         const secItems = publishedExercises.filter((ex) => ex.section === sec);
@@ -1429,15 +1429,15 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                   </div>
 
                   <div>
-                    <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-zinc-400 mb-1.5">
+                    <label className="block text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-400 mb-1.5">
                       Match Length (Equal Rules &amp; Timer)
                     </label>
                     {selectedChallengeExercise && selectedChallengeExercise.questions.length < 10 ? (
-                      <div className="p-3 rounded-xl border-2 border-[#007AFF] bg-sky-50 dark:bg-sky-950/50">
+                      <div className="p-3 rounded-xl border-2 border-violet-600 bg-violet-50 dark:bg-violet-950/50">
                         <div className="text-sm font-extrabold text-slate-900 dark:text-white">
                           Full Topic Duel
                         </div>
-                        <div className="text-xs text-slate-500 dark:text-zinc-400">
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
                           {selectedChallengeExercise.questions.length} Questions · 3 min
                         </div>
                       </div>
@@ -1455,21 +1455,21 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                             onClick={() => setSelectedQuestionCount(opt.count)}
                             className={`p-3 rounded-xl border-2 text-left transition-all cursor-pointer ${
                               selectedQuestionCount === opt.count
-                                ? 'border-[#007AFF] bg-sky-50 dark:bg-sky-950/50'
-                                : 'border-slate-200 dark:border-white/12 bg-white dark:bg-[#2C2C2E]'
+                                ? 'border-violet-600 bg-violet-50 dark:bg-violet-950/50'
+                                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#212A3E]'
                             }`}
                           >
                             <div className="text-sm font-extrabold text-slate-900 dark:text-white">
                               {opt.title}
                             </div>
-                            <div className="text-xs text-slate-500 dark:text-zinc-400">{opt.sub}</div>
+                            <div className="text-xs text-slate-500 dark:text-slate-400">{opt.sub}</div>
                           </button>
                         ))}
                       </div>
                     )}
                   </div>
 
-                  <div className="rounded-xl bg-slate-50 dark:bg-[#2C2C2E] px-3.5 py-2.5 text-xs text-slate-600 dark:text-zinc-300 flex items-start gap-2">
+                  <div className="rounded-xl bg-slate-50 dark:bg-[#212A3E] px-3.5 py-2.5 text-xs text-slate-600 dark:text-slate-300 flex items-start gap-2">
                     <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                     <span>
                       The server generates one fair random question set so both learners answer the
@@ -1481,14 +1481,14 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                     <button
                       type="button"
                       onClick={() => setChallengeModalOpen(false)}
-                      className="min-h-[42px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-[#2C2C2E] text-slate-700 dark:text-zinc-200 text-sm font-bold cursor-pointer"
+                      className="arcade-press min-h-[42px] px-4 py-2 rounded-xl bg-slate-100 dark:bg-[#212A3E] text-slate-700 dark:text-slate-200 text-sm font-bold cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={creatingChallenge || !selectedOpponent}
-                      className="min-h-[42px] px-5 py-2 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] disabled:opacity-50 text-white text-sm font-extrabold shadow-[0_3px_0_#0051A8] inline-flex items-center gap-2 cursor-pointer"
+                      className="arcade-press bevel-highlight min-h-[42px] px-5 py-2 rounded-xl bg-gradient-to-b from-violet-600 to-purple-700 hover:from-violet-700 hover:to-purple-800 disabled:opacity-50 text-white text-sm font-extrabold shadow-[0_3px_0_#4C1D95] inline-flex items-center gap-2 cursor-pointer"
                     >
                       <Swords className="w-4 h-4" />
                       {creatingChallenge ? 'Sending...' : 'Send Challenge Invite'}

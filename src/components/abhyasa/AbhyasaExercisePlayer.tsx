@@ -948,7 +948,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
               <button
                 type="button"
                 onClick={() => openAuthModal('login')}
-                className="px-3.5 py-1.5 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-extrabold cursor-pointer"
+                className="arcade-press px-3.5 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-extrabold cursor-pointer shadow-[0_2px_0_#1E3A8A]"
               >
                 Sign In / Create Account
               </button>
@@ -967,7 +967,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 <MandukaFrog pose="happy" className="w-16 h-14" />
               </motion.div>
               <div>
-                <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                <p className="text-xs font-bold text-[#15803D] dark:text-emerald-400">
                   {isChallengeMode
                     ? 'संस्कृतस्पर्धा · Challenge Submitted'
                     : isRevisionMode
@@ -977,7 +977,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5">
                   अभ्यासः – {exercise.titleDevanagari}
                 </h1>
-                <p className="text-sm text-slate-600 dark:text-zinc-400">{exercise.titleEnglish}</p>
+                <p className="text-sm text-slate-600 dark:text-slate-400">{exercise.titleEnglish}</p>
               </div>
             </div>
 
@@ -989,8 +989,8 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                     key={s}
                     className={`w-6 h-6 ${
                       s <= displayStars
-                        ? 'text-amber-500 fill-amber-400'
-                        : 'text-slate-300 dark:text-zinc-700'
+                        ? 'text-[#D97706] fill-amber-400'
+                        : 'text-slate-300 dark:text-slate-700'
                     }`}
                   />
                 ))}
@@ -1006,29 +1006,29 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
 
           {/* 4-Column Verified Visual Score Report Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3.5 tabular-nums">
-            <div className="rounded-2xl bg-slate-50 dark:bg-zinc-900/90 border border-slate-200/80 dark:border-white/10 p-3 sm:p-4">
-              <div className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-zinc-400">Score</div>
+            <div className="rounded-2xl bg-[#FAF7F0] dark:bg-[#212A3E]/80 border border-slate-200/80 dark:border-white/10 p-3 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400">Score</div>
               <div className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5">
                 {displayScore}/{displayTotal}
               </div>
             </div>
-            <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 p-3 sm:p-4">
-              <div className="text-[11px] sm:text-xs font-semibold text-emerald-700 dark:text-emerald-300">Correct</div>
-              <div className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold text-emerald-700 dark:text-emerald-300 mt-0.5">
+            <div className="rounded-2xl bg-emerald-50/75 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 p-3 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-semibold text-[#15803D] dark:text-emerald-300">Correct</div>
+              <div className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#15803D] dark:text-emerald-300 mt-0.5">
                 {displayCorrect}
               </div>
             </div>
-            <div className="rounded-2xl bg-rose-50/70 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/25 p-3 sm:p-4">
-              <div className="text-[11px] sm:text-xs font-semibold text-rose-700 dark:text-rose-300">Incorrect</div>
-              <div className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold text-rose-700 dark:text-rose-300 mt-0.5">
+            <div className="rounded-2xl bg-rose-50/75 dark:bg-rose-500/10 border border-rose-200/80 dark:border-rose-500/25 p-3 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-semibold text-[#BE123C] dark:text-rose-300">Incorrect</div>
+              <div className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#BE123C] dark:text-rose-300 mt-0.5">
                 {displayIncorrect}
               </div>
             </div>
-            <div className="rounded-2xl bg-sky-50/70 dark:bg-sky-500/10 border border-sky-200/80 dark:border-sky-500/25 p-3 sm:p-4">
-              <div className="text-[11px] sm:text-xs font-semibold text-sky-700 dark:text-sky-300">Accuracy · Time</div>
-              <div className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#007AFF] dark:text-[#0A84FF] mt-0.5">
+            <div className="rounded-2xl bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 border border-[#BFDBFE] dark:border-[#3B82F6]/30 p-3 sm:p-4">
+              <div className="text-[11px] sm:text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">Accuracy · Time</div>
+              <div className="font-display text-xl sm:text-2xl lg:text-3xl font-extrabold text-[#1D4ED8] dark:text-[#60A5FA] mt-0.5">
                 {displayAccuracy}%{' '}
-                <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-zinc-400">
+                <span className="text-[11px] sm:text-xs font-bold text-slate-500 dark:text-slate-400">
                   · {formatSeconds(elapsedSec)}
                 </span>
               </div>
@@ -1039,7 +1039,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
           {completedChallengeMatch && (
             <div className="rounded-2xl bg-violet-50 dark:bg-violet-500/15 border border-violet-200 dark:border-violet-500/35 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <Swords className="w-6 h-6 text-violet-600 dark:text-violet-300 shrink-0" />
+                <Swords className="w-6 h-6 text-[#6D28D9] dark:text-violet-300 shrink-0" />
                 <div>
                   <div className="text-sm font-extrabold text-violet-950 dark:text-violet-100">
                     {completedChallengeMatch.status === 'completed'
@@ -1076,12 +1076,12 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 {newlyEarnedBadges.map((b) => (
                   <div
                     key={b.rewardId}
-                    className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1C1E] border border-amber-200 dark:border-amber-500/30 text-xs font-bold"
+                    className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#182030] border border-amber-200 dark:border-amber-500/30 text-xs font-bold"
                   >
                     <span className="font-devanagari text-amber-700 dark:text-amber-300">
                       {b.titleSanskrit}
                     </span>{' '}
-                    <span className="text-slate-600 dark:text-zinc-300">· {b.titleEnglish}</span>
+                    <span className="text-slate-600 dark:text-slate-300">· {b.titleEnglish}</span>
                   </div>
                 ))}
               </div>
@@ -1094,7 +1094,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
               <button
                 type="button"
                 onClick={handleStartRevision}
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold cursor-pointer active:scale-[0.98] transition-all"
+                className="arcade-press inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-sm font-bold cursor-pointer transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_3px_0_#92400E]"
               >
                 <Sparkles className="w-4 h-4" />
                 Visual Revision ({missedOutcomes.length} to review)
@@ -1104,7 +1104,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
               <button
                 type="button"
                 onClick={handleStartRetry}
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-bold cursor-pointer active:scale-[0.98] transition-all"
+                className="arcade-press inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold cursor-pointer transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_3px_0_#1E3A8A]"
               >
                 <RotateCcw className="w-4 h-4" />
                 Retry Exercise
@@ -1117,7 +1117,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                   playPop();
                   onOpenDashboard();
                 }}
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold cursor-pointer active:scale-[0.98] transition-all"
+                className="arcade-press inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#15803D] hover:bg-[#166534] text-white text-sm font-bold cursor-pointer transition-all shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_3px_0_#14532D]"
               >
                 <LayoutDashboard className="w-4 h-4" />
                 मम अध्ययनम् Dashboard
@@ -1130,7 +1130,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 playPop();
                 onExit();
               }}
-              className="inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 text-sm font-bold cursor-pointer transition-colors"
+              className="arcade-press inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#F2EDE2] dark:bg-[#212A3E] hover:bg-[#E7E0D0] dark:hover:bg-[#2B3650] text-slate-800 dark:text-slate-200 text-sm font-bold cursor-pointer transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
               {isChallengeMode ? 'Back to Challenges' : 'All अभ्यासाः'}
@@ -1139,7 +1139,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
         </div>
 
         {/* Visual Answer Review Grid (Correct & Incorrect) */}
-        <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
+        <div className="bevel-highlight bg-white dark:bg-[#182030] border border-slate-200/90 dark:border-white/10 rounded-3xl p-5 sm:p-6 space-y-4">
           <h2 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
             Correct &amp; Incorrect Visual Answer Review ({outcomes.length})
           </h2>
@@ -1258,7 +1258,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
       )}
 
       {/* Compact Top Exercise Bar + Progress + Cloud Checkpoint Indicator */}
-      <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-2xl p-3 sm:p-4 space-y-2.5">
+      <div className="bevel-highlight bg-white dark:bg-[#182030] border border-slate-200/90 dark:border-white/10 rounded-2xl p-3 sm:p-4 space-y-2.5 shadow-[0_3px_0_rgba(15,23,42,0.05)] dark:shadow-[0_3px_0_rgba(0,0,0,0.3)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
@@ -1268,7 +1268,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 playPop();
                 onExit();
               }}
-              className="inline-flex items-center gap-1 min-h-[42px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 text-xs sm:text-sm font-bold cursor-pointer shrink-0 transition-colors"
+              className="arcade-press inline-flex items-center gap-1 min-h-[42px] px-3 py-1.5 rounded-xl bg-[#F2EDE2] dark:bg-[#212A3E] hover:bg-[#E7E0D0] dark:hover:bg-[#2B3650] text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold cursor-pointer shrink-0 transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />
               <span className="hidden xs:inline sm:inline">
@@ -1280,7 +1280,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 <div className="font-devanagari text-sm sm:text-base font-extrabold text-slate-900 dark:text-white truncate">
                   {exercise.code} · {exercise.titleDevanagari}
                 </div>
-                <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-zinc-400 truncate">
+                <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 truncate">
                   {isChallengeMode && challengeMatch
                     ? `Challenge vs ${
                         challengeMatch.challengerUid === profile?.uid
@@ -1321,18 +1321,18 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
               <span
                 className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border ${
                   timeRemainingSec <= 30
-                    ? 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/35'
-                    : 'bg-violet-50 dark:bg-violet-500/15 text-violet-800 dark:text-violet-300 border-violet-200 dark:border-violet-500/35'
+                    ? 'bg-rose-50 dark:bg-rose-500/15 text-[#BE123C] dark:text-rose-300 border-rose-200 dark:border-rose-500/35'
+                    : 'bg-violet-50 dark:bg-violet-500/15 text-[#6D28D9] dark:text-violet-300 border-violet-200 dark:border-violet-500/35'
                 }`}
               >
                 <Clock className="w-3.5 h-3.5" />
                 {formatSeconds(timeRemainingSec)}
               </span>
             )}
-            <span className="px-2.5 py-1 rounded-xl bg-sky-50 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 border border-sky-200/80 dark:border-sky-500/30">
+            <span className="px-2.5 py-1 rounded-xl bg-[#EFF6FF] dark:bg-[#1E3A8A]/45 text-[#1D4ED8] dark:text-[#60A5FA] border border-[#BFDBFE] dark:border-[#3B82F6]/30">
               {currentIdx + 1}/{totalCount}
             </span>
-            <span className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30">
+            <span className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-[#15803D] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30">
               ✓ {firstTryScore}
             </span>
           </div>
@@ -1345,19 +1345,19 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
           aria-valuemin={1}
           aria-valuemax={totalCount}
           aria-label={`Question ${currentIdx + 1} of ${totalCount}`}
-          className="h-2 w-full rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden"
+          className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-[#212A3E] overflow-hidden shadow-inner"
         >
           <motion.div
             initial={false}
             animate={{ width: `${progressPct}%` }}
             transition={{ type: 'spring', stiffness: 260, damping: 28 }}
-            className="h-full rounded-full bg-gradient-to-r from-[#007AFF] to-emerald-500"
+            className="h-full rounded-full bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#10B981]"
           />
         </div>
 
         {/* Subtle Progress Sync Line */}
         {!isDraftPreview && firebaseUser && profile && !isRevisionMode && (
-          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+          <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
             <span className="truncate">
               {checkpointState === 'saved'
                 ? 'Saved to your account'
@@ -1378,9 +1378,18 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
         )}
       </div>
 
+      <AnimatePresence mode="wait">
+      <motion.div
+        key={currentQuestion.id}
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -8 }}
+        transition={{ duration: 0.18, ease: 'easeOut' }}
+        className="space-y-3.5 sm:space-y-5"
+      >
       {/* Main Question Card: Appropriately Sized Visual Media + Sanskrit Question + Speaker */}
-      <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm">
-        <div className="relative aspect-[16/9] max-h-[185px] sm:max-h-[255px] lg:max-h-[300px] w-full bg-slate-100 dark:bg-zinc-900 overflow-hidden">
+      <div className="bevel-highlight bg-white dark:bg-[#182030] border border-slate-200/90 dark:border-white/10 rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_4px_0_rgba(15,23,42,0.06)] dark:shadow-[0_4px_0_rgba(0,0,0,0.35)]">
+        <div className="relative aspect-[16/9] max-h-[185px] sm:max-h-[255px] lg:max-h-[300px] w-full bg-slate-100 dark:bg-[#0E131D] overflow-hidden">
           <AbhyasaMediaPlayer
             media={currentQuestionMedia ?? currentQuestion.questionMedia}
             onVideoEnded={() => setVideoWatched(true)}
@@ -1566,7 +1575,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 sm:px-5 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer active:scale-[0.97] transition-all shrink-0"
+                  className="arcade-press flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 sm:px-5 py-2.5 rounded-2xl bg-[#15803D] hover:bg-[#166534] text-white text-xs sm:text-sm font-extrabold shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_3px_0_#14532D] cursor-pointer transition-all shrink-0"
                 >
                   {currentIdx + 1 >= totalCount
                     ? isDraftPreview
@@ -1598,8 +1607,9 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
             return (
               <motion.div
                 key={opt.id}
-                whileHover={!solvedCurrent ? { y: -2 } : undefined}
-                whileTap={!solvedCurrent ? { scale: 0.98 } : undefined}
+                whileHover={!solvedCurrent ? { y: -3, scale: 1.01 } : undefined}
+                whileTap={!solvedCurrent ? { y: 2, scale: 0.98 } : undefined}
+                transition={{ duration: 0.14 }}
                 onClick={() => void handleSelectOption(idx)}
                 role="radio"
                 tabIndex={solvedCurrent ? -1 : 0}
@@ -1611,15 +1621,15 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                     void handleSelectOption(idx);
                   }
                 }}
-                className={`group relative rounded-2xl sm:rounded-3xl border-2 overflow-hidden flex flex-col justify-between transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] ${
+                className={`bevel-highlight group relative rounded-2xl sm:rounded-3xl border-2 overflow-hidden flex flex-col justify-between transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
                   showAsCorrect
-                    ? 'bg-emerald-50/90 dark:bg-emerald-500/15 border-emerald-500 ring-2 sm:ring-4 ring-emerald-400/30 shadow-md'
+                    ? 'bg-emerald-50/95 dark:bg-emerald-500/18 border-[#15803D] ring-2 sm:ring-4 ring-emerald-400/35 shadow-[0_4px_0_#15803D]'
                     : isMarkedWrong
-                      ? 'bg-rose-50/70 dark:bg-rose-500/10 border-rose-300 dark:border-rose-500/40 opacity-80'
-                      : 'bg-white dark:bg-[#1C1C1E] border-slate-200/90 dark:border-white/12 hover:border-[#007AFF] dark:hover:border-[#0A84FF] shadow-[0_3px_0_rgba(15,23,42,0.06)] dark:shadow-[0_3px_0_rgba(0,0,0,0.3)] hover:shadow-md'
+                      ? 'bg-rose-50/75 dark:bg-rose-500/12 border-rose-300 dark:border-rose-500/40 opacity-85'
+                      : 'bg-white dark:bg-[#182030] border-slate-200/90 dark:border-white/12 hover:border-[#1D4ED8] dark:hover:border-[#60A5FA] shadow-[0_4px_0_rgba(15,23,42,0.07)] dark:shadow-[0_4px_0_rgba(0,0,0,0.38)] hover:shadow-md'
                 }`}
               >
-                <div className="relative aspect-[16/10] w-full bg-slate-100 dark:bg-zinc-900 overflow-hidden">
+                <div className="relative aspect-[16/10] w-full bg-slate-100 dark:bg-[#0E131D] overflow-hidden">
                   <AbhyasaMediaPlayer
                     media={resolveAbhyasaMedia(
                       opt.media,
@@ -1631,22 +1641,22 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                   <span
                     className={`absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-extrabold flex items-center justify-center shadow-sm ${
                       showAsCorrect
-                        ? 'bg-emerald-600 text-white'
+                        ? 'bg-[#15803D] text-white'
                         : isMarkedWrong
-                          ? 'bg-rose-500 text-white'
-                          : 'bg-white/92 dark:bg-zinc-900/85 text-slate-800 dark:text-white border border-slate-200/80 dark:border-white/15'
+                          ? 'bg-[#E11D48] text-white'
+                          : 'bg-white/95 dark:bg-[#182030]/90 text-slate-800 dark:text-white border border-slate-200/80 dark:border-white/15'
                     }`}
                   >
                     {cardLetter}
                   </span>
 
                   {showAsCorrect && (
-                    <span className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                    <span className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-[#15803D] text-white flex items-center justify-center shadow-sm">
                       <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
                     </span>
                   )}
                   {isMarkedWrong && !showAsCorrect && (
-                    <span className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-rose-500 text-white flex items-center justify-center shadow-sm">
+                    <span className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-[#E11D48] text-white flex items-center justify-center shadow-sm">
                       <XCircle className="w-4 h-4 sm:w-5 sm:h-5" />
                     </span>
                   )}
@@ -1658,7 +1668,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                       {opt.sentence}
                     </div>
                     {opt.iast && (
-                      <div className="hidden sm:block text-xs font-semibold text-slate-500 dark:text-zinc-400 mt-0.5 leading-snug break-words">
+                      <div className="hidden sm:block text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5 leading-snug break-words">
                         {opt.iast}
                       </div>
                     )}
@@ -1666,7 +1676,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
 
                   <div className="flex items-center justify-between sm:justify-end gap-1.5 mt-auto pt-1 sm:pt-0 sm:mt-0 shrink-0">
                     {opt.iast && (
-                      <span className="sm:hidden text-[10px] font-semibold text-slate-500 dark:text-zinc-400 leading-tight line-clamp-2 break-words min-w-0">
+                      <span className="sm:hidden text-[10px] font-semibold text-slate-500 dark:text-slate-400 leading-tight line-clamp-2 break-words min-w-0">
                         {opt.iast}
                       </span>
                     )}
@@ -1713,6 +1723,8 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
           })}
         </div>
       )}
+      </motion.div>
+      </AnimatePresence>
     </div>
   );
 };

@@ -8,6 +8,15 @@ import type {
   ContextualMediaOverride,
 } from '../../shared/contextualMediaTypes';
 import { refreshDevVoiceManifest } from '../utils/audioAssetManager';
+import type { GlobalAudioSettings } from '../../shared/developerTypes';
+import {
+  applySavedGlobalAmbientSettings,
+  setAmbientDeveloperWriteAuthorized,
+} from '../utils/ambientAudio';
+import {
+  applySavedGlobalAudioMix,
+  setSoundDeveloperWriteAuthorized,
+} from '../utils/sound';
 
 interface VerifiedDeveloperAccount {
   uid: string;
@@ -40,6 +49,8 @@ interface DeveloperModeContextValue {
   ) => Promise<void>;
   refreshContextualMedia: () => Promise<void>;
   refreshRecycleBinCount: () => Promise<void>;
+  refreshGlobalAudioSettings: () => Promise<void>;
+  saveGlobalAudioSettings: (next: Omit<GlobalAudioSettings, 'updatedAt'>) => Promise<boolean>;
 }
 
 const DeveloperModeContext = createContext<DeveloperModeContextValue | null>(null);
@@ -185,19 +196,89 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, [firebaseIdToken, verifiedDeveloper, handleUnauthorized]);
 
-  // Load published contextual media overrides once on mount for all learners
+  const applyServerAudioSettings = useCallback((settings: GlobalAudioSettings) => {
+    applySavedGlobalAmbientSettings({
+      tracks: settings.ambient.tracks,
+      volume: settings.ambient.volume,
+      muted: settings.ambient.muted,
+    });
+    applySavedGlobalAudioMix({
+      voiceVolume: settings.voiceVolume,
+      voiceMuted: settings.voiceMuted,
+      sfxVolume: settings.sfxVolume,
+      sfxMuted: settings.sfxMuted,
+    });
+  }, []);
+
+  const refreshGlobalAudioSettings = useCallback(async () => {
+    try {
+      const res = await fetch('/api/audio-settings', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as GlobalAudioSettings;
+      if (data && data.ambient && data.ambient.tracks) {
+        applyServerAudioSettings(data);
+      }
+    } catch {
+      // Non-fatal offline/network fallback keeps defaults
+    }
+  }, [applyServerAudioSettings]);
+
+  const saveGlobalAudioSettings = useCallback(
+    async (next: Omit<GlobalAudioSettings, 'updatedAt'>): Promise<boolean> => {
+      if (!firebaseIdToken || !verifiedDeveloper) {
+        return false;
+      }
+      try {
+        const res = await fetch('/api/dev/audio-settings', {
+          method: 'PUT',
+          cache: 'no-store',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${firebaseIdToken}`,
+          },
+          body: JSON.stringify(next),
+        });
+        if (res.status === 401 || res.status === 403) {
+          handleUnauthorized();
+          void refreshGlobalAudioSettings();
+          return false;
+        }
+        if (!res.ok) return false;
+        const data = (await res.json()) as { ok?: boolean; settings?: GlobalAudioSettings };
+        if (data.settings) {
+          applyServerAudioSettings(data.settings);
+        }
+        return Boolean(data.ok);
+      } catch {
+        return false;
+      }
+    },
+    [
+      firebaseIdToken,
+      verifiedDeveloper,
+      handleUnauthorized,
+      refreshGlobalAudioSettings,
+      applyServerAudioSettings,
+    ],
+  );
+
+  // Load published contextual media overrides & developer-saved global audio settings on mount for all learners
   useEffect(() => {
     void refreshContextualMedia();
-  }, [refreshContextualMedia]);
+    void refreshGlobalAudioSettings();
+  }, [refreshContextualMedia, refreshGlobalAudioSettings]);
 
-  // Sync Recycle Bin badge count ONLY when backend-verified developer is signed in
+  // Synchronize client-side audio write locks and Recycle Bin badge count strictly with backend-verified developer auth
   useEffect(() => {
+    setAmbientDeveloperWriteAuthorized(isDeveloperAuthenticated);
+    setSoundDeveloperWriteAuthorized(isDeveloperAuthenticated);
     if (isDeveloperAuthenticated) {
       void refreshRecycleBinCount();
     } else {
       setRecycleBinCount(0);
+      void refreshGlobalAudioSettings();
     }
-  }, [isDeveloperAuthenticated, refreshRecycleBinCount]);
+  }, [isDeveloperAuthenticated, refreshRecycleBinCount, refreshGlobalAudioSettings]);
 
   const logoutDeveloper = useCallback(async () => {
     const activeToken = firebaseIdToken;
@@ -287,6 +368,8 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
       applyOverrideUpdate,
       refreshContextualMedia,
       refreshRecycleBinCount,
+      refreshGlobalAudioSettings,
+      saveGlobalAudioSettings,
     }),
     [
       isDeveloperAuthenticated,
@@ -307,6 +390,8 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
       applyOverrideUpdate,
       refreshContextualMedia,
       refreshRecycleBinCount,
+      refreshGlobalAudioSettings,
+      saveGlobalAudioSettings,
     ],
   );
 

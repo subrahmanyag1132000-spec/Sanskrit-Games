@@ -87,7 +87,8 @@ let voiceAnalyser: AnalyserNode | null = null;
 
 let speechLanguageMode: SpeechLanguageMode = loadSavedVoiceMode();
 let studioVoiceStyle: StudioVoiceStyle = loadSavedStudioVoice();
-let audioMix: AudioMixState = loadSavedAudioMix();
+let audioMix: AudioMixState = createInitialAudioMix();
+let developerWriteAuthorized = false;
 const mixListeners = new Set<(state: AudioMixState) => void>();
 const voiceStyleListeners = new Set<(voice: StudioVoiceStyle) => void>();
 const voiceNoticeListeners = new Set<(notice: StudioVoiceNotice) => void>();
@@ -144,36 +145,46 @@ function loadSavedStudioVoice(): StudioVoiceStyle {
   return APPROVED_CLIENT_VOICE_CONFIG.voiceId;
 }
 
-function loadSavedAudioMix(): AudioMixState {
-  if (typeof window === 'undefined') return { ...DEFAULT_AUDIO_MIX };
-  try {
-    const raw = window.localStorage.getItem(AUDIO_MIX_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_AUDIO_MIX };
-    const parsed = JSON.parse(raw) as Partial<AudioMixState>;
-    return {
-      sfxMuted: Boolean(parsed.sfxMuted),
-      sfxVolume:
-        typeof parsed.sfxVolume === 'number' && Number.isFinite(parsed.sfxVolume)
-          ? Math.max(0, Math.min(1, parsed.sfxVolume))
-          : DEFAULT_AUDIO_MIX.sfxVolume,
-      voiceMuted: Boolean(parsed.voiceMuted),
-      voiceVolume:
-        typeof parsed.voiceVolume === 'number' && Number.isFinite(parsed.voiceVolume)
-          ? Math.max(0, Math.min(1, parsed.voiceVolume))
-          : DEFAULT_AUDIO_MIX.voiceVolume,
-    };
-  } catch {
-    return { ...DEFAULT_AUDIO_MIX };
+function createInitialAudioMix(): AudioMixState {
+  // Remove any legacy learner-side localStorage audio mix override so developer settings apply uniformly
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(AUDIO_MIX_STORAGE_KEY);
+    } catch {
+      // Ignore storage issues
+    }
   }
+  return { ...DEFAULT_AUDIO_MIX };
 }
 
-function saveAudioMix(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(AUDIO_MIX_STORAGE_KEY, JSON.stringify(audioMix));
-  } catch {
-    // Ignore storage issues
+export function setSoundDeveloperWriteAuthorized(authorized: boolean): void {
+  developerWriteAuthorized = Boolean(authorized);
+}
+
+export function applySavedGlobalAudioMix(next: AudioMixState): void {
+  const sfxVolume =
+    typeof next.sfxVolume === 'number' && Number.isFinite(next.sfxVolume)
+      ? Math.max(0, Math.min(1, next.sfxVolume))
+      : DEFAULT_AUDIO_MIX.sfxVolume;
+  const voiceVolume =
+    typeof next.voiceVolume === 'number' && Number.isFinite(next.voiceVolume)
+      ? Math.max(0, Math.min(1, next.voiceVolume))
+      : DEFAULT_AUDIO_MIX.voiceVolume;
+  audioMix = {
+    sfxMuted: Boolean(next.sfxMuted),
+    sfxVolume,
+    voiceMuted: Boolean(next.voiceMuted),
+    voiceVolume,
+  };
+  if (audioMix.sfxMuted || audioMix.sfxVolume === 0) {
+    stopActiveFrogCroak();
   }
+  if (audioMix.voiceMuted || audioMix.voiceVolume === 0) {
+    cancelActiveSpeech();
+  }
+  updateSfxBusGain();
+  updateVoiceBusGain();
+  emitAudioMix();
 }
 
 function emitAudioMix(): void {
@@ -264,44 +275,44 @@ export function setStudioVoiceStyle(_voice: StudioVoiceStyle): void {
 }
 
 export function setSfxMuted(muted: boolean): void {
+  if (!developerWriteAuthorized) return;
   audioMix = { ...audioMix, sfxMuted: muted };
   if (muted) {
     stopActiveFrogCroak();
   }
   updateSfxBusGain();
-  saveAudioMix();
   emitAudioMix();
 }
 
 export function setSfxVolume(volume: number): void {
+  if (!developerWriteAuthorized) return;
   const clamped = Math.max(0, Math.min(1, volume));
   audioMix = { ...audioMix, sfxVolume: clamped, sfxMuted: clamped === 0 };
   if (clamped === 0) {
     stopActiveFrogCroak();
   }
   updateSfxBusGain();
-  saveAudioMix();
   emitAudioMix();
 }
 
 export function setVoiceMuted(muted: boolean): void {
+  if (!developerWriteAuthorized) return;
   audioMix = { ...audioMix, voiceMuted: muted };
   updateVoiceBusGain();
   if (muted) {
     cancelActiveSpeech();
   }
-  saveAudioMix();
   emitAudioMix();
 }
 
 export function setVoiceVolume(volume: number): void {
+  if (!developerWriteAuthorized) return;
   const clamped = Math.max(0, Math.min(1, volume));
   audioMix = { ...audioMix, voiceVolume: clamped, voiceMuted: clamped === 0 };
   updateVoiceBusGain();
   if (clamped === 0) {
     cancelActiveSpeech();
   }
-  saveAudioMix();
   emitAudioMix();
 }
 
@@ -464,6 +475,7 @@ function releaseVoiceAudioSlot(): void {
 }
 
 export function setSoundMuted(muted: boolean): void {
+  if (!developerWriteAuthorized) return;
   audioMix = { ...audioMix, sfxMuted: muted, voiceMuted: muted };
   if (muted) {
     cancelActiveSpeech();
@@ -471,7 +483,6 @@ export function setSoundMuted(muted: boolean): void {
   }
   updateSfxBusGain();
   updateVoiceBusGain();
-  saveAudioMix();
   emitAudioMix();
 }
 
@@ -1264,6 +1275,109 @@ export function speakSanskrit(
       .catch(() => {
         finishSilently();
       });
+  });
+}
+
+export interface PreparedSanskritClue {
+  text: string;
+  wavBuffer: ArrayBuffer;
+}
+
+/**
+ * Preflights and verifies that authentic Sanskrit clue audio (approved Kore voice or
+ * developer recording) can be fetched and decoded BEFORE deducting any stars.
+ * Never triggers English subtitle narration and never plays audio prematurely.
+ */
+export async function prepareSanskritClueAudio(
+  devanagari: string,
+  audioItemKey?: string,
+): Promise<
+  | { ok: true; prepared: PreparedSanskritClue }
+  | { ok: false; reason: 'muted' | 'empty' | 'unavailable' }
+> {
+  if (typeof window === 'undefined' || audioMix.voiceMuted || audioMix.voiceVolume <= 0) {
+    return { ok: false, reason: 'muted' };
+  }
+  const cleanText = devanagari
+    .normalize('NFC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  if (!cleanText) {
+    return { ok: false, reason: 'empty' };
+  }
+
+  const effectiveKind: SanskritSpeechKind = /॥|\n/.test(cleanText)
+    ? 'shloka'
+    : /[।?]/.test(cleanText)
+      ? 'sentence'
+      : 'sanskrit';
+
+  const wav = await fetchStudioWav(cleanText, effectiveKind, studioVoiceStyle, 'sa', audioItemKey);
+  if (!wav || wav.byteLength <= 44) {
+    return { ok: false, reason: 'unavailable' };
+  }
+
+  const ctx = ensureAudioGraph();
+  if (!ctx) {
+    return { ok: false, reason: 'unavailable' };
+  }
+  try {
+    if (ctx.state === 'suspended') {
+      await ctx.resume();
+    }
+    const decoded = await ctx.decodeAudioData(wav.slice(0));
+    if (!decoded || decoded.duration <= 0) {
+      return { ok: false, reason: 'unavailable' };
+    }
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+
+  return {
+    ok: true,
+    prepared: {
+      text: cleanText,
+      wavBuffer: wav,
+    },
+  };
+}
+
+/**
+ * Plays a pre-verified Sanskrit clue AudioBuffer cleanly on the Studio Voice Bus.
+ * Resolves `true` once playback has genuinely started, or `false` if playback failed to start.
+ */
+export function playPreparedSanskritClue(
+  prepared: PreparedSanskritClue,
+  controlId?: string,
+): Promise<boolean> {
+  if (typeof window === 'undefined' || audioMix.voiceMuted || audioMix.voiceVolume <= 0) {
+    return Promise.resolve(false);
+  }
+  return new Promise<boolean>((resolve) => {
+    scheduleNonOverlappingVoice(false, (reqId) => {
+      setSpeechPlaybackState({
+        status: 'loading',
+        activeText: prepared.text,
+        activeControlId: controlId ?? null,
+        language: 'sa',
+      });
+
+      const finishSilently = () => {
+        if (reqId === speechRequestId) {
+          releaseVoiceAudioSlot();
+          setSpeechPlaybackState({ ...IDLE_SPEECH_PLAYBACK_STATE });
+        }
+      };
+
+      playStudioWavBuffer(prepared.wavBuffer, reqId)
+        .then(() => {
+          resolve(true);
+        })
+        .catch(() => {
+          finishSilently();
+          resolve(false);
+        });
+    });
   });
 }
 

@@ -567,7 +567,7 @@ export function getEarnedStarsForGame(progress: PlayerProgress, gameId: GameId):
   return 0;
 }
 
-export type StickerAccent = 'amber' | 'orange' | 'emerald' | 'sky' | 'violet' | 'rose';
+export type StickerAccent = 'amber' | 'orange' | 'emerald' | 'sky' | 'violet' | 'rose' | 'teal';
 
 export interface StickerBadge {
   id: string;

@@ -10,7 +10,7 @@ export interface AmbientAudioState {
   muted: boolean;
 }
 
-const STORAGE_KEY = 'shabdafun_ambient_audio_v1';
+const LEGACY_STORAGE_KEY = 'shabdafun_ambient_audio_v1';
 
 const DEFAULT_STATE: AmbientAudioState = {
   tracks: {
@@ -23,35 +23,25 @@ const DEFAULT_STATE: AmbientAudioState = {
   muted: false,
 };
 
-function loadInitialState(): AmbientAudioState {
-  if (typeof window === 'undefined') return { ...DEFAULT_STATE, tracks: { ...DEFAULT_STATE.tracks } };
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_STATE, tracks: { ...DEFAULT_STATE.tracks } };
-    const parsed = JSON.parse(raw) as Partial<AmbientAudioState>;
-    return {
-      tracks: {
-        birds: Boolean(parsed.tracks?.birds),
-        pond: Boolean(parsed.tracks?.pond),
-        breeze: Boolean(parsed.tracks?.breeze),
-        chimes: Boolean(parsed.tracks?.chimes),
-      },
-      volume:
-        typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)
-          ? Math.max(0, Math.min(1, parsed.volume))
-          : DEFAULT_STATE.volume,
-      muted: Boolean(parsed.muted),
-    };
-  } catch {
-    return { ...DEFAULT_STATE, tracks: { ...DEFAULT_STATE.tracks } };
+function createInitialState(): AmbientAudioState {
+  // Remove any legacy learner-side localStorage override so developer-configured global settings govern playback
+  if (typeof window !== 'undefined') {
+    try {
+      window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    } catch {
+      // Ignore storage limits
+    }
   }
+  return { ...DEFAULT_STATE, tracks: { ...DEFAULT_STATE.tracks } };
 }
 
 interface RunningTrack {
   stop: () => void;
 }
 
-let state: AmbientAudioState = loadInitialState();
+let state: AmbientAudioState = createInitialState();
+let developerWriteAuthorized = false;
+let gestureUnlockRegistered = false;
 let ctx: AudioContext | null = null;
 let masterGain: GainNode | null = null;
 let pinkNoiseBuffer: AudioBuffer | null = null;
@@ -59,13 +49,8 @@ let isVoiceDucked = false;
 const runningTracks: Partial<Record<AmbientTrackId, RunningTrack>> = {};
 const listeners = new Set<(next: AmbientAudioState) => void>();
 
-function saveState(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore storage limits
-  }
+export function setAmbientDeveloperWriteAuthorized(authorized: boolean): void {
+  developerWriteAuthorized = Boolean(authorized);
 }
 
 function emit(): void {
@@ -438,6 +423,67 @@ function syncEngineWithState(): void {
   });
 }
 
+function handleAmbientGestureUnlock(): void {
+  const anyEnabled = Object.values(state.tracks).some(Boolean);
+  if (!anyEnabled || state.muted || state.volume <= 0) {
+    unregisterAmbientGestureUnlock();
+    return;
+  }
+  syncEngineWithState();
+  if (ctx && ctx.state === 'running') {
+    unregisterAmbientGestureUnlock();
+  }
+}
+
+function registerAmbientGestureUnlock(): void {
+  if (typeof window === 'undefined' || gestureUnlockRegistered) return;
+  gestureUnlockRegistered = true;
+  window.addEventListener('pointerdown', handleAmbientGestureUnlock, { passive: true });
+  window.addEventListener('touchstart', handleAmbientGestureUnlock, { passive: true });
+  window.addEventListener('keydown', handleAmbientGestureUnlock, { passive: true });
+}
+
+function unregisterAmbientGestureUnlock(): void {
+  if (typeof window === 'undefined' || !gestureUnlockRegistered) return;
+  gestureUnlockRegistered = false;
+  window.removeEventListener('pointerdown', handleAmbientGestureUnlock);
+  window.removeEventListener('touchstart', handleAmbientGestureUnlock);
+  window.removeEventListener('keydown', handleAmbientGestureUnlock);
+}
+
+/**
+ * Applies the backend-persisted developer global ambient settings automatically for all learners.
+ * Does NOT require developer write authorization because this is the canonical server-saved config.
+ */
+export function applySavedGlobalAmbientSettings(next: AmbientAudioState): void {
+  const volume =
+    typeof next.volume === 'number' && Number.isFinite(next.volume)
+      ? Math.max(0, Math.min(1, next.volume))
+      : DEFAULT_STATE.volume;
+  state = {
+    tracks: {
+      birds: Boolean(next.tracks?.birds),
+      pond: Boolean(next.tracks?.pond),
+      breeze: Boolean(next.tracks?.breeze),
+      chimes: Boolean(next.tracks?.chimes),
+    },
+    volume,
+    muted: Boolean(next.muted),
+  };
+
+  const shouldPlayAny = Object.values(state.tracks).some(Boolean) && !state.muted && state.volume > 0;
+  if (!shouldPlayAny) {
+    unregisterAmbientGestureUnlock();
+    syncEngineWithState();
+  } else {
+    syncEngineWithState();
+    if (!ctx || ctx.state !== 'running') {
+      registerAmbientGestureUnlock();
+    }
+  }
+  emit();
+}
+
 export function getAmbientAudioState(): AmbientAudioState {
   return {
     tracks: { ...state.tracks },
@@ -452,6 +498,7 @@ export function subscribeAmbientAudio(listener: (next: AmbientAudioState) => voi
 }
 
 export function toggleAmbientTrack(id: AmbientTrackId): void {
+  if (!developerWriteAuthorized) return;
   const nextVal = !state.tracks[id];
   state = {
     ...state,
@@ -461,34 +508,34 @@ export function toggleAmbientTrack(id: AmbientTrackId): void {
       [id]: nextVal,
     },
   };
-  saveState();
   syncEngineWithState();
   emit();
 }
 
 export function setAmbientVolume(volume: number): void {
+  if (!developerWriteAuthorized) return;
   const clamped = Math.max(0, Math.min(1, volume));
   state = {
     ...state,
     volume: clamped,
     muted: clamped === 0 ? true : false,
   };
-  saveState();
   syncEngineWithState();
   emit();
 }
 
 export function setAmbientMuted(muted: boolean): void {
+  if (!developerWriteAuthorized) return;
   state = {
     ...state,
     muted,
   };
-  saveState();
   syncEngineWithState();
   emit();
 }
 
 export function stopAllAmbient(): void {
+  if (!developerWriteAuthorized) return;
   state = {
     ...state,
     tracks: {
@@ -498,7 +545,7 @@ export function stopAllAmbient(): void {
       chimes: false,
     },
   };
-  saveState();
+  unregisterAmbientGestureUnlock();
   syncEngineWithState();
   emit();
 }

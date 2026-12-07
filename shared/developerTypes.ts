@@ -211,6 +211,24 @@ export interface DevAuditEntry {
   targetId?: string;
 }
 
+export interface GlobalAudioSettings {
+  ambient: {
+    tracks: {
+      birds: boolean;
+      pond: boolean;
+      breeze: boolean;
+      chimes: boolean;
+    };
+    volume: number; // 0..1
+    muted: boolean;
+  };
+  voiceVolume: number; // 0..1
+  voiceMuted: boolean;
+  sfxVolume: number; // 0..1
+  sfxMuted: boolean;
+  updatedAt: string;
+}
+
 export interface PublicSiteConfigResponse {
   settings: DevSiteSettings;
   games: DevGameConfig[];

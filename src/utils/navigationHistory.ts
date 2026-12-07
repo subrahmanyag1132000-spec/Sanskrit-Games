@@ -342,7 +342,18 @@ export function parseRouteFromHash(hash: string): AppRouteState {
   }
   if (root === 'ranks') return { view: 'leaderboard' };
   if (root === 'daily') return { view: 'daily' };
-  if (root === 'admin' || root === 'developer' || root === 'dev' || root === 'admin-audio') {
+  const rootLower = root.toLowerCase();
+  if (
+    rootLower === 'admin' ||
+    rootLower === 'developer' ||
+    rootLower === 'dev' ||
+    rootLower === 'admin-audio' ||
+    rootLower === 'settings' ||
+    rootLower === 'audio-settings' ||
+    rootLower === 'controls' ||
+    rootLower === 'audio-controls' ||
+    rootLower === 'appearance'
+  ) {
     return { view: 'admin-audio' };
   }
 

@@ -235,11 +235,11 @@ export const LearnerAuthModal: React.FC = () => {
       aria-label="Learner Account & Privacy"
       className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
     >
-      <div className="relative w-full max-w-lg bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/12 rounded-3xl shadow-2xl overflow-hidden my-auto">
+      <div className="bevel-highlight relative w-full max-w-lg bg-white dark:bg-[#182030] border-2 border-slate-200/90 dark:border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden my-auto">
         {/* Top Modal Header */}
         <div className="px-6 pt-6 pb-4 border-b border-slate-100 dark:border-white/10 flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 flex items-center justify-center shrink-0">
               <MandukaFrog pose="happy" className="w-10 h-9" />
             </div>
             <div>
@@ -254,7 +254,7 @@ export const LearnerAuthModal: React.FC = () => {
                         ? 'Create Learner Account'
                         : 'Sign In to ShabdaFun'}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Permanent cloud scores across devices · Child-safe nicknames only
               </p>
             </div>
@@ -264,7 +264,7 @@ export const LearnerAuthModal: React.FC = () => {
             type="button"
             onClick={closeAuthModal}
             aria-label="Close account modal"
-            className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-300 flex items-center justify-center cursor-pointer"
+            className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-[#212A3E] hover:bg-slate-200 dark:hover:bg-[#29344D] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -312,7 +312,7 @@ export const LearnerAuthModal: React.FC = () => {
                       setBusy(false);
                     }
                   }}
-                  className="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-bold cursor-pointer"
+                  className="arcade-press flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-sm font-bold shadow-[0_3px_0_#1E3A8A] cursor-pointer"
                 >
                   I Verified My Email
                 </button>
@@ -330,7 +330,7 @@ export const LearnerAuthModal: React.FC = () => {
                       setBusy(false);
                     }
                   }}
-                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-200 text-xs font-bold cursor-pointer"
+                  className="min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-[#212A3E] hover:bg-slate-200 dark:hover:bg-[#29344D] text-slate-800 dark:text-slate-200 text-xs font-bold cursor-pointer"
                 >
                   Resend Link
                 </button>
@@ -354,7 +354,7 @@ export const LearnerAuthModal: React.FC = () => {
                   type="button"
                   disabled={busy}
                   onClick={() => void handleGoogleSignIn()}
-                  className="w-full min-h-[50px] px-4 py-3 rounded-2xl bg-[#007AFF] hover:bg-[#0066D6] active:scale-[0.98] disabled:opacity-60 text-white text-sm font-extrabold flex items-center justify-center gap-2.5 shadow-[0_3px_0_#0051A8] transition-all cursor-pointer"
+                  className="arcade-press w-full min-h-[50px] px-4 py-3 rounded-2xl bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] disabled:opacity-60 text-white text-sm font-extrabold flex items-center justify-center gap-2.5 shadow-[0_4px_0_#1E3A8A] transition-all cursor-pointer"
                 >
                   <span
                     className="w-6 h-6 rounded-full bg-white flex items-center justify-center shrink-0"
@@ -381,7 +381,7 @@ export const LearnerAuthModal: React.FC = () => {
                   </span>
                   {busy ? 'Connecting to Google...' : 'Sign in with Google'}
                 </button>
-                <p className="text-[11px] text-center text-slate-500 dark:text-zinc-400">
+                <p className="text-[11px] text-center text-slate-500 dark:text-slate-400">
                   Syncs your exact lesson, scores, stars, and pronunciation history across phone, tablet, and laptop.
                 </p>
               </div>
@@ -393,7 +393,7 @@ export const LearnerAuthModal: React.FC = () => {
               </div>
 
               {/* Segmented Auth Tabs */}
-              <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-zinc-800/90 text-xs font-bold">
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-[#212A3E] text-xs font-bold">
                 {(
                   [
                     { id: 'login', label: 'Sign In' },
@@ -411,8 +411,8 @@ export const LearnerAuthModal: React.FC = () => {
                     }}
                     className={`min-h-[38px] rounded-xl transition-colors cursor-pointer ${
                       tab === item.id
-                        ? 'bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                        ? 'bg-white dark:bg-[#182030] text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     {item.label}
@@ -423,7 +423,7 @@ export const LearnerAuthModal: React.FC = () => {
               {tab === 'login' && (
                 <form onSubmit={handleEmailLogin} className="space-y-3.5">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                       Email Address
                     </label>
                     <input
@@ -433,11 +433,11 @@ export const LearnerAuthModal: React.FC = () => {
                       onChange={(e) => setEmail(e.target.value)}
                       autoComplete="email"
                       placeholder="parent-or-learner@example.com"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-zinc-900 text-sm text-slate-900 dark:text-white"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#212A3E] text-sm text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                       Password
                     </label>
                     <div className="relative">
@@ -449,7 +449,7 @@ export const LearnerAuthModal: React.FC = () => {
                         onChange={(e) => setPassword(e.target.value)}
                         autoComplete="current-password"
                         placeholder="Enter password"
-                        className="w-full px-3.5 py-2.5 pr-11 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-zinc-900 text-sm text-slate-900 dark:text-white"
+                        className="w-full px-3.5 py-2.5 pr-11 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#212A3E] text-sm text-slate-900 dark:text-white"
                       />
                       <button
                         type="button"
@@ -464,7 +464,7 @@ export const LearnerAuthModal: React.FC = () => {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full min-h-[44px] rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-bold hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                    className="arcade-press w-full min-h-[44px] rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-bold hover:opacity-90 disabled:opacity-60 cursor-pointer"
                   >
                     {busy ? 'Signing in...' : 'Sign In'}
                   </button>
@@ -475,7 +475,7 @@ export const LearnerAuthModal: React.FC = () => {
                 <form onSubmit={handleEmailRegister} className="space-y-3.5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Email (Private)
                       </label>
                       <input
@@ -485,11 +485,11 @@ export const LearnerAuthModal: React.FC = () => {
                         onChange={(e) => setEmail(e.target.value)}
                         autoComplete="email"
                         placeholder="parent@example.com"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-zinc-900 text-sm text-slate-900 dark:text-white"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#212A3E] text-sm text-slate-900 dark:text-white"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                         Password (6+ chars)
                       </label>
                       <input
@@ -500,13 +500,13 @@ export const LearnerAuthModal: React.FC = () => {
                         onChange={(e) => setPassword(e.target.value)}
                         autoComplete="new-password"
                         placeholder="Create password"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-zinc-900 text-sm text-slate-900 dark:text-white"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#212A3E] text-sm text-slate-900 dark:text-white"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                       Sanskrit Nickname (Public — never use your real full name)
                     </label>
                     <input
@@ -517,7 +517,7 @@ export const LearnerAuthModal: React.FC = () => {
                       value={nickname}
                       onChange={(e) => setNickname(e.target.value)}
                       placeholder="e.g., सूर्यकिरणः or MandukaStar"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-zinc-900 text-sm font-devanagari text-slate-900 dark:text-white"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#212A3E] text-sm font-devanagari text-slate-900 dark:text-white"
                     />
                     <div className="flex flex-wrap gap-1.5 mt-2">
                       {SANSKRIT_NICKNAME_PRESETS.slice(0, 4).map((preset) => (
@@ -525,7 +525,7 @@ export const LearnerAuthModal: React.FC = () => {
                           key={preset}
                           type="button"
                           onClick={() => setNickname(preset)}
-                          className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 hover:bg-sky-50 dark:hover:bg-sky-500/20 text-xs font-devanagari font-bold text-slate-700 dark:text-zinc-200 cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#212A3E] hover:bg-blue-50 dark:hover:bg-blue-500/20 text-xs font-devanagari font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
                         >
                           {preset}
                         </button>
@@ -534,7 +534,7 @@ export const LearnerAuthModal: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                       Age Group (Matches fair competition group)
                     </label>
                     <div className="grid grid-cols-3 gap-2">
@@ -545,8 +545,8 @@ export const LearnerAuthModal: React.FC = () => {
                           onClick={() => setAgeGroup(grp)}
                           className={`p-2.5 rounded-xl border text-center cursor-pointer transition-all ${
                             ageGroup === grp
-                              ? 'bg-sky-50 dark:bg-sky-500/20 border-[#007AFF] text-[#007AFF] dark:text-[#0A84FF]'
-                              : 'bg-white dark:bg-zinc-900 border-slate-200 dark:border-white/12 text-slate-700 dark:text-zinc-300'
+                              ? 'bg-blue-50 dark:bg-blue-500/20 border-[#1D4ED8] text-[#1D4ED8] dark:text-[#60A5FA]'
+                              : 'bg-white dark:bg-[#212A3E] border-slate-200 dark:border-white/12 text-slate-700 dark:text-slate-300'
                           }`}
                         >
                           <div className="text-xs font-extrabold">{AGE_GROUP_LABELS[grp].label}</div>
@@ -558,7 +558,7 @@ export const LearnerAuthModal: React.FC = () => {
                     </div>
                   </div>
 
-                  <label className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-zinc-300 cursor-pointer">
+                  <label className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={parentConsentConfirmed}
@@ -570,7 +570,7 @@ export const LearnerAuthModal: React.FC = () => {
                     </span>
                   </label>
 
-                  <label className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-zinc-300 cursor-pointer">
+                  <label className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={leaderboardOptIn}
@@ -583,7 +583,7 @@ export const LearnerAuthModal: React.FC = () => {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold disabled:opacity-60 cursor-pointer"
+                    className="arcade-press w-full min-h-[44px] rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white text-sm font-bold shadow-[0_3px_0_#047857] disabled:opacity-60 cursor-pointer"
                   >
                     {busy ? 'Creating Account...' : 'Create Learner Account'}
                   </button>
@@ -593,7 +593,7 @@ export const LearnerAuthModal: React.FC = () => {
               {tab === 'reset' && (
                 <form onSubmit={handlePasswordReset} className="space-y-3.5">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                       Account Email Address
                     </label>
                     <input
@@ -602,13 +602,13 @@ export const LearnerAuthModal: React.FC = () => {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="parent-or-learner@example.com"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-zinc-900 text-sm text-slate-900 dark:text-white"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#212A3E] text-sm text-slate-900 dark:text-white"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full min-h-[44px] rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+                    className="arcade-press w-full min-h-[44px] rounded-xl bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-sm font-bold shadow-[0_3px_0_#1E3A8A] inline-flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <KeyRound className="w-4 h-4" />
                     {busy ? 'Sending...' : 'Send Password Reset Email'}
@@ -622,16 +622,16 @@ export const LearnerAuthModal: React.FC = () => {
           {firebaseUser && !needsEmailVerification && (tab === 'onboarding' || tab === 'settings') && (
             <form onSubmit={handleProfileSave} className="space-y-4">
               {profile && (
-                <div className="rounded-2xl bg-slate-50 dark:bg-zinc-900/90 border border-slate-200/80 dark:border-white/10 p-3.5 flex items-center justify-between gap-3 text-xs">
+                <div className="rounded-2xl bg-slate-50 dark:bg-[#212A3E]/90 border border-slate-200/80 dark:border-white/10 p-3.5 flex items-center justify-between gap-3 text-xs">
                   <div>
-                    <div className="font-bold text-slate-500 dark:text-zinc-400">Learner ID</div>
-                    <div className="font-mono font-bold text-slate-800 dark:text-zinc-200 mt-0.5">
+                    <div className="font-bold text-slate-500 dark:text-slate-400">Learner ID</div>
+                    <div className="font-mono font-bold text-slate-800 dark:text-slate-200 mt-0.5">
                       {profile.uid.slice(0, 12)}…
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-slate-500 dark:text-zinc-400">Member Since</div>
-                    <div className="font-semibold text-slate-800 dark:text-zinc-200 mt-0.5">
+                    <div className="font-bold text-slate-500 dark:text-slate-400">Member Since</div>
+                    <div className="font-semibold text-slate-800 dark:text-slate-200 mt-0.5">
                       {new Date(profile.createdAtIso).toLocaleDateString()}
                     </div>
                   </div>
@@ -639,7 +639,7 @@ export const LearnerAuthModal: React.FC = () => {
               )}
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                   Choose Your Sanskrit Nickname (Never use your real full name or email)
                 </label>
                 <input
@@ -650,7 +650,7 @@ export const LearnerAuthModal: React.FC = () => {
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   placeholder="e.g., मण्डूकमित्रः"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-zinc-900 text-base font-devanagari font-bold text-slate-900 dark:text-white"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#212A3E] text-base font-devanagari font-bold text-slate-900 dark:text-white"
                 />
                 <div className="flex flex-wrap gap-1.5 mt-2">
                   {SANSKRIT_NICKNAME_PRESETS.map((preset) => (
@@ -658,7 +658,7 @@ export const LearnerAuthModal: React.FC = () => {
                       key={preset}
                       type="button"
                       onClick={() => setNickname(preset)}
-                      className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 hover:bg-sky-50 dark:hover:bg-sky-500/20 text-xs font-devanagari font-bold text-slate-700 dark:text-zinc-200 cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-[#212A3E] hover:bg-blue-50 dark:hover:bg-blue-500/20 text-xs font-devanagari font-bold text-slate-700 dark:text-slate-200 cursor-pointer"
                     >
                       {preset}
                     </button>
@@ -667,7 +667,7 @@ export const LearnerAuthModal: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   Choose Avatar Emblem
                 </label>
                 <div className="grid grid-cols-8 gap-1.5">
@@ -678,8 +678,8 @@ export const LearnerAuthModal: React.FC = () => {
                       onClick={() => setAvatarSeed(idx)}
                       className={`h-10 rounded-xl border text-lg flex items-center justify-center cursor-pointer transition-all ${
                         avatarSeed === idx
-                          ? 'bg-sky-50 dark:bg-sky-500/20 border-[#007AFF] scale-105'
-                          : 'bg-white dark:bg-zinc-900 border-slate-200 dark:border-white/10'
+                          ? 'bg-blue-50 dark:bg-blue-500/20 border-[#1D4ED8] scale-105'
+                          : 'bg-white dark:bg-[#212A3E] border-slate-200 dark:border-white/10'
                       }`}
                     >
                       {emblem}
@@ -689,7 +689,7 @@ export const LearnerAuthModal: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   Age Group (For fair age-grouped competition)
                 </label>
                 <div className="grid grid-cols-3 gap-2">
@@ -700,8 +700,8 @@ export const LearnerAuthModal: React.FC = () => {
                       onClick={() => setAgeGroup(grp)}
                       className={`p-3 rounded-xl border text-center cursor-pointer transition-all ${
                         ageGroup === grp
-                          ? 'bg-sky-50 dark:bg-sky-500/20 border-[#007AFF] text-[#007AFF] dark:text-[#0A84FF]'
-                          : 'bg-white dark:bg-zinc-900 border-slate-200 dark:border-white/12 text-slate-700 dark:text-zinc-300'
+                          ? 'bg-blue-50 dark:bg-blue-500/20 border-[#1D4ED8] text-[#1D4ED8] dark:text-[#60A5FA]'
+                          : 'bg-white dark:bg-[#212A3E] border-slate-200 dark:border-white/12 text-slate-700 dark:text-slate-300'
                       }`}
                     >
                       <div className="text-xs font-extrabold">{AGE_GROUP_LABELS[grp].label}</div>
@@ -713,13 +713,13 @@ export const LearnerAuthModal: React.FC = () => {
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-slate-50 dark:bg-zinc-900/80 border border-slate-200/80 dark:border-white/10 p-3.5 space-y-3">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-slate-800 dark:text-zinc-200">
+              <div className="rounded-2xl bg-slate-50 dark:bg-[#212A3E]/80 border border-slate-200/80 dark:border-white/10 p-3.5 space-y-3">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-slate-800 dark:text-slate-200">
                   <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   Child Privacy &amp; Safety Controls
                 </div>
 
-                <label className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-zinc-300 cursor-pointer">
+                <label className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={parentConsentConfirmed}
@@ -731,7 +731,7 @@ export const LearnerAuthModal: React.FC = () => {
                   </span>
                 </label>
 
-                <label className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-zinc-300 cursor-pointer">
+                <label className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={leaderboardOptIn}
@@ -748,7 +748,7 @@ export const LearnerAuthModal: React.FC = () => {
                 <button
                   type="submit"
                   disabled={busy}
-                  className="flex-1 min-h-[46px] px-5 py-2.5 rounded-2xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer"
+                  className="arcade-press flex-1 min-h-[46px] px-5 py-2.5 rounded-2xl bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 shadow-[0_3px_0_#1E3A8A] disabled:opacity-60 cursor-pointer"
                 >
                   {profile ? <CheckCircle2 className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
                   {busy
@@ -762,7 +762,7 @@ export const LearnerAuthModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void signOutLearner()}
-                    className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-zinc-800 hover:bg-rose-50 dark:hover:bg-rose-500/15 text-slate-700 dark:text-zinc-200 hover:text-rose-700 dark:hover:text-rose-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-[#212A3E] hover:bg-rose-50 dark:hover:bg-rose-500/15 text-slate-700 dark:text-slate-200 hover:text-rose-700 dark:hover:text-rose-300 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <LogOut className="w-4 h-4" />
                     Sign Out
@@ -772,8 +772,8 @@ export const LearnerAuthModal: React.FC = () => {
 
               {profile && (
                 <div className="pt-3 border-t border-slate-100 dark:border-white/10 space-y-2">
-                  <div className="rounded-xl bg-slate-50 dark:bg-zinc-900/80 border border-slate-200/70 dark:border-white/10 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
-                    <span className="inline-flex items-center gap-1.5 font-bold text-slate-700 dark:text-zinc-200">
+                  <div className="rounded-xl bg-slate-50 dark:bg-[#212A3E]/80 border border-slate-200/70 dark:border-white/10 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="inline-flex items-center gap-1.5 font-bold text-slate-700 dark:text-slate-200">
                       {syncStatus === 'offline' ? (
                         <CloudOff className="w-3.5 h-3.5 text-amber-500" />
                       ) : (
@@ -790,19 +790,19 @@ export const LearnerAuthModal: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void refreshLearnerData()}
-                      className="inline-flex items-center gap-1 font-bold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 font-bold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer"
                     >
                       <RefreshCw className={`w-3 h-3 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
                       Sync Now
                     </button>
                   </div>
                   {firebaseUser.email && (
-                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-zinc-400">
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
                       <span className="truncate">Google account (private): {firebaseUser.email}</span>
                       <button
                         type="button"
                         onClick={() => openAuthModal('reset')}
-                        className="font-bold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer shrink-0 ml-2"
+                        className="font-bold text-[#1D4ED8] dark:text-[#60A5FA] hover:underline cursor-pointer shrink-0 ml-2"
                       >
                         Reset Password
                       </button>

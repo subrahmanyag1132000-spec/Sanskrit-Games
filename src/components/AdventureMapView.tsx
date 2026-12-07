@@ -82,38 +82,38 @@ export const AdventureMapView: React.FC<AdventureMapViewProps> = ({
   return (
     <section className="space-y-5 sm:space-y-7">
       {/* Compact Adventure Map Hero Header */}
-      <div className="relative overflow-hidden rounded-2xl sm:rounded-[28px] border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 via-white to-sky-50 p-4 sm:p-6 shadow-[0_5px_0_#059669,0_14px_24px_-10px_rgba(5,150,105,0.2)]">
+      <div className="bevel-highlight relative overflow-hidden rounded-2xl sm:rounded-[28px] border-2 border-emerald-200 dark:border-emerald-500/35 bg-gradient-to-br from-emerald-50 via-white to-[#EFF6FF] dark:from-emerald-950/60 dark:via-[#182030] dark:to-[#162238] p-4 sm:p-6 shadow-[0_5px_0_#15803D,0_14px_24px_-10px_rgba(21,128,61,0.2)] dark:shadow-[0_5px_0_#064E3B]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-emerald-800">
-              <Compass className="w-4 h-4 text-emerald-600" />
+            <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-[#15803D] dark:text-emerald-300">
+              <Compass className="w-4 h-4 text-[#15803D] dark:text-emerald-400" />
               <span>संस्कृत साहस-मानचित्रम्</span>
               <span aria-hidden="true">·</span>
               <span>
                 {completedCount}/{ADVENTURE_REALMS.length} Realms Conquered
               </span>
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight">
+            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white leading-tight">
               Manduka’s Sanskrit Adventure Map
             </h1>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Journey across six magical Sanskrit learning realms! Unlock new realms automatically with Stars or open them early with Gold Coins.
             </p>
           </div>
 
           {/* Explorer Treasure & Level Strip */}
           <div className="grid grid-cols-3 sm:flex items-center gap-2 sm:gap-3 shrink-0">
-            <div className="rounded-xl sm:rounded-2xl bg-white border-2 border-amber-200 px-2.5 sm:px-4 py-2 sm:py-2.5 text-center shadow-sm">
-              <div className="text-[10px] sm:text-[11px] font-bold text-amber-800">Stars</div>
-              <div className="font-display text-lg sm:text-2xl font-extrabold text-amber-600 tabular-nums inline-flex items-center gap-1">
+            <div className="rounded-xl sm:rounded-2xl bg-white dark:bg-[#182030] border-2 border-amber-200 dark:border-amber-500/35 px-2.5 sm:px-4 py-2 sm:py-2.5 text-center shadow-sm">
+              <div className="text-[10px] sm:text-[11px] font-bold text-amber-800 dark:text-amber-300">Stars</div>
+              <div className="font-display text-lg sm:text-2xl font-extrabold text-[#D97706] dark:text-amber-300 tabular-nums inline-flex items-center gap-1">
                 {progress.stars}
                 <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-amber-400 text-amber-500" />
               </div>
             </div>
 
-            <div className="rounded-xl sm:rounded-2xl bg-white border-2 border-orange-200 px-2.5 sm:px-4 py-2 sm:py-2.5 text-center shadow-sm">
-              <div className="text-[10px] sm:text-[11px] font-bold text-orange-800">Coins</div>
-              <div className="font-display text-lg sm:text-2xl font-extrabold text-orange-600 tabular-nums inline-flex items-center gap-1">
+            <div className="rounded-xl sm:rounded-2xl bg-white dark:bg-[#182030] border-2 border-orange-200 dark:border-orange-500/35 px-2.5 sm:px-4 py-2 sm:py-2.5 text-center shadow-sm">
+              <div className="text-[10px] sm:text-[11px] font-bold text-orange-800 dark:text-orange-300">Coins</div>
+              <div className="font-display text-lg sm:text-2xl font-extrabold text-[#EA580C] dark:text-orange-300 tabular-nums inline-flex items-center gap-1">
                 {progress.coins}
                 <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-500" />
               </div>
@@ -122,12 +122,12 @@ export const AdventureMapView: React.FC<AdventureMapViewProps> = ({
             <button
               type="button"
               onClick={onOpenDashboard}
-              className="rounded-xl sm:rounded-2xl bg-white border-2 border-sky-200 hover:border-sky-300 px-2.5 sm:px-4 py-2 sm:py-2.5 text-left shadow-sm cursor-pointer transition-colors min-w-0"
+              className="arcade-press rounded-xl sm:rounded-2xl bg-white dark:bg-[#182030] border-2 border-[#BFDBFE] dark:border-[#3B82F6]/35 hover:border-[#3B82F6] px-2.5 sm:px-4 py-2 sm:py-2.5 text-left shadow-sm cursor-pointer transition-colors min-w-0"
             >
-              <div className="text-[10px] sm:text-[11px] font-bold text-sky-800 truncate">
+              <div className="text-[10px] sm:text-[11px] font-bold text-[#1D4ED8] dark:text-[#60A5FA] truncate">
                 Lv.{levelInfo.current.level}
               </div>
-              <div className="font-devanagari text-sm sm:text-base font-extrabold text-slate-900 leading-tight mt-0.5 truncate">
+              <div className="font-devanagari text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight mt-0.5 truncate">
                 {levelInfo.current.sanskritTitle}
               </div>
             </button>
@@ -138,8 +138,8 @@ export const AdventureMapView: React.FC<AdventureMapViewProps> = ({
           <TileProgressBar
             current={completedCount}
             target={ADVENTURE_REALMS.length}
-            trackClass="bg-emerald-100"
-            fillClass="bg-gradient-to-r from-emerald-400 via-teal-500 to-sky-500"
+            trackClass="bg-emerald-100 dark:bg-emerald-950/60"
+            fillClass="bg-gradient-to-r from-[#15803D] via-[#0F766E] to-[#1D4ED8]"
             statusText="World Map Expedition Progress"
             rightText={`${Math.round((completedCount / ADVENTURE_REALMS.length) * 100)}%`}
           />
@@ -183,25 +183,25 @@ export const AdventureMapView: React.FC<AdventureMapViewProps> = ({
                     ? `${style.surface} ${style.border} ${style.shadow3D} ${
                         isActiveFrontier ? style.activeGlow : ''
                       }`
-                    : 'bg-gradient-to-b from-slate-100 via-slate-50 to-white border-slate-300 shadow-[0_5px_0_#94A3B8]'
+                    : 'bg-gradient-to-b from-slate-100 via-slate-50 to-white dark:from-[#1B2232] dark:via-[#182030] dark:to-[#182030] border-slate-300 dark:border-slate-700 shadow-[0_5px_0_#94A3B8] dark:shadow-[0_5px_0_#090D16]'
                 }`}
               >
                 {/* Compact Illustrated Environment Biome Header */}
                 <div
                   className={`relative rounded-xl sm:rounded-[18px] border-2 p-2.5 sm:p-3.5 h-24 sm:h-32 flex flex-col justify-between overflow-hidden ${
                     unlocked
-                      ? `bg-gradient-to-br ${scene.bg} border-white/80 shadow-inner`
-                      : 'bg-gradient-to-br from-slate-200 to-slate-100 border-slate-300'
+                      ? `bg-gradient-to-br ${scene.bg} border-white/80 dark:border-white/20 shadow-inner`
+                      : 'bg-gradient-to-br from-slate-200 to-slate-100 dark:from-slate-800 dark:to-slate-900 border-slate-300 dark:border-slate-700'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] sm:text-xs font-extrabold text-slate-700 tabular-nums">
+                    <span className="text-[10px] sm:text-xs font-extrabold text-slate-700 dark:text-slate-800 tabular-nums">
                       Realm {realm.order}
                     </span>
 
                     {completed ? (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] sm:text-xs font-extrabold text-emerald-800 bg-white/90 px-1.5 sm:px-2 py-0.5 rounded-lg border border-emerald-200 shadow-xs">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                      <span className="inline-flex items-center gap-0.5 text-[10px] sm:text-xs font-extrabold text-[#15803D] bg-white/95 px-1.5 sm:px-2 py-0.5 rounded-lg border border-emerald-200 shadow-xs">
+                        <CheckCircle2 className="w-3 h-3 text-[#15803D]" />
                         <span className="hidden sm:inline">Conquered</span>
                       </span>
                     ) : isActiveFrontier ? (
@@ -210,8 +210,8 @@ export const AdventureMapView: React.FC<AdventureMapViewProps> = ({
                         <span className="hidden sm:inline">Active</span>
                       </span>
                     ) : !unlocked ? (
-                      <span className="inline-flex items-center gap-0.5 text-[10px] sm:text-xs font-extrabold text-slate-600 bg-white/90 px-1.5 sm:px-2 py-0.5 rounded-lg border border-slate-300">
-                        <Lock className="w-3 h-3 text-slate-500" />
+                      <span className="inline-flex items-center gap-0.5 text-[10px] sm:text-xs font-extrabold text-slate-600 dark:text-slate-300 bg-white/90 dark:bg-slate-800/90 px-1.5 sm:px-2 py-0.5 rounded-lg border border-slate-300 dark:border-slate-600">
+                        <Lock className="w-3 h-3 text-slate-500 dark:text-slate-300" />
                         <span className="hidden sm:inline">Locked</span>
                       </span>
                     ) : null}
@@ -246,31 +246,31 @@ export const AdventureMapView: React.FC<AdventureMapViewProps> = ({
 
                 {/* Realm Info */}
                 <div className="px-0.5 space-y-1 flex-1">
-                  <div className="text-[10px] sm:text-[11px] font-bold text-slate-500 truncate">
+                  <div className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate">
                     {realm.environmentTag}
                   </div>
                   <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5">
-                    <h2 className="font-display text-sm sm:text-lg font-extrabold text-slate-900 leading-snug">
+                    <h2 className="font-display text-sm sm:text-lg font-extrabold text-slate-900 dark:text-white leading-snug">
                       {realm.title}
                     </h2>
                     <span
                       className={`font-devanagari text-xs sm:text-sm font-bold shrink-0 ${
-                        unlocked ? style.accentText : 'text-slate-400'
+                        unlocked ? style.accentText : 'text-slate-400 dark:text-slate-500'
                       }`}
                     >
                       {realm.sanskritName}
                     </span>
                   </div>
-                  <p className="hidden sm:line-clamp-2 text-xs sm:text-sm text-slate-600 leading-snug">
+                  <p className="hidden sm:line-clamp-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-snug">
                     {realm.description}
                   </p>
                 </div>
 
                 {/* Action Footer */}
-                <div className="pt-2 border-t border-slate-200/70 space-y-1.5">
+                <div className="pt-2 border-t border-slate-200/70 dark:border-white/10 space-y-1.5">
                   {unlocked ? (
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-                      <span className="text-[10px] sm:text-xs font-bold text-slate-500 tabular-nums">
+                      <span className="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
                         +{realm.rewardCoins} Coins
                       </span>
                       <motion.button
@@ -279,7 +279,7 @@ export const AdventureMapView: React.FC<AdventureMapViewProps> = ({
                         whileTap={{ scale: 0.96 }}
                         transition={MINI_TILE_SPRING}
                         onClick={() => onEnterRealm(realm)}
-                        className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-gradient-to-b from-sky-500 to-sky-600 hover:from-sky-600 hover:to-sky-700 text-white text-xs font-extrabold rounded-xl shadow-[0_3px_0_#0369A1] cursor-pointer whitespace-nowrap"
+                        className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-gradient-to-b from-[#1D4ED8] to-[#1E40AF] hover:from-[#1E40AF] hover:to-[#1E3A8A] text-white text-xs font-extrabold rounded-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_3px_0_#172554] cursor-pointer whitespace-nowrap"
                       >
                         <Play className="w-3.5 h-3.5 fill-current" />
                         {completed ? 'Replay' : 'Enter'}
@@ -287,7 +287,7 @@ export const AdventureMapView: React.FC<AdventureMapViewProps> = ({
                     </div>
                   ) : (
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[10px] sm:text-xs font-bold text-slate-600 tabular-nums">
+                      <div className="flex items-center justify-between text-[10px] sm:text-xs font-bold text-slate-600 dark:text-slate-300 tabular-nums">
                         <span className="truncate">{realm.unlockStars} ⭐ unlock</span>
                         <span>
                           {Math.min(progress.stars, realm.unlockStars)}/{realm.unlockStars}
@@ -300,7 +300,7 @@ export const AdventureMapView: React.FC<AdventureMapViewProps> = ({
                         className={`w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-[11px] sm:text-xs font-extrabold rounded-xl transition-all ${
                           canAffordCoins
                             ? 'bg-gradient-to-b from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-amber-950 shadow-[0_3px_0_#B45309] cursor-pointer'
-                            : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                            : 'bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 cursor-not-allowed'
                         }`}
                       >
                         <Unlock className="w-3.5 h-3.5 shrink-0" />

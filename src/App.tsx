@@ -52,6 +52,7 @@ import { ContextualMediaSheet } from './components/developer/ContextualMediaShee
 import { RecycleBinModal } from './components/developer/RecycleBinModal';
 import { DeveloperEditTrigger } from './components/developer/DeveloperEditTrigger';
 import { useDeveloperMode } from './contexts/DeveloperModeContext';
+import { useStarEconomy } from './contexts/StarEconomyContext';
 import type { PublicSiteConfigResponse } from '../shared/developerTypes';
 import { StarConfettiOverlay, type CelebrationEvent } from './components/StarConfettiOverlay';
 import { DailyWordToast } from './components/DailyWordToast';
@@ -141,10 +142,20 @@ export default function App() {
     logoutDeveloper,
     getItemOverride,
   } = useDeveloperMode();
+  const {
+    wallet: starWallet,
+    walletLoaded: starWalletLoaded,
+    syncLegacyStarsOnce,
+    recordEarnedStars,
+  } = useStarEconomy();
 
   const [route, setRoute] = useState<AppRouteState>(() => {
     if (typeof window === 'undefined') return HOME_ROUTE;
-    if (/^\/(admin|developer|dev|admin-audio)(\/|$)/i.test(window.location.pathname)) {
+    if (
+      /^\/(admin|developer|dev|admin-audio|settings|audio-settings|controls|audio-controls|appearance)(\/|$)/i.test(
+        window.location.pathname,
+      )
+    ) {
       return { view: 'admin-audio' };
     }
     const parsed = parseRouteFromHash(window.location.hash);
@@ -208,10 +219,17 @@ export default function App() {
   const suppressCloudPushRef = useRef<boolean>(false);
   const cloudPushTimerRef = useRef<number | null>(null);
   const lastSyncedLevelRef = useRef<number | null>(null);
+  const learnedWordIdsRef = useRef<string[]>(progress.learnedWordIds);
+  const completedDailyDatesRef = useRef<string[]>(progress.completedDailyDates);
 
   useEffect(() => {
     routeRef.current = route;
   }, [route]);
+
+  useEffect(() => {
+    learnedWordIdsRef.current = progress.learnedWordIds;
+    completedDailyDatesRef.current = progress.completedDailyDates;
+  }, [progress.learnedWordIds, progress.completedDailyDates]);
 
   const clearExitConfirmation = useCallback(() => {
     exitArmedUntilRef.current = null;
@@ -599,6 +617,49 @@ export default function App() {
     }
   }, [firebaseUser?.uid, profile, cloudArcadeLoaded, cloudArcadeProgress, syncArcadeProgressToCloud]);
 
+  // One-time import of existing learner earned stars into the authoritative cloud star ledger
+  useEffect(() => {
+    const authUid = firebaseUser?.uid ?? null;
+    if (!authUid || !cloudArcadeLoaded || !starWalletLoaded || !starWallet) return;
+    if (starWallet.legacyMigrated) return;
+
+    const existingEarnedStars = Math.max(
+      progress.stars,
+      cloudArcadeProgress?.stars ?? 0,
+      profile?.totalStars ?? 0,
+    );
+    if (existingEarnedStars > 0) {
+      void syncLegacyStarsOnce(existingEarnedStars);
+    }
+  }, [
+    firebaseUser?.uid,
+    cloudArcadeLoaded,
+    starWalletLoaded,
+    starWallet,
+    progress.stars,
+    cloudArcadeProgress?.stars,
+    profile?.totalStars,
+    syncLegacyStarsOnce,
+  ]);
+
+  // Keep visible spendable star count mirrored to the server-authoritative cloud wallet when signed in
+  useEffect(() => {
+    const authUid = firebaseUser?.uid ?? null;
+    if (!authUid || !starWalletLoaded || !starWallet) return;
+    if (!starWallet.legacyMigrated && progress.stars > 0 && starWallet.balance === 0) {
+      // Wait for one-time legacy import to complete before overwriting display stars
+      return;
+    }
+    if (progress.stars === starWallet.balance) return;
+    suppressCloudPushRef.current = true;
+    setProgress((prev) => {
+      if (prev.stars === starWallet.balance) return prev;
+      const updated: PlayerProgress = { ...prev, stars: starWallet.balance };
+      saveProgress(updated, authUid);
+      return updated;
+    });
+  }, [firebaseUser?.uid, starWalletLoaded, starWallet, progress.stars]);
+
   // Persist local cache under UID (or guest) and debounce conflict-safe cloud sync
   useEffect(() => {
     const authUid = firebaseUser?.uid ?? null;
@@ -768,26 +829,50 @@ export default function App() {
         nextState.xp = computePlayerXp(nextState);
         return nextState;
       });
+
+      if (firebaseUser?.uid && starsEarned > 0) {
+        void recordEarnedStars({
+          activity: gameId,
+          stars: starsEarned,
+          reason: `Completed ${gameMeta?.title ?? gameId} (Score ${score})`,
+          eventId: `game:${gameId}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+        });
+      }
     },
-    [activeRealmId],
+    [activeRealmId, firebaseUser?.uid, recordEarnedStars],
   );
 
-  const handleToggleLearned = useCallback((wordId: string) => {
-    setProgress((prev) => {
-      const exists = prev.learnedWordIds.includes(wordId);
-      const nextLearned = exists
-        ? prev.learnedWordIds.filter((id) => id !== wordId)
-        : [...prev.learnedWordIds, wordId];
-      const nextState: PlayerProgress = {
-        ...prev,
-        learnedWordIds: nextLearned,
-        stars: exists ? prev.stars : prev.stars + 1,
-        coins: exists ? prev.coins : prev.coins + 10,
-      };
-      nextState.xp = computePlayerXp(nextState);
-      return nextState;
-    });
-  }, []);
+  const handleToggleLearned = useCallback(
+    (wordId: string) => {
+      const wasAlreadyLearned = learnedWordIdsRef.current.includes(wordId);
+      setProgress((prev) => {
+        const exists = prev.learnedWordIds.includes(wordId);
+        const nextLearned = exists
+          ? prev.learnedWordIds.filter((id) => id !== wordId)
+          : [...prev.learnedWordIds, wordId];
+        const nextState: PlayerProgress = {
+          ...prev,
+          learnedWordIds: nextLearned,
+          stars: exists ? prev.stars : prev.stars + 1,
+          coins: exists ? prev.coins : prev.coins + 10,
+        };
+        nextState.xp = computePlayerXp(nextState);
+        return nextState;
+      });
+      if (!wasAlreadyLearned && firebaseUser?.uid) {
+        const word = SANSKRIT_WORDS.find((w) => w.id === wordId);
+        void recordEarnedStars({
+          activity: 'wordbook',
+          stars: 1,
+          reason: word
+            ? `Learned word ${word.devanagari} (${word.english})`
+            : `Learned vocabulary word ${wordId}`,
+          eventId: `wordbook:${wordId}`,
+        });
+      }
+    },
+    [firebaseUser?.uid, recordEarnedStars],
+  );
 
   const handlePronunciationAttempt = useCallback(() => {
     setProgress((prev) => ({
@@ -836,8 +921,17 @@ export default function App() {
         nextState.xp = computePlayerXp(nextState);
         return nextState;
       });
+
+      if (firebaseUser?.uid && starsEarned > 0) {
+        void recordEarnedStars({
+          activity: 'pronunciation-studio',
+          stars: starsEarned,
+          reason: `Mastered pronunciation of ${word.devanagari} (${word.english})`,
+          eventId: `pronunciation:${word.id}`,
+        });
+      }
     },
-    [],
+    [firebaseUser?.uid, recordEarnedStars],
   );
 
   const handlePronunciationResult = useCallback(
@@ -904,6 +998,7 @@ export default function App() {
 
   const handleCompleteDaily = useCallback(
     (dateKey: string, score: number, total: number, bonusStarsEarned: number) => {
+      const alreadyDone = completedDailyDatesRef.current.includes(dateKey);
       const coinsEarned = bonusStarsEarned * 15 + score * 10;
       setCelebration({
         id: Date.now(),
@@ -936,8 +1031,17 @@ export default function App() {
         nextState.xp = computePlayerXp(nextState);
         return nextState;
       });
+
+      if (!alreadyDone && firebaseUser?.uid && bonusStarsEarned > 0) {
+        void recordEarnedStars({
+          activity: 'daily-challenge',
+          stars: bonusStarsEarned,
+          reason: `Daily Sanskrit Challenge ${dateKey} (${score}/${total})`,
+          eventId: `daily:${dateKey}`,
+        });
+      }
     },
-    [],
+    [firebaseUser?.uid, recordEarnedStars],
   );
 
   const handleResetProgress = useCallback(() => {
@@ -974,8 +1078,17 @@ export default function App() {
         nextState.xp = computePlayerXp(nextState);
         return nextState;
       });
+
+      if (firebaseUser?.uid && starsEarned > 0) {
+        void recordEarnedStars({
+          activity: 'abhyasa',
+          stars: starsEarned,
+          reason: `Completed अभ्यासः ${exercise.number}: ${exercise.titleDevanagari} (${score}/${total})`,
+          eventId: `abhyasa:${exercise.id}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`,
+        });
+      }
     },
-    [],
+    [firebaseUser?.uid, recordEarnedStars],
   );
 
   const currentQuestGameId = useMemo<GameId | null>(() => {
@@ -1000,7 +1113,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex flex-col bg-[#F2F2F7] dark:bg-[#0B0F17] text-slate-900 dark:text-[#F5F5F7] mb-tabbar-safe transition-colors">
+      <div className="min-h-screen flex flex-col bg-[#FAF7F0] dark:bg-[#0E131D] text-slate-900 dark:text-[#F8FAFC] mb-tabbar-safe transition-colors">
         <LearnerAuthModal />
         <ContextualMediaSheet />
         <RecycleBinModal />
@@ -1017,10 +1130,10 @@ export default function App() {
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-[72px] left-4 z-40 max-w-sm bg-white/95 dark:bg-[#1C1C1E]/95 backdrop-blur-md border border-slate-200 dark:border-white/12 shadow-md rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 text-left"
+            className="fixed bottom-[74px] left-4 z-40 max-w-sm bg-white/95 dark:bg-[#182030]/95 backdrop-blur-md border border-slate-200 dark:border-white/12 shadow-md rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 text-left"
           >
             <VolumeX className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-            <p className="text-xs font-medium text-slate-600 dark:text-zinc-300 flex-1 leading-snug">
+            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 flex-1 leading-snug">
               {voiceNotice.code === 'AUDIO_PENDING'
                 ? 'Audio for this word is being prepared — keep playing!'
                 : 'Audio is resting right now — you can keep playing!'}
@@ -1041,7 +1154,7 @@ export default function App() {
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-[74px] left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900/95 dark:bg-zinc-100 text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-lg whitespace-nowrap pointer-events-none"
+            className="fixed bottom-[76px] left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900/95 dark:bg-slate-100 text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-lg whitespace-nowrap pointer-events-none"
           >
             Press Back again to exit ShabdaFun.
           </div>
@@ -1070,7 +1183,8 @@ export default function App() {
           }}
         />
 
-        <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-5 lg:px-6 py-2.5 sm:py-5">
+        <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-5 lg:px-6 py-3 sm:py-5">
+          <div key={activeView} className="view-enter">
           {activeView === 'home' && (() => {
             const siteSettings = siteConfig?.settings;
             const tileMap = new Map(
@@ -1122,10 +1236,10 @@ export default function App() {
               )}
 
               {/* Compact Welcome Hero + Word of the Moment */}
-              <section className="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4 items-stretch">
-                <div className="md:col-span-7 flex flex-col justify-between bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-[20px] sm:rounded-3xl p-3.5 sm:p-4 lg:p-5 shadow-[0_4px_0_rgba(15,23,42,0.06),0_10px_22px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_0_rgba(0,0,0,0.3)]">
-                  <div className="space-y-1">
-                    <p className="text-[11px] sm:text-xs font-semibold text-[#007AFF] dark:text-[#0A84FF] leading-snug">
+              <section className="grid grid-cols-1 md:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
+                <div className="bevel-highlight md:col-span-7 flex flex-col justify-between bg-white dark:bg-[#182030] border border-slate-200/90 dark:border-white/10 rounded-[20px] sm:rounded-3xl p-4 sm:p-5 lg:p-6 shadow-[0_4px_0_rgba(15,23,42,0.06),0_12px_26px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_0_rgba(0,0,0,0.38)]">
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] sm:text-xs font-bold text-[#1D4ED8] dark:text-[#60A5FA] leading-snug">
                       {siteSettings?.homepageKicker || (
                         <>
                           Sanskrit Learning Arcade <span aria-hidden="true">·</span> Ages 5–14{' '}
@@ -1134,12 +1248,12 @@ export default function App() {
                         </>
                       )}
                     </p>
-                    <h1 className="font-display text-[1.25rem] sm:text-[1.55rem] lg:text-[1.85rem] font-extrabold text-slate-900 dark:text-white leading-[1.15] tracking-tight text-balance">
+                    <h1 className="font-display text-[1.3rem] sm:text-[1.6rem] lg:text-[1.9rem] font-extrabold text-slate-900 dark:text-white leading-[1.16] tracking-tight text-balance">
                       {siteSettings?.homepageHeadline || 'Play, speak, and practise Sanskrit with Manduka.'}
                     </h1>
                   </div>
 
-                  <div className="pt-3 space-y-2.5">
+                  <div className="pt-3.5 space-y-2.5">
                     {profile && continueTarget ? (
                       <button
                         type="button"
@@ -1154,15 +1268,15 @@ export default function App() {
                             abhyasaExerciseId: continueTarget.topicId,
                           });
                         }}
-                        className="w-full inline-flex items-center justify-between gap-2 min-h-[48px] px-3.5 sm:px-4 py-2 bg-[#007AFF] hover:bg-[#0066D6] active:scale-[0.98] text-white rounded-xl sm:rounded-2xl transition-all cursor-pointer shadow-[0_3px_0_#0051A8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] text-left"
+                        className="arcade-press w-full inline-flex items-center justify-between gap-2 min-h-[50px] px-4 py-2.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-xl sm:rounded-2xl transition-all cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_0_#1E3A8A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] text-left"
                       >
-                        <span className="min-w-0 flex items-center gap-2">
+                        <span className="min-w-0 flex items-center gap-2.5">
                           <BookOpenCheck className="w-4 h-4 shrink-0" />
                           <span className="min-w-0 flex flex-col">
                             <span className="text-[13px] sm:text-sm font-extrabold leading-tight truncate">
                               Continue Learning · Sec {continueTarget.section} ({continueTarget.topicCode})
                             </span>
-                            <span className="text-[11px] font-medium text-sky-100 leading-tight truncate">
+                            <span className="text-[11px] font-medium text-blue-100 leading-tight truncate">
                               <span className="font-devanagari">{continueTarget.titleDevanagari}</span>
                               {continueTarget.kind === 'resume_attempt' && continueTarget.nextQuestionNumber
                                 ? ` · Resume at Q${continueTarget.nextQuestionNumber}/${continueTarget.totalQuestions ?? 25}`
@@ -1181,13 +1295,13 @@ export default function App() {
                           playPop();
                           openAuthModal('login');
                         }}
-                        className="w-full flex items-center justify-between gap-2 min-h-[44px] px-3.5 py-2 rounded-xl sm:rounded-2xl bg-sky-50/90 dark:bg-sky-500/12 border border-sky-200/90 dark:border-sky-500/30 hover:border-sky-400 active:scale-[0.985] transition-all cursor-pointer text-left"
+                        className="arcade-press w-full flex items-center justify-between gap-2 min-h-[46px] px-3.5 py-2 rounded-xl sm:rounded-2xl bg-[#EFF6FF] dark:bg-[#1E3A8A]/35 border border-[#BFDBFE] dark:border-[#3B82F6]/35 hover:border-[#3B82F6] transition-all cursor-pointer text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-none"
                       >
-                        <span className="min-w-0 flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-zinc-100 truncate">
-                          <Cloud className="w-4 h-4 text-[#007AFF] dark:text-[#0A84FF] shrink-0" />
+                        <span className="min-w-0 flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                          <Cloud className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
                           <span className="truncate">Sign in with Google to save &amp; resume across devices</span>
                         </span>
-                        <span className="text-xs font-extrabold text-[#007AFF] dark:text-[#0A84FF] shrink-0 whitespace-nowrap">
+                        <span className="text-xs font-extrabold text-[#1D4ED8] dark:text-[#60A5FA] shrink-0 whitespace-nowrap">
                           Sign in →
                         </span>
                       </button>
@@ -1196,7 +1310,7 @@ export default function App() {
                     {/* Compact Clickable Progress Summary Row */}
                     <div
                       aria-label="Learner progress summary"
-                      className="grid grid-cols-3 gap-1.5 sm:gap-2 pt-2 border-t border-slate-100 dark:border-white/10 tabular-nums"
+                      className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 dark:border-white/10 tabular-nums"
                     >
                       <button
                         type="button"
@@ -1204,12 +1318,12 @@ export default function App() {
                           playPop();
                           navigateTo({ view: 'stars', dashboardSubTab: 'study' });
                         }}
-                        className="min-w-0 min-h-[40px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-sky-50/80 dark:bg-sky-500/10 border border-sky-200/70 dark:border-sky-500/20 text-left hover:border-sky-300 active:scale-[0.98] transition-all cursor-pointer"
+                        className="arcade-press min-w-0 min-h-[42px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 border border-[#BFDBFE] dark:border-[#3B82F6]/25 text-left hover:border-[#60A5FA] transition-all cursor-pointer"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-[#007AFF] dark:text-[#0A84FF] shrink-0" />
-                        <span className="text-[11px] font-bold text-slate-800 dark:text-zinc-100 truncate">
+                        <Sparkles className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
+                        <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
                           Lvl {levelInfo.current.level}{' '}
-                          <span className="font-devanagari text-[#007AFF] dark:text-[#0A84FF]">
+                          <span className="font-devanagari text-[#1D4ED8] dark:text-[#60A5FA]">
                             {levelInfo.current.sanskritTitle}
                           </span>
                         </span>
@@ -1221,10 +1335,10 @@ export default function App() {
                           playPop();
                           navigateTo({ view: 'stars', dashboardSubTab: 'passport' });
                         }}
-                        className="min-w-0 min-h-[40px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/80 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/20 text-left hover:border-amber-300 active:scale-[0.98] transition-all cursor-pointer"
+                        className="arcade-press min-w-0 min-h-[42px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-500/25 text-left hover:border-amber-400 transition-all cursor-pointer"
                       >
-                        <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400 shrink-0" />
-                        <span className="text-[11px] font-bold text-slate-800 dark:text-zinc-100 truncate">
+                        <Star className="w-3.5 h-3.5 text-[#D97706] fill-amber-400 shrink-0" />
+                        <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
                           {progress.stars} Stars
                         </span>
                       </button>
@@ -1235,10 +1349,10 @@ export default function App() {
                           playPop();
                           navigateTo({ view: 'map' });
                         }}
-                        className="min-w-0 min-h-[40px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/80 dark:bg-orange-500/10 border border-orange-200/70 dark:border-orange-500/20 text-left hover:border-orange-300 active:scale-[0.98] transition-all cursor-pointer"
+                        className="arcade-press min-w-0 min-h-[42px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/90 dark:bg-orange-950/35 border border-orange-200/80 dark:border-orange-500/25 text-left hover:border-orange-400 transition-all cursor-pointer"
                       >
-                        <Coins className="w-3.5 h-3.5 text-orange-500 shrink-0" />
-                        <span className="text-[11px] font-bold text-slate-800 dark:text-zinc-100 truncate">
+                        <Coins className="w-3.5 h-3.5 text-[#EA580C] dark:text-orange-400 shrink-0" />
+                        <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
                           {progress.coins} Coins
                         </span>
                       </button>
@@ -1247,11 +1361,11 @@ export default function App() {
                 </div>
 
                 {/* Word of the Moment Interactive Card */}
-                <div className="md:col-span-5 flex flex-col bg-white dark:bg-[#1C1C1E] rounded-[20px] sm:rounded-3xl overflow-hidden border border-slate-200/90 dark:border-white/10 shadow-[0_4px_0_rgba(15,23,42,0.06),0_10px_22px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_0_rgba(0,0,0,0.3)]">
+                <div className="bevel-highlight md:col-span-5 flex flex-col bg-white dark:bg-[#182030] rounded-[20px] sm:rounded-3xl overflow-hidden border border-slate-200/90 dark:border-white/10 shadow-[0_4px_0_rgba(15,23,42,0.06),0_12px_26px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_0_rgba(0,0,0,0.38)]">
                   {(() => {
                     const heroOv = getItemOverride('home:hero');
                     return (
-                      <div className="relative w-full aspect-[16/8] md:aspect-auto md:flex-1 md:min-h-[120px] bg-sky-100 dark:bg-slate-900 overflow-hidden">
+                      <div className="relative w-full aspect-[16/8] md:aspect-auto md:flex-1 md:min-h-[128px] bg-[#E0F2FE] dark:bg-[#0E1729] overflow-hidden">
                         {heroOv?.activeVisualMode === 'video' && heroOv.video?.url ? (
                           <video
                             src={heroOv.video.url}
@@ -1270,7 +1384,7 @@ export default function App() {
                             }
                             alt="ShabdaFun playful Sanskrit world with frog, elephant, peacock, and lotus pond"
                             fallbackTitle="ShabdaFun Sanskrit Playground"
-                            fallbackAccent="#0284C7"
+                            fallbackAccent="#1D4ED8"
                             priority
                             className="w-full h-full object-cover object-center"
                           />
@@ -1318,10 +1432,10 @@ export default function App() {
                       }
                     }}
                     aria-label={`Hear Word of the Moment: ${currentSpotlight.devanagari} (${currentSpotlight.english})`}
-                    className="p-3 bg-gradient-to-r from-sky-50/80 via-white to-amber-50/70 dark:from-[#162230] dark:via-[#1C1C1E] dark:to-[#242018] border-t border-slate-200/70 dark:border-white/10 cursor-pointer"
+                    className="p-3.5 bg-gradient-to-r from-[#EFF6FF]/85 via-white to-amber-50/75 dark:from-[#162238] dark:via-[#182030] dark:to-[#242018] border-t border-slate-200/70 dark:border-white/10 cursor-pointer hover:brightness-[0.99] transition-all"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-bold text-[#007AFF] dark:text-[#0A84FF] truncate">
+                      <p className="text-[11px] font-bold text-[#0F766E] dark:text-teal-300 truncate">
                         Word of the Moment <span aria-hidden="true">·</span> Tap to hear
                       </p>
                       <button
@@ -1331,7 +1445,7 @@ export default function App() {
                           playPop();
                           setSpotlightIndex((i) => i + 1);
                         }}
-                        className="min-h-[34px] px-2.5 py-1 bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 active:scale-[0.97] text-slate-700 dark:text-zinc-200 text-[11px] font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0"
+                        className="arcade-press min-h-[34px] px-2.5 py-1 bg-[#F2EDE2] dark:bg-white/10 hover:bg-[#E7E0D0] dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-[11px] font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0"
                       >
                         Next →
                       </button>
@@ -1343,11 +1457,11 @@ export default function App() {
                           <span className="font-devanagari text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">
                             {currentSpotlight.devanagari}
                           </span>
-                          <span className="text-xs font-semibold text-sky-700 dark:text-sky-300">
+                          <span className="text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
                             {currentSpotlight.phonetic}
                           </span>
                         </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-zinc-200">
+                        <div className="mt-0.5 flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
                           <WordVisual word={currentSpotlight} size="xs" />
                           <span className="truncate">{currentSpotlight.english}</span>
                         </div>
@@ -1381,19 +1495,19 @@ export default function App() {
                 </div>
               </section>
 
-              {/* 6 Primary Learning Categories — Clean, Compact, 100% Clickable 3D Tiles */}
+              {/* 6 Primary Learning Categories — Purposefully Color-Coded, 100% Clickable 3D Tiles */}
               <section aria-label="Main Learning Categories" className="space-y-2.5 sm:space-y-3">
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="font-display text-base sm:text-xl font-extrabold text-slate-900 dark:text-white">
                     Choose Where to Start
                   </h2>
-                  <span className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-zinc-400">
+                  <span className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400">
                     {visibleTileCount} learning zones
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3.5 lg:gap-4">
-                  {/* 1. अभ्यासः – Practice */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-3.5 lg:gap-4">
+                  {/* 1. अभ्यासः – Practice (Deep Royal Blue: focus & foundational learning) */}
                   {isTileVisible('abhyasa') && (
                   <motion.button
                     type="button"
@@ -1404,14 +1518,14 @@ export default function App() {
                     whileHover={{ y: -3, scale: 1.01 }}
                     whileTap={{ y: 2, scale: 0.975 }}
                     transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[18px] sm:rounded-[22px] border-2 p-3 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#007AFF] ${PALETTE_STYLES.sky.surface} ${PALETTE_STYLES.sky.border} ${PALETTE_STYLES.sky.shadow3D}`}
+                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${PALETTE_STYLES.sky.surface} ${PALETTE_STYLES.sky.border} ${PALETTE_STYLES.sky.shadow3D}`}
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-sky-100 dark:bg-sky-950/80 border-2 border-sky-200 dark:border-sky-700 flex items-center justify-center text-[#007AFF] dark:text-[#0A84FF] shrink-0">
+                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#DBEAFE] dark:bg-[#1E3A8A]/70 border-2 border-[#BFDBFE] dark:border-[#3B82F6]/50 flex items-center justify-center text-[#1D4ED8] dark:text-[#60A5FA] shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-none">
                           <BookOpenCheck className="w-5 h-5" />
                         </span>
-                        <span className="font-devanagari text-[11px] font-bold text-[#007AFF] dark:text-[#0A84FF] truncate">
+                        <span className="font-devanagari text-[11px] font-bold text-[#1D4ED8] dark:text-[#60A5FA] truncate">
                           {tileMap.get('abhyasa')?.sanskritLabel || 'अभ्यासः'}
                         </span>
                       </div>
@@ -1423,7 +1537,7 @@ export default function App() {
                             </>
                           )}
                         </h3>
-                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-zinc-400 mt-0.5 leading-snug line-clamp-1">
+                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
                           {tileMap.get('abhyasa')?.subtitle || `4 Sections · ${publishedTopicsCount} Visual Topics`}
                         </p>
                       </div>
@@ -1433,12 +1547,12 @@ export default function App() {
                       <TileProgressBar
                         current={completedAbhyasaCount}
                         target={Math.max(1, publishedTopicsCount)}
-                        trackClass="bg-sky-100 dark:bg-sky-950/70"
-                        fillClass="bg-gradient-to-r from-[#007AFF] to-cyan-500"
+                        trackClass="bg-[#DBEAFE] dark:bg-[#1E3A8A]/50"
+                        fillClass="bg-gradient-to-r from-[#1D4ED8] to-[#3B82F6]"
                         statusText="Topics"
                         rightText={`${completedAbhyasaCount}/${publishedTopicsCount}`}
                       />
-                      <div className="flex items-center justify-between text-xs font-extrabold text-[#007AFF] dark:text-[#0A84FF]">
+                      <div className="flex items-center justify-between text-xs font-extrabold text-[#1D4ED8] dark:text-[#60A5FA]">
                         <span>{tileMap.get('abhyasa')?.ctaLabel || 'Open Lessons'}</span>
                         <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                       </div>
@@ -1446,7 +1560,7 @@ export default function App() {
                   </motion.button>
                   )}
 
-                  {/* 2. Arcade – Games */}
+                  {/* 2. Arcade – Games (Warm Orange: enthusiasm & exploration) */}
                   {isTileVisible('arcade') && (
                   <motion.button
                     type="button"
@@ -1457,14 +1571,14 @@ export default function App() {
                     whileHover={{ y: -3, scale: 1.01 }}
                     whileTap={{ y: 2, scale: 0.975 }}
                     transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[18px] sm:rounded-[22px] border-2 p-3 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 ${PALETTE_STYLES.violet.surface} ${PALETTE_STYLES.violet.border} ${PALETTE_STYLES.violet.shadow3D}`}
+                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${PALETTE_STYLES.orange.surface} ${PALETTE_STYLES.orange.border} ${PALETTE_STYLES.orange.shadow3D}`}
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-violet-100 dark:bg-violet-950/80 border-2 border-violet-200 dark:border-violet-700 flex items-center justify-center text-violet-600 dark:text-violet-300 shrink-0">
+                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-orange-100 dark:bg-orange-950/80 border-2 border-orange-200 dark:border-orange-700/70 flex items-center justify-center text-[#EA580C] dark:text-orange-300 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-none">
                           <Gamepad2 className="w-5 h-5" />
                         </span>
-                        <span className="font-devanagari text-[11px] font-bold text-violet-700 dark:text-violet-300 truncate">
+                        <span className="font-devanagari text-[11px] font-bold text-[#C2410C] dark:text-orange-300 truncate">
                           {tileMap.get('arcade')?.sanskritLabel || 'क्रीडाङ्गणम्'}
                         </span>
                       </div>
@@ -1472,7 +1586,7 @@ export default function App() {
                         <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
                           {tileMap.get('arcade')?.title || 'Arcade – Games'}
                         </h3>
-                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-zinc-400 mt-0.5 leading-snug line-clamp-1">
+                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
                           {tileMap.get('arcade')?.subtitle || `${GAME_CATALOG.length} Games · Speaking & Daily Quiz`}
                         </p>
                       </div>
@@ -1482,12 +1596,12 @@ export default function App() {
                       <TileProgressBar
                         current={progress.gamesPlayedIds.length}
                         target={GAME_CATALOG.length}
-                        trackClass="bg-violet-100 dark:bg-violet-950/70"
-                        fillClass="bg-gradient-to-r from-violet-500 to-fuchsia-500"
+                        trackClass="bg-orange-100 dark:bg-orange-950/70"
+                        fillClass="bg-gradient-to-r from-[#EA580C] to-[#F59E0B]"
                         statusText="Played"
                         rightText={`${progress.gamesPlayedIds.length}/${GAME_CATALOG.length}`}
                       />
-                      <div className="flex items-center justify-between text-xs font-extrabold text-violet-700 dark:text-violet-300">
+                      <div className="flex items-center justify-between text-xs font-extrabold text-[#C2410C] dark:text-orange-300">
                         <span>{tileMap.get('arcade')?.ctaLabel || 'Play Games'}</span>
                         <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                       </div>
@@ -1495,7 +1609,7 @@ export default function App() {
                   </motion.button>
                   )}
 
-                  {/* 3. Words – Vocabulary */}
+                  {/* 3. Words – Vocabulary (Calm Teal: clarity & comprehension) */}
                   {isTileVisible('wordbook') && (
                   <motion.button
                     type="button"
@@ -1506,14 +1620,14 @@ export default function App() {
                     whileHover={{ y: -3, scale: 1.01 }}
                     whileTap={{ y: 2, scale: 0.975 }}
                     transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[18px] sm:rounded-[22px] border-2 p-3 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600 ${WORDBOOK_TILE_THEME.surface} ${WORDBOOK_TILE_THEME.border} ${WORDBOOK_TILE_THEME.shadow3D}`}
+                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E] ${WORDBOOK_TILE_THEME.surface} ${WORDBOOK_TILE_THEME.border} ${WORDBOOK_TILE_THEME.shadow3D}`}
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-teal-100 dark:bg-teal-950/80 border-2 border-teal-200 dark:border-teal-700 flex items-center justify-center text-teal-700 dark:text-teal-300 shrink-0">
+                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-teal-100 dark:bg-teal-950/80 border-2 border-teal-200 dark:border-teal-700/70 flex items-center justify-center text-[#0F766E] dark:text-teal-300 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-none">
                           <BookOpen className="w-5 h-5" />
                         </span>
-                        <span className="font-devanagari text-[11px] font-bold text-teal-700 dark:text-teal-300 truncate">
+                        <span className="font-devanagari text-[11px] font-bold text-[#0F766E] dark:text-teal-300 truncate">
                           {tileMap.get('wordbook')?.sanskritLabel || 'चित्रपदकोशः'}
                         </span>
                       </div>
@@ -1521,7 +1635,7 @@ export default function App() {
                         <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
                           {tileMap.get('wordbook')?.title || 'Words – Vocabulary'}
                         </h3>
-                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-zinc-400 mt-0.5 leading-snug line-clamp-1">
+                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
                           {tileMap.get('wordbook')?.subtitle || `${CATEGORIES.length} Topics · ${SANSKRIT_WORDS.length} Words`}
                         </p>
                       </div>
@@ -1536,7 +1650,7 @@ export default function App() {
                         statusText="Learned"
                         rightText={`${progress.learnedWordIds.length}/${SANSKRIT_WORDS.length}`}
                       />
-                      <div className="flex items-center justify-between text-xs font-extrabold text-teal-700 dark:text-teal-300">
+                      <div className="flex items-center justify-between text-xs font-extrabold text-[#0F766E] dark:text-teal-300">
                         <span>{tileMap.get('wordbook')?.ctaLabel || 'Explore Words'}</span>
                         <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                       </div>
@@ -1544,7 +1658,7 @@ export default function App() {
                   </motion.button>
                   )}
 
-                  {/* 4. Adventure Map */}
+                  {/* 4. Adventure Map (Fresh Green: progress & growth) */}
                   {isTileVisible('map') && (
                   <motion.button
                     type="button"
@@ -1555,14 +1669,14 @@ export default function App() {
                     whileHover={{ y: -3, scale: 1.01 }}
                     whileTap={{ y: 2, scale: 0.975 }}
                     transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[18px] sm:rounded-[22px] border-2 p-3 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${PALETTE_STYLES.emerald.surface} ${PALETTE_STYLES.emerald.border} ${PALETTE_STYLES.emerald.shadow3D}`}
+                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] ${PALETTE_STYLES.emerald.surface} ${PALETTE_STYLES.emerald.border} ${PALETTE_STYLES.emerald.shadow3D}`}
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-100 dark:bg-emerald-950/80 border-2 border-emerald-200 dark:border-emerald-700 flex items-center justify-center text-emerald-700 dark:text-emerald-300 shrink-0">
+                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-100 dark:bg-emerald-950/80 border-2 border-emerald-200 dark:border-emerald-700/70 flex items-center justify-center text-[#15803D] dark:text-emerald-300 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-none">
                           <Compass className="w-5 h-5" />
                         </span>
-                        <span className="font-devanagari text-[11px] font-bold text-emerald-700 dark:text-emerald-300 truncate">
+                        <span className="font-devanagari text-[11px] font-bold text-[#15803D] dark:text-emerald-300 truncate">
                           {tileMap.get('map')?.sanskritLabel || 'साहस-मानचित्रम्'}
                         </span>
                       </div>
@@ -1570,7 +1684,7 @@ export default function App() {
                         <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
                           {tileMap.get('map')?.title || 'Adventure Map'}
                         </h3>
-                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-zinc-400 mt-0.5 leading-snug line-clamp-1">
+                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
                           {tileMap.get('map')?.subtitle || `Unlock ${ADVENTURE_REALMS.length} Sanskrit Realms`}
                         </p>
                       </div>
@@ -1581,11 +1695,11 @@ export default function App() {
                         current={realmsCompletedCount}
                         target={ADVENTURE_REALMS.length}
                         trackClass="bg-emerald-100 dark:bg-emerald-950/70"
-                        fillClass="bg-gradient-to-r from-emerald-400 to-teal-500"
+                        fillClass="bg-gradient-to-r from-[#15803D] to-[#10B981]"
                         statusText="Realms"
                         rightText={`${realmsCompletedCount}/${ADVENTURE_REALMS.length}`}
                       />
-                      <div className="flex items-center justify-between text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
+                      <div className="flex items-center justify-between text-xs font-extrabold text-[#15803D] dark:text-emerald-300">
                         <span>{tileMap.get('map')?.ctaLabel || 'Open Map'}</span>
                         <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                       </div>
@@ -1593,7 +1707,7 @@ export default function App() {
                   </motion.button>
                   )}
 
-                  {/* 5. Study – My Learning */}
+                  {/* 5. Study – My Learning (Warm Gold: stars, curiosity & rewards) */}
                   {isTileVisible('stars') && (
                   <motion.button
                     type="button"
@@ -1604,14 +1718,14 @@ export default function App() {
                     whileHover={{ y: -3, scale: 1.01 }}
                     whileTap={{ y: 2, scale: 0.975 }}
                     transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[18px] sm:rounded-[22px] border-2 p-3 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${PALETTE_STYLES.amber.surface} ${PALETTE_STYLES.amber.border} ${PALETTE_STYLES.amber.shadow3D}`}
+                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D97706] ${PALETTE_STYLES.amber.surface} ${PALETTE_STYLES.amber.border} ${PALETTE_STYLES.amber.shadow3D}`}
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-100 dark:bg-amber-950/80 border-2 border-amber-200 dark:border-amber-700 flex items-center justify-center text-amber-700 dark:text-amber-300 shrink-0">
+                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-100 dark:bg-amber-950/80 border-2 border-amber-200 dark:border-amber-700/70 flex items-center justify-center text-[#B45309] dark:text-amber-300 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-none">
                           <GraduationCap className="w-5 h-5" />
                         </span>
-                        <span className="font-devanagari text-[11px] font-bold text-amber-700 dark:text-amber-300 truncate">
+                        <span className="font-devanagari text-[11px] font-bold text-[#B45309] dark:text-amber-300 truncate">
                           {tileMap.get('stars')?.sanskritLabel || 'मम अध्ययनम्'}
                         </span>
                       </div>
@@ -1619,7 +1733,7 @@ export default function App() {
                         <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
                           {tileMap.get('stars')?.title || 'Study – My Learning'}
                         </h3>
-                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-zinc-400 mt-0.5 leading-snug line-clamp-1">
+                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
                           {tileMap.get('stars')?.subtitle || 'Scores, Badges & Voice History'}
                         </p>
                       </div>
@@ -1630,11 +1744,11 @@ export default function App() {
                         current={Math.min(progress.stars, 30)}
                         target={30}
                         trackClass="bg-amber-100 dark:bg-amber-950/70"
-                        fillClass="bg-gradient-to-r from-amber-400 to-orange-500"
+                        fillClass="bg-gradient-to-r from-[#D97706] to-[#FBBF24]"
                         statusText="Stars"
                         rightText={`${progress.stars} ⭐`}
                       />
-                      <div className="flex items-center justify-between text-xs font-extrabold text-amber-700 dark:text-amber-300">
+                      <div className="flex items-center justify-between text-xs font-extrabold text-[#B45309] dark:text-amber-300">
                         <span>{tileMap.get('stars')?.ctaLabel || 'My Progress'}</span>
                         <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                       </div>
@@ -1642,7 +1756,7 @@ export default function App() {
                   </motion.button>
                   )}
 
-                  {/* 6. Ranks – Leaderboard and Challenges */}
+                  {/* 6. Ranks – Leaderboard and Challenges (Creative Violet: special challenges) */}
                   {isTileVisible('leaderboard') && (
                   <motion.button
                     type="button"
@@ -1653,14 +1767,14 @@ export default function App() {
                     whileHover={{ y: -3, scale: 1.01 }}
                     whileTap={{ y: 2, scale: 0.975 }}
                     transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[18px] sm:rounded-[22px] border-2 p-3 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 ${PALETTE_STYLES.rose.surface} ${PALETTE_STYLES.rose.border} ${PALETTE_STYLES.rose.shadow3D}`}
+                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9] ${PALETTE_STYLES.violet.surface} ${PALETTE_STYLES.violet.border} ${PALETTE_STYLES.violet.shadow3D}`}
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-rose-100 dark:bg-rose-950/80 border-2 border-rose-200 dark:border-rose-700 flex items-center justify-center text-rose-600 dark:text-rose-300 shrink-0">
+                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-violet-100 dark:bg-violet-950/80 border-2 border-violet-200 dark:border-violet-700/70 flex items-center justify-center text-[#6D28D9] dark:text-violet-300 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-none">
                           <Trophy className="w-5 h-5" />
                         </span>
-                        <span className="font-devanagari text-[11px] font-bold text-rose-700 dark:text-rose-300 truncate">
+                        <span className="font-devanagari text-[11px] font-bold text-[#6D28D9] dark:text-violet-300 truncate">
                           {tileMap.get('leaderboard')?.sanskritLabel || 'अग्रणीसूची'}
                         </span>
                       </div>
@@ -1668,7 +1782,7 @@ export default function App() {
                         <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
                           {tileMap.get('leaderboard')?.title || 'Ranks – Challenges'}
                         </h3>
-                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-zinc-400 mt-0.5 leading-snug line-clamp-1">
+                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
                           {tileMap.get('leaderboard')?.subtitle || 'Leaderboards & 1v1 Matches'}
                         </p>
                       </div>
@@ -1678,12 +1792,12 @@ export default function App() {
                       <TileProgressBar
                         current={profile?.challengeWins ?? 0}
                         target={5}
-                        trackClass="bg-rose-100 dark:bg-rose-950/70"
-                        fillClass="bg-gradient-to-r from-rose-400 to-pink-500"
+                        trackClass="bg-violet-100 dark:bg-violet-950/70"
+                        fillClass="bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6]"
                         statusText="Points"
                         rightText={`${profile?.totalPoints ?? progress.xp} pts`}
                       />
-                      <div className="flex items-center justify-between text-xs font-extrabold text-rose-700 dark:text-rose-300">
+                      <div className="flex items-center justify-between text-xs font-extrabold text-[#6D28D9] dark:text-violet-300">
                         <span>{tileMap.get('leaderboard')?.ctaLabel || 'View Ranks'}</span>
                         <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                       </div>
@@ -2013,7 +2127,7 @@ export default function App() {
                 <div
                   role="tablist"
                   aria-label="Learner dashboard mode"
-                  className="inline-flex p-1 rounded-2xl bg-slate-200/80 dark:bg-[#2C2C2E] gap-1"
+                  className="inline-flex p-1 rounded-2xl bg-[#EAE3D2] dark:bg-[#212A3E] gap-1"
                 >
                   <button
                     type="button"
@@ -2025,8 +2139,8 @@ export default function App() {
                     }}
                     className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                       dashboardSubTab === 'study'
-                        ? 'bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                        ? 'bg-white dark:bg-[#182030] text-[#1D4ED8] dark:text-[#60A5FA] shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     <span className="font-devanagari">मम अध्ययनम्</span> · Progress
@@ -2041,8 +2155,8 @@ export default function App() {
                     }}
                     className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                       dashboardSubTab === 'passport'
-                        ? 'bg-white dark:bg-[#1C1C1E] text-slate-900 dark:text-white shadow-xs'
-                        : 'text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white'
+                        ? 'bg-white dark:bg-[#182030] text-[#B45309] dark:text-amber-300 shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     Badges &amp; Passport
@@ -2092,10 +2206,10 @@ export default function App() {
           {activeView === 'admin-audio' && (
             <section
               aria-label="Developer Access Guard"
-              className="max-w-lg mx-auto my-8 bg-white dark:bg-[#1C1C1E] rounded-3xl border border-slate-200 dark:border-white/10 shadow-sm p-6 sm:p-8 text-center space-y-4"
+              className="max-w-lg mx-auto my-8 bg-white dark:bg-[#182030] rounded-3xl border border-slate-200 dark:border-white/10 shadow-sm p-6 sm:p-8 text-center space-y-4"
             >
               {isVerifyingDeveloper ? (
-                <p className="text-sm font-semibold text-slate-600 dark:text-zinc-300">
+                <p className="text-sm font-semibold text-slate-600 dark:text-slate-300">
                   Verifying account permissions…
                 </p>
               ) : isDeveloperAuthenticated ? (
@@ -2103,7 +2217,7 @@ export default function App() {
                   <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
                     Inline Developer Mode Active
                   </h2>
-                  <p className="text-sm text-slate-600 dark:text-zinc-300 leading-relaxed">
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                     Signed in as <span className="font-bold text-amber-700 dark:text-amber-400">{developerEmail}</span>.
                     Open any question, answer option, word, or game to use the inline Edit button directly inside that item.
                   </p>
@@ -2118,14 +2232,14 @@ export default function App() {
                     <button
                       type="button"
                       onClick={openRecycleBin}
-                      className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-slate-700 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800 text-sm font-bold transition-colors cursor-pointer"
+                      className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#212A3E] text-sm font-bold transition-colors cursor-pointer"
                     >
                       Recycle Bin{recycleBinCount > 0 ? ` (${recycleBinCount})` : ''}
                     </button>
                     <button
                       type="button"
                       onClick={() => navigateTo(HOME_ROUTE, { replace: true })}
-                      className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-slate-600 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800 text-sm font-semibold transition-colors cursor-pointer"
+                      className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#212A3E] text-sm font-semibold transition-colors cursor-pointer"
                     >
                       Back to Home
                     </button>
@@ -2136,14 +2250,14 @@ export default function App() {
                   <h2 className="text-xl font-extrabold text-rose-700 dark:text-rose-400">
                     Access Denied
                   </h2>
-                  <p className="text-sm text-slate-600 dark:text-zinc-300 leading-relaxed">
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
                     Developer controls are restricted to the authorized owner account only. Ordinary learner accounts do not have permission to edit content or media.
                   </p>
                   <div className="pt-2">
                     <button
                       type="button"
                       onClick={() => navigateTo(HOME_ROUTE, { replace: true })}
-                      className="px-5 py-2.5 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-sm font-bold transition-colors cursor-pointer"
+                      className="px-5 py-2.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-sm font-bold transition-colors cursor-pointer"
                     >
                       Return to ShabdaFun Home
                     </button>
@@ -2152,13 +2266,14 @@ export default function App() {
               )}
             </section>
           )}
+          </div>
         </main>
 
-        <footer className="border-t border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#1C1C1E] mt-8">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-zinc-400">
-            <div className="font-semibold text-slate-700 dark:text-zinc-200 text-center sm:text-left">
+        <footer className="border-t border-slate-200/90 dark:border-white/10 bg-white/95 dark:bg-[#182030] mt-8">
+          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <div className="font-semibold text-slate-700 dark:text-slate-200 text-center sm:text-left">
               ShabdaFun{' '}
-              <span className="font-normal text-slate-500 dark:text-zinc-400">
+              <span className="font-normal text-slate-500 dark:text-slate-400">
                 · Interactive Sanskrit Learning Arcade &amp; Visual अभ्यासः (एकवचनम् &amp; बहुवचनम्)
               </span>
             </div>
@@ -2171,7 +2286,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={openRecycleBin}
-                  className="min-h-[32px] px-2 rounded-lg font-semibold text-slate-700 dark:text-zinc-200 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                  className="min-h-[32px] px-2 rounded-lg font-semibold text-slate-700 dark:text-slate-200 hover:text-amber-700 hover:bg-amber-50 dark:hover:bg-[#212A3E] transition-colors cursor-pointer"
                 >
                   Recycle Bin{recycleBinCount > 0 ? ` (${recycleBinCount})` : ''}
                 </button>
@@ -2179,7 +2294,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => void logoutDeveloper()}
-                  className="min-h-[32px] px-2 rounded-lg text-slate-500 dark:text-zinc-400 hover:text-rose-600 transition-colors cursor-pointer"
+                  className="min-h-[32px] px-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
                 >
                   Sign Out
                 </button>

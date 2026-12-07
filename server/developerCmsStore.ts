@@ -8,6 +8,7 @@ import type {
   DevSanskritContentItem,
   DevSectionMeta,
   DevSiteSettings,
+  GlobalAudioSettings,
   PublicSiteConfigResponse,
   SanskritContentCategory,
 } from '../shared/developerTypes.ts';
@@ -44,7 +45,71 @@ interface DeveloperCmsState {
   siteSettingsDraft: DevSiteSettings;
   siteSettingsPublished: DevSiteSettings;
   siteSettingsPrevious: DevSiteSettings | null;
+  globalAudioSettings: GlobalAudioSettings;
   auditLog: DevAuditEntry[];
+}
+
+export function createDefaultGlobalAudioSettings(nowIso = new Date().toISOString()): GlobalAudioSettings {
+  return {
+    ambient: {
+      tracks: {
+        birds: false,
+        pond: false,
+        breeze: false,
+        chimes: false,
+      },
+      volume: 0.55,
+      muted: false,
+    },
+    voiceVolume: 0.96,
+    voiceMuted: false,
+    sfxVolume: 0.82,
+    sfxMuted: false,
+    updatedAt: nowIso,
+  };
+}
+
+function normalizeGlobalAudioSettings(raw: unknown, fallbackIso: string): GlobalAudioSettings {
+  const defaults = createDefaultGlobalAudioSettings(fallbackIso);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return defaults;
+  }
+  const obj = raw as Record<string, unknown>;
+  const rawAmbient =
+    obj.ambient && typeof obj.ambient === 'object' && !Array.isArray(obj.ambient)
+      ? (obj.ambient as Record<string, unknown>)
+      : {};
+  const rawTracks =
+    rawAmbient.tracks && typeof rawAmbient.tracks === 'object' && !Array.isArray(rawAmbient.tracks)
+      ? (rawAmbient.tracks as Record<string, unknown>)
+      : {};
+
+  const clamp01 = (v: unknown, fb: number): number => {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return fb;
+    return Math.round(Math.max(0, Math.min(1, v)) * 1000) / 1000;
+  };
+
+  const ambientVol = clamp01(rawAmbient.volume, defaults.ambient.volume);
+  const voiceVol = clamp01(obj.voiceVolume, defaults.voiceVolume);
+  const sfxVol = clamp01(obj.sfxVolume, defaults.sfxVolume);
+
+  return {
+    ambient: {
+      tracks: {
+        birds: Boolean(rawTracks.birds),
+        pond: Boolean(rawTracks.pond),
+        breeze: Boolean(rawTracks.breeze),
+        chimes: Boolean(rawTracks.chimes),
+      },
+      volume: ambientVol,
+      muted: typeof rawAmbient.muted === 'boolean' ? rawAmbient.muted : ambientVol === 0,
+    },
+    voiceVolume: voiceVol,
+    voiceMuted: typeof obj.voiceMuted === 'boolean' ? obj.voiceMuted : voiceVol === 0,
+    sfxVolume: sfxVol,
+    sfxMuted: typeof obj.sfxMuted === 'boolean' ? obj.sfxMuted : sfxVol === 0,
+    updatedAt: typeof obj.updatedAt === 'string' && obj.updatedAt.trim() ? obj.updatedAt : fallbackIso,
+  };
 }
 
 function createDefaultSections(nowIso: string): DevSectionMeta[] {
@@ -369,6 +434,7 @@ export class DeveloperCmsStore {
             siteSettingsDraft: parsed.siteSettingsDraft ?? parsed.siteSettingsPublished,
             siteSettingsPublished: parsed.siteSettingsPublished,
             siteSettingsPrevious: parsed.siteSettingsPrevious ?? null,
+            globalAudioSettings: normalizeGlobalAudioSettings(parsed.globalAudioSettings, nowIso),
             auditLog: Array.isArray(parsed.auditLog) ? parsed.auditLog : [],
           };
         }
@@ -385,6 +451,7 @@ export class DeveloperCmsStore {
       siteSettingsDraft: defaults,
       siteSettingsPublished: defaults,
       siteSettingsPrevious: null,
+      globalAudioSettings: createDefaultGlobalAudioSettings(nowIso),
       auditLog: [],
     };
     this.state = fresh;
@@ -786,6 +853,110 @@ export class DeveloperCmsStore {
     this.state.siteSettingsPublished = restored;
     this.save();
     return { ok: true, settings: restored };
+  }
+
+  // ---- Developer-Only Global Audio Settings (Applied Automatically to All Learners) ----
+  public getGlobalAudioSettings(): GlobalAudioSettings {
+    const cur = this.state.globalAudioSettings;
+    return {
+      ambient: {
+        tracks: { ...cur.ambient.tracks },
+        volume: cur.ambient.volume,
+        muted: cur.ambient.muted,
+      },
+      voiceVolume: cur.voiceVolume,
+      voiceMuted: cur.voiceMuted,
+      sfxVolume: cur.sfxVolume,
+      sfxMuted: cur.sfxMuted,
+      updatedAt: cur.updatedAt,
+    };
+  }
+
+  public updateGlobalAudioSettings(
+    payload: unknown,
+    actor: string,
+  ): { ok: true; settings: GlobalAudioSettings } | { ok: false; status: number; error: string } {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return { ok: false, status: 400, error: 'Invalid audio settings payload.' };
+    }
+    const obj = payload as Record<string, unknown>;
+    const current = this.state.globalAudioSettings;
+
+    const validateOptionalUnitNumber = (val: unknown, fallback: number): number | null => {
+      if (val === undefined) return fallback;
+      if (typeof val !== 'number' || !Number.isFinite(val)) return null;
+      return Math.round(Math.max(0, Math.min(1, val)) * 1000) / 1000;
+    };
+
+    const rawAmbient =
+      obj.ambient !== undefined
+        ? obj.ambient && typeof obj.ambient === 'object' && !Array.isArray(obj.ambient)
+          ? (obj.ambient as Record<string, unknown>)
+          : null
+        : {};
+    if (rawAmbient === null) {
+      return { ok: false, status: 400, error: 'Invalid ambient settings object.' };
+    }
+
+    const rawTracks =
+      rawAmbient.tracks !== undefined
+        ? rawAmbient.tracks && typeof rawAmbient.tracks === 'object' && !Array.isArray(rawAmbient.tracks)
+          ? (rawAmbient.tracks as Record<string, unknown>)
+          : null
+        : {};
+    if (rawTracks === null) {
+      return { ok: false, status: 400, error: 'Invalid ambient tracks object.' };
+    }
+
+    const validateTrackBool = (val: unknown, fallback: boolean): boolean | null => {
+      if (val === undefined) return fallback;
+      if (typeof val !== 'boolean') return null;
+      return val;
+    };
+
+    const birds = validateTrackBool(rawTracks.birds, current.ambient.tracks.birds);
+    const pond = validateTrackBool(rawTracks.pond, current.ambient.tracks.pond);
+    const breeze = validateTrackBool(rawTracks.breeze, current.ambient.tracks.breeze);
+    const chimes = validateTrackBool(rawTracks.chimes, current.ambient.tracks.chimes);
+    if (birds === null || pond === null || breeze === null || chimes === null) {
+      return { ok: false, status: 400, error: 'Ambient track toggles must be booleans.' };
+    }
+
+    const ambientVolume = validateOptionalUnitNumber(rawAmbient.volume, current.ambient.volume);
+    const voiceVolume = validateOptionalUnitNumber(obj.voiceVolume, current.voiceVolume);
+    const sfxVolume = validateOptionalUnitNumber(obj.sfxVolume, current.sfxVolume);
+    if (ambientVolume === null || voiceVolume === null || sfxVolume === null) {
+      return { ok: false, status: 400, error: 'Audio volume values must be finite numbers between 0 and 1.' };
+    }
+
+    const ambientMuted = validateTrackBool(rawAmbient.muted, current.ambient.muted);
+    const voiceMuted = validateTrackBool(obj.voiceMuted, current.voiceMuted);
+    const sfxMuted = validateTrackBool(obj.sfxMuted, current.sfxMuted);
+    if (ambientMuted === null || voiceMuted === null || sfxMuted === null) {
+      return { ok: false, status: 400, error: 'Mute flags must be booleans.' };
+    }
+
+    const updated: GlobalAudioSettings = {
+      ambient: {
+        tracks: { birds, pond, breeze, chimes },
+        volume: ambientVolume,
+        muted: ambientMuted,
+      },
+      voiceVolume,
+      voiceMuted,
+      sfxVolume,
+      sfxMuted,
+      updatedAt: new Date().toISOString(),
+    };
+
+    this.state.globalAudioSettings = updated;
+    this.recordAudit({
+      actor,
+      module: 'site-settings',
+      action: 'update_global_audio_settings',
+      summary: `Updated global audio settings (voice ${Math.round(voiceVolume * 100)}%, sfx ${Math.round(sfxVolume * 100)}%, nature ${Math.round(ambientVolume * 100)}%)`,
+    });
+    return { ok: true, settings: this.getGlobalAudioSettings() };
   }
 
   public getPublicSiteConfig(): PublicSiteConfigResponse {

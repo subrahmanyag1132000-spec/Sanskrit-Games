@@ -109,14 +109,14 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
               playPop();
               onBack();
             }}
-            className="inline-flex items-center gap-1.5 min-h-[42px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/12 hover:bg-slate-50 dark:hover:bg-[#2C2C2E] active:scale-[0.97] text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-200 transition-all cursor-pointer shrink-0"
+            className="arcade-press inline-flex items-center gap-1.5 min-h-[42px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#182030] border border-slate-200 dark:border-white/12 hover:bg-slate-50 dark:hover:bg-[#212A3E] text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 transition-all cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
             <span>{activeCategory !== 'all' ? 'All Games' : 'Home'}</span>
           </button>
 
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#007AFF] dark:text-[#0A84FF]">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#EA580C] dark:text-orange-400">
               <Gamepad2 className="w-3.5 h-3.5 shrink-0" />
               <span className="font-devanagari">संस्कृत क्रीडाङ्गणम्</span>
               <span aria-hidden="true">·</span>
@@ -147,10 +147,10 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
                 playPop();
                 onSelectCategory(cat.id);
               }}
-              className={`min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border whitespace-nowrap shrink-0 transition-all active:scale-[0.97] cursor-pointer ${
+              className={`arcade-press min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 isSelected
-                  ? 'bg-[#007AFF] text-white border-[#007AFF] shadow-xs'
-                  : 'bg-white dark:bg-[#1C1C1E] border-slate-200 dark:border-white/10 text-slate-700 dark:text-zinc-300 hover:border-sky-300'
+                  ? 'bg-[#EA580C] text-white border-[#C2410C] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_2px_0_#9A3412]'
+                  : 'bg-white dark:bg-[#182030] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-orange-300 dark:hover:border-orange-500/40'
               }`}
             >
               {cat.label} ({cat.gameIds.length})
@@ -252,7 +252,7 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
                   </div>
 
                   {isCompleted && (
-                    <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 px-1.5 py-0.5 rounded-lg bg-white/95 dark:bg-zinc-900/90 backdrop-blur-sm border border-amber-200 dark:border-amber-500/30 shadow-xs flex items-center gap-0.5">
+                    <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 px-1.5 py-0.5 rounded-lg bg-white/95 dark:bg-[#182030]/95 backdrop-blur-sm border border-amber-200 dark:border-amber-500/30 shadow-xs flex items-center gap-0.5">
                       <EarnedStarsRow earned={earnedStars} size="sm" />
                     </div>
                   )}
@@ -260,7 +260,7 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
 
                 <div className="pt-2 sm:pt-2.5 px-0.5 sm:px-1 pb-0.5 flex-1 flex flex-col justify-between gap-2">
                   <div className="space-y-0.5">
-                    <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-zinc-400">
+                    <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400">
                       <span className="truncate">{game.skillFocus}</span>
                       {isCurrentQuest && (
                         <span
@@ -338,22 +338,22 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
             className={`group text-left rounded-[18px] sm:rounded-[22px] border-2 p-3 sm:p-4 flex items-center justify-between gap-3 cursor-pointer ${PALETTE_STYLES.rose.surface} ${PALETTE_STYLES.rose.border} ${PALETTE_STYLES.rose.shadow3D}`}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <span className="w-11 h-11 rounded-2xl bg-rose-100 dark:bg-rose-950/80 border-2 border-rose-200 dark:border-rose-700 flex items-center justify-center text-rose-600 dark:text-rose-300 shrink-0">
+              <span className="w-11 h-11 rounded-2xl bg-rose-100 dark:bg-rose-950/80 border-2 border-rose-200 dark:border-rose-700/70 flex items-center justify-center text-[#E11D48] dark:text-rose-300 shrink-0">
                 <Mic className="w-5 h-5" />
               </span>
               <div className="min-w-0">
-                <div className="font-devanagari text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                <div className="font-devanagari text-[11px] font-bold text-[#BE123C] dark:text-rose-300">
                   वाक्-अभ्यासः · {progress.practicedPronunciationIds.length} spoken
                 </div>
                 <h2 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight truncate">
                   Pronunciation Studio
                 </h2>
-                <p className="text-[11px] sm:text-xs text-slate-600 dark:text-zinc-400 truncate">
+                <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 truncate">
                   Speak Sanskrit words &amp; check accuracy
                 </p>
               </div>
             </div>
-            <span className="min-h-[38px] px-3 py-1.5 rounded-xl bg-rose-600 text-white text-xs font-extrabold whitespace-nowrap shrink-0 shadow-[0_2px_0_#BE123C]">
+            <span className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#E11D48] text-white text-xs font-extrabold whitespace-nowrap shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_2px_0_#9F1239]">
               Speak
             </span>
           </motion.button>
@@ -368,24 +368,24 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
             whileHover={{ y: -3, scale: 1.01 }}
             whileTap={{ y: 2, scale: 0.98 }}
             transition={ARCADE_TILE_SPRING}
-            className={`group text-left rounded-[18px] sm:rounded-[22px] border-2 p-3 sm:p-4 flex items-center justify-between gap-3 cursor-pointer ${
+            className={`group text-left rounded-[20px] sm:rounded-[22px] border-2 p-3.5 sm:p-4 flex items-center justify-between gap-3 cursor-pointer ${
               isDailyDoneToday
                 ? `${PALETTE_STYLES.emerald.surface} ${PALETTE_STYLES.emerald.border} ${PALETTE_STYLES.emerald.shadow3D}`
-                : `${PALETTE_STYLES.amber.surface} ${PALETTE_STYLES.amber.border} ${PALETTE_STYLES.amber.shadow3D}`
+                : `${PALETTE_STYLES.orange.surface} ${PALETTE_STYLES.orange.border} ${PALETTE_STYLES.orange.shadow3D}`
             }`}
           >
             <div className="flex items-center gap-3 min-w-0">
               <span
                 className={`w-11 h-11 rounded-2xl border-2 flex items-center justify-center shrink-0 ${
                   isDailyDoneToday
-                    ? 'bg-emerald-100 dark:bg-emerald-950/80 border-emerald-200 dark:border-emerald-700 text-emerald-600 dark:text-emerald-300'
-                    : 'bg-amber-100 dark:bg-amber-950/80 border-amber-200 dark:border-amber-700 text-orange-600 dark:text-amber-300'
+                    ? 'bg-emerald-100 dark:bg-emerald-950/80 border-emerald-200 dark:border-emerald-700/70 text-[#15803D] dark:text-emerald-300'
+                    : 'bg-orange-100 dark:bg-orange-950/80 border-orange-200 dark:border-orange-700/70 text-[#EA580C] dark:text-orange-300'
                 }`}
               >
                 {isDailyDoneToday ? <CheckCircle2 className="w-5 h-5" /> : <Calendar className="w-5 h-5" />}
               </span>
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-orange-700 dark:text-amber-300">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#C2410C] dark:text-orange-300">
                   <span>{todayDisplayDate}</span>
                   <span aria-hidden="true">·</span>
                   <MilestoneStreakFlame streak={dailyStreak} />
@@ -393,7 +393,7 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
                 <h2 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight truncate">
                   Daily Sanskrit Quiz
                 </h2>
-                <p className="text-[11px] sm:text-xs text-slate-600 dark:text-zinc-400 truncate">
+                <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 truncate">
                   {isDailyDoneToday
                     ? 'Completed today · View your score'
                     : `5 quick questions from ${SANSKRIT_WORDS.length} words`}
@@ -403,8 +403,8 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
             <span
               className={`min-h-[38px] px-3 py-1.5 rounded-xl text-white text-xs font-extrabold whitespace-nowrap shrink-0 inline-flex items-center gap-1 ${
                 isDailyDoneToday
-                  ? 'bg-emerald-600 shadow-[0_2px_0_#047857]'
-                  : 'bg-orange-500 shadow-[0_2px_0_#C2410C]'
+                  ? 'bg-[#15803D] shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_2px_0_#14532D]'
+                  : 'bg-[#EA580C] shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_2px_0_#9A3412]'
               }`}
             >
               <Star className="w-3 h-3 fill-current" />

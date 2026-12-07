@@ -23,7 +23,7 @@ export interface AudioSpeakerButtonProps {
   ariaLabel?: string;
   title?: string;
   size?: 'xs' | 'sm' | 'md' | 'lg';
-  variant?: 'sky' | 'indigo' | 'emerald' | 'amber' | 'violet' | 'white' | 'subtle' | 'solid-sky';
+  variant?: 'sky' | 'teal' | 'indigo' | 'emerald' | 'amber' | 'violet' | 'white' | 'subtle' | 'solid-sky';
   stopPropagation?: boolean;
   className?: string;
   onBeforePlay?: () => void;
@@ -48,36 +48,40 @@ const VARIANT_STYLES: Record<
   { idle: string; active: string }
 > = {
   sky: {
-    idle: 'bg-sky-50 hover:bg-sky-100 text-[#007AFF] border border-sky-200/80 dark:bg-sky-500/15 dark:hover:bg-sky-500/25 dark:text-sky-300 dark:border-sky-500/30',
-    active: 'bg-[#007AFF] text-white border border-[#007AFF] ring-2 ring-sky-300/70',
+    idle: 'bg-[#EFF6FF] hover:bg-[#DBEAFE] text-[#1D4ED8] border border-[#BFDBFE] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_2px_0_rgba(147,197,253,0.45)] dark:bg-[#1E3A8A]/40 dark:hover:bg-[#1E3A8A]/60 dark:text-[#60A5FA] dark:border-[#3B82F6]/35 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
+    active: 'bg-[#1D4ED8] text-white border border-[#1E40AF] ring-2 ring-[#93C5FD]/80 shadow-[0_2px_0_#1E3A8A]',
+  },
+  teal: {
+    idle: 'bg-teal-50 hover:bg-teal-100 text-[#0F766E] border border-teal-200/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_2px_0_rgba(153,246,228,0.5)] dark:bg-teal-950/50 dark:hover:bg-teal-900/60 dark:text-teal-300 dark:border-teal-500/35 dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]',
+    active: 'bg-[#0F766E] text-white border border-teal-800 ring-2 ring-teal-300/75 shadow-[0_2px_0_#115E59]',
   },
   'solid-sky': {
-    idle: 'bg-[#007AFF] hover:bg-[#0066D6] text-white border border-[#007AFF] shadow-xs',
-    active: 'bg-[#0055B3] text-white border border-[#0055B3] ring-2 ring-sky-300/80',
+    idle: 'bg-[#1D4ED8] hover:bg-[#1E40AF] text-white border border-[#1E40AF] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_3px_0_#1E3A8A]',
+    active: 'bg-[#1E3A8A] text-white border border-[#172554] ring-2 ring-[#93C5FD]/80 shadow-[0_1px_0_#172554]',
   },
   indigo: {
-    idle: 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 dark:text-indigo-300 dark:border-indigo-500/30',
+    idle: 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:bg-indigo-500/15 dark:hover:bg-indigo-500/25 dark:text-indigo-300 dark:border-indigo-500/30',
     active: 'bg-indigo-600 text-white border border-indigo-600 ring-2 ring-indigo-300/70',
   },
   emerald: {
-    idle: 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:text-emerald-300 dark:border-emerald-500/30',
-    active: 'bg-emerald-600 text-white border border-emerald-600 ring-2 ring-emerald-300/70',
+    idle: 'bg-emerald-50 hover:bg-emerald-100 text-[#15803D] border border-emerald-200/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_2px_0_rgba(167,243,208,0.5)] dark:bg-emerald-500/15 dark:hover:bg-emerald-500/25 dark:text-emerald-300 dark:border-emerald-500/30',
+    active: 'bg-[#15803D] text-white border border-emerald-700 ring-2 ring-emerald-300/70 shadow-[0_2px_0_#14532D]',
   },
   amber: {
-    idle: 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/80 dark:bg-amber-500/15 dark:hover:bg-amber-500/25 dark:text-amber-300 dark:border-amber-500/30',
-    active: 'bg-amber-600 text-white border border-amber-600 ring-2 ring-amber-300/70',
+    idle: 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_2px_0_rgba(253,230,138,0.5)] dark:bg-amber-500/15 dark:hover:bg-amber-500/25 dark:text-amber-300 dark:border-amber-500/30',
+    active: 'bg-[#D97706] text-white border border-amber-700 ring-2 ring-amber-300/70 shadow-[0_2px_0_#92400E]',
   },
   violet: {
-    idle: 'bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200/80 dark:bg-violet-500/15 dark:hover:bg-violet-500/25 dark:text-violet-300 dark:border-violet-500/30',
-    active: 'bg-violet-600 text-white border border-violet-600 ring-2 ring-violet-300/70',
+    idle: 'bg-violet-50 hover:bg-violet-100 text-[#6D28D9] border border-violet-200/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_2px_0_rgba(221,214,254,0.5)] dark:bg-violet-500/15 dark:hover:bg-violet-500/25 dark:text-violet-300 dark:border-violet-500/30',
+    active: 'bg-[#6D28D9] text-white border border-violet-700 ring-2 ring-violet-300/70 shadow-[0_2px_0_#4C1D95]',
   },
   white: {
-    idle: 'bg-white/95 hover:bg-white text-[#007AFF] border border-white/60 shadow-sm dark:bg-zinc-900/90 dark:hover:bg-zinc-800 dark:text-sky-300 dark:border-white/15',
-    active: 'bg-[#007AFF] text-white border border-[#007AFF] ring-2 ring-sky-300/80 shadow-sm',
+    idle: 'bg-white/95 hover:bg-white text-[#1D4ED8] border border-white/70 shadow-sm dark:bg-[#182030]/95 dark:hover:bg-[#212A3E] dark:text-[#60A5FA] dark:border-white/15',
+    active: 'bg-[#1D4ED8] text-white border border-[#1E40AF] ring-2 ring-[#93C5FD]/80 shadow-sm',
   },
   subtle: {
-    idle: 'bg-slate-100/90 hover:bg-sky-50 text-slate-700 hover:text-[#007AFF] border border-slate-200/80 dark:bg-zinc-800/80 dark:hover:bg-sky-500/20 dark:text-zinc-200 dark:border-white/10',
-    active: 'bg-[#007AFF] text-white border border-[#007AFF] ring-2 ring-sky-300/70',
+    idle: 'bg-[#F2EDE2]/90 hover:bg-[#EFF6FF] text-slate-700 hover:text-[#1D4ED8] border border-slate-200/80 dark:bg-[#212A3E]/90 dark:hover:bg-[#1E3A8A]/40 dark:text-slate-200 dark:border-white/10',
+    active: 'bg-[#1D4ED8] text-white border border-[#1E40AF] ring-2 ring-[#93C5FD]/70',
   },
 };
 
@@ -186,21 +190,24 @@ export const AudioSpeakerButton: React.FC<AudioSpeakerButtonProps> = ({
       aria-busy={isLoading}
       aria-pressed={isPlaying}
       title={computedTitle}
-      className={`relative inline-flex items-center justify-center font-extrabold transition-all cursor-pointer active:scale-95 shrink-0 select-none ${
+      className={`arcade-press relative inline-flex items-center justify-center font-extrabold transition-all cursor-pointer shrink-0 select-none ${
         SIZE_STYLES[size]
       } ${!label ? 'px-0' : ''} ${isActive ? styleVariant.active : styleVariant.idle} ${className}`}
     >
       {isLoading ? (
         <Loader2 className={`${ICON_SIZES[size]} animate-spin`} aria-hidden="true" />
+      ) : isPlaying ? (
+        <span className="inline-flex items-end justify-center gap-[2.5px] h-4 w-4" aria-hidden="true">
+          <span className="w-[2.5px] h-full rounded-full bg-current origin-bottom animate-sound-bar-1" />
+          <span className="w-[2.5px] h-full rounded-full bg-current origin-bottom animate-sound-bar-2" />
+          <span className="w-[2.5px] h-full rounded-full bg-current origin-bottom animate-sound-bar-3" />
+        </span>
       ) : (
-        <Volume2
-          className={`${ICON_SIZES[size]} ${isPlaying ? 'animate-pulse' : ''}`}
-          aria-hidden="true"
-        />
+        <Volume2 className={ICON_SIZES[size]} aria-hidden="true" />
       )}
       {label && (
         <span className="whitespace-nowrap">
-          {isLoading ? 'Loading…' : isPlaying ? label : label}
+          {isLoading ? 'Loading…' : label}
         </span>
       )}
       {isPending && !isActive && (

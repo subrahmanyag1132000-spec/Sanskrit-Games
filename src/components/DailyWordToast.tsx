@@ -84,7 +84,7 @@ export const DailyWordToast: React.FC<DailyWordToastProps> = ({
           onMouseLeave={() => setIsPaused(false)}
           onFocusCapture={() => setIsPaused(true)}
           onBlurCapture={() => setIsPaused(false)}
-          className="fixed bottom-[72px] sm:bottom-[76px] left-4 right-4 sm:left-auto sm:right-6 sm:w-[360px] z-40 rounded-[22px] border-2 border-amber-300/90 dark:border-amber-500/40 bg-gradient-to-b from-amber-50/95 via-white to-orange-50/90 dark:from-[#262118]/95 dark:via-[#1C1C1E]/95 dark:to-[#1C1C1E]/95 shadow-[0_6px_0_rgba(217,119,6,0.26),0_20px_32px_-12px_rgba(15,23,42,0.28)] overflow-hidden backdrop-blur-md"
+          className="fixed bottom-[72px] sm:bottom-[76px] left-4 right-4 sm:left-auto sm:right-6 sm:w-[360px] z-40 rounded-[22px] border-2 border-amber-300/90 dark:border-amber-500/40 bg-gradient-to-b from-amber-50/95 via-white to-orange-50/90 dark:from-[#262118]/95 dark:via-[#182030]/95 dark:to-[#182030]/95 shadow-[0_6px_0_rgba(217,119,6,0.26),0_20px_32px_-12px_rgba(15,23,42,0.28)] overflow-hidden backdrop-blur-md"
         >
           {/* Subtle top glossy sheen matching arcade tiles */}
           <div
@@ -100,7 +100,7 @@ export const DailyWordToast: React.FC<DailyWordToastProps> = ({
                 <span aria-hidden="true" className="text-amber-400">
                   ·
                 </span>
-                <span className="font-semibold text-slate-600 dark:text-zinc-400 truncate">
+                <span className="font-semibold text-slate-600 dark:text-slate-400 truncate">
                   {getWordTopicLabel(word)}
                 </span>
               </div>
@@ -119,7 +119,7 @@ export const DailyWordToast: React.FC<DailyWordToastProps> = ({
 
             {/* Word highlight row */}
             <div className="flex items-center gap-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#2C2C2E] border-2 border-amber-200/90 dark:border-amber-500/30 shadow-xs flex items-center justify-center shrink-0">
+              <div className="w-14 h-14 rounded-2xl bg-white dark:bg-[#212A3E] border-2 border-amber-200/90 dark:border-amber-500/30 shadow-xs flex items-center justify-center shrink-0">
                 <WordVisual word={word} size="md" />
               </div>
 
@@ -153,7 +153,7 @@ export const DailyWordToast: React.FC<DailyWordToastProps> = ({
                 label="Listen"
                 ariaLabel={`Listen to ${word.devanagari}`}
                 onBeforePlay={() => setRemainingMs(AUTO_DISMISS_MS)}
-                className="shadow-[0_3px_0_#0051A8]"
+                className="shadow-[0_3px_0_#1E3A8A]"
               />
 
               <button

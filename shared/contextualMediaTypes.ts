@@ -96,5 +96,9 @@ export interface ContextualEditTarget {
   /** Which media tabs are relevant for this specific item (default: image + video + audio) */
   supportsVisual?: boolean;
   supportsAudio?: boolean;
+  /** Enables contextual Clue Star Cost & Learner Star Wallet controls inside ContextualMediaSheet */
+  supportsClueStars?: boolean;
+  /** Optional initial section to focus when opening ContextualMediaSheet */
+  initialTab?: 'media' | 'stars';
   abhyasaBinding?: ContextualAbhyasaBinding;
 }

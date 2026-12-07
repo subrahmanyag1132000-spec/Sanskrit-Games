@@ -38,13 +38,13 @@ interface ConfettiParticle {
 }
 
 const CONFETTI_COLORS = [
-  '#F59E0B', // Marigold gold
-  '#FBBF24', // Warm star yellow
-  '#0284C7', // Sky blue
-  '#10B981', // Emerald green
-  '#EC4899', // Lotus pink
-  '#8B5CF6', // Sandhi violet
-  '#F97316', // Saffron orange
+  '#D97706', // Warm gold
+  '#FBBF24', // Star yellow
+  '#1D4ED8', // Deep royal blue
+  '#15803D', // Fresh green
+  '#0F766E', // Calm teal
+  '#6D28D9', // Creative violet
+  '#EA580C', // Warm orange
 ];
 
 function drawFivePointStar(
@@ -147,7 +147,7 @@ export const StarConfettiOverlay: React.FC<StarConfettiOverlayProps> = ({ event,
     const dismissTimer = window.setTimeout(() => {
       setBannerVisible(false);
       onDoneRef.current();
-    }, 3900);
+    }, 2900);
 
     if (prefersReducedMotion) {
       return () => window.clearTimeout(dismissTimer);
@@ -275,9 +275,9 @@ export const StarConfettiOverlay: React.FC<StarConfettiOverlayProps> = ({ event,
         aria-live="polite"
         className="fixed top-20 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-md pointer-events-auto animate-pop"
       >
-        <div className="bg-white border border-amber-300 shadow-lg rounded-2xl px-5 py-4 flex items-center justify-between gap-4">
+        <div className="bevel-highlight bg-white/98 dark:bg-[#182030]/98 border-2 border-amber-300 dark:border-amber-500/45 shadow-[0_6px_0_rgba(217,119,6,0.22),0_18px_30px_-10px_rgba(15,23,42,0.28)] rounded-2xl px-5 py-4 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-12 h-12 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+            <div className="w-12 h-12 rounded-xl bg-amber-100 dark:bg-amber-950/70 text-[#D97706] dark:text-amber-300 flex items-center justify-center shrink-0">
               <Star className="w-6 h-6 fill-amber-500 text-amber-500" />
             </div>
 
@@ -290,16 +290,16 @@ export const StarConfettiOverlay: React.FC<StarConfettiOverlayProps> = ({ event,
                   />
                 ))}
                 {event.starsEarned > 5 && (
-                  <span className="text-xs font-bold text-amber-700 ml-1 tabular-nums">
+                  <span className="text-xs font-bold text-amber-700 dark:text-amber-300 ml-1 tabular-nums">
                     +{event.starsEarned - 5}
                   </span>
                 )}
               </div>
 
-              <p className="font-display text-lg font-extrabold text-slate-900 tabular-nums leading-tight mt-0.5">
+              <p className="font-display text-lg font-extrabold text-slate-900 dark:text-white tabular-nums leading-tight mt-0.5">
                 +{event.starsEarned} {event.starsEarned === 1 ? 'Star' : 'Stars'} Earned!
               </p>
-              <p className="text-xs font-medium text-slate-600 truncate mt-0.5">
+              <p className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate mt-0.5">
                 {event.title}
                 {event.subtitle ? (
                   <>
