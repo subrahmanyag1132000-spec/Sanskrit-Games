@@ -9,6 +9,7 @@ import {
   type DeveloperAuthorizedRequest,
 } from './server/developerAccessControl.ts';
 import { AudioLibraryStore } from './server/audioLibraryStore.ts';
+import { getVexylTtsAdapter } from './server/ttsProviderAdapter.ts';
 import { APPROVED_VOICE_CONFIG } from './server/approvedVoiceConfig.ts';
 import { AbhyasaStore } from './server/abhyasaStore.ts';
 import { DevVoiceRecordingStore } from './server/devVoiceRecordingStore.ts';
@@ -18,7 +19,9 @@ import { StarEconomyStore } from './server/starEconomyStore.ts';
 import type { ContextualAbhyasaBinding, ContextualMediaKind } from './shared/contextualMediaTypes.ts';
 import {
   getMimeForFormat,
+  type AudioContentType,
   type AudioPriority,
+  type BulkQueueState,
   type SpeechLanguage,
   type StudioVoiceName,
   type TtsKind,
@@ -158,14 +161,115 @@ async function startServer() {
   const devCmsStore = new DeveloperCmsStore(__dirname);
   const contextualMediaStore = new ContextualMediaStore(__dirname);
   const starEconomyStore = new StarEconomyStore(__dirname);
+  const syncLiveAudioInventory = (autoEnqueueChanges = false) => {
+    const summary = audioStore.syncCompleteInventory({
+      liveAbhyasaExercises: abhyasaStore.listExercisesWithValidation().map((item) => item.exercise),
+      liveCmsItems: devCmsStore.listSanskritContent(),
+      liveCmsGames: devCmsStore.listGames(),
+      persist: true,
+      autoEnqueueChanges,
+    });
+    return summary;
+  };
+
+  // Automatically register any newly added Abhyāsa, CMS, or Game items into the audio inventory at startup (never triggers regeneration on reload)
+  syncLiveAudioInventory(false);
   // Strict single-developer middleware: verifies Firebase Google Sign-In ID token + allowlist on EVERY protected route
   const requireAdminAuth = createRequireAuthorizedDeveloper({ rootDir: __dirname });
 
-  // Serve permanent static audio assets directly (frog croaks, companion clips, dev recordings, and organized folders)
+  // Helper: serves an in-memory/disk audio Buffer with full HTTP Range (206 Partial Content),
+  // ETag/304, immutable 1-year caching, and Server-Timing diagnostics.
+  const sendAudioBufferWithRange = (
+    req: express.Request,
+    res: express.Response,
+    buffer: Buffer,
+    mimeType: string,
+    etag: string,
+    lookupMs: number,
+    extraHeaders: Record<string, string>,
+  ) => {
+    res.setHeader('Content-Type', mimeType);
+    res.setHeader('Accept-Ranges', 'bytes');
+    res.setHeader('ETag', etag);
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Server-Timing', `lookup;dur=${lookupMs.toFixed(2)}`);
+    for (const [k, v] of Object.entries(extraHeaders)) {
+      res.setHeader(k, v);
+    }
+
+    if (req.headers['if-none-match'] === etag) {
+      res.status(304).end();
+      return;
+    }
+
+    const total = buffer.length;
+    const rangeHeader = req.headers.range;
+    if (typeof rangeHeader === 'string' && rangeHeader.startsWith('bytes=')) {
+      const firstRange = rangeHeader.slice(6).split(',')[0].trim();
+      const match = /^(\d*)-(\d*)$/.exec(firstRange);
+      if (match) {
+        let start = match[1] ? Number(match[1]) : 0;
+        let end = match[2] ? Number(match[2]) : total - 1;
+        if (!match[1] && match[2]) {
+          // Suffix byte range: bytes=-N
+          const suffix = Number(match[2]);
+          start = Math.max(0, total - suffix);
+          end = total - 1;
+        }
+        if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && start < total) {
+          end = Math.min(total - 1, Math.max(start, end));
+          const chunk = buffer.subarray(start, end + 1);
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${total}`);
+          res.setHeader('Content-Length', String(chunk.length));
+          res.status(206).send(chunk);
+          return;
+        }
+        res.setHeader('Content-Range', `bytes */${total}`);
+        res.status(416).end();
+        return;
+      }
+    }
+
+    res.setHeader('Content-Length', String(total));
+    res.status(200).send(buffer);
+  };
+
+  // Serve canonical permanent ShabdaFun audio library (/shabdafun-audio/*) with strong caching & Range support
+  app.use(
+    '/shabdafun-audio',
+    express.static(path.resolve(__dirname, 'public/shabdafun-audio'), {
+      maxAge: '365d',
+      etag: true,
+      acceptRanges: true,
+      setHeaders: (res, filePath) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Accept-Ranges', 'bytes');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        if (filePath.endsWith('.json')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        }
+      },
+    }),
+  );
+
+  // Serve legacy permanent static audio assets directly (frog croaks, companion clips, dev recordings, and organized folders)
   app.use(
     '/audio',
     express.static(path.resolve(__dirname, 'public/audio'), {
-      maxAge: '7d',
+      maxAge: '365d',
+      etag: true,
+      acceptRanges: true,
+      setHeaders: (res) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Accept-Ranges', 'bytes');
+        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      },
     }),
   );
 
@@ -180,14 +284,26 @@ async function startServer() {
     }),
   );
 
-  app.get('/api/health', (_req, res) => {
+  app.get('/api/health', async (_req, res) => {
     const quota = audioStore.getProviderQuotaStatus();
+    const settings = audioStore.getSettings();
+    const vexylHealth = await getVexylTtsAdapter().checkHealth();
     res.json({
       ok: true,
       ttsAvailable: true,
+      activeProviderId: settings.activeProviderId,
+      vexylVoiceStyle: settings.vexylVoiceStyle ?? 'default',
       freeGenerationReady: quota.canGenerateNow,
       monthlyBudgetInr: 0,
       pronunciationAvailable: Boolean(process.env.GEMINI_API_KEY?.trim()),
+      vexylTts: {
+        reachable: vexylHealth.reachable,
+        status: vexylHealth.status,
+        model: vexylHealth.model,
+        device: vexylHealth.device,
+        cacheSize: vexylHealth.cacheSize,
+        cacheCapacity: vexylHealth.cacheCapacity,
+      },
       approvedVoice: {
         providerId: APPROVED_VOICE_CONFIG.providerId,
         modelId: APPROVED_VOICE_CONFIG.modelId,
@@ -203,10 +319,83 @@ async function startServer() {
     res.json(audioStore.getPublicAvailabilitySummary());
   });
 
-  // Public read-only manifest of permanently stored audio assets for direct cached playback
-  app.get('/api/audio/manifest', (_req, res) => {
+  // Public read-only manifest of permanently stored audio assets for direct cached playback (pre-serialized + ETag)
+  app.get('/api/audio/manifest', (req, res) => {
+    const t0 = performance.now();
+    const cached = audioStore.getCachedPublicAudioManifest();
+    const durMs = performance.now() - t0;
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache');
-    res.json(audioStore.getPublicAudioManifest());
+    res.setHeader('ETag', cached.etag);
+    res.setHeader('Server-Timing', `manifest;dur=${durMs.toFixed(2)}`);
+    if (req.headers['if-none-match'] === cached.etag) {
+      res.status(304).end();
+      return;
+    }
+    res.status(200).send(cached.json);
+  });
+
+  // Instant public playback lookup by content ID (serves already-stored WAV directly with Range 206; zero TTS calls)
+  app.get('/api/audio/by-id/:id', (req, res) => {
+    const t0 = performance.now();
+    const id = String(req.params.id || '').trim();
+    if (!id || id.length > 100) {
+      res.status(400).json({ error: 'Invalid audio asset ID.' });
+      return;
+    }
+    const found = audioStore.getStoredPlayableAssetById(id);
+    const lookupMs = performance.now() - t0;
+    if (!found) {
+      res.setHeader('Server-Timing', `lookup;dur=${lookupMs.toFixed(2)}`);
+      res.status(404).json({ error: 'Stored audio not yet available for this content ID.' });
+      return;
+    }
+    const extraHeaders: Record<string, string> = {
+      'X-TTS-Source': 'manifest-by-id',
+      'X-TTS-Asset-Id': found.asset.id,
+      'X-TTS-Voice': found.asset.voiceName,
+      'X-TTS-Vexyl-Called': 'false',
+    };
+    if (found.asset.publicUrl) {
+      extraHeaders['X-TTS-Public-Url'] = found.asset.publicUrl;
+    }
+    sendAudioBufferWithRange(req, res, found.buffer, found.mimeType, found.etag, lookupMs, extraHeaders);
+  });
+
+  // Instant read-only playback lookup by text/lang/kind (serves stored WAV with Range 206; strictly ZERO TTS/Vexyl calls)
+  app.get('/api/audio/resolve', (req, res) => {
+    const t0 = performance.now();
+    const rawText = typeof req.query.text === 'string' ? req.query.text.trim() : '';
+    const rawKind = typeof req.query.kind === 'string' ? req.query.kind : 'sanskrit';
+    const rawLang = typeof req.query.lang === 'string' ? req.query.lang : undefined;
+    const kind: TtsKind = VALID_TTS_KINDS.has(rawKind as TtsKind) ? (rawKind as TtsKind) : 'sanskrit';
+    if (!rawText || rawText.length > 800) {
+      res.status(400).json({ error: 'Invalid text query.' });
+      return;
+    }
+    const language = detectSpeechLanguage(rawText, kind, rawLang);
+    const found = audioStore.getStoredPlayableAssetByText({
+      sourceText: rawText,
+      languageCode: language,
+      kind,
+    });
+    const lookupMs = performance.now() - t0;
+    if (!found) {
+      res.setHeader('Server-Timing', `lookup;dur=${lookupMs.toFixed(2)}`);
+      res.setHeader('X-TTS-Vexyl-Called', 'false');
+      res.status(404).json({ available: false, status: 'pending', vexylCalled: false });
+      return;
+    }
+    const extraHeaders: Record<string, string> = {
+      'X-TTS-Source': 'stored-resolve',
+      'X-TTS-Asset-Id': found.asset.id,
+      'X-TTS-Voice': found.asset.voiceName,
+      'X-TTS-Vexyl-Called': 'false',
+    };
+    if (found.asset.publicUrl) {
+      extraHeaders['X-TTS-Public-Url'] = found.asset.publicUrl;
+    }
+    sendAudioBufferWithRange(req, res, found.buffer, found.mimeType, found.etag, lookupMs, extraHeaders);
   });
 
   // Public read-only manifest of ONLY published Developer Voice Recordings + Contextual Per-Item Audio Overrides
@@ -282,11 +471,10 @@ async function startServer() {
   });
 
   /**
-   * Cache-first, ₹0-budget playback endpoint locked strictly to ShabdaFun's approved voice (`Kore`):
-   * 1. Approved stored file -> instant playback (0 API calls)
-   * 2. Existing stored file (pending review) -> instant playback (0 API calls)
-   * 3. Free verified provider + remaining quota -> controlled queue -> save as pending_review
-   * 4. No free quota / manual-only -> mark pending, return 202 JSON cleanly (no paid API call!)
+   * Cache-first, read-only learner playback endpoint locked strictly to stored VEXYL Aryan audio:
+   * 1. Approved stored VEXYL file -> instant playback (0 API calls)
+   * 2. Existing stored VEXYL file (pending review) -> instant playback (0 API calls)
+   * 3. Not yet generated -> mark pending, return 202 JSON cleanly (NEVER calls live VEXYL or Google!)
    */
   app.post('/api/tts', express.json({ limit: '64kb' }), async (req, res) => {
     try {
@@ -303,17 +491,19 @@ async function startServer() {
       const voiceName: StudioVoiceName = APPROVED_VOICE_CONFIG.voiceId;
 
       const effectiveText =
-        kind === 'companion-correct'
+        rawText ||
+        (kind === 'companion-correct'
           ? 'उत्तमम्!'
           : kind === 'companion-wrong'
-            ? 'Uh-un! Na-na-na-na!'
-            : rawText;
+            ? 'पुनः प्रयत्नं करोतु!'
+            : '');
 
       if (!effectiveText || effectiveText.length > 800) {
         res.status(400).json({ error: 'Please provide valid text (1–800 characters).' });
         return;
       }
 
+      const t0 = performance.now();
       const language = detectSpeechLanguage(effectiveText, kind, rawLanguage);
       const result = await audioStore.resolveAudioForPlayback({
         sourceText: effectiveText,
@@ -323,25 +513,33 @@ async function startServer() {
         callerIp: getClientIp(req),
         isAdminTrigger: false,
       });
+      const durMs = performance.now() - t0;
 
       if (!result.ok) {
-        // Return 202 Accepted cleanly so learners NEVER see scary API/quota errors or nginx error pages
+        // Return 202 Accepted cleanly so learners NEVER wait on live VEXYL synthesis or see errors
+        res.setHeader('Server-Timing', `resolve;dur=${durMs.toFixed(2)}`);
+        res.setHeader('X-TTS-Vexyl-Called', 'false');
         res.status(202).json({
           available: false,
           status: 'pending',
           code: result.code,
           assetId: result.asset.id,
           retryAfterSec: result.retryAfterSec,
+          vexylCalled: false,
         });
         return;
       }
 
+      const vexylCalled = result.source === 'generated-free-tier' ? 'true' : 'false';
       res.setHeader('Content-Type', result.mimeType);
       res.setHeader('Content-Length', String(result.audioBuffer.length));
-      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Server-Timing', `resolve;dur=${durMs.toFixed(2)}`);
       res.setHeader('X-TTS-Language', language);
       res.setHeader('X-TTS-Locale', result.resolvedLocale);
       res.setHeader('X-TTS-Source', result.source);
+      res.setHeader('X-TTS-Vexyl-Called', vexylCalled);
       res.setHeader('X-TTS-Asset-Id', result.asset.id);
       res.setHeader('X-TTS-Approval', result.asset.approvalStatus);
       res.setHeader('X-TTS-Provider', result.asset.providerId || APPROVED_VOICE_CONFIG.providerId);
@@ -352,10 +550,12 @@ async function startServer() {
       }
       res.status(200).send(result.audioBuffer);
     } catch {
+      res.setHeader('X-TTS-Vexyl-Called', 'false');
       res.status(202).json({
         available: false,
         status: 'pending',
         code: 'PENDING_FREE_QUOTA',
+        vexylCalled: false,
       });
     }
   });
@@ -400,10 +600,22 @@ async function startServer() {
     const status = typeof req.query.status === 'string' ? req.query.status : undefined;
     const approval = typeof req.query.approval === 'string' ? req.query.approval : undefined;
     const kind = typeof req.query.kind === 'string' ? req.query.kind : undefined;
+    const contentType = typeof req.query.contentType === 'string' ? req.query.contentType : undefined;
+    const section = typeof req.query.section === 'string' ? req.query.section : undefined;
+    const language = typeof req.query.language === 'string' ? req.query.language : undefined;
     const search = typeof req.query.search === 'string' ? req.query.search : undefined;
     res.setHeader('Cache-Control', 'no-store');
     res.json({
-      assets: audioStore.listAssets({ priority, status, approval, kind, search }),
+      assets: audioStore.listAssets({
+        priority,
+        status,
+        approval,
+        kind,
+        contentType,
+        section,
+        language,
+        search,
+      }),
     });
   });
 
@@ -483,20 +695,25 @@ async function startServer() {
     requireAdminAuth,
     express.json({ limit: '16kb' }),
     async (req, res) => {
-      // Strictly lock regeneration to ShabdaFun's approved voice (`Kore`).
       const voice: StudioVoiceName = APPROVED_VOICE_CONFIG.voiceId;
-      const outcome = await audioStore.adminGenerateOrRegenerate(String(req.params.id), voice);
+      const confirmOverwriteApproved = Boolean(req.body?.confirmOverwriteApproved);
+      const outcome = await audioStore.adminGenerateOrRegenerate(String(req.params.id), voice, {
+        confirmOverwriteApproved,
+      });
       if (!outcome) {
         res.status(404).json({ error: 'Audio asset not found or cannot be TTS-generated (SFX).' });
         return;
       }
       if (!outcome.ok) {
-        res.status(outcome.code === 'PENDING_FREE_QUOTA' ? 429 : 500).json({
-          ok: false,
-          code: outcome.code,
-          error: outcome.message,
-          asset: outcome.asset,
-        });
+        const requiresConfirm = outcome.message.startsWith('CONFIRM_OVERWRITE_APPROVED:');
+        res
+          .status(requiresConfirm ? 409 : outcome.code === 'PENDING_FREE_QUOTA' ? 429 : 500)
+          .json({
+            ok: false,
+            code: requiresConfirm ? 'CONFIRM_OVERWRITE_APPROVED' : outcome.code,
+            error: outcome.message.replace(/^CONFIRM_OVERWRITE_APPROVED:\s*/, ''),
+            asset: outcome.asset,
+          });
         return;
       }
       res.json({
@@ -507,6 +724,507 @@ async function startServer() {
       });
     },
   );
+
+  app.post('/api/admin/audio/assets/:id/delete', requireAdminAuth, (req, res) => {
+    const updated = audioStore.softDeleteAssetAudio(String(req.params.id));
+    if (!updated) {
+      res.status(400).json({ error: 'Audio asset not found, has no file, or is a protected SFX.' });
+      return;
+    }
+    res.json({ ok: true, asset: updated });
+  });
+
+  app.post(
+    '/api/admin/audio/assets/:id/recover',
+    requireAdminAuth,
+    express.json({ limit: '16kb' }),
+    (req, res) => {
+      const targetVersion =
+        typeof req.body?.version === 'number' && Number.isFinite(req.body.version)
+          ? Math.floor(req.body.version)
+          : undefined;
+      const result = audioStore.recoverAssetAudio(String(req.params.id), targetVersion);
+      if (!result.ok) {
+        res.status(400).json({ error: result.error });
+        return;
+      }
+      res.json({ ok: true, asset: result.asset });
+    },
+  );
+
+  app.post(
+    '/api/admin/audio/generate-text',
+    requireAdminAuth,
+    express.json({ limit: '32kb' }),
+    async (req, res) => {
+      const sourceText = typeof req.body?.sourceText === 'string' ? req.body.sourceText.trim() : '';
+      if (!sourceText || sourceText.length > 800) {
+        res.status(400).json({ error: 'Please enter valid text (1–800 characters).' });
+        return;
+      }
+      const rawKind = req.body?.kind;
+      const kind =
+        typeof rawKind === 'string' && VALID_TTS_KINDS.has(rawKind as TtsKind)
+          ? (rawKind as TtsKind)
+          : undefined;
+      const rawPriority = Number(req.body?.priority);
+      const priority =
+        rawPriority === 1 || rawPriority === 2 || rawPriority === 3
+          ? (rawPriority as AudioPriority)
+          : undefined;
+      const languageCode: SpeechLanguage =
+        req.body?.languageCode === 'en' ||
+        req.body?.languageCode === 'kn' ||
+        req.body?.languageCode === 'hi'
+          ? req.body.languageCode
+          : 'sa';
+
+      const outcome = await audioStore.createAndGenerateNewText({
+        sourceText,
+        languageCode,
+        kind,
+        priority,
+        category: typeof req.body?.category === 'string' ? req.body.category : undefined,
+        emotion: typeof req.body?.emotion === 'string' ? req.body.emotion : undefined,
+        linkedLesson: typeof req.body?.linkedLesson === 'string' ? req.body.linkedLesson : undefined,
+        notes: typeof req.body?.notes === 'string' ? req.body.notes : undefined,
+      });
+
+      if (!outcome.ok) {
+        res.status(outcome.code === 'PENDING_FREE_QUOTA' ? 429 : 500).json({
+          ok: false,
+          code: outcome.code,
+          error: outcome.message,
+          asset: outcome.asset,
+        });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        source: outcome.source,
+        resolvedLocale: outcome.resolvedLocale,
+        asset: outcome.asset,
+      });
+    },
+  );
+
+  app.post('/api/admin/audio/inventory-sync', requireAdminAuth, (_req, res) => {
+    const summary = syncLiveAudioInventory(true);
+    res.json({ ok: true, summary, overview: audioStore.getOverview() });
+  });
+
+  // ---- Resumable Persistent Bulk Queue, Verification & ZIP Export Routes ----
+  app.get('/api/admin/audio/bulk/status', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      bulkQueue: audioStore.getBulkQueueStatus(),
+      zipExport: audioStore.getExportZipInfo(),
+    });
+  });
+
+  app.post(
+    '/api/admin/audio/bulk/start',
+    requireAdminAuth,
+    express.json({ limit: '16kb' }),
+    (req, res) => {
+      const rawScope = req.body?.scope;
+      const scope: BulkQueueState['scope'] =
+        rawScope === 'all-sanskrit' ||
+        rawScope === 'missing-sanskrit' ||
+        rawScope === 'failed' ||
+        rawScope === 'feedback' ||
+        rawScope === 'sample'
+          ? rawScope
+          : 'missing-sanskrit';
+      const batchLimit =
+        typeof req.body?.batchLimit === 'number' && Number.isFinite(req.body.batchLimit)
+          ? Math.floor(req.body.batchLimit)
+          : undefined;
+      const concurrency: 1 | 2 = req.body?.concurrency === 2 ? 2 : 1;
+      const onlySanskrit = req.body?.onlySanskrit !== false;
+      const section = typeof req.body?.section === 'string' ? req.body.section : undefined;
+      const rawContentType = req.body?.contentType;
+      const validTypes = new Set<AudioContentType>([
+        'word',
+        'sentence',
+        'question',
+        'answer',
+        'instruction',
+        'feedback',
+        'other',
+      ]);
+      const contentType =
+        typeof rawContentType === 'string' && validTypes.has(rawContentType as AudioContentType)
+          ? (rawContentType as AudioContentType)
+          : undefined;
+
+      const started = audioStore.startBulkQueue({
+        scope,
+        batchLimit,
+        concurrency,
+        onlySanskrit,
+        section,
+        contentType,
+      });
+      if (!started.ok) {
+        res.status(409).json({ ok: false, error: started.error });
+        return;
+      }
+      res.json({ ok: true, bulkQueue: started.status });
+    },
+  );
+
+  app.post('/api/admin/audio/bulk/pause', requireAdminAuth, (_req, res) => {
+    res.json({ ok: true, bulkQueue: audioStore.pauseBulkQueue() });
+  });
+
+  app.post('/api/admin/audio/bulk/resume', requireAdminAuth, (_req, res) => {
+    const resumed = audioStore.resumeBulkQueue();
+    if (!resumed.ok) {
+      res.status(400).json({ ok: false, error: resumed.error });
+      return;
+    }
+    res.json({ ok: true, bulkQueue: resumed.status });
+  });
+
+  app.post('/api/admin/audio/bulk/retry-failed', requireAdminAuth, (_req, res) => {
+    const retried = audioStore.retryFailedBulkQueue();
+    if (!retried.ok) {
+      res.status(409).json({ ok: false, error: retried.error });
+      return;
+    }
+    res.json({ ok: true, bulkQueue: retried.status });
+  });
+
+  // ---- Section-Wise Audio Generation, Emotion Profiles & Developer-Only Notification Routes ----
+  app.get('/api/admin/audio/sections', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      sections: audioStore.getSectionSummaries(),
+      bulkQueue: audioStore.getBulkQueueStatus(),
+      unreadNotifications: audioStore.getUnreadNotificationCount(),
+    });
+  });
+
+  app.post(
+    '/api/admin/audio/sections/generate',
+    requireAdminAuth,
+    express.json({ limit: '16kb' }),
+    (req, res) => {
+      const concurrency: 1 | 2 = req.body?.concurrency === 2 ? 2 : 1;
+      if (req.body?.allSections === true) {
+        const started = audioStore.startAllSectionsGeneration({ concurrency });
+        if (!started.ok) {
+          res.status(409).json({ ok: false, error: started.error });
+          return;
+        }
+        res.json({
+          ok: true,
+          bulkQueue: started.status,
+          sectionOrder: started.sectionOrder,
+          sections: audioStore.getSectionSummaries(),
+        });
+        return;
+      }
+
+      const sectionName = typeof req.body?.sectionName === 'string' ? req.body.sectionName.trim() : '';
+      if (!sectionName) {
+        res.status(400).json({ ok: false, error: 'sectionName or allSections: true is required.' });
+        return;
+      }
+      const started = audioStore.startSectionGeneration(sectionName, {
+        concurrency,
+        retryFailedOnly: Boolean(req.body?.retryFailedOnly),
+      });
+      if (!started.ok) {
+        res.status(409).json({ ok: false, error: started.error });
+        return;
+      }
+      res.json({
+        ok: true,
+        queuedCount: started.queuedCount,
+        bulkQueue: started.status,
+        sections: audioStore.getSectionSummaries(),
+      });
+    },
+  );
+
+  app.post(
+    '/api/admin/audio/sections/pause',
+    requireAdminAuth,
+    express.json({ limit: '16kb' }),
+    (req, res) => {
+      const sectionName = typeof req.body?.sectionName === 'string' ? req.body.sectionName.trim() : undefined;
+      res.json({
+        ok: true,
+        bulkQueue: audioStore.pauseBulkQueue(sectionName),
+        sections: audioStore.getSectionSummaries(),
+      });
+    },
+  );
+
+  app.post(
+    '/api/admin/audio/sections/resume',
+    requireAdminAuth,
+    express.json({ limit: '16kb' }),
+    (req, res) => {
+      const sectionName = typeof req.body?.sectionName === 'string' ? req.body.sectionName.trim() : undefined;
+      const resumed = audioStore.resumeBulkQueue(sectionName);
+      if (!resumed.ok) {
+        res.status(400).json({ ok: false, error: resumed.error });
+        return;
+      }
+      res.json({
+        ok: true,
+        bulkQueue: resumed.status,
+        sections: audioStore.getSectionSummaries(),
+      });
+    },
+  );
+
+  app.post(
+    '/api/admin/audio/sections/retry-failed',
+    requireAdminAuth,
+    express.json({ limit: '16kb' }),
+    (req, res) => {
+      const sectionName = typeof req.body?.sectionName === 'string' ? req.body.sectionName.trim() : undefined;
+      const retried = audioStore.retryFailedBulkQueue(sectionName);
+      if (!retried.ok) {
+        res.status(409).json({ ok: false, error: retried.error });
+        return;
+      }
+      res.json({
+        ok: true,
+        bulkQueue: retried.status,
+        sections: audioStore.getSectionSummaries(),
+      });
+    },
+  );
+
+  app.patch(
+    '/api/admin/audio/assets/:id/emotion',
+    requireAdminAuth,
+    express.json({ limit: '16kb' }),
+    (req, res) => {
+      const id = String(req.params.id || '');
+      const emotion = typeof req.body?.emotion === 'string' ? req.body.emotion : '';
+      const regenerateNow = Boolean(req.body?.regenerateNow);
+      const result = audioStore.updateAssetEmotion(id, emotion, regenerateNow);
+      if (!result.ok) {
+        res.status(404).json({ ok: false, error: result.error });
+        return;
+      }
+      res.json({
+        ok: true,
+        asset: result.asset,
+        enqueued: result.enqueued,
+        bulkQueue: audioStore.getBulkQueueStatus(),
+      });
+    },
+  );
+
+  app.post(
+    '/api/admin/audio/regenerate-selected',
+    requireAdminAuth,
+    express.json({ limit: '64kb' }),
+    (req, res) => {
+      const assetIds = Array.isArray(req.body?.assetIds)
+        ? req.body.assetIds.filter((x: unknown): x is string => typeof x === 'string')
+        : [];
+      const emotion = typeof req.body?.emotion === 'string' ? req.body.emotion : undefined;
+      const result = audioStore.regenerateSelectedAssets(assetIds, emotion);
+      if (!result.ok) {
+        res.status(400).json({ ok: false, error: result.error });
+        return;
+      }
+      res.json({
+        ok: true,
+        queuedCount: result.queuedCount,
+        bulkQueue: result.status,
+        sections: audioStore.getSectionSummaries(),
+      });
+    },
+  );
+
+  app.get('/api/admin/audio/notifications', requireAdminAuth, (req, res) => {
+    const limit = Number(req.query.limit) || 50;
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      notifications: audioStore.listNotifications(limit),
+      unreadCount: audioStore.getUnreadNotificationCount(),
+      bulkQueue: audioStore.getBulkQueueStatus(),
+      webPushConfigured: Boolean(process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY),
+    });
+  });
+
+  app.post(
+    '/api/admin/audio/notifications/read',
+    requireAdminAuth,
+    express.json({ limit: '16kb' }),
+    (req, res) => {
+      const id = typeof req.body?.id === 'string' ? req.body.id : undefined;
+      const result = audioStore.markNotificationsRead(id);
+      res.json({ ok: true, unreadCount: result.unreadCount });
+    },
+  );
+
+  app.delete('/api/admin/audio/notifications', requireAdminAuth, (_req, res) => {
+    audioStore.clearNotifications();
+    res.json({ ok: true, unreadCount: 0 });
+  });
+
+  app.post('/api/admin/audio/verify', requireAdminAuth, (_req, res) => {
+    const report = audioStore.verifyLibraryIntegrity();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, verification: report, overview: audioStore.getOverview() });
+  });
+
+  app.get('/api/admin/audio/pronunciation-quality', requireAdminAuth, (_req, res) => {
+    const report = audioStore.getPronunciationQualityReport();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, report });
+  });
+
+  app.post(
+    '/api/admin/audio/pronunciation-quality/evaluate',
+    requireAdminAuth,
+    express.json({ limit: '16kb' }),
+    async (req, res) => {
+      try {
+        const maxItems =
+          typeof req.body?.maxItems === 'number' && Number.isFinite(req.body.maxItems)
+            ? Math.max(1, Math.min(2000, Math.floor(req.body.maxItems)))
+            : undefined;
+        const multimodalSampleLimit =
+          typeof req.body?.multimodalSampleLimit === 'number' &&
+          Number.isFinite(req.body.multimodalSampleLimit)
+            ? Math.max(0, Math.min(10, Math.floor(req.body.multimodalSampleLimit)))
+            : 0;
+        const report = await audioStore.runPronunciationQualityEvaluation({
+          maxItems,
+          multimodalSampleLimit,
+        });
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({ ok: true, report });
+      } catch (err) {
+        res.status(500).json({
+          ok: false,
+          error: err instanceof Error ? err.message : 'Pronunciation quality evaluation failed.',
+        });
+      }
+    },
+  );
+
+  app.post(
+    '/api/admin/audio/pronunciation-quality/regenerate-flagged',
+    requireAdminAuth,
+    express.json({ limit: '64kb' }),
+    async (req, res) => {
+      try {
+        const assetIds = Array.isArray(req.body?.assetIds)
+          ? req.body.assetIds.filter((x: unknown): x is string => typeof x === 'string')
+          : undefined;
+        const includeApproved = Boolean(req.body?.includeApproved);
+        const maxToRegenerate =
+          typeof req.body?.maxToRegenerate === 'number' && Number.isFinite(req.body.maxToRegenerate)
+            ? Math.max(1, Math.min(50, Math.floor(req.body.maxToRegenerate)))
+            : 25;
+        const result = await audioStore.regenerateFlaggedPronunciationAssets({
+          assetIds,
+          includeApproved,
+          maxToRegenerate,
+        });
+        res.setHeader('Cache-Control', 'no-store');
+        res.json(result);
+      } catch (err) {
+        res.status(500).json({
+          ok: false,
+          error:
+            err instanceof Error ? err.message : 'Failed to regenerate flagged pronunciation clips.',
+        });
+      }
+    },
+  );
+
+  app.post('/api/admin/audio/build-zip', requireAdminAuth, (_req, res) => {
+    const built = audioStore.buildLibraryZipArchive();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      zipExport: audioStore.getExportZipInfo(),
+      verification: built.verification,
+    });
+  });
+
+  app.get('/api/admin/audio/export-zip', requireAdminAuth, (req, res) => {
+    const forceRebuild = req.query.rebuild === '1' || req.query.rebuild === 'true';
+    if (forceRebuild || !fs.existsSync(audioStore.exportZipPath)) {
+      audioStore.buildLibraryZipArchive();
+    }
+    if (!fs.existsSync(audioStore.exportZipPath)) {
+      res.status(404).json({ error: 'Audio library ZIP archive could not be built.' });
+      return;
+    }
+    const stat = fs.statSync(audioStore.exportZipPath);
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Length', String(stat.size));
+    res.setHeader('Content-Disposition', 'attachment; filename="shabdafun-audio-library.zip"');
+    res.setHeader('Cache-Control', 'no-store');
+    fs.createReadStream(audioStore.exportZipPath).pipe(res);
+  });
+
+  app.get('/api/admin/audio/batch/status', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, batchStatus: audioStore.getBatchGenerationStatus() });
+  });
+
+  app.post(
+    '/api/admin/audio/batch/start',
+    requireAdminAuth,
+    express.json({ limit: '16kb' }),
+    (req, res) => {
+      const modeRaw = req.body?.mode;
+      const mode: 'sample' | 'missing' | 'failed' | 'feedback' =
+        modeRaw === 'sample' ||
+        modeRaw === 'missing' ||
+        modeRaw === 'failed' ||
+        modeRaw === 'feedback'
+          ? modeRaw
+          : 'sample';
+      const batchSize =
+        typeof req.body?.batchSize === 'number' && Number.isFinite(req.body.batchSize)
+          ? Math.floor(req.body.batchSize)
+          : undefined;
+      const rawPriority = Number(req.body?.priority);
+      const priority =
+        rawPriority === 1 || rawPriority === 2 || rawPriority === 3
+          ? (rawPriority as AudioPriority)
+          : undefined;
+      const section = typeof req.body?.section === 'string' ? req.body.section : undefined;
+      const onlySanskrit = req.body?.onlySanskrit !== false;
+
+      const started = audioStore.startBatchGeneration({
+        mode,
+        batchSize,
+        priority,
+        section,
+        onlySanskrit,
+      });
+      if (!started.ok) {
+        res.status(409).json({ ok: false, error: started.error });
+        return;
+      }
+      res.json({ ok: true, batchStatus: started.status });
+    },
+  );
+
+  app.post('/api/admin/audio/batch/stop', requireAdminAuth, (_req, res) => {
+    res.json({ ok: true, batchStatus: audioStore.stopBatchGeneration() });
+  });
 
   app.post(
     '/api/admin/audio/assets/:id/link',
@@ -570,6 +1288,7 @@ async function startServer() {
         linkedLesson: typeof req.body?.linkedLesson === 'string' ? req.body.linkedLesson : undefined,
         voiceName: typeof req.body?.voiceName === 'string' ? req.body.voiceName : undefined,
         autoApprove: Boolean(req.body?.autoApprove),
+        confirmOverwriteApproved: Boolean(req.body?.confirmOverwriteApproved),
         audioBase64,
       });
 
@@ -638,22 +1357,41 @@ async function startServer() {
     res.send(JSON.stringify(exported, null, 2));
   });
 
+  app.get('/api/admin/audio/vexyl-health', requireAdminAuth, async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const health = await getVexylTtsAdapter().checkHealth(true);
+    res.json({ ok: true, vexylTts: health });
+  });
+
   app.post(
     '/api/admin/audio/settings',
     requireAdminAuth,
     express.json({ limit: '16kb' }),
     (req, res) => {
+      if (
+        typeof req.body?.activeProviderId === 'string' &&
+        /gemini|google/i.test(req.body.activeProviderId)
+      ) {
+        res.status(400).json({
+          ok: false,
+          error: 'Google TTS has been permanently removed from ShabdaFun. Only VEXYL_TTS is permitted.',
+        });
+        return;
+      }
       const updated = audioStore.updateSettings({
         activeProviderId:
-          req.body?.activeProviderId === 'manual-only'
-            ? 'manual-only'
-            : req.body?.activeProviderId === 'gemini-free-tier'
-              ? 'gemini-free-tier'
+          req.body?.activeProviderId === 'vexyl-tts'
+            ? 'vexyl-tts'
+            : req.body?.activeProviderId === 'manual-only'
+              ? 'manual-only'
               : undefined,
-        allowLearnerOnDemandFreeGeneration:
-          typeof req.body?.allowLearnerOnDemandFreeGeneration === 'boolean'
-            ? req.body.allowLearnerOnDemandFreeGeneration
+        vexylVoiceStyle:
+          req.body?.vexylVoiceStyle === 'default' ||
+          req.body?.vexylVoiceStyle === 'warm' ||
+          req.body?.vexylVoiceStyle === 'formal'
+            ? req.body.vexylVoiceStyle
             : undefined,
+        allowLearnerOnDemandFreeGeneration: false,
         conservativeDailyRequestCap:
           typeof req.body?.conservativeDailyRequestCap === 'number'
             ? req.body.conservativeDailyRequestCap
@@ -737,6 +1475,7 @@ async function startServer() {
         res.status(result.status).json({ error: result.error });
         return;
       }
+      syncLiveAudioInventory(true);
       res.json({ ok: true, exercise: result.exercise, validation: result.validation });
     },
   );
@@ -786,6 +1525,7 @@ async function startServer() {
         res.status(result.status).json({ error: result.error, validation: result.validation });
         return;
       }
+      syncLiveAudioInventory(true);
       res.json({ ok: true, exercise: result.exercise, validation: result.validation });
     },
   );
@@ -1045,7 +1785,7 @@ async function startServer() {
       module: 'voice-studio',
       action: 'audio_source_switched',
       targetId: result.asset.id,
-      summary: `Switched "${result.asset.label}" to ${mode === 'my_voice' ? 'My Recorded Voice' : 'Approved AI Voice (Kore)'}.`,
+      summary: `Switched "${result.asset.label}" to ${mode === 'my_voice' ? 'My Recorded Voice' : 'Approved VEXYL AI Voice (Aryan)'}.`,
     });
     res.json({ ok: true, recording: result.asset, stats: devVoiceStore.getStats() });
   });
@@ -1119,7 +1859,8 @@ async function startServer() {
       targetId: `section-${num}`,
       summary: `Updated Section ${num}: "${result.section.titleEnglish}".`,
     });
-    res.json({ ok: true, section: result.section, sections: devCmsStore.listSections() });
+    const audioSync = syncLiveAudioInventory(true);
+    res.json({ ok: true, section: result.section, sections: devCmsStore.listSections(), audioSync });
   });
 
   // ---- Topic Manager Routes (Full CRUD + Duplicate + Reorder + Archive + Restore) ----
@@ -1144,7 +1885,8 @@ async function startServer() {
       targetId: result.exercise.id,
       summary: `Created topic ${result.exercise.code} · "${result.exercise.titleEnglish}".`,
     });
-    res.status(201).json({ ok: true, exercise: result.exercise, validation: result.validation });
+    const audioSync = syncLiveAudioInventory(true);
+    res.status(201).json({ ok: true, exercise: result.exercise, validation: result.validation, audioSync });
   });
 
   app.put('/api/dev/topics/:exerciseId', requireAdminAuth, express.json({ limit: '64kb' }), (req, res) => {
@@ -1170,7 +1912,8 @@ async function startServer() {
       targetId: result.exercise.id,
       summary: `Updated topic ${result.exercise.code} · "${result.exercise.titleEnglish}".`,
     });
-    res.json({ ok: true, exercise: result.exercise, validation: result.validation });
+    const audioSync = syncLiveAudioInventory(true);
+    res.json({ ok: true, exercise: result.exercise, validation: result.validation, audioSync });
   });
 
   app.post('/api/dev/topics/:exerciseId/duplicate', requireAdminAuth, (req, res) => {
@@ -1186,7 +1929,8 @@ async function startServer() {
       targetId: result.exercise.id,
       summary: `Duplicated topic to "${result.exercise.titleEnglish}".`,
     });
-    res.status(201).json({ ok: true, exercise: result.exercise, validation: result.validation });
+    const audioSync = syncLiveAudioInventory(true);
+    res.status(201).json({ ok: true, exercise: result.exercise, validation: result.validation, audioSync });
   });
 
   app.post('/api/dev/topics/reorder', requireAdminAuth, express.json({ limit: '64kb' }), (req, res) => {
@@ -1216,7 +1960,8 @@ async function startServer() {
       targetId: result.exercise.id,
       summary: `Restored previous saved snapshot for "${result.exercise.titleEnglish}".`,
     });
-    res.json({ ok: true, exercise: result.exercise, validation: result.validation });
+    const audioSync = syncLiveAudioInventory(true);
+    res.json({ ok: true, exercise: result.exercise, validation: result.validation, audioSync });
   });
 
   app.delete('/api/dev/topics/:exerciseId', requireAdminAuth, (req, res) => {
@@ -1351,7 +2096,8 @@ async function startServer() {
       targetId: result.item.id,
       summary: `Saved ${result.item.category} item "${result.item.title}" (${result.item.status}).`,
     });
-    res.json({ ok: true, item: result.item });
+    const audioSync = syncLiveAudioInventory(true);
+    res.json({ ok: true, item: result.item, audioSync });
   });
 
   app.post('/api/dev/sanskrit-content/:id/restore', requireAdminAuth, (req, res) => {
@@ -1367,7 +2113,8 @@ async function startServer() {
       targetId: result.item.id,
       summary: `Restored previous version of "${result.item.title}".`,
     });
-    res.json({ ok: true, item: result.item });
+    const audioSync = syncLiveAudioInventory(true);
+    res.json({ ok: true, item: result.item, audioSync });
   });
 
   app.delete('/api/dev/sanskrit-content/:id', requireAdminAuth, (req, res) => {
@@ -1416,6 +2163,7 @@ async function startServer() {
       targetId: result.game.id,
       summary: `Updated game "${result.game.title}" (enabled: ${result.game.enabled}, status: ${result.game.status}).`,
     });
+    syncLiveAudioInventory(true);
     res.json({ ok: true, game: result.game, games: devCmsStore.listGames() });
   });
 
@@ -2148,7 +2896,7 @@ async function startServer() {
           return;
         }
 
-        // Reuse existing permanently stored approved Kore reference audio (strictly read-only; never regenerates TTS)
+        // Reuse existing permanently stored approved VEXYL reference audio (strictly read-only; never regenerates TTS)
         const referenceAudio = audioStore.getStoredReferenceAudio(targetDevanagari);
 
         const assessment = await assessSanskritPronunciation({
@@ -2230,9 +2978,8 @@ async function startServer() {
           }
           if (hmrDisabled && req.path === '/@vite-plugin-pwa/pwa-entry-point-loaded') {
             const devPwaClient = `export default function registerDevSW() {
-  if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/dev-sw.js?dev-sw', { scope: '/', type: 'module' }).catch(() => {});
-  }
+  // Service worker registration is handled exclusively by src/main.tsx via virtual:pwa-register
+  // with type: 'classic' to avoid conflicting module/classic SW update-reload loops.
 }
 `;
             res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
@@ -2259,6 +3006,15 @@ async function startServer() {
 
   const httpServer = app.listen(PORT, HOST, () => {
     console.log(`ShabdaFun server listening on http://${HOST}:${PORT}`);
+    // Auto-resume any unfinished durable audio generation job after backend restart (never blocks port binding)
+    setTimeout(() => {
+      const resumed = audioStore.resumePendingWorkAfterRestart();
+      if (resumed.resumed) {
+        console.log(
+          `[AudioQueue] Auto-resumed persisted VEXYL generation after restart (${resumed.remaining} remaining${resumed.activeSection ? ` in "${resumed.activeSection}"` : ''}).`,
+        );
+      }
+    }, 1500).unref();
   });
 
   const shutdown = (signal: string) => {

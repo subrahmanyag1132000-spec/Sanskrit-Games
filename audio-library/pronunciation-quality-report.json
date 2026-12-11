@@ -1,0 +1,1152 @@
+{
+  "evaluatedAt": "2026-12-11T05:42:09.886Z",
+  "passThreshold": 70,
+  "evaluationMode": "acoustic-siksha-dsp",
+  "multimodalEvaluatedCount": 0,
+  "totalTested": 16,
+  "passedCount": 16,
+  "needsReviewCount": 0,
+  "averageScore": 89.3,
+  "passRatePercent": 100,
+  "byContentType": {
+    "feedback": {
+      "tested": 6,
+      "passed": 6,
+      "needsReview": 0,
+      "averageScore": 89
+    },
+    "instruction": {
+      "tested": 2,
+      "passed": 2,
+      "needsReview": 0,
+      "averageScore": 91.5
+    },
+    "word": {
+      "tested": 4,
+      "passed": 4,
+      "needsReview": 0,
+      "averageScore": 91.3
+    },
+    "question": {
+      "tested": 2,
+      "passed": 2,
+      "needsReview": 0,
+      "averageScore": 87
+    },
+    "sentence": {
+      "tested": 1,
+      "passed": 1,
+      "needsReview": 0,
+      "averageScore": 89
+    },
+    "answer": {
+      "tested": 1,
+      "passed": 1,
+      "needsReview": 0,
+      "averageScore": 83
+    }
+  },
+  "flaggedItems": [],
+  "items": [
+    {
+      "assetId": "p1-companion-uttamam",
+      "sourceText": "उत्तमम्!",
+      "contentType": "feedback",
+      "category": "Feedback & Mascot",
+      "section": "Frog Feedback",
+      "emotion": "happy",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/shabdafun-audio/feedback/p1-companion-uttamam-v1.wav",
+      "durationMs": 615,
+      "speechDurationMs": 570,
+      "expectedSyllables": 3,
+      "detectedSyllables": 2,
+      "expectedMatras": 3.75,
+      "snrDb": 53.8,
+      "overallScore": 91,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [],
+      "suggestedCorrections": [],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Crisp hrasva syllable durations (90–160 ms)."
+        },
+        "consonantArticulation": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 53.8 dB, peak 0.15)."
+        },
+        "conjunctPronunciation": {
+          "score": 88,
+          "applicable": true,
+          "passed": true,
+          "detail": "Conjunct cluster timing aligns cleanly with expected syllable count."
+        },
+        "anusvaraAndVisarga": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No anusvāra or visarga in text."
+        },
+        "syllableClarity": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 2 voiced nuclei for 3 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "152 ms/mātrā (570 ms speech, 3.75 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "p1-instr-namaste",
+      "sourceText": "नमस्ते",
+      "contentType": "instruction",
+      "category": "Classroom Instructions",
+      "section": "Headings & Prompts",
+      "emotion": "gentle",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/shabdafun-audio/instructions/p1-instr-namaste-v1.wav",
+      "durationMs": 673,
+      "speechDurationMs": 620,
+      "expectedSyllables": 3,
+      "detectedSyllables": 2,
+      "expectedMatras": 4.35,
+      "snrDb": 40,
+      "overallScore": 91,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [],
+      "suggestedCorrections": [],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 89,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clear hrasva/dīrgha contrast (120–200 ms)."
+        },
+        "consonantArticulation": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 40.0 dB, peak 0.13)."
+        },
+        "conjunctPronunciation": {
+          "score": 88,
+          "applicable": true,
+          "passed": true,
+          "detail": "Conjunct cluster timing aligns cleanly with expected syllable count."
+        },
+        "anusvaraAndVisarga": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No anusvāra or visarga in text."
+        },
+        "syllableClarity": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 2 voiced nuclei for 3 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "143 ms/mātrā (620 ms speech, 4.35 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "p1-instr-sadhu",
+      "sourceText": "साधु!",
+      "contentType": "instruction",
+      "category": "Classroom Instructions",
+      "section": "Classroom Instructions",
+      "emotion": "gentle",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/shabdafun-audio/instructions/p1-instr-sadhu-v1.wav",
+      "durationMs": 534,
+      "speechDurationMs": 480,
+      "expectedSyllables": 2,
+      "detectedSyllables": 1,
+      "expectedMatras": 3,
+      "snrDb": 17.9,
+      "overallScore": 92,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [],
+      "suggestedCorrections": [],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 89,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clear hrasva/dīrgha contrast (180–180 ms)."
+        },
+        "consonantArticulation": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 17.9 dB, peak 0.26)."
+        },
+        "conjunctPronunciation": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No conjunct clusters in text."
+        },
+        "anusvaraAndVisarga": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No anusvāra or visarga in text."
+        },
+        "syllableClarity": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 1 voiced nuclei for 2 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "160 ms/mātrā (480 ms speech, 3 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "p1-alpha-1",
+      "sourceText": "अ",
+      "contentType": "word",
+      "category": "Sanskrit Alphabet",
+      "section": "Custom Studio Content",
+      "emotion": "default",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/shabdafun-audio/words/p1-alpha-1-v1.wav",
+      "durationMs": 952,
+      "speechDurationMs": 410,
+      "expectedSyllables": 1,
+      "detectedSyllables": 2,
+      "expectedMatras": 1,
+      "snrDb": 59.2,
+      "overallScore": 92,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [],
+      "suggestedCorrections": [],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Crisp hrasva syllable durations (80–280 ms)."
+        },
+        "consonantArticulation": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 59.2 dB, peak 0.31)."
+        },
+        "conjunctPronunciation": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No conjunct clusters in text."
+        },
+        "anusvaraAndVisarga": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No anusvāra or visarga in text."
+        },
+        "syllableClarity": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 2 voiced nuclei for 1 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "410 ms/mātrā (410 ms speech, 1 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "p1-alpha-16",
+      "sourceText": "ट",
+      "contentType": "word",
+      "category": "Sanskrit Alphabet",
+      "section": "Sanskrit Alphabet",
+      "emotion": "default",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/shabdafun-audio/words/p1-alpha-16-v1.wav",
+      "durationMs": 360,
+      "speechDurationMs": 130,
+      "expectedSyllables": 1,
+      "detectedSyllables": 1,
+      "expectedMatras": 1,
+      "snrDb": 54,
+      "overallScore": 92,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [],
+      "suggestedCorrections": [],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Crisp hrasva syllable durations (110–110 ms)."
+        },
+        "consonantArticulation": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 54.0 dB, peak 0.14)."
+        },
+        "conjunctPronunciation": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No conjunct clusters in text."
+        },
+        "anusvaraAndVisarga": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No anusvāra or visarga in text."
+        },
+        "syllableClarity": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 1 voiced nuclei for 1 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "130 ms/mātrā (130 ms speech, 1 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "p2-vocab-gaja",
+      "sourceText": "गजः",
+      "contentType": "word",
+      "category": "Animals & Birds",
+      "section": "Vocabulary & Chitra Pada Kosha",
+      "emotion": "default",
+      "voiceName": "Vasudha (VEXYL)",
+      "approvalStatus": "approved",
+      "fileLocation": "public/audio/vocabulary/p2-vocab-gaja-v2.wav",
+      "durationMs": 731,
+      "speechDurationMs": 490,
+      "expectedSyllables": 2,
+      "detectedSyllables": 3,
+      "expectedMatras": 2.5,
+      "snrDb": 22,
+      "overallScore": 89,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [],
+      "suggestedCorrections": [],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Crisp hrasva syllable durations (100–160 ms)."
+        },
+        "consonantArticulation": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 22.0 dB, peak 0.52)."
+        },
+        "conjunctPronunciation": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No conjunct clusters in text."
+        },
+        "anusvaraAndVisarga": {
+          "score": 76,
+          "applicable": true,
+          "passed": true,
+          "detail": "Soft/brief final visarga aspiration"
+        },
+        "syllableClarity": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 3 voiced nuclei for 2 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "196 ms/mātrā (490 ms speech, 2.5 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "p2-vocab-kadali",
+      "sourceText": "कदलीफलम्",
+      "contentType": "word",
+      "category": "Food & Fruits",
+      "section": "Vocabulary & Chitra Pada Kosha",
+      "emotion": "default",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/shabdafun-audio/vocabulary/p2-vocab-kadali-v1.wav",
+      "durationMs": 813,
+      "speechDurationMs": 690,
+      "expectedSyllables": 5,
+      "detectedSyllables": 4,
+      "expectedMatras": 6.4,
+      "snrDb": 14.5,
+      "overallScore": 92,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [],
+      "suggestedCorrections": [],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 89,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clear hrasva/dīrgha contrast (40–250 ms)."
+        },
+        "consonantArticulation": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 14.5 dB, peak 0.21)."
+        },
+        "conjunctPronunciation": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No conjunct clusters in text."
+        },
+        "anusvaraAndVisarga": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No anusvāra or visarga in text."
+        },
+        "syllableClarity": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 4 voiced nuclei for 5 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "108 ms/mātrā (690 ms speech, 6.4 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "audio-98918cf176",
+      "sourceText": "सः कः?",
+      "contentType": "question",
+      "category": "Grammar & Sentences",
+      "section": "Abhyāsa Section 1",
+      "emotion": "curious",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/audio/questions/audio-98918cf176-v1.wav",
+      "durationMs": 1591,
+      "speechDurationMs": 1580,
+      "expectedSyllables": 2,
+      "detectedSyllables": 4,
+      "expectedMatras": 3,
+      "snrDb": 22.6,
+      "overallScore": 82,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [
+        "Speech appears unusually slow or padded (527 ms/mātrā)."
+      ],
+      "suggestedCorrections": [
+        "Regenerate with natural steady Sanskrit rhythm."
+      ],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Crisp hrasva syllable durations (40–160 ms)."
+        },
+        "consonantArticulation": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 22.6 dB, peak 0.20)."
+        },
+        "conjunctPronunciation": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No conjunct clusters in text."
+        },
+        "anusvaraAndVisarga": {
+          "score": 76,
+          "applicable": true,
+          "passed": true,
+          "detail": "Soft/brief final visarga aspiration"
+        },
+        "syllableClarity": {
+          "score": 74,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 4 voiced nuclei for 2 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 62,
+          "applicable": true,
+          "passed": false,
+          "detail": "527 ms/mātrā (1580 ms speech, 3 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "audio-e258fe5292",
+      "sourceText": "सः बालकः।",
+      "contentType": "sentence",
+      "category": "Grammar & Sentences",
+      "section": "Abhyāsa Section 1",
+      "emotion": "default",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/shabdafun-audio/sentences/audio-e258fe5292-v1.wav",
+      "durationMs": 1440,
+      "speechDurationMs": 1390,
+      "expectedSyllables": 4,
+      "detectedSyllables": 5,
+      "expectedMatras": 6,
+      "snrDb": 55.7,
+      "overallScore": 89,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [],
+      "suggestedCorrections": [],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 89,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clear hrasva/dīrgha contrast (30–250 ms)."
+        },
+        "consonantArticulation": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 55.7 dB, peak 0.21)."
+        },
+        "conjunctPronunciation": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No conjunct clusters in text."
+        },
+        "anusvaraAndVisarga": {
+          "score": 76,
+          "applicable": true,
+          "passed": true,
+          "detail": "Soft/brief final visarga aspiration"
+        },
+        "syllableClarity": {
+          "score": 89,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 5 voiced nuclei for 4 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "232 ms/mātrā (1390 ms speech, 6 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "abhyasa-q-613a5060c513",
+      "sourceText": "ते के?",
+      "contentType": "question",
+      "category": "abhyasa-questions",
+      "section": "Abhyāsa Section 4",
+      "emotion": "curious",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/shabdafun-audio/questions/abhyasa-q-613a5060c513-v1.wav",
+      "durationMs": 1265,
+      "speechDurationMs": 360,
+      "expectedSyllables": 2,
+      "detectedSyllables": 2,
+      "expectedMatras": 4,
+      "snrDb": 51.3,
+      "overallScore": 92,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [],
+      "suggestedCorrections": [],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 89,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clear hrasva/dīrgha contrast (50–120 ms)."
+        },
+        "consonantArticulation": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 51.3 dB, peak 0.20)."
+        },
+        "conjunctPronunciation": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No conjunct clusters in text."
+        },
+        "anusvaraAndVisarga": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No anusvāra or visarga in text."
+        },
+        "syllableClarity": {
+          "score": 89,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 2 voiced nuclei for 2 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "90 ms/mātrā (360 ms speech, 4 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "p1-companion-sundaram",
+      "sourceText": "सुन्दरम्!",
+      "contentType": "feedback",
+      "category": "Frog Feedback",
+      "section": "Frog Feedback",
+      "emotion": "happy",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/audio/frog-feedback/p1-companion-sundaram-v1.wav",
+      "durationMs": 1405,
+      "speechDurationMs": 690,
+      "expectedSyllables": 3,
+      "detectedSyllables": 1,
+      "expectedMatras": 3.75,
+      "snrDb": 55.4,
+      "overallScore": 89,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [],
+      "suggestedCorrections": [],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Crisp hrasva syllable durations (530–530 ms)."
+        },
+        "consonantArticulation": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 55.4 dB, peak 0.13)."
+        },
+        "conjunctPronunciation": {
+          "score": 88,
+          "applicable": true,
+          "passed": true,
+          "detail": "Conjunct cluster timing aligns cleanly with expected syllable count."
+        },
+        "anusvaraAndVisarga": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No anusvāra or visarga in text."
+        },
+        "syllableClarity": {
+          "score": 78,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 1 voiced nuclei for 3 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "184 ms/mātrā (690 ms speech, 3.75 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "p1-companion-atyuttamam",
+      "sourceText": "अत्युत्तमम्!",
+      "contentType": "feedback",
+      "category": "Frog Feedback",
+      "section": "Frog Feedback",
+      "emotion": "happy",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/audio/frog-feedback/p1-companion-atyuttamam-v1.wav",
+      "durationMs": 488,
+      "speechDurationMs": 410,
+      "expectedSyllables": 4,
+      "detectedSyllables": 2,
+      "expectedMatras": 5.1,
+      "snrDb": 54.5,
+      "overallScore": 84,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [
+        "Speech appears overly rushed or truncated (80 ms/mātrā)."
+      ],
+      "suggestedCorrections": [
+        "Regenerate with calm, clear Sanskrit teaching cadence."
+      ],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Crisp hrasva syllable durations (80–80 ms)."
+        },
+        "consonantArticulation": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 54.5 dB, peak 0.24)."
+        },
+        "conjunctPronunciation": {
+          "score": 88,
+          "applicable": true,
+          "passed": true,
+          "detail": "Conjunct cluster timing aligns cleanly with expected syllable count."
+        },
+        "anusvaraAndVisarga": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No anusvāra or visarga in text."
+        },
+        "syllableClarity": {
+          "score": 78,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 2 voiced nuclei for 4 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 55,
+          "applicable": true,
+          "passed": false,
+          "detail": "80 ms/mātrā (410 ms speech, 5.1 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "p1-companion-wrong-gentle",
+      "sourceText": "पुनः प्रयत्नं करोतु।",
+      "contentType": "feedback",
+      "category": "Frog Feedback",
+      "section": "Frog Feedback",
+      "emotion": "encouraging",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/shabdafun-audio/feedback/p1-companion-wrong-gentle-v2.wav",
+      "durationMs": 1730,
+      "speechDurationMs": 1660,
+      "expectedSyllables": 8,
+      "detectedSyllables": 5,
+      "expectedMatras": 10.7,
+      "snrDb": 38.1,
+      "overallScore": 91,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [],
+      "suggestedCorrections": [],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 89,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clear hrasva/dīrgha contrast (30–340 ms)."
+        },
+        "consonantArticulation": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 38.1 dB, peak 0.15)."
+        },
+        "conjunctPronunciation": {
+          "score": 88,
+          "applicable": true,
+          "passed": true,
+          "detail": "Conjunct cluster timing aligns cleanly with expected syllable count."
+        },
+        "anusvaraAndVisarga": {
+          "score": 88,
+          "applicable": true,
+          "passed": true,
+          "detail": "Anusvāra nasal resonance present"
+        },
+        "syllableClarity": {
+          "score": 89,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 5 voiced nuclei for 8 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "155 ms/mātrā (1660 ms speech, 10.7 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "p1-companion-wrong-playful",
+      "sourceText": "न न न!",
+      "contentType": "feedback",
+      "category": "Frog Feedback",
+      "section": "Frog Feedback",
+      "emotion": "playful",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/shabdafun-audio/feedback/p1-companion-wrong-playful-v3.wav",
+      "durationMs": 546,
+      "speechDurationMs": 550,
+      "expectedSyllables": 3,
+      "detectedSyllables": 1,
+      "expectedMatras": 3,
+      "snrDb": 16,
+      "overallScore": 89,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [],
+      "suggestedCorrections": [],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Crisp hrasva syllable durations (530–530 ms)."
+        },
+        "consonantArticulation": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 16.0 dB, peak 0.13)."
+        },
+        "conjunctPronunciation": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No conjunct clusters in text."
+        },
+        "anusvaraAndVisarga": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No anusvāra or visarga in text."
+        },
+        "syllableClarity": {
+          "score": 74,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 1 voiced nuclei for 3 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "183 ms/mātrā (550 ms speech, 3 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "p1-companion-wrong-short",
+      "sourceText": "न!",
+      "contentType": "feedback",
+      "category": "Frog Feedback",
+      "section": "Frog Feedback",
+      "emotion": "playful",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/audio/frog-feedback/p1-companion-wrong-short-v1.wav",
+      "durationMs": 325,
+      "speechDurationMs": 190,
+      "expectedSyllables": 1,
+      "detectedSyllables": 1,
+      "expectedMatras": 1,
+      "snrDb": 13.5,
+      "overallScore": 90,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [],
+      "suggestedCorrections": [],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Crisp hrasva syllable durations (150–150 ms)."
+        },
+        "consonantArticulation": {
+          "score": 78,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 13.5 dB, peak 0.17)."
+        },
+        "conjunctPronunciation": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No conjunct clusters in text."
+        },
+        "anusvaraAndVisarga": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No anusvāra or visarga in text."
+        },
+        "syllableClarity": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 1 voiced nuclei for 1 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "190 ms/mātrā (190 ms speech, 1 mātrās)."
+        }
+      }
+    },
+    {
+      "assetId": "sandhi-opt-saccit-4b9053aafb",
+      "sourceText": "ते",
+      "contentType": "answer",
+      "category": "Sandhi Options",
+      "section": "Sandhi Lab & Sutras",
+      "emotion": "default",
+      "voiceName": "Aryan (VEXYL)",
+      "approvalStatus": "pending_review",
+      "fileLocation": "public/shabdafun-audio/answers/sandhi-opt-saccit-4b9053aafb-v1.wav",
+      "durationMs": 290,
+      "speechDurationMs": 140,
+      "expectedSyllables": 1,
+      "detectedSyllables": 1,
+      "expectedMatras": 2,
+      "snrDb": 11.6,
+      "overallScore": 83,
+      "passed": true,
+      "needsReview": false,
+      "criticalDefects": [],
+      "issuesDetected": [
+        "Speech appears overly rushed or truncated (70 ms/mātrā)."
+      ],
+      "suggestedCorrections": [
+        "Regenerate with calm, clear Sanskrit teaching cadence."
+      ],
+      "evaluationSource": "dsp",
+      "rubric": {
+        "exactSanskritText": {
+          "score": 100,
+          "applicable": true,
+          "passed": true,
+          "detail": "Exact Devanagari Sanskrit text preserved."
+        },
+        "vowelLength": {
+          "score": 89,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clear hrasva/dīrgha contrast (100–100 ms)."
+        },
+        "consonantArticulation": {
+          "score": 78,
+          "applicable": true,
+          "passed": true,
+          "detail": "Clean signal (SNR 11.6 dB, peak 0.20)."
+        },
+        "conjunctPronunciation": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No conjunct clusters in text."
+        },
+        "anusvaraAndVisarga": {
+          "score": -1,
+          "applicable": false,
+          "passed": true,
+          "detail": "No anusvāra or visarga in text."
+        },
+        "syllableClarity": {
+          "score": 90,
+          "applicable": true,
+          "passed": true,
+          "detail": "Detected 1 voiced nuclei for 1 expected syllables."
+        },
+        "naturalSpeechRhythm": {
+          "score": 55,
+          "applicable": true,
+          "passed": false,
+          "detail": "70 ms/mātrā (140 ms speech, 2 mātrās)."
+        }
+      }
+    }
+  ]
+}

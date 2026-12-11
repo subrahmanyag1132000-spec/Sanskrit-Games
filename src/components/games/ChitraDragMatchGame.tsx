@@ -29,10 +29,17 @@ import {
   speakSanskrit,
 } from '../../utils/sound';
 import { FrogCompanionBanner, type CompanionMood } from '../FrogCompanionBanner';
+import type { FrogFeedbackEmotion } from '../../../shared/frogFeedbackEngine';
 import { WordVisual } from '../WordVisual';
 import { EarnedStarsRow } from '../ArcadeTileElements';
 import { AudioSpeakerButton } from '../AudioSpeakerButton';
 import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
+import { useLearnerAuth } from '../../contexts/LearnerAuthContext';
+import {
+  formatCooldownDuration,
+  selectEligibleRecognitionWords,
+  type WordRecognitionHistoryState,
+} from '../../../shared/wordRecognitionHistory';
 
 export type ChitraMatchMode = 'picture-match' | 'vachana-match';
 
@@ -92,9 +99,13 @@ function shuffleArray<T>(list: readonly T[]): T[] {
   return arr;
 }
 
-function buildPictureMatchRounds(): MatchRound[] {
+function buildPictureMatchRounds(
+  history: WordRecognitionHistoryState,
+  nowMs = Date.now(),
+): { rounds: MatchRound[]; remainingCooldownMs: number } {
   const rounds: MatchRound[] = [];
   const shuffledTopics = shuffleArray(PICTURE_MATCH_TOPICS);
+  let earliestWait = 0;
 
   for (const topic of shuffledTopics) {
     if (rounds.length >= TOTAL_ROUNDS) break;
@@ -108,7 +119,19 @@ function buildPictureMatchRounds(): MatchRound[] {
     // Prioritize starter & explorer words so children recognise them joyfully
     const preferred = candidates.filter((w) => w.level !== 'scholar');
     const pool = preferred.length >= 4 ? preferred : candidates;
-    const picked = shuffleArray(pool).slice(0, 4);
+    const selection = selectEligibleRecognitionWords({
+      pool,
+      count: 4,
+      history,
+      nowMs,
+    });
+    if (selection.selected.length < 4) {
+      if (selection.remainingCooldownMs > 0 && (earliestWait === 0 || selection.remainingCooldownMs < earliestWait)) {
+        earliestWait = selection.remainingCooldownMs;
+      }
+      continue;
+    }
+    const picked = selection.selected;
 
     const items: MatchItem[] = picked.map((w) => ({
       id: w.id,
@@ -131,7 +154,7 @@ function buildPictureMatchRounds(): MatchRound[] {
     });
   }
 
-  return rounds;
+  return { rounds, remainingCooldownMs: earliestWait };
 }
 
 function buildVachanaMatchRounds(): MatchRound[] {
@@ -169,10 +192,14 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
   initialMode = 'picture-match',
   onComplete,
 }) => {
+  const { wordRecognitionHistory, recordRecognizedWords } = useLearnerAuth();
   const [mode, setMode] = useState<ChitraMatchMode>(initialMode);
-  const [rounds, setRounds] = useState<MatchRound[]>(() =>
-    initialMode === 'vachana-match' ? buildVachanaMatchRounds() : buildPictureMatchRounds(),
-  );
+  const [cooldownWaitMs, setCooldownWaitMs] = useState<number>(0);
+  const [rounds, setRounds] = useState<MatchRound[]>(() => {
+    if (initialMode === 'vachana-match') return buildVachanaMatchRounds();
+    const built = buildPictureMatchRounds(wordRecognitionHistory);
+    return built.rounds;
+  });
   const [roundIdx, setRoundIdx] = useState(0);
   const [matchedIds, setMatchedIds] = useState<Record<string, boolean>>({});
   const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
@@ -198,9 +225,11 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
   );
   const [reactionKey, setReactionKey] = useState(0);
   const [mouthOpen, setMouthOpen] = useState(0);
+  const [companionEmotion, setCompanionEmotion] = useState<FrogFeedbackEmotion | undefined>(undefined);
   const completionFiredRef = useRef(false);
   const wrongTimerRef = useRef<number | null>(null);
   const matchedPulseTimerRef = useRef<number | null>(null);
+  const recordedRoundKeyRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     return () => {
@@ -210,6 +239,18 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
   }, []);
 
   const currentRound = rounds[roundIdx];
+
+  // Record shown words in Picture Match for 6-hour per-learner repeat protection
+  useEffect(() => {
+    if (mode !== 'picture-match' || !currentRound || finished) return;
+    const wordIds = currentRound.items.map((it) => it.wordRef?.id).filter((id): id is string => Boolean(id));
+    if (wordIds.length === 0) return;
+    const key = `${roundIdx}:${wordIds.join(',')}`;
+    if (recordedRoundKeyRef.current.has(key)) return;
+    recordedRoundKeyRef.current.add(key);
+    recordRecognizedWords(wordIds);
+  }, [mode, currentRound, roundIdx, finished, recordRecognizedWords]);
+
   const matchedCountInRound = useMemo(
     () => (currentRound ? currentRound.items.filter((it) => matchedIds[it.id]).length : 0),
     [currentRound, matchedIds],
@@ -220,12 +261,21 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
     [currentRound, selectedTileId],
   );
 
-  const startNewSession = useCallback((nextMode: ChitraMatchMode) => {
-    playPop();
-    completionFiredRef.current = false;
-    setMode(nextMode);
-    setRounds(nextMode === 'vachana-match' ? buildVachanaMatchRounds() : buildPictureMatchRounds());
-    setRoundIdx(0);
+  const startNewSession = useCallback(
+    (nextMode: ChitraMatchMode) => {
+      playPop();
+      completionFiredRef.current = false;
+      recordedRoundKeyRef.current.clear();
+      setMode(nextMode);
+      if (nextMode === 'vachana-match') {
+        setCooldownWaitMs(0);
+        setRounds(buildVachanaMatchRounds());
+      } else {
+        const built = buildPictureMatchRounds(wordRecognitionHistory);
+        setCooldownWaitMs(built.remainingCooldownMs);
+        setRounds(built.rounds);
+      }
+      setRoundIdx(0);
     setMatchedIds({});
     setSelectedTileId(null);
     setSelectedSlotId(null);
@@ -244,7 +294,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
         : 'Tap a Sanskrit word tile, then tap its matching picture card!',
     );
     setCompanionSubtext('Every round uses strictly verified Sanskrit forms — zero द्विवचनम्!');
-  }, []);
+  }, [wordRecognitionHistory]);
 
   const handleMatchAttempt = useCallback(
     (slotId: string, tileId: string) => {
@@ -271,9 +321,17 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
         setLastTip(slotItem.grammarTip);
         setCompanionMood('correct');
         setReactionKey((k) => k + 1);
-        setCompanionMessage(`उत्तमम्! ${slotItem.tileDevanagari} = ${slotItem.tileMeaning}`);
+        const selection = speakCompanionFeedback(
+          'correct',
+          (state) => setMouthOpen(state.mouthOpen),
+          {
+            correctAnswerText: slotItem.tileDevanagari,
+            context: 'fast-paced',
+          },
+        );
+        setCompanionEmotion(selection.emotion);
+        setCompanionMessage(`${selection.spokenLine} (${slotItem.tileMeaning})`);
         setCompanionSubtext(slotItem.grammarTip);
-        speakCompanionFeedback('correct', (state) => setMouthOpen(state.mouthOpen));
 
         if (matchedPulseTimerRef.current !== null) {
           window.clearTimeout(matchedPulseTimerRef.current);
@@ -292,7 +350,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
             playVictory();
             const stars = mistakes <= 1 ? 3 : mistakes <= 4 ? 2 : 1;
             onComplete(nextScore, stars);
-          }, 1150);
+          }, 1650);
         }
       } else {
         setMistakes((m) => m + 1);
@@ -301,11 +359,16 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
         setWrongTileId(tileId);
         setCompanionMood('wrong');
         setReactionKey((k) => k + 1);
-        setCompanionMessage('Uh-un! Na-na-na-na!');
-        setCompanionSubtext(
-          `Not quite a match for ${tileItem.tileDevanagari} (${tileItem.tilePhonetic}) — tap another card to try again!`,
+        const selection = speakCompanionFeedback(
+          'wrong',
+          (state) => setMouthOpen(state.mouthOpen),
+          { context: 'fast-paced' },
         );
-        speakCompanionFeedback('wrong', (state) => setMouthOpen(state.mouthOpen));
+        setCompanionEmotion(selection.emotion);
+        setCompanionMessage(selection.spokenLine);
+        setCompanionSubtext(
+          `${selection.expression.english} Not quite a match for ${tileItem.tileDevanagari} (${tileItem.tilePhonetic}) — tap another card to try again!`,
+        );
 
         if (wrongTimerRef.current !== null) window.clearTimeout(wrongTimerRef.current);
         wrongTimerRef.current = window.setTimeout(() => {
@@ -455,24 +518,47 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
     );
   }
 
-  if (!currentRound) return null;
+  if (!currentRound) {
+    return (
+      <div className="glass-panel rounded-3xl p-5 sm:p-8 max-w-xl mx-auto text-center space-y-4">
+        <h3 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+          All Picture Match words practised within 6 hours!
+        </h3>
+        <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+          Fresh words unlock automatically in{' '}
+          <strong className="text-emerald-700 dark:text-emerald-300">
+            {formatCooldownDuration(cooldownWaitMs)}
+          </strong>
+          . Meanwhile, practise singular-to-plural pairs or try another learning game!
+        </p>
+        <button
+          type="button"
+          onClick={() => startNewSession('vachana-match')}
+          className="arcade-press inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] bg-sky-600 hover:bg-sky-700 text-white text-sm font-bold rounded-xl cursor-pointer"
+        >
+          <Sparkles className="w-4 h-4" />
+          Switch to एकवचनम् → बहुवचनम्
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* Mode Switcher & Live HUD */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-4 bg-white border-2 border-slate-200 rounded-2xl sm:rounded-[24px] p-3 sm:p-4 shadow-sm">
+      <div className="glass-hud flex flex-col md:flex-row md:items-center justify-between gap-2.5 sm:gap-4 rounded-2xl sm:rounded-[24px] p-3 sm:p-4">
         <div
           role="group"
           aria-label="Choose matching game mode"
-          className="inline-flex items-center p-1 bg-slate-100 rounded-xl gap-1 self-start max-w-full overflow-x-auto no-scrollbar"
+          className="glass-inset inline-flex items-center p-1 rounded-xl gap-1 self-start max-w-full overflow-x-auto no-scrollbar"
         >
           <button
             type="button"
             onClick={() => startNewSession('picture-match')}
             className={`px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-bold rounded-lg transition-all duration-300 cursor-pointer whitespace-nowrap ${
               mode === 'picture-match'
-                ? 'bg-white text-orange-800 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white dark:bg-slate-800 text-orange-800 dark:text-orange-300 shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             Picture Word Match
@@ -482,28 +568,28 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
             onClick={() => startNewSession('vachana-match')}
             className={`px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-bold rounded-lg transition-all duration-300 cursor-pointer whitespace-nowrap ${
               mode === 'vachana-match'
-                ? 'bg-white text-sky-800 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-white dark:bg-slate-800 text-sky-800 dark:text-sky-300 shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             एकवचनम् → बहुवचनम्
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 sm:gap-4 text-xs sm:text-sm font-bold text-slate-600 tabular-nums">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-4 text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 tabular-nums">
           <span>
-            Round <strong className="text-slate-900">{roundIdx + 1}/{rounds.length}</strong>
+            Round <strong className="text-slate-900 dark:text-white">{roundIdx + 1}/{rounds.length}</strong>
           </span>
           <span aria-hidden="true">·</span>
-          <span className="text-orange-700">{currentRound.topicLabel}</span>
+          <span className="text-orange-700 dark:text-orange-300">{currentRound.topicLabel}</span>
           <span aria-hidden="true">·</span>
           <span>
-            Score <strong className="text-slate-900">{score}</strong>
+            Score <strong className="text-slate-900 dark:text-white">{score}</strong>
           </span>
           {streak >= 2 && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="text-emerald-700">Streak ×{streak}</span>
+              <span className="text-emerald-700 dark:text-emerald-400">Streak ×{streak}</span>
             </>
           )}
         </div>
@@ -513,6 +599,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
       <FrogCompanionBanner
         mood={companionMood}
         mouthOpen={mouthOpen}
+        emotion={companionEmotion}
         reactionKey={reactionKey}
         message={companionMessage}
         subtext={companionSubtext}

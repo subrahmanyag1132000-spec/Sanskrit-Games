@@ -1,0 +1,35 @@
+{
+  "status": "completed",
+  "mode": "single-section",
+  "scope": "section",
+  "concurrency": 1,
+  "onlySanskrit": true,
+  "sectionFilter": "Frog Feedback",
+  "activeSection": "Frog Feedback",
+  "sectionOrder": [
+    "Frog Feedback"
+  ],
+  "completedSections": [
+    "Frog Feedback"
+  ],
+  "pausedSections": [],
+  "retryCounts": {},
+  "autoResumeOnRestart": true,
+  "wasResumedAfterRestart": false,
+  "contentTypeFilter": null,
+  "queueAssetIds": [
+    "p1-companion-wrong-gentle"
+  ],
+  "cursorIndex": 1,
+  "totalQueued": 1,
+  "completedIds": [
+    "p1-companion-wrong-gentle"
+  ],
+  "skippedIds": [],
+  "failedItems": [],
+  "currentAssetIds": [],
+  "currentSourceTexts": [],
+  "startedAt": "2026-12-09T11:09:59.846Z",
+  "updatedAt": "2026-12-09T11:12:04.150Z",
+  "finishedAt": "2026-12-09T11:12:04.150Z"
+}

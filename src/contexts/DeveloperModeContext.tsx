@@ -23,6 +23,18 @@ interface VerifiedDeveloperAccount {
   email: string;
 }
 
+export interface DeveloperAudioNotification {
+  id: string;
+  eventType: string;
+  title: string;
+  message: string;
+  sectionName: string | null;
+  completionPct: number;
+  timestamp: string;
+  status: 'info' | 'success' | 'warning' | 'error';
+  read: boolean;
+}
+
 interface DeveloperModeContextValue {
   /** Strictly true ONLY after backend verifies Google Sign-In Firebase ID token for subrahmanyag2000@gmail.com */
   isDeveloperAuthenticated: boolean;
@@ -51,6 +63,15 @@ interface DeveloperModeContextValue {
   refreshRecycleBinCount: () => Promise<void>;
   refreshGlobalAudioSettings: () => Promise<void>;
   saveGlobalAudioSettings: (next: Omit<GlobalAudioSettings, 'updatedAt'>) => Promise<boolean>;
+  // Developer-only audio background notifications (never populated for learners)
+  audioNotifications: DeveloperAudioNotification[];
+  unreadAudioNotifications: number;
+  webPushConfigured: boolean;
+  browserNotificationPermission: NotificationPermission | 'unsupported';
+  refreshAudioNotifications: () => Promise<void>;
+  markAudioNotificationsRead: (id?: string) => Promise<void>;
+  clearAudioNotifications: () => Promise<void>;
+  requestBrowserNotificationPermission: () => Promise<NotificationPermission | 'unsupported'>;
 }
 
 const DeveloperModeContext = createContext<DeveloperModeContextValue | null>(null);
@@ -78,6 +99,21 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
   const [editTarget, setEditTarget] = useState<ContextualEditTarget | null>(null);
   const [showRecycleBinModal, setShowRecycleBinModal] = useState<boolean>(false);
 
+  // Developer-only background audio notification state (NEVER active for learners)
+  const [audioNotifications, setAudioNotifications] = useState<DeveloperAudioNotification[]>([]);
+  const [unreadAudioNotifications, setUnreadAudioNotifications] = useState<number>(0);
+  const [webPushConfigured, setWebPushConfigured] = useState<boolean>(false);
+  const [activeDevToast, setActiveDevToast] = useState<DeveloperAudioNotification | null>(null);
+  const [browserNotificationPermission, setBrowserNotificationPermission] = useState<
+    NotificationPermission | 'unsupported'
+  >(() =>
+    typeof window !== 'undefined' && 'Notification' in window
+      ? window.Notification.permission
+      : 'unsupported',
+  );
+  const seenNotificationIdsRef = useRef<Set<string>>(new Set());
+  const initialNotifLoadDoneRef = useRef<boolean>(false);
+
   const verifySeqRef = useRef<number>(0);
 
   const isDeveloperAuthenticated = Boolean(firebaseIdToken && verifiedDeveloper);
@@ -89,6 +125,11 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
     setRecycleBinCount(0);
     setEditTarget(null);
     setShowRecycleBinModal(false);
+    setAudioNotifications([]);
+    setUnreadAudioNotifications(0);
+    setActiveDevToast(null);
+    seenNotificationIdsRef.current.clear();
+    initialNotifLoadDoneRef.current = false;
   }, []);
 
   const authHeaders = useCallback((): Record<string, string> => {
@@ -268,17 +309,144 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
     void refreshGlobalAudioSettings();
   }, [refreshContextualMedia, refreshGlobalAudioSettings]);
 
-  // Synchronize client-side audio write locks and Recycle Bin badge count strictly with backend-verified developer auth
+  const refreshAudioNotifications = useCallback(async () => {
+    if (!firebaseIdToken || !verifiedDeveloper) {
+      return;
+    }
+    try {
+      const res = await fetch('/api/admin/audio/notifications?limit=60', {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${firebaseIdToken}` },
+      });
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        notifications?: DeveloperAudioNotification[];
+        unreadCount?: number;
+        webPushConfigured?: boolean;
+      };
+      const list = Array.isArray(data.notifications) ? data.notifications : [];
+      setAudioNotifications(list);
+      setUnreadAudioNotifications(typeof data.unreadCount === 'number' ? data.unreadCount : 0);
+      setWebPushConfigured(Boolean(data.webPushConfigured));
+
+      if (!initialNotifLoadDoneRef.current) {
+        for (const n of list) seenNotificationIdsRef.current.add(n.id);
+        initialNotifLoadDoneRef.current = true;
+      } else {
+        const fresh = list.filter((n) => !seenNotificationIdsRef.current.has(n.id));
+        for (const n of fresh) seenNotificationIdsRef.current.add(n.id);
+        if (fresh.length > 0) {
+          const newest = fresh[0];
+          setActiveDevToast(newest);
+          if (
+            typeof window !== 'undefined' &&
+            'Notification' in window &&
+            window.Notification.permission === 'granted'
+          ) {
+            try {
+              new window.Notification(`ShabdaFun Audio · ${newest.title}`, {
+                body: newest.message,
+                tag: newest.id,
+              });
+            } catch {
+              // Ignore browser Notification constructor restrictions
+            }
+          }
+        }
+      }
+    } catch {
+      // Ignore transient network errors
+    }
+  }, [firebaseIdToken, verifiedDeveloper, handleUnauthorized]);
+
+  const markAudioNotificationsRead = useCallback(
+    async (id?: string) => {
+      if (!firebaseIdToken || !verifiedDeveloper) return;
+      try {
+        const res = await fetch('/api/admin/audio/notifications/read', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${firebaseIdToken}`,
+          },
+          body: JSON.stringify(id ? { id } : {}),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { unreadCount?: number };
+          setUnreadAudioNotifications(typeof data.unreadCount === 'number' ? data.unreadCount : 0);
+          setAudioNotifications((prev) =>
+            prev.map((n) => (!id || n.id === id ? { ...n, read: true } : n)),
+          );
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    },
+    [firebaseIdToken, verifiedDeveloper],
+  );
+
+  const clearAudioNotifications = useCallback(async () => {
+    if (!firebaseIdToken || !verifiedDeveloper) return;
+    try {
+      const res = await fetch('/api/admin/audio/notifications', {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${firebaseIdToken}` },
+      });
+      if (res.ok) {
+        setAudioNotifications([]);
+        setUnreadAudioNotifications(0);
+        setActiveDevToast(null);
+      }
+    } catch {
+      // Ignore transient network errors
+    }
+  }, [firebaseIdToken, verifiedDeveloper]);
+
+  const requestBrowserNotificationPermission = useCallback(async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) {
+      setBrowserNotificationPermission('unsupported');
+      return 'unsupported' as const;
+    }
+    try {
+      const perm = await window.Notification.requestPermission();
+      setBrowserNotificationPermission(perm);
+      return perm;
+    } catch {
+      return window.Notification.permission;
+    }
+  }, []);
+
+  // Synchronize client-side audio write locks, Recycle Bin count & developer-only background notifications
   useEffect(() => {
     setAmbientDeveloperWriteAuthorized(isDeveloperAuthenticated);
     setSoundDeveloperWriteAuthorized(isDeveloperAuthenticated);
     if (isDeveloperAuthenticated) {
       void refreshRecycleBinCount();
+      void refreshAudioNotifications();
+      const timer = window.setInterval(() => {
+        void refreshAudioNotifications();
+      }, 15000);
+      return () => window.clearInterval(timer);
     } else {
       setRecycleBinCount(0);
       void refreshGlobalAudioSettings();
     }
-  }, [isDeveloperAuthenticated, refreshRecycleBinCount, refreshGlobalAudioSettings]);
+  }, [
+    isDeveloperAuthenticated,
+    refreshRecycleBinCount,
+    refreshAudioNotifications,
+    refreshGlobalAudioSettings,
+  ]);
+
+  useEffect(() => {
+    if (!activeDevToast) return;
+    const t = window.setTimeout(() => setActiveDevToast(null), 9000);
+    return () => window.clearTimeout(t);
+  }, [activeDevToast]);
 
   const logoutDeveloper = useCallback(async () => {
     const activeToken = firebaseIdToken;
@@ -370,6 +538,14 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
       refreshRecycleBinCount,
       refreshGlobalAudioSettings,
       saveGlobalAudioSettings,
+      audioNotifications,
+      unreadAudioNotifications,
+      webPushConfigured,
+      browserNotificationPermission,
+      refreshAudioNotifications,
+      markAudioNotificationsRead,
+      clearAudioNotifications,
+      requestBrowserNotificationPermission,
     }),
     [
       isDeveloperAuthenticated,
@@ -392,10 +568,54 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
       refreshRecycleBinCount,
       refreshGlobalAudioSettings,
       saveGlobalAudioSettings,
+      audioNotifications,
+      unreadAudioNotifications,
+      webPushConfigured,
+      browserNotificationPermission,
+      refreshAudioNotifications,
+      markAudioNotificationsRead,
+      clearAudioNotifications,
+      requestBrowserNotificationPermission,
     ],
   );
 
-  return <DeveloperModeContext.Provider value={value}>{children}</DeveloperModeContext.Provider>;
+  return (
+    <DeveloperModeContext.Provider value={value}>
+      {children}
+      {isDeveloperAuthenticated && activeDevToast && (
+        <div
+          role="status"
+          className={`fixed bottom-4 right-4 z-[90] max-w-sm rounded-2xl border shadow-xl px-4 py-3 text-xs backdrop-blur-md transition-all ${
+            activeDevToast.status === 'success'
+              ? 'bg-emerald-950/95 border-emerald-500/40 text-emerald-50'
+              : activeDevToast.status === 'error'
+                ? 'bg-rose-950/95 border-rose-500/40 text-rose-50'
+                : activeDevToast.status === 'warning'
+                  ? 'bg-amber-950/95 border-amber-500/40 text-amber-50'
+                  : 'bg-slate-900/95 border-indigo-400/40 text-white'
+          }`}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="font-extrabold text-[11px] uppercase tracking-wider opacity-80">
+                Audio Background Alert · {activeDevToast.completionPct}%
+              </div>
+              <div className="font-bold text-xs mt-0.5">{activeDevToast.title}</div>
+              <div className="opacity-90 mt-0.5 leading-snug">{activeDevToast.message}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveDevToast(null)}
+              className="opacity-70 hover:opacity-100 font-bold text-xs px-1 cursor-pointer"
+              aria-label="Dismiss notification"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+    </DeveloperModeContext.Provider>
+  );
 };
 
 export function useDeveloperMode(): DeveloperModeContextValue {

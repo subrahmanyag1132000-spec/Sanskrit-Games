@@ -222,7 +222,7 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
                 onBackHome?.();
               }
             }}
-            className="arcade-press inline-flex items-center gap-1.5 min-h-[42px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#182030] border border-slate-200 dark:border-white/12 hover:bg-slate-50 dark:hover:bg-[#212A3E] text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 transition-all cursor-pointer shrink-0"
+            className="arcade-press glass-control inline-flex items-center gap-1.5 min-h-[42px] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-100 cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
             <span>{currentSection !== null ? 'All Sections' : 'Home'}</span>
@@ -258,7 +258,7 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
               const targetEx = exercises.find((e) => e.id === continueTarget.topicId);
               openExercise(continueTarget.topicId, targetEx?.section ?? (continueTarget.section as 1 | 2 | 3 | 4));
             }}
-            className="bevel-highlight w-full text-left rounded-2xl bg-gradient-to-r from-[#EFF6FF] via-white to-emerald-50/85 dark:from-[#172554]/55 dark:via-[#182030] dark:to-emerald-950/35 border-2 border-[#BFDBFE] dark:border-[#3B82F6]/35 px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 cursor-pointer shadow-[0_4px_0_rgba(29,78,216,0.16)]"
+            className="glass-hud w-full text-left rounded-2xl px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 cursor-pointer"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <CloudCheck className="w-5 h-5 text-[#15803D] dark:text-emerald-400 shrink-0" />
@@ -380,7 +380,7 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
                 className={`arcade-press min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold border whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   currentSection === sec.section
                     ? 'bg-[#1D4ED8] text-white border-[#1E40AF] shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_2px_0_#1E3A8A]'
-                    : 'bg-white dark:bg-[#182030] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-[#60A5FA]'
+                    : 'glass-control text-slate-700 dark:text-slate-200'
                 }`}
               >
                 {sec.shortTitle} ({sec.rangeLabel})
@@ -436,7 +436,7 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
                   whileTap={{ y: 2, scale: 0.975 }}
                   transition={ARCADE_TILE_SPRING}
                   aria-label={`Open topic ${ex.code} ${ex.titleEnglish}`}
-                  className={`bevel-highlight group bg-white dark:bg-[#182030] rounded-[20px] sm:rounded-[22px] border-2 overflow-hidden flex flex-col justify-between shadow-[0_4px_0_rgba(15,23,42,0.07)] dark:shadow-[0_4px_0_rgba(0,0,0,0.4)] hover:shadow-md transition-shadow cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${ACCENT_RING[ex.accentTheme]}`}
+                  className={`glass-tile group rounded-[20px] sm:rounded-[22px] overflow-hidden flex flex-col justify-between cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${ACCENT_RING[ex.accentTheme]}`}
                 >
                   <div>
                     <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-zinc-900">

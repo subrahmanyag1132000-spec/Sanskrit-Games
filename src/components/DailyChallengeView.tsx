@@ -45,6 +45,7 @@ import { DailyLeaderboard } from './DailyLeaderboard';
 import { FrogWordTrack } from './FrogWordTrack';
 import { WordVisual } from './WordVisual';
 import { FrogCompanionBanner, type CompanionMood } from './FrogCompanionBanner';
+import type { FrogFeedbackEmotion } from '../../shared/frogFeedbackEngine';
 import { DeveloperEditTrigger } from './developer/DeveloperEditTrigger';
 
 type DailyPhase = 'INTRO' | 'PLAYING' | 'SUMMARY';
@@ -80,6 +81,8 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
   const [answersLog, setAnswersLog] = useState<boolean[]>([]);
   const [revealAudioHint, setRevealAudioHint] = useState(false);
   const [companionMood, setCompanionMood] = useState<CompanionMood>('idle');
+  const [companionEmotion, setCompanionEmotion] = useState<FrogFeedbackEmotion | undefined>(undefined);
+  const [companionHeadline, setCompanionHeadline] = useState<string | null>(null);
   const [mouthOpen, setMouthOpen] = useState(0);
   const [reactionKey, setReactionKey] = useState(0);
 
@@ -117,6 +120,8 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
     setAnswersLog([]);
     setRevealAudioHint(false);
     setCompanionMood('idle');
+    setCompanionEmotion(undefined);
+    setCompanionHeadline(null);
     setMouthOpen(0);
     setLastRunReward(null);
     setSubmittedEntryId(null);
@@ -151,10 +156,20 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
         setCompanionMood('correct');
         setReactionKey((k) => k + 1);
         playHop();
-        // Speaks "उत्तमम्!" first in studio voice, then plays short happy frog croak cleanly after
-        speakCompanionFeedback('correct', ({ mouthOpen: nextMouth }) => {
-          setMouthOpen(nextMouth);
-        });
+        // Speaks exact correct Sanskrit answer first, then randomized praise + happy frog croak
+        const selection = speakCompanionFeedback(
+          'correct',
+          ({ mouthOpen: nextMouth }) => {
+            setMouthOpen(nextMouth);
+          },
+          {
+            correctAnswerText: option.word.devanagari,
+            correctAnswerItemKey: `word:${option.word.id}`,
+            context: 'learning',
+          },
+        );
+        setCompanionEmotion(selection.emotion);
+        setCompanionHeadline(selection.spokenLine);
         if (cleanFirstTry) {
           setCorrectCount((prev) => prev + 1);
         }
@@ -164,10 +179,15 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
         setTriedWrongIds((prev) => (prev.includes(option.word.id) ? prev : [...prev, option.word.id]));
         setCompanionMood('wrong');
         setReactionKey((k) => k + 1);
-        // Speaks "Uh-un! Na-na-na-na!" playfully, then plays gentle frog croak cleanly after
-        speakCompanionFeedback('wrong', ({ mouthOpen: nextMouth }) => {
-          setMouthOpen(nextMouth);
-        });
+        const selection = speakCompanionFeedback(
+          'wrong',
+          ({ mouthOpen: nextMouth }) => {
+            setMouthOpen(nextMouth);
+          },
+          { context: 'learning' },
+        );
+        setCompanionEmotion(selection.emotion);
+        setCompanionHeadline(selection.spokenLine);
       }
     },
     [phase, currentQuestion, selectedWordId, triedWrongIds],
@@ -206,6 +226,8 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
       setTriedWrongIds([]);
       setRevealAudioHint(false);
       setCompanionMood('hopping');
+      setCompanionEmotion(undefined);
+      setCompanionHeadline(null);
       setReactionKey((k) => k + 1);
       setMouthOpen(0);
       window.setTimeout(() => {
@@ -285,7 +307,7 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
               playPop();
               onBackHome();
             }}
-            className="arcade-press bevel-highlight inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-[#182030] border-2 border-slate-200 dark:border-slate-700/80 hover:bg-slate-50 dark:hover:bg-[#212A3E] rounded-xl shadow-[0_3px_0_rgba(148,163,184,0.3)] dark:shadow-[0_3px_0_rgba(0,0,0,0.4)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="arcade-press glass-control inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-100 rounded-xl cursor-pointer whitespace-nowrap shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             Games
@@ -318,7 +340,7 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
       {/* INTRO PHASE */}
       {phase === 'INTRO' && (
         <div className="space-y-4 sm:space-y-6">
-          <div className="bevel-highlight bg-gradient-to-b from-orange-50/75 via-white to-amber-50/35 dark:from-[#261B12] dark:via-[#182030] dark:to-[#182030] border-2 border-orange-200 dark:border-orange-500/35 rounded-2xl sm:rounded-[28px] p-4 sm:p-7 shadow-[0_5px_0_#EA580C,0_14px_24px_-10px_rgba(234,88,12,0.18)] space-y-5">
+          <div className="glass-panel rounded-2xl sm:rounded-[28px] p-4 sm:p-7 space-y-5">
             <div className="space-y-1.5">
               <p className="text-xs sm:text-sm font-bold text-orange-700 dark:text-orange-400 flex items-center gap-1.5 flex-wrap">
                 <Calendar className="w-4 h-4 shrink-0" />
@@ -428,7 +450,7 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
 
       {/* PLAYING PHASE */}
       {phase === 'PLAYING' && currentQuestion && (
-        <div className="bevel-highlight bg-white dark:bg-[#182030] border-2 border-slate-200 dark:border-slate-700/80 rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 shadow-[0_5px_0_rgba(148,163,184,0.3)] dark:shadow-[0_5px_0_rgba(0,0,0,0.45)] space-y-4 sm:space-y-5">
+        <div className="glass-panel rounded-2xl sm:rounded-[28px] p-3.5 sm:p-6 space-y-4 sm:space-y-5">
           {/* Quiz HUD */}
           <div className="space-y-2">
             <div className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
@@ -649,13 +671,14 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
           <div className="space-y-2.5 pt-1">
             <FrogCompanionBanner
               mood={companionMood}
+              emotion={companionEmotion}
               mouthOpen={mouthOpen}
               reactionKey={reactionKey}
               message={
                 companionMood === 'correct'
-                  ? 'उत्तमम्! (Uttamam!)'
+                  ? companionHeadline || `${currentQuestion.target.devanagari}। उत्तमम्!`
                   : companionMood === 'wrong'
-                    ? 'Uh-un! Na-na-na-na!'
+                    ? companionHeadline || 'पुनः प्रयत्नं करोतु!'
                     : companionMood === 'hopping'
                       ? 'Croak! Croak! Hopping to the next word!'
                       : 'Pick the matching Sanskrit answer and watch Manduka leap!'

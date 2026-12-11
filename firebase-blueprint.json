@@ -822,6 +822,54 @@
         "feedback",
         "attemptedAt"
       ]
+    },
+    "WordRecognitionHistory": {
+      "title": "WordRecognitionHistory",
+      "description": "UID-scoped per-learner 6-hour word recognition exposure history preventing duplicate words within 6 hours across sessions and devices.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seenAtMs": { "type": "object" },
+        "lastWordId": { "type": ["string", "null"], "maxLength": 80 },
+        "syncVersion": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "seenAtMs", "syncVersion", "updatedAt"]
+    },
+    "CloudStarWallet": {
+      "title": "CloudStarWallet",
+      "description": "UID-scoped permanent learner star wallet balance, lifetime earned/spent totals, and sync version stored in Firestore so stars survive container restarts and sync across devices.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "balance": { "type": "number" },
+        "lifetimeEarned": { "type": "number" },
+        "lifetimeSpent": { "type": "number" },
+        "legacyMigrated": { "type": "boolean" },
+        "transactionCount": { "type": "number" },
+        "syncVersion": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "balance",
+        "lifetimeEarned",
+        "lifetimeSpent",
+        "legacyMigrated",
+        "transactionCount",
+        "syncVersion",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -835,7 +883,7 @@
     },
     "/users/{userId}/progress/{docId}": {
       "schema": { "$ref": "#/entities/CloudArcadeProgress" },
-      "description": "UID-scoped cloud-synchronised arcade, wordbook, realm, and daily streak progress."
+      "description": "UID-scoped cloud-synchronised progress documents ('arcade' for arcade/wordbook/realms/daily progress, 'wordRecognition' for 6-hour per-learner word repetition history, 'starWallet' for permanent star wallet balance)."
     },
     "/users/{userId}/pronunciationHistory/{attemptId}": {
       "schema": { "$ref": "#/entities/PronunciationAttempt" },

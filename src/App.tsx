@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, MotionConfig } from 'motion/react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -10,6 +11,7 @@ import {
   Compass,
   Gamepad2,
   GraduationCap,
+  RefreshCw,
   Sparkles,
   Star,
   Trophy,
@@ -125,10 +127,17 @@ export default function App() {
   const {
     firebaseUser,
     profile,
+    profileLoadError,
     cloudArcadeProgress,
     cloudArcadeLoaded,
+    cloudArcadeLoadError,
     continueTarget,
+    syncStatus,
+    syncError,
+    pendingSyncCount,
+    pendingArcadeSync,
     openAuthModal,
+    refreshLearnerData,
     syncArcadeProgressToCloud,
     recordPronunciationAttempt,
     saveResumeCheckpoint,
@@ -145,6 +154,7 @@ export default function App() {
   const {
     wallet: starWallet,
     walletLoaded: starWalletLoaded,
+    cloudWalletAuthoritative,
     syncLegacyStarsOnce,
     recordEarnedStars,
   } = useStarEconomy();
@@ -221,15 +231,19 @@ export default function App() {
   const lastSyncedLevelRef = useRef<number | null>(null);
   const learnedWordIdsRef = useRef<string[]>(progress.learnedWordIds);
   const completedDailyDatesRef = useRef<string[]>(progress.completedDailyDates);
+  const latestProgressRef = useRef<PlayerProgress>(progress);
+  const pendingCloudFlushRef = useRef<boolean>(false);
+  const lastMirroredWalletRef = useRef<{ uid: string; balance: number; lifetimeSpent: number } | null>(null);
 
   useEffect(() => {
     routeRef.current = route;
   }, [route]);
 
   useEffect(() => {
+    latestProgressRef.current = progress;
     learnedWordIdsRef.current = progress.learnedWordIds;
     completedDailyDatesRef.current = progress.completedDailyDates;
-  }, [progress.learnedWordIds, progress.completedDailyDates]);
+  }, [progress]);
 
   const clearExitConfirmation = useCallback(() => {
     exitArmedUntilRef.current = null;
@@ -524,8 +538,9 @@ export default function App() {
       return;
     }
 
-    // While waiting for Firestore initial snapshot, preview UID-scoped cache only
-    if (!cloudArcadeLoaded) {
+    // While waiting for Firestore initial snapshot (or if cloud arcade read failed),
+    // keep the UID-scoped local cache intact and NEVER overwrite with empty DEFAULT_PROGRESS!
+    if (!cloudArcadeLoaded || cloudArcadeLoadError) {
       if (previewUidRef.current !== profile.uid) {
         previewUidRef.current = profile.uid;
         const cached = loadProgress(profile.uid);
@@ -586,7 +601,7 @@ export default function App() {
       return;
     }
 
-    // Cloud doc does not exist yet for this UID: initialize safely on first hydration
+    // Cloud doc confirmed missing for this UID (cloudArcadeLoaded === true && !cloudArcadeLoadError): initialize safely on first hydration
     if (isFirstHydrationForUid) {
       hydratedUidRef.current = profile.uid;
       previewUidRef.current = profile.uid;
@@ -615,26 +630,30 @@ export default function App() {
         }
       });
     }
-  }, [firebaseUser?.uid, profile, cloudArcadeLoaded, cloudArcadeProgress, syncArcadeProgressToCloud]);
+  }, [firebaseUser?.uid, profile, cloudArcadeLoaded, cloudArcadeLoadError, cloudArcadeProgress, syncArcadeProgressToCloud]);
 
   // One-time import of existing learner earned stars into the authoritative cloud star ledger
   useEffect(() => {
     const authUid = firebaseUser?.uid ?? null;
     if (!authUid || !cloudArcadeLoaded || !starWalletLoaded || !starWallet) return;
-    if (starWallet.legacyMigrated) return;
 
     const existingEarnedStars = Math.max(
       progress.stars,
       cloudArcadeProgress?.stars ?? 0,
       profile?.totalStars ?? 0,
     );
-    if (existingEarnedStars > 0) {
+    if (
+      existingEarnedStars > 0 &&
+      (!starWallet.legacyMigrated ||
+        (!cloudWalletAuthoritative && starWallet.balance < existingEarnedStars && starWallet.lifetimeSpent === 0))
+    ) {
       void syncLegacyStarsOnce(existingEarnedStars);
     }
   }, [
     firebaseUser?.uid,
     cloudArcadeLoaded,
     starWalletLoaded,
+    cloudWalletAuthoritative,
     starWallet,
     progress.stars,
     cloudArcadeProgress?.stars,
@@ -642,25 +661,57 @@ export default function App() {
     syncLegacyStarsOnce,
   ]);
 
-  // Keep visible spendable star count mirrored to the server-authoritative cloud wallet when signed in
+  // Keep visible spendable star count mirrored to the Firestore-backed star wallet when signed in.
+  // CRITICAL SAFETY GUARD: Never allow an un-reconciled ephemeral server restart (balance: 0) or
+  // an in-flight earn request to decrease learner stars; only lower stars on an authoritative clue spend!
   useEffect(() => {
     const authUid = firebaseUser?.uid ?? null;
-    if (!authUid || !starWalletLoaded || !starWallet) return;
-    if (!starWallet.legacyMigrated && progress.stars > 0 && starWallet.balance === 0) {
-      // Wait for one-time legacy import to complete before overwriting display stars
+    if (!authUid || !starWalletLoaded || !starWallet) {
+      if (!authUid) {
+        lastMirroredWalletRef.current = null;
+      }
       return;
     }
-    if (progress.stars === starWallet.balance) return;
-    suppressCloudPushRef.current = true;
+
+    const prevMirrored = lastMirroredWalletRef.current;
+    const isSameWalletState =
+      prevMirrored &&
+      prevMirrored.uid === authUid &&
+      prevMirrored.balance === starWallet.balance &&
+      prevMirrored.lifetimeSpent === starWallet.lifetimeSpent;
+    if (isSameWalletState) return;
+
+    const spentIncreased =
+      prevMirrored !== null &&
+      prevMirrored.uid === authUid &&
+      starWallet.lifetimeSpent > prevMirrored.lifetimeSpent;
+
+    lastMirroredWalletRef.current = {
+      uid: authUid,
+      balance: starWallet.balance,
+      lifetimeSpent: starWallet.lifetimeSpent,
+    };
+
     setProgress((prev) => {
       if (prev.stars === starWallet.balance) return prev;
+      const wouldDecreaseStars = starWallet.balance < prev.stars;
+      if (wouldDecreaseStars && !(cloudWalletAuthoritative && (spentIncreased || starWallet.lifetimeSpent > 0))) {
+        return prev;
+      }
+      suppressCloudPushRef.current = true;
       const updated: PlayerProgress = { ...prev, stars: starWallet.balance };
       saveProgress(updated, authUid);
       return updated;
     });
-  }, [firebaseUser?.uid, starWalletLoaded, starWallet, progress.stars]);
+  }, [
+    firebaseUser?.uid,
+    starWalletLoaded,
+    cloudWalletAuthoritative,
+    starWallet?.balance,
+    starWallet?.lifetimeSpent,
+  ]);
 
-  // Persist local cache under UID (or guest) and debounce conflict-safe cloud sync
+  // Persist local cache under UID (or guest) and schedule durable cloud sync that is NEVER cancelled by profile snapshots
   useEffect(() => {
     const authUid = firebaseUser?.uid ?? null;
     if (!authUid) {
@@ -672,39 +723,64 @@ export default function App() {
       return;
     }
 
-    if (!profile || hydratedUidRef.current !== profile.uid) {
-      if (suppressCloudPushRef.current) {
-        suppressCloudPushRef.current = false;
-      }
-      return;
+    // Always persist UID-scoped local backup once preview/hydration has initialized for this UID
+    if (previewUidRef.current === authUid || hydratedUidRef.current === authUid) {
+      saveProgress(progress, authUid);
     }
-
-    saveProgress(progress, profile.uid);
 
     if (suppressCloudPushRef.current) {
       suppressCloudPushRef.current = false;
       return;
     }
 
+    if (!profile || hydratedUidRef.current !== profile.uid) {
+      return;
+    }
+
+    pendingCloudFlushRef.current = true;
     if (cloudPushTimerRef.current !== null) {
       window.clearTimeout(cloudPushTimerRef.current);
     }
     cloudPushTimerRef.current = window.setTimeout(() => {
       cloudPushTimerRef.current = null;
-      void syncArcadeProgressToCloud(playerProgressToCloudPayload(progress)).then((saved) => {
+      pendingCloudFlushRef.current = false;
+      void syncArcadeProgressToCloud(playerProgressToCloudPayload(latestProgressRef.current)).then((saved) => {
         if (saved) {
           lastAppliedCloudVersionRef.current = saved.syncVersion;
         }
       });
-    }, 650);
+    }, 250);
+  }, [progress, firebaseUser?.uid, profile?.uid, syncArcadeProgressToCloud]);
 
-    return () => {
+  // Flush any pending arcade cloud write immediately when tab hides, closes, or navigates away
+  useEffect(() => {
+    const flushPendingNow = () => {
+      if (!pendingCloudFlushRef.current) return;
       if (cloudPushTimerRef.current !== null) {
         window.clearTimeout(cloudPushTimerRef.current);
         cloudPushTimerRef.current = null;
       }
+      pendingCloudFlushRef.current = false;
+      void syncArcadeProgressToCloud(playerProgressToCloudPayload(latestProgressRef.current)).then((saved) => {
+        if (saved) {
+          lastAppliedCloudVersionRef.current = saved.syncVersion;
+        }
+      });
     };
-  }, [progress, firebaseUser?.uid, profile, syncArcadeProgressToCloud]);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingNow();
+      }
+    };
+
+    window.addEventListener('pagehide', flushPendingNow);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.removeEventListener('pagehide', flushPendingNow);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [syncArcadeProgressToCloud]);
 
   const launchGame = useCallback(
     (
@@ -1045,8 +1121,10 @@ export default function App() {
   );
 
   const handleResetProgress = useCallback(() => {
+    // Never wipe permanently persisted cloud account progress from a single button tap
+    if (firebaseUser) return;
     setProgress(DEFAULT_PROGRESS);
-  }, []);
+  }, [firebaseUser]);
 
   const handleAbhyasaReward = useCallback(
     (exercise: AbhyasaExercise, score: number, total: number) => {
@@ -1113,7 +1191,7 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex flex-col bg-[#FAF7F0] dark:bg-[#0E131D] text-slate-900 dark:text-[#F8FAFC] mb-tabbar-safe transition-colors">
+      <div className="min-h-screen flex flex-col shabdafun-canvas text-slate-900 dark:text-[#F8FAFC] mb-tabbar-safe transition-colors">
         <LearnerAuthModal />
         <ContextualMediaSheet />
         <RecycleBinModal />
@@ -1130,7 +1208,7 @@ export default function App() {
           <div
             role="status"
             aria-live="polite"
-            className="fixed bottom-[74px] left-4 z-40 max-w-sm bg-white/95 dark:bg-[#182030]/95 backdrop-blur-md border border-slate-200 dark:border-white/12 shadow-md rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 text-left"
+            className="fixed bottom-[74px] left-4 z-40 max-w-sm glass-hud rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 text-left"
           >
             <VolumeX className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
             <p className="text-xs font-medium text-slate-600 dark:text-slate-300 flex-1 leading-snug">
@@ -1184,6 +1262,44 @@ export default function App() {
         />
 
         <main className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-5 lg:px-6 py-3 sm:py-5">
+          {firebaseUser &&
+            (syncStatus === 'error' ||
+              Boolean(profileLoadError) ||
+              Boolean(cloudArcadeLoadError) ||
+              ((pendingArcadeSync || pendingSyncCount > 0) && syncStatus === 'offline')) && (
+              <div
+                role="alert"
+                className={`mb-4 rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm font-bold ${
+                  syncStatus === 'offline'
+                    ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/35 text-amber-950 dark:text-amber-200'
+                    : 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/35 text-rose-950 dark:text-rose-200'
+                }`}
+              >
+                <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="min-w-0 leading-snug">
+                    <div>
+                      {profileLoadError ||
+                        cloudArcadeLoadError ||
+                        syncError ||
+                        'Some progress has not been saved to the cloud yet.'}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void refreshLearnerData()}
+                  className={`arcade-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-white text-xs font-extrabold cursor-pointer shrink-0 ${
+                    syncStatus === 'offline'
+                      ? 'bg-amber-600 hover:bg-amber-700'
+                      : 'bg-rose-600 hover:bg-rose-700'
+                  }`}
+                >
+                  <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                  Retry Cloud Sync
+                </button>
+              </div>
+            )}
           <div key={activeView} className="view-enter">
           {activeView === 'home' && (() => {
             const siteSettings = siteConfig?.settings;
@@ -1237,7 +1353,7 @@ export default function App() {
 
               {/* Compact Welcome Hero + Word of the Moment */}
               <section className="grid grid-cols-1 md:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
-                <div className="bevel-highlight md:col-span-7 flex flex-col justify-between bg-white dark:bg-[#182030] border border-slate-200/90 dark:border-white/10 rounded-[20px] sm:rounded-3xl p-4 sm:p-5 lg:p-6 shadow-[0_4px_0_rgba(15,23,42,0.06),0_12px_26px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_0_rgba(0,0,0,0.38)]">
+                <div className="glass-panel md:col-span-7 flex flex-col justify-between rounded-[22px] sm:rounded-3xl p-4 sm:p-5 lg:p-6">
                   <div className="space-y-1.5">
                     <p className="text-[11px] sm:text-xs font-bold text-[#1D4ED8] dark:text-[#60A5FA] leading-snug">
                       {siteSettings?.homepageKicker || (
@@ -1361,7 +1477,7 @@ export default function App() {
                 </div>
 
                 {/* Word of the Moment Interactive Card */}
-                <div className="bevel-highlight md:col-span-5 flex flex-col bg-white dark:bg-[#182030] rounded-[20px] sm:rounded-3xl overflow-hidden border border-slate-200/90 dark:border-white/10 shadow-[0_4px_0_rgba(15,23,42,0.06),0_12px_26px_-12px_rgba(15,23,42,0.08)] dark:shadow-[0_4px_0_rgba(0,0,0,0.38)]">
+                <div className="glass-panel md:col-span-5 flex flex-col rounded-[22px] sm:rounded-3xl overflow-hidden">
                   {(() => {
                     const heroOv = getItemOverride('home:hero');
                     return (
@@ -1887,7 +2003,7 @@ export default function App() {
                   playPop();
                   navigateBack();
                 }}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/12 hover:bg-slate-50 dark:hover:bg-[#2C2C2E] active:scale-[0.97] text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-200 transition-all cursor-pointer"
+                className="glass-control inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl active:scale-[0.97] text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-200 cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4 shrink-0" />
                 Home
@@ -1917,7 +2033,7 @@ export default function App() {
                   playPop();
                   navigateBack();
                 }}
-                className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/12 hover:bg-slate-50 dark:hover:bg-[#2C2C2E] active:scale-[0.97] text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-200 transition-all cursor-pointer"
+                className="glass-control inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 rounded-xl active:scale-[0.97] text-xs sm:text-sm font-bold text-slate-700 dark:text-zinc-200 cursor-pointer"
               >
                 <ArrowLeft className="w-4 h-4 shrink-0" />
                 Home
@@ -1957,7 +2073,7 @@ export default function App() {
                       playPop();
                       navigateBack();
                     }}
-                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-zinc-200 bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/12 hover:bg-slate-50 dark:hover:bg-[#2C2C2E] rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+                    className="glass-control inline-flex items-center gap-1.5 min-h-[40px] px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-zinc-200 rounded-xl cursor-pointer whitespace-nowrap"
                   >
                     <ArrowLeft className="w-4 h-4" />
                     {activeRealmId ? 'Adventure Map' : 'Arcade Games'}
@@ -2196,7 +2312,7 @@ export default function App() {
                     playPop();
                     navigateTo({ view: 'map' });
                   }}
-                  onResetProgress={handleResetProgress}
+                  onResetProgress={firebaseUser ? undefined : handleResetProgress}
                 />
               )}
             </div>

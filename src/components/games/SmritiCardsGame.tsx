@@ -7,7 +7,7 @@ import {
   type SanskritWord,
   type WordCategory,
 } from '../../data/sanskritData';
-import { playCorrect, playPop, playVictory, playWrong, speakSanskrit } from '../../utils/sound';
+import { playPop, playVictory, speakCompanionFeedback, speakSanskrit } from '../../utils/sound';
 import { WordVisual } from '../WordVisual';
 import { MINI_TILE_SPRING } from '../ArcadeTileElements';
 import { deduplicateWordsByMeaning } from '../../utils/quizOptions';
@@ -61,6 +61,7 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
   const [matchedWordIds, setMatchedWordIds] = useState<string[]>([]);
   const [moves, setMoves] = useState(0);
   const [lastMatch, setLastMatch] = useState<SanskritWord | null>(null);
+  const [lastPraise, setLastPraise] = useState<string | null>(null);
   const [isLocked, setIsLocked] = useState(false);
 
   const actualPairs = deck.length / 2 || pairCount;
@@ -75,6 +76,7 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
       setMatchedWordIds([]);
       setMoves(0);
       setLastMatch(null);
+      setLastPraise(null);
       setIsLocked(false);
       setPhase('PLAYING');
     },
@@ -104,11 +106,16 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
 
       if (first && first.wordId === second.wordId && first.kind !== second.kind) {
         setTimeout(() => {
-          playCorrect();
+          const selection = speakCompanionFeedback('correct', undefined, {
+            correctAnswerText: second.word.devanagari,
+            correctAnswerItemKey: `word:${second.word.id}`,
+            context: 'fast-paced',
+          });
           const nextMatched = [...matchedWordIds, second.wordId];
           setMatchedWordIds(nextMatched);
           setFlippedUids([]);
           setLastMatch(second.word);
+          setLastPraise(selection.expression.text);
           setIsLocked(false);
 
           if (nextMatched.length === actualPairs) {
@@ -123,7 +130,7 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
         }, 380);
       } else {
         setTimeout(() => {
-          playWrong();
+          speakCompanionFeedback('wrong', undefined, { context: 'fast-paced' });
           setFlippedUids([]);
           setIsLocked(false);
         }, 850);
@@ -377,8 +384,9 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
             <div className="inline-flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-white/95 text-slate-900 text-xs sm:text-sm font-semibold animate-pop">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>
-                Matched! <span className="font-devanagari text-sm sm:text-base">{lastMatch.devanagari}</span> ({lastMatch.phonetic}) ={' '}
+                <span className="font-devanagari text-sm sm:text-base">{lastMatch.devanagari}</span> ({lastMatch.phonetic}) ={' '}
                 {lastMatch.english}
+                {lastPraise ? <span className="font-devanagari text-emerald-700 ml-1.5">{lastPraise}</span> : null}
               </span>
               <AudioSpeakerButton
                 text={lastMatch.devanagari}

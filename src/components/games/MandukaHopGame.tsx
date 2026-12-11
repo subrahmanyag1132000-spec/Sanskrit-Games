@@ -9,6 +9,8 @@ import {
   Volume2,
   Loader2,
   Star,
+  Clock,
+  Compass,
 } from 'lucide-react';
 import {
   CATEGORIES,
@@ -33,6 +35,7 @@ import { useStarEconomy } from '../../contexts/StarEconomyContext';
 import { useLearnerAuth } from '../../contexts/LearnerAuthContext';
 import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
 import { MandukaFrog, type FrogPose } from '../MandukaFrog';
+import type { FrogFeedbackEmotion } from '../../../shared/frogFeedbackEngine';
 import { WordVisual } from '../WordVisual';
 import {
   deduplicateWordsByMeaning,
@@ -40,8 +43,13 @@ import {
   getWordTopicLabel,
   validateQuizOptions,
 } from '../../utils/quizOptions';
+import {
+  formatCooldownDuration,
+  selectEligibleRecognitionWords,
+  type WordRecognitionHistoryState,
+} from '../../../shared/wordRecognitionHistory';
 
-type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'GAME_OVER';
+type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'GAME_OVER' | 'COOLDOWN_WAIT';
 type ReadingMode = 'with-sounds' | 'devanagari-only';
 type RoundCountOption = 8 | 12 | 16;
 
@@ -61,32 +69,45 @@ interface FrogFlight {
   to: Point;
 }
 
-function pickShuffled<T>(items: T[], count: number): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy.slice(0, count);
-}
-
 interface RoundQuestion {
   target: SanskritWord;
   topicLabel: string;
   options: SanskritWord[];
 }
 
-function buildRounds(count: number, category: WordCategory | 'All'): RoundQuestion[] {
+interface BuiltRoundsResult {
+  rounds: RoundQuestion[];
+  eligibleCount: number;
+  blockedCount: number;
+  totalPoolCount: number;
+  allExhausted: boolean;
+  nextEligibleAtMs: number | null;
+  remainingCooldownMs: number;
+}
+
+function getPoolForCategory(category: WordCategory | 'All'): SanskritWord[] {
   const rawPool =
     category === 'All'
       ? SANSKRIT_WORDS
       : SANSKRIT_WORDS.filter((w) => w.category === category);
-  // Deduplicate by meaning so a single game never repeats ambiguous synonyms
-  const pool = deduplicateWordsByMeaning(rawPool);
-  const actualCount = Math.min(count, pool.length);
-  const targets = pickShuffled(pool, actualCount);
+  return deduplicateWordsByMeaning(rawPool);
+}
 
-  return targets.map((target) => {
+function buildRounds(
+  count: number,
+  category: WordCategory | 'All',
+  history: WordRecognitionHistoryState,
+  nowMs = Date.now(),
+): BuiltRoundsResult {
+  const pool = getPoolForCategory(category);
+  const selection = selectEligibleRecognitionWords({
+    pool,
+    count,
+    history,
+    nowMs,
+  });
+
+  const rounds = selection.selected.map((target) => {
     // Generate 1 correct + 3 strictly same-topic distractors and validate before displaying
     let options = generateContextQuizOptions(target, 3);
     if (!validateQuizOptions(target, options, 4, true).valid) {
@@ -98,6 +119,16 @@ function buildRounds(count: number, category: WordCategory | 'All'): RoundQuesti
       options,
     };
   });
+
+  return {
+    rounds,
+    eligibleCount: selection.eligibleCount,
+    blockedCount: selection.blockedCount,
+    totalPoolCount: selection.totalPoolCount,
+    allExhausted: selection.allExhausted,
+    nextEligibleAtMs: selection.nextEligibleAtMs,
+    remainingCooldownMs: selection.remainingCooldownMs,
+  };
 }
 
 const SPLASH_DROPS = [
@@ -117,13 +148,20 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
     unlockClue,
     refundClue,
   } = useStarEconomy();
-  const { openAuthModal } = useLearnerAuth();
+  const { openAuthModal, wordRecognitionHistory, recordRecognizedWords } = useLearnerAuth();
 
   const [phase, setPhase] = useState<GamePhase>('TITLE_MENU');
   const [readingMode, setReadingMode] = useState<ReadingMode>('with-sounds');
   const [questionCount, setQuestionCount] = useState<RoundCountOption>(12);
   const [topicFilter, setTopicFilter] = useState<WordCategory | 'All'>('All');
-  const [rounds, setRounds] = useState<RoundQuestion[]>(() => buildRounds(12, 'All'));
+  const [rounds, setRounds] = useState<RoundQuestion[]>([]);
+  const [cooldownInfo, setCooldownInfo] = useState<{
+    nextEligibleAtMs: number | null;
+    remainingCooldownMs: number;
+    blockedCount: number;
+    totalPoolCount: number;
+  } | null>(null);
+  const [clockTick, setClockTick] = useState(0);
   const [roundSessionId, setRoundSessionId] = useState<string>(
     () => `mh_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
   );
@@ -145,10 +183,12 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
   const [clueNotice, setClueNotice] = useState<{ kind: 'error' | 'info'; message: string } | null>(null);
   const [speechState, setSpeechState] = useState<SpeechPlaybackState>(() => getSpeechPlaybackState());
   const unlockInFlightRef = useRef(false);
+  const recordedExposureKeysRef = useRef<Set<string>>(new Set());
 
   // Frog animation & pond geometry state
   const [lastSolvedWord, setLastSolvedWord] = useState<SanskritWord | null>(null);
   const [frogPose, setFrogPose] = useState<FrogPose>('idle');
+  const [frogEmotion, setFrogEmotion] = useState<FrogFeedbackEmotion | undefined>(undefined);
   const [mouthOpen, setMouthOpen] = useState(0);
   const [reactionKey, setReactionKey] = useState(0);
   const [landedPadId, setLandedPadId] = useState<string | null>(null);
@@ -164,6 +204,45 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
 
   const totalHops = rounds.length;
   const currentRound = rounds[roundIdx];
+
+  // Live eligibility snapshot for the currently selected chapter & across all chapters
+  const selectedTopicEligibility = useMemo(() => {
+    void clockTick;
+    const pool = getPoolForCategory(topicFilter);
+    return selectEligibleRecognitionWords({
+      pool,
+      count: pool.length,
+      history: wordRecognitionHistory,
+      nowMs: Date.now(),
+    });
+  }, [topicFilter, wordRecognitionHistory, clockTick]);
+
+  const allChaptersEligibility = useMemo(() => {
+    void clockTick;
+    const pool = getPoolForCategory('All');
+    return selectEligibleRecognitionWords({
+      pool,
+      count: pool.length,
+      history: wordRecognitionHistory,
+      nowMs: Date.now(),
+    });
+  }, [wordRecognitionHistory, clockTick]);
+
+  // Refresh cooldown countdown every 30s while waiting
+  useEffect(() => {
+    if (phase !== 'COOLDOWN_WAIT' && !selectedTopicEligibility.allExhausted) return;
+    const id = window.setInterval(() => setClockTick((t) => t + 1), 30_000);
+    return () => window.clearInterval(id);
+  }, [phase, selectedTopicEligibility.allExhausted]);
+
+  // Record each word the moment it is actually shown to this learner (6-hour repeat shield)
+  useEffect(() => {
+    if (phase !== 'PLAYING' || !currentRound) return;
+    const key = `${roundSessionId}:${roundIdx}:${currentRound.target.id}`;
+    if (recordedExposureKeysRef.current.has(key)) return;
+    recordedExposureKeysRef.current.add(key);
+    recordRecognizedWords(currentRound.target.id);
+  }, [phase, roundSessionId, roundIdx, currentRound, recordRecognizedWords]);
 
   useEffect(() => subscribeSpeechPlaybackState(setSpeechState), []);
 
@@ -242,9 +321,23 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
     (count: RoundCountOption = questionCount, topic: WordCategory | 'All' = topicFilter) => {
       clearTimers();
       playPop();
-      const built = buildRounds(count, topic);
-      setRounds(built);
+      const built = buildRounds(count, topic, wordRecognitionHistory, Date.now());
+      if (built.allExhausted || built.rounds.length === 0) {
+        setRounds([]);
+        setCooldownInfo({
+          nextEligibleAtMs: built.nextEligibleAtMs,
+          remainingCooldownMs: built.remainingCooldownMs,
+          blockedCount: built.blockedCount,
+          totalPoolCount: built.totalPoolCount,
+        });
+        setPhase('COOLDOWN_WAIT');
+        return;
+      }
+      setTopicFilter(topic);
+      setCooldownInfo(null);
+      setRounds(built.rounds);
       setRoundSessionId(`mh_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`);
+      recordedExposureKeysRef.current.clear();
       setUnlockedQuestionKeys({});
       setShowClueConfirm(false);
       setClueNotice(null);
@@ -268,7 +361,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
       setFlight(null);
       setPhase('PLAYING');
     },
-    [questionCount, topicFilter, clearTimers],
+    [questionCount, topicFilter, clearTimers, wordRecognitionHistory],
   );
 
   const currentClueKey = currentRound ? `word:${currentRound.target.id}` : '';
@@ -465,7 +558,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
 
         setFeedback({
           type: 'correct',
-          message: `उत्तमम्! (Uttamam!) ${word.devanagari} (${word.phonetic}) means ${word.english}.`,
+          message: `${word.devanagari}। (${word.phonetic}) means ${word.english}.`,
         });
 
         // Landing beat right when frog touches down on the chosen Sanskrit word lily pad
@@ -474,17 +567,31 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
           setFrogPose('happy');
           setReactionKey((k) => k + 1);
           setLandedPadId(word.id);
-          // Speaks "उत्तमम्!" first in studio voice, then plays short happy frog croak cleanly after
-          speakCompanionFeedback('correct', ({ mouthOpen: nextMouth }) => {
-            setMouthOpen(nextMouth);
+          // Speaks the exact correct answer FIRST, then randomized Sanskrit praise + happy frog croak
+          const selection = speakCompanionFeedback(
+            'correct',
+            ({ mouthOpen: nextMouth }) => {
+              setMouthOpen(nextMouth);
+            },
+            {
+              correctAnswerText: word.devanagari,
+              correctAnswerItemKey: `word:${word.id}`,
+              context: 'fast-paced',
+            },
+          );
+          setFrogEmotion(selection.emotion);
+          setFeedback({
+            type: 'correct',
+            message: `${selection.spokenLine} (${word.phonetic} = ${word.english})`,
           });
         }, landDelay);
 
-        // Advance to next set of Sanskrit words, with realistic double "Croak! Croak!" + playful hop
+        // Advance to next set of Sanskrit words after answer + praise finishes cleanly
         scheduleTimer(() => {
           setLandedPadId(null);
           setFlight(null);
           setMouthOpen(0);
+          setFrogEmotion(undefined);
           if (roundIdx + 1 >= totalHops) {
             setFrogPose('idle');
             const ratio = nextFirstTryTotal / Math.max(1, totalHops);
@@ -504,7 +611,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
               setFrogPose((curr) => (curr === 'jumping' ? 'idle' : curr));
             }, 460);
           }
-        }, prefersReducedMotion ? 2150 : 2650);
+        }, prefersReducedMotion ? 2600 : 3250);
       } else {
         setIsSplashing(true);
         setStreak(0);
@@ -522,19 +629,15 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
         }
 
         setTriedWrongIds((prev) => (prev.includes(word.id) ? prev : [...prev, word.id]));
-        setFeedback({
-          type: 'wrong',
-          message: `Uh-un! Na-na-na-na! ${word.devanagari} means “${word.english}”. Pick another lily pad for ${currentRound.target.english}!`,
-        });
 
-        // Soft splash on wrong lily pad before frog springs back to shake head & wag finger NO
+        // Soft splash on wrong lily pad before frog springs back to shake head & speak weighted wrong feedback
         scheduleTimer(() => {
           setFrogPose('splash');
           setWobbleId(word.id);
           setSplashPadId(word.id);
         }, prefersReducedMotion ? 80 : 280);
 
-        // Frog settles back on home pad, shakes head + raises hand NO + speaks "Uh-un! Na-na-na-na!" then gentle croak
+        // Frog settles back on home pad, shakes head matching emotion + speaks randomized Sanskrit wrong response
         scheduleTimer(() => {
           setWobbleId(null);
           setSplashPadId(null);
@@ -542,15 +645,29 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
           setFrogPose('wrong');
           setReactionKey((k) => k + 1);
           setIsSplashing(false);
-          speakCompanionFeedback('wrong', ({ mouthOpen: nextMouth }) => {
-            setMouthOpen(nextMouth);
+          const selection = speakCompanionFeedback(
+            'wrong',
+            ({ mouthOpen: nextMouth }) => {
+              setMouthOpen(nextMouth);
+            },
+            {
+              context: 'fast-paced',
+              onSequenceComplete: () => {
+                setFrogPose((curr) => (curr === 'wrong' ? 'idle' : curr));
+              },
+            },
+          );
+          setFrogEmotion(selection.emotion);
+          setFeedback({
+            type: 'wrong',
+            message: `${selection.spokenLine} ${word.devanagari} means “${word.english}”. Pick another lily pad for ${currentRound.target.english}!`,
           });
         }, prefersReducedMotion ? 260 : 680);
 
-        // Gently relax back to idle after the rhythmic head-shake finishes
+        // Fallback relax back to idle if audio is muted or shorter than expected
         scheduleTimer(() => {
           setFrogPose((curr) => (curr === 'wrong' ? 'idle' : curr));
-        }, prefersReducedMotion ? 1350 : 2150);
+        }, prefersReducedMotion ? 1600 : 2500);
       }
     },
     [
@@ -592,11 +709,72 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
     return 1;
   }, [firstTryCorrect, totalHops]);
 
-  if (phase === 'TITLE_MENU') {
+  if (phase === 'COOLDOWN_WAIT') {
+    const remainingMs =
+      cooldownInfo?.nextEligibleAtMs != null
+        ? Math.max(0, cooldownInfo.nextEligibleAtMs - Date.now())
+        : selectedTopicEligibility.remainingCooldownMs;
+    const formattedWait = formatCooldownDuration(remainingMs);
+    const hasOtherChapterWords = topicFilter !== 'All' && allChaptersEligibility.eligibleCount > 0;
+    const chapterName = topicFilter === 'All' ? 'All Chapters' : topicFilter;
+
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-7 max-w-3xl mx-auto">
+      <div className="glass-panel rounded-3xl p-5 sm:p-8 max-w-2xl mx-auto text-center space-y-4">
+        <div className="flex justify-center">
+          <MandukaFrog pose="happy" className="w-16 h-14 sm:w-20 sm:h-18" />
+        </div>
+        <div className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-bold">
+          <Clock className="w-4 h-4" /> Fresh Word Cooldown Active
+        </div>
+        <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+          All words in {chapterName} practised recently!
+        </h2>
+        <p className="text-sm text-slate-600 dark:text-slate-300 max-w-lg mx-auto leading-relaxed">
+          To keep learning fresh and avoid repetitive drills, every word rests for{' '}
+          <strong className="text-slate-900 dark:text-white">6 hours</strong> after you see it.
+          {remainingMs > 0 ? (
+            <>
+              {' '}Your next word in this chapter unlocks in{' '}
+              <strong className="text-emerald-700 dark:text-emerald-300">{formattedWait}</strong>.
+            </>
+          ) : (
+            <> Fresh words are ready now!</>
+          )}
+        </p>
+
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+          {hasOtherChapterWords && (
+            <button
+              type="button"
+              onClick={() => startGame(questionCount, 'All')}
+              className="arcade-press inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition-colors cursor-pointer"
+            >
+              <Compass className="w-4 h-4" />
+              Play All Chapters ({allChaptersEligibility.eligibleCount} fresh words)
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setPhase('TITLE_MENU')}
+            className="arcade-press px-4 py-2.5 min-h-[44px] glass-control text-slate-800 dark:text-slate-100 font-semibold rounded-xl cursor-pointer"
+          >
+            Choose Another Chapter
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (phase === 'TITLE_MENU') {
+    const eligibleInTopic = selectedTopicEligibility.eligibleCount;
+    const totalInTopic = selectedTopicEligibility.totalPoolCount;
+    const topicAllExhausted = selectedTopicEligibility.allExhausted;
+    const topicWaitLabel = formatCooldownDuration(selectedTopicEligibility.remainingCooldownMs);
+
+    return (
+      <div className="glass-panel rounded-3xl p-4 sm:p-7 max-w-3xl mx-auto">
         <div className="flex flex-col md:flex-row gap-4 sm:gap-7 items-start">
-          <div className="w-full md:w-5/12 aspect-[16/10] md:aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 shrink-0">
+          <div className="w-full md:w-5/12 aspect-[16/10] md:aspect-[4/3] rounded-2xl overflow-hidden border border-white/60 dark:border-white/12 shadow-sm shrink-0">
             <img
               src="/src/assets/images/game_manduka_hop_1795848752614.jpg"
               alt="Manduka Hop frog leaping on lily pads"
@@ -606,28 +784,30 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
           </div>
           <div className="flex-1 w-full space-y-4">
             <div>
-              <p className="text-xs sm:text-sm font-medium text-emerald-700">
-                Word Matching <span aria-hidden="true">·</span> {SANSKRIT_WORDS.length} Words Pool <span aria-hidden="true">·</span> Keys 1–4
+              <p className="text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+                Word Recognition <span aria-hidden="true">·</span> {eligibleInTopic}/{totalInTopic} Fresh Ready <span aria-hidden="true">·</span> 6h No-Repeat
               </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-                Manduka Hop <span className="font-devanagari font-semibold text-emerald-700 text-xl sm:text-2xl ml-1">मण्डूक प्लवन</span>
+              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-1">
+                Manduka Hop <span className="font-devanagari font-semibold text-emerald-700 dark:text-emerald-300 text-xl sm:text-2xl ml-1">मण्डूक प्लवन</span>
               </h2>
-              <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
-                Help Manduka leap across the pond from one Sanskrit word lily pad to the next! Pick how many words to hop across and choose a chapter or mix them all.
+              <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
+                Help Manduka leap across the pond from one Sanskrit word lily pad to the next! Words you see rest for 6 hours so every session stays fresh.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <span className="block text-xs font-semibold text-slate-500">Questions per round</span>
-                <div className="inline-flex p-1 bg-slate-100 rounded-xl gap-1">
+                <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400">Questions per round</span>
+                <div className="inline-flex p-1 glass-inset rounded-xl gap-1">
                   {([8, 12, 16] as const).map((n) => (
                     <button
                       key={n}
                       type="button"
                       onClick={() => setQuestionCount(n)}
                       className={`px-3 py-1.5 min-h-[38px] text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-                        questionCount === n ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                        questionCount === n
+                          ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       {n} Pads
@@ -637,13 +817,15 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
               </div>
 
               <div className="space-y-1.5">
-                <span className="block text-xs font-semibold text-slate-500">Reading helper</span>
-                <div className="inline-flex p-1 bg-slate-100 rounded-xl gap-1">
+                <span className="block text-xs font-semibold text-slate-500 dark:text-slate-400">Reading helper</span>
+                <div className="inline-flex p-1 glass-inset rounded-xl gap-1">
                   <button
                     type="button"
                     onClick={() => setReadingMode('with-sounds')}
                     className={`px-3 py-1.5 min-h-[38px] text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                      readingMode === 'with-sounds' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                      readingMode === 'with-sounds'
+                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     + Sounds
@@ -652,7 +834,9 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                     type="button"
                     onClick={() => setReadingMode('devanagari-only')}
                     className={`px-3 py-1.5 min-h-[38px] text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                      readingMode === 'devanagari-only' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                      readingMode === 'devanagari-only'
+                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
                     Script Only
@@ -662,34 +846,61 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="manduka-chapter" className="block text-xs font-semibold text-slate-500">
+              <label htmlFor="manduka-chapter" className="block text-xs font-semibold text-slate-500 dark:text-slate-400">
                 Book chapter (संस्कृत चित्रपदकोशः)
               </label>
               <select
                 id="manduka-chapter"
                 value={topicFilter}
                 onChange={(e) => setTopicFilter(e.target.value as WordCategory | 'All')}
-                className="w-full sm:w-80 px-3.5 py-2.5 min-h-[42px] bg-white border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-emerald-500 cursor-pointer"
+                className="w-full sm:w-80 px-3.5 py-2.5 min-h-[42px] glass-control rounded-xl text-sm font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500 cursor-pointer"
               >
-                <option value="All">All Chapters ({SANSKRIT_WORDS.length} words)</option>
+                <option value="All">
+                  All Chapters ({allChaptersEligibility.eligibleCount}/{allChaptersEligibility.totalPoolCount} fresh)
+                </option>
                 {CATEGORIES.map((cat) => {
-                  const count = SANSKRIT_WORDS.filter((w) => w.category === cat).length;
+                  const catPool = getPoolForCategory(cat);
+                  const catRes = selectEligibleRecognitionWords({
+                    pool: catPool,
+                    count: catPool.length,
+                    history: wordRecognitionHistory,
+                    nowMs: Date.now(),
+                  });
                   return (
                     <option key={cat} value={cat}>
-                      {cat} ({count} words)
+                      {cat} ({catRes.eligibleCount}/{catRes.totalPoolCount} fresh)
                     </option>
                   );
                 })}
               </select>
             </div>
 
-            <button
-              type="button"
-              onClick={() => startGame(questionCount, topicFilter)}
-              className="w-full sm:w-auto px-6 py-3 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
-            >
-              Start Pond Adventure
-            </button>
+            {topicAllExhausted ? (
+              <div className="rounded-2xl border border-amber-300/70 dark:border-amber-500/35 bg-amber-50/75 dark:bg-amber-950/30 p-3.5 space-y-2.5 text-left">
+                <p className="text-xs sm:text-sm font-bold text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                  <Clock className="w-4 h-4 shrink-0" />
+                  All words in this chapter were practised within the last 6 hours. Next unlocks in {topicWaitLabel}.
+                </p>
+                {topicFilter !== 'All' && allChaptersEligibility.eligibleCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => startGame(questionCount, 'All')}
+                    className="arcade-press px-4 py-2 min-h-[40px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-xl transition-colors cursor-pointer"
+                  >
+                    Play All Chapters ({allChaptersEligibility.eligibleCount} fresh words)
+                  </button>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => startGame(questionCount, topicFilter)}
+                className="arcade-press w-full sm:w-auto px-6 py-3 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_3px_0_#047857] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Start Pond Adventure
+                {eligibleInTopic < questionCount ? ` (${eligibleInTopic} Fresh Pads)` : ''}
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -698,15 +909,15 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
 
   if (phase === 'GAME_OVER') {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-8 max-w-2xl mx-auto text-center animate-pop">
+      <div className="glass-panel rounded-3xl p-5 sm:p-8 max-w-2xl mx-auto text-center animate-pop">
         <div className="flex justify-center mb-2.5">
           <MandukaFrog pose="happy" className="w-16 h-14 sm:w-20 sm:h-18" />
         </div>
-        <div className="inline-flex items-center gap-1.5 text-amber-600 text-xs sm:text-sm font-bold mb-1">
+        <div className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400 text-xs sm:text-sm font-bold mb-1">
           <Trophy className="w-4 h-4" /> Pond Complete
         </div>
-        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">Golden Lotus Reached!</h2>
-        <p className="text-sm sm:text-base text-slate-600 mt-1.5">
+        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Golden Lotus Reached!</h2>
+        <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 mt-1.5">
           Manduka hopped cleanly across all {totalHops} Sanskrit word lily pads!
         </p>
 
@@ -721,20 +932,20 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
           ))}
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-4 border-y border-slate-100 py-4 mb-5 sm:mb-7">
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-4 border-y border-slate-200/70 dark:border-white/10 py-4 mb-5 sm:mb-7">
           <div>
-            <div className="text-[11px] sm:text-xs font-medium text-slate-500">Score</div>
-            <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{score}</div>
+            <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">Score</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">{score}</div>
           </div>
           <div>
-            <div className="text-[11px] sm:text-xs font-medium text-slate-500">First-Try Hops</div>
-            <div className="font-display text-xl sm:text-2xl font-bold text-emerald-700 tabular-nums mt-0.5">
+            <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">First-Try Hops</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
               {firstTryCorrect}/{totalHops}
             </div>
           </div>
           <div>
-            <div className="text-[11px] sm:text-xs font-medium text-slate-500">Best Streak</div>
-            <div className="font-display text-xl sm:text-2xl font-bold text-sky-700 tabular-nums mt-0.5">{bestStreak}</div>
+            <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">Best Streak</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-sky-700 dark:text-sky-400 tabular-nums mt-0.5">{bestStreak}</div>
           </div>
         </div>
 
@@ -742,7 +953,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
           <button
             type="button"
             onClick={() => startGame(questionCount, topicFilter)}
-            className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+            className="arcade-press inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
           >
             <RotateCcw className="w-4 h-4" />
             Play Again
@@ -750,7 +961,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
           <button
             type="button"
             onClick={() => setPhase('TITLE_MENU')}
-            className="px-4 py-2.5 min-h-[44px] bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl transition-colors cursor-pointer whitespace-nowrap"
+            className="arcade-press px-4 py-2.5 min-h-[44px] glass-control text-slate-800 dark:text-slate-100 font-semibold rounded-xl cursor-pointer whitespace-nowrap"
           >
             Change Topic / Length
           </button>
@@ -775,6 +986,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
             <MandukaFrog
               pose={frogPose}
               mouthOpen={mouthOpen}
+              emotion={frogEmotion}
               reactionKey={reactionKey}
               className="w-[72px] h-16 sm:w-20 sm:h-[70px]"
             />
@@ -825,6 +1037,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
             <MandukaFrog
               pose={frogPose}
               mouthOpen={mouthOpen}
+              emotion={frogEmotion}
               reactionKey={reactionKey}
               flipX={flipX}
               className="w-[72px] h-16 sm:w-20 sm:h-[70px]"
@@ -875,6 +1088,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
           <MandukaFrog
             pose={frogPose}
             mouthOpen={mouthOpen}
+            emotion={frogEmotion}
             reactionKey={reactionKey}
             flipX={flipX}
             className="w-[72px] h-16 sm:w-20 sm:h-[70px]"
@@ -888,24 +1102,24 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
 
   return (
     <div className="max-w-4xl mx-auto space-y-3.5 sm:space-y-5">
-      {/* Tidy HUD strip */}
-      <div className="bg-white border border-slate-200 rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3.5 text-xs sm:text-sm font-semibold text-slate-700 tabular-nums">
+      {/* Tidy Glass HUD strip */}
+      <div className="glass-hud rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3.5 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
           <span>
-            Pad <strong className="text-slate-900">{roundIdx + 1}</strong>/{totalHops}
+            Pad <strong className="text-slate-900 dark:text-white">{roundIdx + 1}</strong>/{totalHops}
           </span>
-          <span aria-hidden="true" className="text-slate-300">·</span>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
           <span>
-            Score: <strong className="text-emerald-700">{score}</strong>
+            Score: <strong className="text-emerald-700 dark:text-emerald-400">{score}</strong>
           </span>
-          <span aria-hidden="true" className="text-slate-300">·</span>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
           <span>
-            Streak: <strong className="text-amber-600">{streak}</strong>
+            Streak: <strong className="text-amber-600 dark:text-amber-400">{streak}</strong>
           </span>
-          <span aria-hidden="true" className="text-slate-300">·</span>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
           {isSignedIn ? (
             <span
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-50/85 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-500/35 text-amber-800 dark:text-amber-200 font-bold"
               title="Available stars for Sanskrit clues"
             >
               <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
@@ -915,7 +1129,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
             <button
               type="button"
               onClick={() => openAuthModal('login')}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-50/85 hover:bg-amber-100/90 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-500/35 text-amber-800 dark:text-amber-200 font-bold transition-colors cursor-pointer"
               title="Sign in with Google to use your earned stars"
             >
               <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
@@ -949,21 +1163,21 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
             onClick={() =>
               setReadingMode((m) => (m === 'with-sounds' ? 'devanagari-only' : 'with-sounds'))
             }
-            className="px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="glass-control px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 dark:text-slate-100 rounded-lg cursor-pointer whitespace-nowrap"
           >
             {readingMode === 'with-sounds' ? 'Hide Sounds' : 'Show Sounds'}
           </button>
           <button
             type="button"
             onClick={() => setPhase('TITLE_MENU')}
-            className="px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="glass-control px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 dark:text-slate-100 rounded-lg cursor-pointer whitespace-nowrap"
           >
             Options
           </button>
           <button
             type="button"
             onClick={() => startGame(questionCount, topicFilter)}
-            className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            className="glass-control p-2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-600 dark:text-slate-200 rounded-lg cursor-pointer"
             title="Restart game"
             aria-label="Restart game"
           >
@@ -1018,7 +1232,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, ease: 'easeOut' }}
-            className="bg-white/95 rounded-2xl p-3.5 sm:p-5 border border-sky-200/80 text-center max-w-xl mx-auto mb-4 sm:mb-6 shadow-sm"
+            className="glass-panel rounded-2xl p-3.5 sm:p-5 text-center max-w-xl mx-auto mb-4 sm:mb-6"
           >
             <div className="text-[11px] sm:text-xs font-semibold text-sky-700">
               {currentRound.topicLabel} <span aria-hidden="true">·</span> Tap the matching Sanskrit lily pad!

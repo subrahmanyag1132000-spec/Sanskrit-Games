@@ -3,30 +3,27 @@ import type { SpeechLanguage, TtsKind } from './audioTypes.ts';
 import { getPronunciationProfile, normalizeSourceText } from './audioTypes.ts';
 
 /**
- * Single source of truth for ShabdaFun's originally approved voice configuration.
+ * Single source of truth for ShabdaFun's locked Sanskrit voice configuration.
  *
- * Forensic verification from pre-generated approved assets (`companion-correct-kore.wav`,
- * `companion-wrong-kore.wav`, `p1-instr-namaste-v1.wav`, `p2-vocab-gaja-v2.wav`,
- * `audio-98918cf176-v1.wav`) and the seeded catalog (1,355 Kore entries, 3 Bio-Acoustic SFX,
- * 0 Zephyr entries) proves the approved voice is:
- *   - Provider: Gemini Free-Tier TTS (`gemini-free-tier`, `@google/genai` v1beta)
- *   - Model:    `gemini-3.8-flash-tts`
- *   - Voice ID: `Kore`
- *   - Locale:   `sa-IN` (Classical Indian Sanskrit)
+ * Strictly VEXYL_TTS ONLY (`ai4bharat/indic-parler-tts`, speaker `Aryan (VEXYL)`, `sa-IN`).
+ * All Google/Gemini TTS providers and fallback paths have been permanently removed.
  */
 export const APPROVED_VOICE_CONFIG = Object.freeze({
-  providerId: 'gemini-free-tier' as const,
-  providerDisplayName: 'Gemini Free-Tier TTS (sa-IN Verified)' as const,
-  modelId: 'gemini-3.8-flash-tts' as const,
-  voiceId: 'Kore' as const,
+  providerId: 'vexyl-tts' as const,
+  providerDisplayName: 'VEXYL_TTS Self-Hosted (ai4bharat/indic-parler-tts)' as const,
+  modelId: 'ai4bharat/indic-parler-tts' as const,
+  voiceId: 'Aryan (VEXYL)' as const,
+  voiceStyle: 'formal' as const,
   sfxVoiceId: 'Bio-Acoustic SFX' as const,
   sanskritLocale: 'sa-IN' as const,
-  englishLocale: 'en-US' as const,
+  englishLocale: 'en-IN' as const,
   kannadaLocale: 'kn-IN' as const,
   hindiLocale: 'hi-IN' as const,
   pronunciationProfileVersion: 'v3-classical-sa' as const,
-  storageRoot: 'public/audio' as const,
-  publicUrlPrefix: '/audio' as const,
+  storageRoot: 'public/shabdafun-audio' as const,
+  legacyStorageRoot: 'public/audio' as const,
+  publicUrlPrefix: '/shabdafun-audio' as const,
+  legacyPublicUrlPrefix: '/audio' as const,
   strictlyLocked: true as const,
 });
 
@@ -47,6 +44,87 @@ export const AUDIO_STORAGE_FOLDERS = [
 
 export type AudioStorageFolder = (typeof AUDIO_STORAGE_FOLDERS)[number];
 
+export const SHABDAFUN_AUDIO_ROOT = 'public/shabdafun-audio' as const;
+export const SHABDAFUN_AUDIO_URL_PREFIX = '/shabdafun-audio' as const;
+
+export const SHABDAFUN_AUDIO_BUCKETS = [
+  'words',
+  'sentences',
+  'questions',
+  'answers',
+  'instructions',
+  'vocabulary',
+  'feedback',
+  'manifest',
+] as const;
+
+export type ShabdafunAudioBucket = Exclude<(typeof SHABDAFUN_AUDIO_BUCKETS)[number], 'manifest'>;
+
+/**
+ * Deterministic folder bucket under `public/shabdafun-audio/<bucket>/` for permanent bulk audio storage.
+ */
+export function resolveShabdafunAudioBucket(input: {
+  id?: string;
+  kind: TtsKind;
+  contentType?: string;
+  category?: string;
+  section?: string | null;
+  sourceText?: string;
+}): ShabdafunAudioBucket {
+  const cat = (input.category ?? '').toLowerCase();
+  const sec = (input.section ?? '').toLowerCase();
+  const text = (input.sourceText ?? '').trim();
+
+  if (
+    input.contentType === 'feedback' ||
+    input.kind === 'companion-correct' ||
+    input.kind === 'companion-wrong' ||
+    input.kind === 'sfx' ||
+    cat.includes('feedback')
+  ) {
+    return 'feedback';
+  }
+  if (
+    input.contentType === 'question' ||
+    cat.includes('question') ||
+    text.includes('?')
+  ) {
+    return 'questions';
+  }
+  if (
+    input.contentType === 'answer' ||
+    cat.includes('answer') ||
+    cat.includes('option')
+  ) {
+    return 'answers';
+  }
+  if (
+    input.contentType === 'instruction' ||
+    input.kind === 'instruction' ||
+    /instruction|prompt|greeting|explanation/.test(cat)
+  ) {
+    return 'instructions';
+  }
+  if (
+    input.contentType === 'sentence' ||
+    input.kind === 'sentence' ||
+    input.kind === 'shloka' ||
+    input.kind === 'subhashita' ||
+    input.kind === 'sutra' ||
+    /\s|[।॥]/.test(text)
+  ) {
+    return 'sentences';
+  }
+  if (
+    sec.includes('vocabulary') ||
+    sec.includes('chitra') ||
+    /animal|bird|fruit|food|color|colour|number|nature|family|object|body|vocab/.test(cat)
+  ) {
+    return 'vocabulary';
+  }
+  return 'words';
+}
+
 export function resolveLocaleForLanguage(languageCode: SpeechLanguage): string {
   switch (languageCode) {
     case 'sa':
@@ -66,8 +144,7 @@ export function enforceApprovedVoiceId(kind?: TtsKind): string {
 }
 
 /**
- * Deterministic folder assignment into ShabdaFun's organized permanent audio hierarchy
- * under `public/audio/<folder>/`.
+ * Deterministic folder assignment into ShabdaFun's organized permanent audio hierarchy.
  */
 export function resolveAudioStorageFolder(input: {
   id?: string;
@@ -136,7 +213,6 @@ export function resolveAudioStorageFolder(input: {
     input.kind !== 'shloka' &&
     input.kind !== 'subhashita'
   ) {
-    // Keep pure vocabulary words in vocabulary unless explicitly an activity prompt
     if (/vocabulary|word|animal|bird|fruit|food|color|colour|number|nature|family|object/i.test(cat)) {
       return 'vocabulary';
     }
@@ -159,9 +235,6 @@ export function resolveAudioStorageFolder(input: {
 /**
  * Computes a deterministic, stable versioned asset identifier incorporating:
  * normalized exact text + provider ID + model ID + voice ID + language/kind profile + version.
- *
- * Existing approved `Kore` assets retain their legacy `cacheKey` for backward lookup so
- * zero existing recordings are ever regenerated.
  */
 export function computeVersionedAssetKey(params: {
   sourceText: string;

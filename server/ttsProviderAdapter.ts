@@ -1,21 +1,28 @@
-import { GoogleGenAI } from '@google/genai';
 import type {
   AudioBudgetSettings,
+  AudioEmotionProfile,
   AudioFileFormat,
   MonthlyUsageRecord,
   ProviderQuotaStatus,
   SpeechLanguage,
   StudioVoiceName,
   TtsKind,
+  TtsProviderId,
+  VexylVoiceStyle,
 } from './audioTypes.ts';
-import { normalizeSourceText } from './audioTypes.ts';
-import { APPROVED_VOICE_CONFIG } from './approvedVoiceConfig.ts';
+import {
+  AUDIO_EMOTION_PROFILES,
+  detectAudioFormatFromMagicBytes,
+  normalizeEmotionProfile,
+  normalizeSourceText,
+} from './audioTypes.ts';
 
 export interface TtsSynthesizeRequest {
   sourceText: string;
   languageCode: SpeechLanguage;
   kind: TtsKind;
   voiceName: StudioVoiceName;
+  emotion?: AudioEmotionProfile | string | null;
 }
 
 export type TtsSynthesizeOutcome =
@@ -26,6 +33,7 @@ export type TtsSynthesizeOutcome =
       providerName: string;
       resolvedLocale: string;
       modelUsed: string;
+      voiceUsed?: string;
     }
   | {
       ok: false;
@@ -41,11 +49,12 @@ export type TtsSynthesizeOutcome =
     };
 
 /**
- * Provider-independent TTS Adapter interface so any verified free Sanskrit-capable TTS provider
- * can be connected cleanly without modifying catalog, queue, or playback logic.
+ * Provider adapter interface for ShabdaFun's audio generation pipeline.
+ * VEXYL_TTS is the ONLY permitted audio-generation provider.
+ * Google TTS and all other external TTS providers have been completely removed.
  */
 export interface TtsProviderAdapter {
-  readonly id: 'gemini-free-tier' | 'manual-only';
+  readonly id: TtsProviderId;
   readonly displayName: string;
   readonly isStrictlyFreeTier: true;
   readonly supportsSanskrit: boolean;
@@ -59,562 +68,8 @@ export interface TtsProviderAdapter {
   ): Promise<TtsSynthesizeOutcome>;
 }
 
-const SANSKRIT_PHONETIC_CORE =
-  'Speak in pure, authentic Indian Classical Sanskrit with a genuine native Indian Sanskrit scholar accent—never an English accent. Follow the exact supplied Devanagari text strictly: do not add, omit, lengthen, or alter any vowel, consonant, or syllable. Preserve exact short (one-beat) versus long (two-beat) vowel distinctions, unaspirated versus aspirated stops, dental versus retroflex consonants, distinct palatal, retroflex, and dental sibilants, and natural Sanskrit sandhi without artificial pauses.';
-
-export interface SanskritPhoneticProfile {
-  words: string[];
-  isSingleAkshara: boolean;
-  isSingleWord: boolean;
-  hasVisarga: boolean;
-  hasWordsWithoutVisarga: boolean;
-  hasShortAEnding: boolean;
-  hasLongAaEnding: boolean;
-  hasHalantEnding: boolean;
-  hasAnyLongAa: boolean;
-  hasAnusvaraOrAnunasika: boolean;
-  hasConjunct: boolean;
-  hasVedicAccents: boolean;
-  hasSentencePunctuation: boolean;
-}
-
-const DEVA_WORD_REGEX = /[\u0900-\u0963\u0970-\u097F\u1CDA]+/g;
-const DEVA_CONSONANT_END_REGEX = /[\u0915-\u0939\u0958-\u095F]$/;
-const DEVA_SINGLE_AKSHARA_REGEX =
-  /^(?:[\u0904-\u0914\u0960-\u0961]|[\u0915-\u0939\u0958-\u095F][\u093E-\u094D\u0962-\u0963]?)[\u0901-\u0903]?$/;
-
-/**
- * Pure deterministic Unicode inspection of the exact Devanagari text supplied to TTS.
- * Never modifies the spoken text; produces exact phonetic guardrails so the neural TTS
- * model never hallucinates unwritten visarga or spurious long-aa / trailing vowels.
- */
-export function analyzeSanskritPhonetics(exactDevanagari: string): SanskritPhoneticProfile {
-  const words = exactDevanagari.match(DEVA_WORD_REGEX) ?? [];
-  const hasSentencePunctuation = /[।॥?!]/.test(exactDevanagari);
-
-  let hasVisarga = false;
-  let hasWordsWithoutVisarga = false;
-  let hasShortAEnding = false;
-  let hasLongAaEnding = false;
-  let hasHalantEnding = false;
-
-  for (const rawWord of words) {
-    const cleanWord = rawWord.replace(/[\u0951\u0952\u1CDA]+$/g, '');
-    if (cleanWord.includes('\u0903')) {
-      hasVisarga = true;
-    } else {
-      hasWordsWithoutVisarga = true;
-    }
-
-    if (cleanWord.endsWith('\u094D')) {
-      hasHalantEnding = true;
-    } else if (cleanWord.endsWith('\u093E') || cleanWord === '\u0906') {
-      hasLongAaEnding = true;
-    } else if (cleanWord === '\u0905' || DEVA_CONSONANT_END_REGEX.test(cleanWord)) {
-      hasShortAEnding = true;
-    }
-  }
-
-  const isSingleWord = words.length === 1 && !hasSentencePunctuation;
-  const isSingleAkshara =
-    isSingleWord &&
-    !/\s/.test(exactDevanagari) &&
-    DEVA_SINGLE_AKSHARA_REGEX.test(words[0].replace(/[\u0951\u0952\u1CDA]+/g, ''));
-
-  return {
-    words,
-    isSingleAkshara,
-    isSingleWord,
-    hasVisarga,
-    hasWordsWithoutVisarga,
-    hasShortAEnding,
-    hasLongAaEnding,
-    hasHalantEnding,
-    hasAnyLongAa: /[\u0906\u093E]/.test(exactDevanagari),
-    hasAnusvaraOrAnunasika: /[\u0901\u0902]/.test(exactDevanagari),
-    hasConjunct: /[\u0915-\u0939\u0958-\u095F]\u094D[\u0915-\u0939\u0958-\u095F]/.test(exactDevanagari),
-    hasVedicAccents: /[\u0951\u0952\u1CDA]/.test(exactDevanagari),
-    hasSentencePunctuation,
-  };
-}
-
-function buildSanskritPhoneticGuardrails(profile: SanskritPhoneticProfile): string {
-  const rules: string[] = [];
-
-  if (!profile.hasVisarga) {
-    rules.push(
-      'There is NO visarga anywhere in this text—never add any trailing breathy h or visarga sound at the end of any word.',
-    );
-  } else if (profile.hasWordsWithoutVisarga) {
-    rules.push(
-      'Pronounce visarga lightly ONLY on the exact word(s) written with a visarga sign; never add a visarga or trailing breathy h to any word that is not written with one.',
-    );
-  } else {
-    rules.push(
-      'Pronounce the written visarga lightly as a brief, natural breathy release only where written, without stretching the preceding vowel or adding an extra syllable.',
-    );
-  }
-
-  if (profile.hasShortAEnding) {
-    rules.push(
-      'Keep every word-final short inherent a crisp, light, and strictly short (one beat)—never lengthen it into a long aa sound and never append an extra vowel or trailing breath.',
-    );
-  }
-
-  if (profile.hasHalantEnding) {
-    rules.push(
-      'Close every word-final halant consonant cleanly on the consonant itself—never append an extra a, aa, or breathy release after it.',
-    );
-  }
-
-  if (!profile.hasAnyLongAa) {
-    rules.push('There is no long aa vowel in this text—never stretch any vowel into a long aa sound.');
-  } else if (profile.hasLongAaEnding) {
-    rules.push(
-      'Hold written word-final long aa vowels smoothly for two clear beats without adding any trailing breath or visarga.',
-    );
-  }
-
-  if (profile.hasAnusvaraOrAnunasika) {
-    rules.push(
-      'Pronounce written anusvara and nasalized sounds naturally according to classical Sanskrit sandhi without adding extra syllables.',
-    );
-  }
-
-  if (profile.hasConjunct) {
-    rules.push(
-      'Articulate every written consonant cluster cleanly and cohesively without inserting extra vowels between consonants.',
-    );
-  }
-
-  if (profile.hasVedicAccents) {
-    rules.push('Respect the written Vedic accent marks naturally.');
-  }
-
-  return rules.join(' ');
-}
-
-type GeminiTtsModelName = typeof APPROVED_VOICE_CONFIG.modelId;
-
 function getTodayKey(): string {
   return new Date().toISOString().slice(0, 10);
-}
-
-function isQuotaError(err: unknown): boolean {
-  const status =
-    (err as { status?: number; statusCode?: number })?.status ??
-    (err as { statusCode?: number })?.statusCode;
-  if (status === 429) return true;
-  const msg = err instanceof Error ? err.message : String(err ?? '');
-  return /429|RESOURCE_EXHAUSTED|quota|rate.?limit/i.test(msg);
-}
-
-function isUnsupportedLocaleError(err: unknown): boolean {
-  const status =
-    (err as { status?: number; statusCode?: number })?.status ??
-    (err as { statusCode?: number })?.statusCode;
-  const msg = err instanceof Error ? err.message : String(err ?? '');
-  return status === 400 && /language|locale|unsupported|invalid_argument|speech_config/i.test(msg);
-}
-
-function isTransientError(err: unknown): boolean {
-  const status =
-    (err as { status?: number; statusCode?: number })?.status ??
-    (err as { statusCode?: number })?.statusCode;
-  if (typeof status === 'number' && status >= 500 && status <= 599) return true;
-  const msg = err instanceof Error ? err.message : String(err ?? '');
-  return /timeout|ECONNRESET|ETIMEDOUT|ENOTFOUND|network|503|502|504/i.test(msg);
-}
-
-function parseRetryDelayMs(err: unknown): number {
-  const msg = err instanceof Error ? err.message : String(err ?? '');
-  const match = msg.match(/"retryDelay"\s*:\s*"(\d+)s"/i) ?? msg.match(/retry in\s+(\d+)h(\d+)m/i);
-  if (match) {
-    if (match.length === 2) {
-      const secs = Number(match[1]);
-      if (Number.isFinite(secs) && secs > 0) {
-        return Math.min(secs * 1000, 3 * 60 * 60 * 1000);
-      }
-    } else if (match.length === 3) {
-      const hours = Number(match[1]);
-      const mins = Number(match[2]);
-      if (Number.isFinite(hours) && Number.isFinite(mins)) {
-        return Math.min((hours * 3600 + mins * 60) * 1000, 3 * 60 * 60 * 1000);
-      }
-    }
-  }
-  return 15 * 60 * 1000;
-}
-
-export function buildSanskritAwarePrompt(req: TtsSynthesizeRequest): { spokenText: string; style: string } {
-  // Strictly locked to ShabdaFun's approved natural voice timbre (`Kore`).
-  const timbre = 'warm, calm, resonant native Indian female Sanskrit scholar';
-
-  if (req.kind === 'companion-correct') {
-    return {
-      spokenText: 'उत्तमम्!',
-      style: `Joyful, enthusiastic ${timbre} celebrating a child in authentic Indian Sanskrit. Pronounce "उत्तमम्" crisply with geminate double त्त, short clear vowels, and a complete closed bilabial final म् (ut-ta-mam)—warm, cheerful, and authentically Sanskrit, never an English accent.`,
-    };
-  }
-
-  if (req.kind === 'companion-wrong') {
-    return {
-      spokenText: 'Uh-un! ... Na, na, na, na!',
-      style:
-        'Crystal-clear studio recording of a warm, pleasant, playful lower-register female voice encouraging a child to try again—with a clear natural pause after Uh-un and a gentle, rhythmic, friendly cadence on Na, na, na, na. Never harsh or metallic.',
-    };
-  }
-
-  if (req.languageCode === 'sa') {
-    const exactDevanagari = normalizeSourceText(req.sourceText);
-    const profile = analyzeSanskritPhonetics(exactDevanagari);
-    const guardrails = buildSanskritPhoneticGuardrails(profile);
-
-    if (req.kind === 'sutra') {
-      return {
-        spokenText: exactDevanagari,
-        style: `Authentic, unhurried Panini Sutra recitation by a ${timbre}. ${SANSKRIT_PHONETIC_CORE} ${guardrails} Deliver the complete Sutra smoothly as one cohesive traditional Sanskrit aphorism with crisp sandhi, clear word boundaries, calm steady tempo, and zero singing or chanting.`,
-      };
-    }
-
-    if (req.kind === 'shloka' || req.kind === 'subhashita') {
-      return {
-        spokenText: exactDevanagari,
-        style: `Authentic Classical Sanskrit ${req.kind === 'shloka' ? 'Shloka' : 'Subhashita'} recitation by a ${timbre}. ${SANSKRIT_PHONETIC_CORE} ${guardrails} Maintain dignified, natural Sanskrit verse cadence with a brief gentle pause at a single danda and a calm full pause at a double danda. Spoken clearly and naturally—never invent singing, melody, or musical chanting.`,
-      };
-    }
-
-    if (profile.isSingleAkshara) {
-      return {
-        spokenText: exactDevanagari,
-        style: `Authentic Classical Sanskrit single-letter pronunciation by a ${timbre} teaching children. ${SANSKRIT_PHONETIC_CORE} ${guardrails} Pronounce ONLY this single written syllable crisply and naturally with exact vowel length and zero added syllables.`,
-      };
-    }
-
-    if (req.kind === 'sentence' && !profile.isSingleWord) {
-      return {
-        spokenText: exactDevanagari,
-        style: `Authentic Classical Sanskrit sentence spoken clearly by a ${timbre}. ${SANSKRIT_PHONETIC_CORE} ${guardrails} Speak at a calm, natural teaching pace with smooth sandhi and clear intonation for questions and statements, without artificial pauses.`,
-      };
-    }
-
-    return {
-      spokenText: exactDevanagari,
-      style: `Authentic Classical Sanskrit vocabulary pronunciation by a ${timbre} teaching children. ${SANSKRIT_PHONETIC_CORE} ${guardrails} Pronounce the word unhurriedly, clearly, and naturally with zero robotic artifacts and zero singing.`,
-    };
-  }
-
-  if (req.languageCode === 'kn') {
-    return {
-      spokenText: normalizeSourceText(req.sourceText),
-      style:
-        'Warm, crystal-clear native Indian female Kannada speaker speaking gently and naturally to children. Use authentic Kannada phonetics and natural cadence.',
-    };
-  }
-
-  if (req.languageCode === 'hi') {
-    return {
-      spokenText: normalizeSourceText(req.sourceText),
-      style:
-        'Warm, crystal-clear native Indian female Hindi speaker speaking gently and naturally to children. Use authentic Indian Hindi pronunciation and natural cadence.',
-    };
-  }
-
-  return {
-    spokenText: req.sourceText.trim(),
-    style:
-      'Crystal-clear, warm, pleasant lower-register female narrator speaking clearly to children.',
-  };
-}
-
-/**
- * Gemini Free-Tier TTS Adapter.
- * Strictly respects a ₹0 budget: uses only the configured GEMINI_API_KEY, enforces conservative
- * local daily/monthly request & character caps, tracks provider-reported RetryInfo cooldowns,
- * and uses verified Sanskrit locale `sa-IN` (never substituting an English voice for Sanskrit).
- */
-export class GeminiFreeTierTtsAdapter implements TtsProviderAdapter {
-  readonly id = 'gemini-free-tier' as const;
-  readonly displayName = 'Gemini Free-Tier TTS (sa-IN Verified)';
-  readonly isStrictlyFreeTier = true as const;
-  readonly supportsSanskrit = true;
-  readonly supportedLanguages = ['sa', 'en', 'kn', 'hi'] as const;
-
-  private lastSeenApiKey = '';
-  private cachedClient: GoogleGenAI | null = null;
-  private modelCooldownUntil: Record<GeminiTtsModelName, number> = {
-    [APPROVED_VOICE_CONFIG.modelId]: 0,
-  };
-  private rejectedLocales = new Set<string>();
-  private verifiedSanskritLocale: string | null = APPROVED_VOICE_CONFIG.sanskritLocale;
-
-  private getApiKey(): string {
-    return process.env.GEMINI_API_KEY?.trim() ?? '';
-  }
-
-  private syncApiKey(): string {
-    const key = this.getApiKey();
-    if (key !== this.lastSeenApiKey) {
-      this.lastSeenApiKey = key;
-      this.cachedClient = null;
-      this.modelCooldownUntil[APPROVED_VOICE_CONFIG.modelId] = 0;
-    }
-    return key;
-  }
-
-  private getClient(apiKey: string): GoogleGenAI {
-    if (!this.cachedClient) {
-      this.cachedClient = new GoogleGenAI({
-        apiKey,
-        apiVersion: 'v1beta',
-        httpOptions: {
-          headers: {
-            'User-Agent': 'aistudio-build',
-          },
-        },
-      });
-    }
-    return this.cachedClient;
-  }
-
-  isConfigured(): boolean {
-    return this.getApiKey().length > 0;
-  }
-
-  private getCooldownRemainingSec(): number {
-    const now = Date.now();
-    const until = this.modelCooldownUntil[APPROVED_VOICE_CONFIG.modelId];
-    if (until <= now) return 0;
-    return Math.max(1, Math.ceil((until - now) / 1000));
-  }
-
-  getQuotaStatus(settings: AudioBudgetSettings, usage: MonthlyUsageRecord): ProviderQuotaStatus {
-    const configured = this.isConfigured();
-    const todayKey = getTodayKey();
-    const dailyUsed = usage.byDate[todayKey]?.requests ?? 0;
-    const cooldownRemainingSec = this.getCooldownRemainingSec();
-    const cooldownActive = cooldownRemainingSec > 0;
-
-    const dailyRemaining = Math.max(0, settings.conservativeDailyRequestCap - dailyUsed);
-    const monthlyRemaining = Math.max(0, settings.conservativeMonthlyRequestCap - usage.totalRequests);
-    const charsRemaining = Math.max(0, settings.conservativeMonthlyCharCap - usage.totalCharacters);
-    const remainingRequestsEstimate = Math.min(dailyRemaining, monthlyRemaining);
-
-    const canGenerateNow =
-      configured &&
-      !cooldownActive &&
-      remainingRequestsEstimate > 0 &&
-      charsRemaining > 0;
-
-    let statusMessage = 'Free-tier generation ready within conservative ₹0 budget limits.';
-    if (!configured) {
-      statusMessage = 'No free TTS API key configured — pre-generated & uploaded audio only.';
-    } else if (cooldownActive) {
-      const mins = Math.ceil(cooldownRemainingSec / 60);
-      statusMessage = `Provider free-tier quota cooldown active (~${mins} min remaining). Missing items will queue safely at ₹0.`;
-    } else if (dailyRemaining <= 0) {
-      statusMessage = `Conservative daily free-request guardrail reached (${dailyUsed}/${settings.conservativeDailyRequestCap}).`;
-    } else if (monthlyRemaining <= 0 || charsRemaining <= 0) {
-      statusMessage = 'Conservative monthly free-tier guardrail reached. Upload audio manually or adjust guardrail after verifying free terms.';
-    }
-
-    return {
-      providerId: this.id,
-      providerName: this.displayName,
-      isStrictlyFreeTier: true,
-      monthlySpendingLimitInr: 0,
-      configured,
-      sanskritSupported: true,
-      sanskritLocaleVerified: !this.rejectedLocales.has('sa-IN'),
-      verifiedLocale: this.verifiedSanskritLocale,
-      quotaSource: cooldownActive ? 'provider-reported' : 'conservative-local-guardrail',
-      remainingRequestsEstimate: configured ? remainingRequestsEstimate : 0,
-      dailyLimitGuardrail: settings.conservativeDailyRequestCap,
-      dailyUsed,
-      monthlyLimitGuardrail: settings.conservativeMonthlyRequestCap,
-      monthlyUsed: usage.totalRequests,
-      monthlyCharsUsed: usage.totalCharacters,
-      monthlyCharCap: settings.conservativeMonthlyCharCap,
-      cooldownActive,
-      cooldownRemainingSec,
-      canGenerateNow,
-      statusMessage,
-    };
-  }
-
-  async synthesize(
-    req: TtsSynthesizeRequest,
-    settings: AudioBudgetSettings,
-    usage: MonthlyUsageRecord,
-  ): Promise<TtsSynthesizeOutcome> {
-    const apiKey = this.syncApiKey();
-    if (!apiKey) {
-      return {
-        ok: false,
-        retryable: false,
-        code: 'PROVIDER_NOT_CONFIGURED',
-        message: 'No free TTS API credential is configured on the server.',
-      };
-    }
-
-    const quota = this.getQuotaStatus(settings, usage);
-    if (!quota.canGenerateNow) {
-      return {
-        ok: false,
-        retryable: false,
-        code: 'QUOTA_EXHAUSTED',
-        message: quota.statusMessage,
-        retryAfterSec: quota.cooldownActive ? quota.cooldownRemainingSec : undefined,
-      };
-    }
-
-    // For Sanskrit, strictly require `sa-IN` (never fall back to an English voice for Sanskrit!)
-    const candidateLocales: (string | undefined)[] =
-      req.languageCode === 'sa'
-        ? this.rejectedLocales.has('sa-IN')
-          ? []
-          : ['sa-IN']
-        : req.languageCode === 'kn'
-          ? ['kn-IN', undefined]
-          : req.languageCode === 'hi'
-            ? ['hi-IN', undefined]
-            : ['en-US', undefined];
-
-    if (candidateLocales.length === 0) {
-      return {
-        ok: false,
-        retryable: false,
-        code: 'UNSUPPORTED_LANGUAGE',
-        message: 'Sanskrit locale sa-IN is not accepted by this provider; refusing English/Hindi substitution.',
-      };
-    }
-
-    const ai = this.getClient(apiKey);
-
-    const now = Date.now();
-    // Strictly pinned to ShabdaFun's approved model (`gemini-3.8-flash-tts`) — never fall back to a different model or voice.
-    const modelOrder: GeminiTtsModelName[] = [APPROVED_VOICE_CONFIG.modelId];
-    const availableModels = modelOrder.filter((m) => this.modelCooldownUntil[m] <= now);
-    if (availableModels.length === 0) {
-      return {
-        ok: false,
-        retryable: false,
-        code: 'QUOTA_EXHAUSTED',
-        message: 'Provider free-tier quota cooldown is active.',
-        retryAfterSec: this.getCooldownRemainingSec(),
-      };
-    }
-
-    const lockedReq: TtsSynthesizeRequest = {
-      ...req,
-      voiceName: APPROVED_VOICE_CONFIG.voiceId,
-    };
-    const { spokenText, style } = buildSanskritAwarePrompt(lockedReq);
-    let lastError: TtsSynthesizeOutcome = {
-      ok: false,
-      retryable: true,
-      code: 'SYNTHESIS_FAILED',
-      message: 'Temporary free TTS generation error.',
-    };
-
-    for (const model of availableModels) {
-      for (const locale of candidateLocales) {
-        try {
-          const response = await ai.models.generateContent({
-            model,
-            contents: [
-              {
-                role: 'user',
-                parts: [
-                  {
-                    text: spokenText,
-                    speechMetadata: { style },
-                  },
-                ],
-              },
-            ],
-            config: {
-              responseModalities: ['AUDIO'],
-              speechConfig: {
-                ...(locale ? { languageCode: locale } : {}),
-                voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName: APPROVED_VOICE_CONFIG.voiceId },
-                },
-              },
-            },
-          });
-
-          const audioPart = response.candidates?.[0]?.content?.parts?.find((part) =>
-            Boolean(part.inlineData?.data),
-          );
-          const base64Audio = audioPart?.inlineData?.data;
-          if (!base64Audio) {
-            throw new Error(`Model ${model} returned an empty audio payload.`);
-          }
-
-          const rawBuf = Buffer.from(base64Audio, 'base64');
-          const wavBuf =
-            rawBuf.length >= 44 && rawBuf.subarray(0, 4).toString('ascii') === 'RIFF'
-              ? rawBuf
-              : wrapPcm24kMonoToWav(rawBuf);
-
-          if (wavBuf.length < 1000) {
-            throw new Error('Generated audio clip was unexpectedly short or empty.');
-          }
-
-          if (req.languageCode === 'sa' && locale === 'sa-IN') {
-            this.verifiedSanskritLocale = 'sa-IN';
-          }
-
-          return {
-            ok: true,
-            audioBuffer: wavBuf,
-            format: 'wav',
-            providerName: this.displayName,
-            resolvedLocale: locale ?? 'auto',
-            modelUsed: model,
-          };
-        } catch (err: unknown) {
-          if (locale && isUnsupportedLocaleError(err)) {
-            this.rejectedLocales.add(locale);
-            if (req.languageCode === 'sa') {
-              this.verifiedSanskritLocale = null;
-              return {
-                ok: false,
-                retryable: false,
-                code: 'UNSUPPORTED_LANGUAGE',
-                message: `Provider rejected Sanskrit locale "${locale}". Refusing English/Hindi fallback.`,
-              };
-            }
-            continue;
-          }
-
-          if (isQuotaError(err)) {
-            const delayMs = parseRetryDelayMs(err);
-            this.modelCooldownUntil[model] = Date.now() + delayMs;
-            lastError = {
-              ok: false,
-              retryable: false,
-              code: 'QUOTA_EXHAUSTED',
-              message: `Free-tier quota reached on ${model}. Queued safely at ₹0.`,
-              retryAfterSec: Math.max(1, Math.ceil(delayMs / 1000)),
-            };
-            break;
-          }
-
-          lastError = {
-            ok: false,
-            retryable: isTransientError(err),
-            code: 'SYNTHESIS_FAILED',
-            message: err instanceof Error ? err.message : 'TTS generation failed.',
-          };
-          break;
-        }
-      }
-    }
-
-    return lastError;
-  }
 }
 
 /**
@@ -626,7 +81,7 @@ export class ManualPreGeneratedOnlyAdapter implements TtsProviderAdapter {
   readonly displayName = 'Pre-Generated & Admin Upload Only (Zero API Calls)';
   readonly isStrictlyFreeTier = true as const;
   readonly supportsSanskrit = true;
-  readonly supportedLanguages = ['sa', 'en', 'kn', 'hi'] as const;
+  readonly supportedLanguages = ['sa'] as const;
 
   isConfigured(): boolean {
     return true;
@@ -642,7 +97,7 @@ export class ManualPreGeneratedOnlyAdapter implements TtsProviderAdapter {
       configured: true,
       sanskritSupported: true,
       sanskritLocaleVerified: true,
-      verifiedLocale: 'sa-IN (human/pre-generated)',
+      verifiedLocale: 'sa-IN (pre-generated)',
       quotaSource: 'manual-no-api',
       remainingRequestsEstimate: 0,
       dailyLimitGuardrail: settings.conservativeDailyRequestCap,
@@ -655,7 +110,7 @@ export class ManualPreGeneratedOnlyAdapter implements TtsProviderAdapter {
       cooldownRemainingSec: 0,
       canGenerateNow: false,
       statusMessage:
-        'Manual pre-generated mode active: zero external API calls. Missing clips are queued for administrator upload.',
+        'Manual pre-generated mode active: zero external API calls. Missing clips remain queued.',
     };
   }
 
@@ -664,41 +119,660 @@ export class ManualPreGeneratedOnlyAdapter implements TtsProviderAdapter {
       ok: false,
       retryable: false,
       code: 'NO_FREE_PROVIDER',
-      message: 'Manual-only mode active; upload pre-generated MP3/WAV audio in the Admin Dashboard.',
+      message: 'Manual-only mode active; switch to VEXYL_TTS or upload pre-generated WAV audio.',
     };
   }
 }
 
-function wrapPcm24kMonoToWav(rawBuf: Buffer): Buffer {
-  const header = Buffer.alloc(44);
-  const sampleRate = 24000;
-  const numChannels = 1;
-  const bitsPerSample = 16;
-  const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
-  const blockAlign = numChannels * (bitsPerSample / 8);
-  header.write('RIFF', 0, 'ascii');
-  header.writeUInt32LE(36 + rawBuf.length, 4);
-  header.write('WAVE', 8, 'ascii');
-  header.write('fmt ', 12, 'ascii');
-  header.writeUInt32LE(16, 16);
-  header.writeUInt16LE(1, 20);
-  header.writeUInt16LE(numChannels, 22);
-  header.writeUInt32LE(sampleRate, 24);
-  header.writeUInt32LE(byteRate, 28);
-  header.writeUInt16LE(blockAlign, 32);
-  header.writeUInt16LE(bitsPerSample, 34);
-  header.write('data', 36, 'ascii');
-  header.writeUInt32LE(rawBuf.length, 40);
-  return Buffer.concat([header, rawBuf]);
+const DEFAULT_VEXYL_BASE_URL = 'https://itteam.mspsvk.com/tts';
+const VEXYL_MODEL_ID = 'ai4bharat/indic-parler-tts';
+const VEXYL_WS_TIMEOUT_MS = 55_000; // Stays inside reverse-proxy timeout; falls through to VEXYL REST batch if slower
+const VEXYL_BATCH_POLL_INTERVAL_MS = 2_000;
+const VEXYL_BATCH_MAX_WAIT_MS = 180_000; // Survives cold Apple Silicon MPS synthesis cleanly
+const VEXYL_HEALTH_CACHE_TTL_MS = 15_000;
+const VEXYL_UNREACHABLE_COOLDOWN_MS = 15_000;
+
+export function isCompleteValidWav(buf: Buffer): boolean {
+  if (buf.length < 2048) return false;
+  if (detectAudioFormatFromMagicBytes(buf) !== 'wav') return false;
+  // Verify RIFF chunk size isn't wildly larger than actual downloaded bytes (catches truncated streams)
+  const declaredRiffSize = buf.readUInt32LE(4) + 8;
+  if (declaredRiffSize > 0 && buf.length + 128 < declaredRiffSize) {
+    return false;
+  }
+  return true;
 }
 
-const geminiAdapter = new GeminiFreeTierTtsAdapter();
+export interface VexylHealthSnapshot {
+  reachable: boolean;
+  baseUrl: string;
+  status?: string;
+  model?: string;
+  device?: string;
+  cacheSize?: number;
+  cacheCapacity?: number;
+  batchJobsQueued?: number;
+  uptimeSeconds?: number;
+  checkedAt: string;
+  error?: string;
+}
+
+function isSafeVexylBaseUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    const host = parsed.hostname.toLowerCase();
+    // Block cloud metadata & link-local SSRF targets
+    if (
+      host === '169.254.169.254' ||
+      host === 'metadata.google.internal' ||
+      host.startsWith('169.254.') ||
+      host === '0.0.0.0'
+    ) {
+      return null;
+    }
+    // Normalize common misconfigured paths (e.g. HTML test page URL or endpoint suffix) to the /tts API base
+    let cleanPath = parsed.pathname.replace(/\/+$/, '');
+    if (/\.(html?|php|aspx?)$/i.test(cleanPath) || cleanPath === '') {
+      cleanPath = '/tts';
+    } else if (/\/(health|batch\/synthesize|synthesize)$/i.test(cleanPath)) {
+      cleanPath = cleanPath.replace(/\/(health|batch\/synthesize|synthesize)$/i, '') || '/tts';
+    }
+    parsed.pathname = cleanPath;
+    parsed.search = '';
+    parsed.hash = '';
+    return parsed.toString().replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
+}
+
+function resolveVexylVoiceLabel(style: VexylVoiceStyle): string {
+  return style === 'formal' ? 'Aryan (VEXYL)' : 'Vasudha (VEXYL)';
+}
+
+export function normalizeVexylStyle(raw?: string): VexylVoiceStyle {
+  if (raw === 'default' || raw === 'warm' || raw === 'formal') return raw;
+  // Default to Aryan speaker voice ('formal') for Sanskrit sa-IN per ShabdaFun voice lock
+  return 'formal';
+}
+
+/**
+ * Prepares Sanskrit Devanagari text for VEXYL Indic Parler-TTS synthesis while
+ * STRICTLY preserving exact Devanagari spelling (zero altered vowels, zero
+ * added/removed visarga, zero altered anusvāra or halanta).
+ *
+ * Only normalizes Unicode NFC, strips invisible zero-width formatting artifacts,
+ * and cleans spacing around punctuation (`।`, `॥`, `,`, `?`, `!`) so pauses and
+ * sentence intonation flow naturally.
+ */
+export function prepareSanskritTextForVexyl(rawText: string, kind: TtsKind): string {
+  let clean = normalizeSourceText(rawText)
+    // Remove space directly before punctuation so cadence stays anchored to the preceding word
+    .replace(/\s+([।॥,?!;:])/g, '$1')
+    // Ensure a crisp single space after internal punctuation so sentence pauses register cleanly
+    .replace(/([।॥,?!;:])(?=[^\s।॥,?!;:])/g, '$1 ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  // Preserve exact Devanagari punctuation without appending unintended vowels or visargas
+  if (kind === 'shloka' || kind === 'subhashita') {
+    clean = clean.replace(/।\s*/g, '। ').replace(/॥\s*/g, '॥').trim();
+  }
+
+  return clean;
+}
+
+/**
+ * Builds classical Sanskrit (Śikṣā) pronunciation guidance for the locked Aryan (VEXYL) voice.
+ * Preserves the exact Aryan voice identity across all 10 emotion profiles while adding targeted
+ * articulation cues for hrasva vs dīrgha vowels, visarga breath, anusvāra, conjuncts, and halanta.
+ */
+export function buildSanskritVexylDescription(
+  text: string,
+  kind: TtsKind,
+  emotion: AudioEmotionProfile,
+): string {
+  const emotionMeta = AUDIO_EMOTION_PROFILES[emotion] ?? AUDIO_EMOTION_PROFILES.default;
+  const cues: string[] = [emotionMeta.vexylDescription];
+
+  if (/[ः]/.test(text)) {
+    cues.push('Pronounce final visarga (ः) as a light, soft breathy h without adding an extra vowel.');
+  }
+  if (/[ंँ]/.test(text)) {
+    cues.push('Keep anusvāra (ं) cleanly nasalized.');
+  }
+  if (/्[\u0915-\u0939]/.test(text)) {
+    cues.push('Articulate conjunct consonants smoothly without inserting extra vowels.');
+  }
+  if (/्(?=$|[\s।॥,?!;:])/.test(text)) {
+    cues.push('Stop final halanta consonants crisply without a trailing schwa.');
+  }
+  if (/[आ-ऊए-औाीूेैोौ]/.test(text) && /[अइउऋिुृ]/.test(text)) {
+    cues.push('Maintain clear contrast between short hrasva and long dīrgha vowels.');
+  }
+  if (kind === 'sentence' || kind === 'shloka' || kind === 'subhashita' || /[।॥,?]/.test(text)) {
+    cues.push('Use natural classical Sanskrit sentence rhythm and clean pauses.');
+  }
+
+  return cues.join(' ');
+}
+
+function isTransientVexylError(msg: string): boolean {
+  return /HTTP 5\d\d|timed out|timeout|ECONNRESET|ETIMEDOUT|closed before audio arrived|connection error|fetch failed/i.test(
+    msg,
+  );
+}
+
+/**
+ * Self-hosted VEXYL_TTS Adapter (`ai4bharat/indic-parler-tts`) — the SOLE audio-generation provider in ShabdaFun.
+ *
+ * Connects to the owner's public VEXYL_TTS reverse proxy (`process.env.VEXYL_TTS_BASE_URL` or `https://itteam.mspsvk.com/tts`):
+ * - Health check: `GET {baseUrl}/health`
+ * - Primary transport: Real-time WebSocket (`wss://.../tts/`)
+ * - Secondary transport (inside VEXYL_TTS only): Async REST Batch (`POST {baseUrl}/batch/synthesize` + poll `GET {baseUrl}/batch/result/{job_id}`)
+ * - Generates Sanskrit (`sa-IN`) WAV audio exclusively using the Aryan voice identity.
+ * - NEVER falls back to Google TTS, Gemini TTS, or browser speechSynthesis.
+ */
+export class VexylTtsAdapter implements TtsProviderAdapter {
+  readonly id = 'vexyl-tts' as const;
+  readonly displayName = 'VEXYL_TTS Self-Hosted (ai4bharat/indic-parler-tts)';
+  readonly isStrictlyFreeTier = true as const;
+  readonly supportsSanskrit = true;
+  readonly supportedLanguages = ['sa'] as const;
+
+  private unreachableUntilMs = 0;
+  private lastHealth: { fetchedAt: number; snapshot: VexylHealthSnapshot } | null = null;
+
+  getBaseUrl(): string | null {
+    const raw = process.env.VEXYL_TTS_BASE_URL?.trim() || DEFAULT_VEXYL_BASE_URL;
+    return isSafeVexylBaseUrl(raw);
+  }
+
+  private getApiKey(): string {
+    return process.env.VEXYL_TTS_API_KEY?.trim() ?? '';
+  }
+
+  private getDefaultStyle(settings?: AudioBudgetSettings): VexylVoiceStyle {
+    return normalizeVexylStyle(settings?.vexylVoiceStyle ?? process.env.VEXYL_TTS_STYLE?.trim());
+  }
+
+  isConfigured(): boolean {
+    return this.getBaseUrl() !== null;
+  }
+
+  private getCooldownRemainingSec(): number {
+    const remaining = this.unreachableUntilMs - Date.now();
+    return remaining > 0 ? Math.max(1, Math.ceil(remaining / 1000)) : 0;
+  }
+
+  async checkHealth(forceRefresh = false): Promise<VexylHealthSnapshot> {
+    const baseUrl = this.getBaseUrl();
+    if (!baseUrl) {
+      return {
+        reachable: false,
+        baseUrl: '',
+        checkedAt: new Date().toISOString(),
+        error: 'VEXYL_TTS_BASE_URL is invalid or not configured.',
+      };
+    }
+
+    if (
+      !forceRefresh &&
+      this.lastHealth &&
+      Date.now() - this.lastHealth.fetchedAt < VEXYL_HEALTH_CACHE_TTL_MS
+    ) {
+      return this.lastHealth.snapshot;
+    }
+
+    const checkedAt = new Date().toISOString();
+    try {
+      const headers: Record<string, string> = {};
+      const apiKey = this.getApiKey();
+      if (apiKey) headers['X-API-Key'] = apiKey;
+
+      const res = await fetch(`${baseUrl}/health`, {
+        method: 'GET',
+        headers,
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) {
+        const snapshot: VexylHealthSnapshot = {
+          reachable: false,
+          baseUrl,
+          checkedAt,
+          error: `Health check returned HTTP ${res.status}`,
+        };
+        this.lastHealth = { fetchedAt: Date.now(), snapshot };
+        return snapshot;
+      }
+
+      const data = (await res.json()) as {
+        status?: string;
+        model?: string;
+        device?: string;
+        cache_size?: number;
+        cache_capacity?: number;
+        batch_jobs_queued?: number;
+        uptime_seconds?: number;
+      };
+      const snapshot: VexylHealthSnapshot = {
+        reachable: data.status === 'ok',
+        baseUrl,
+        status: data.status,
+        model: data.model,
+        device: data.device,
+        cacheSize: data.cache_size,
+        cacheCapacity: data.cache_capacity,
+        batchJobsQueued: data.batch_jobs_queued,
+        uptimeSeconds: data.uptime_seconds,
+        checkedAt,
+      };
+      if (snapshot.reachable) {
+        this.unreachableUntilMs = 0;
+      }
+      this.lastHealth = { fetchedAt: Date.now(), snapshot };
+      return snapshot;
+    } catch (err: unknown) {
+      const snapshot: VexylHealthSnapshot = {
+        reachable: false,
+        baseUrl,
+        checkedAt,
+        error: err instanceof Error ? err.message : 'VEXYL_TTS health check timed out.',
+      };
+      this.lastHealth = { fetchedAt: Date.now(), snapshot };
+      return snapshot;
+    }
+  }
+
+  getQuotaStatus(settings: AudioBudgetSettings, usage: MonthlyUsageRecord): ProviderQuotaStatus {
+    const configured = this.isConfigured();
+    const todayKey = getTodayKey();
+    const dailyUsed = usage.byDate[todayKey]?.requests ?? 0;
+    const cooldownRemainingSec = this.getCooldownRemainingSec();
+    const cooldownActive = cooldownRemainingSec > 0;
+    const canGenerateNow = configured && !cooldownActive;
+
+    const healthNote =
+      this.lastHealth?.snapshot.reachable && this.lastHealth.snapshot.device
+        ? ` (${this.lastHealth.snapshot.model || 'indic-parler-tts'} on ${this.lastHealth.snapshot.device})`
+        : '';
+
+    const statusMessage = !configured
+      ? 'VEXYL_TTS_BASE_URL is not configured.'
+      : cooldownActive
+        ? `VEXYL_TTS server temporarily unreachable; retrying automatically in ~${cooldownRemainingSec}s.`
+        : `Self-hosted VEXYL_TTS ready (SOLE provider · Aryan sa-IN)${healthNote}. Generated WAVs are saved permanently on the server.`;
+
+    return {
+      providerId: this.id,
+      providerName: this.displayName,
+      isStrictlyFreeTier: true,
+      monthlySpendingLimitInr: 0,
+      configured,
+      sanskritSupported: true,
+      sanskritLocaleVerified: true,
+      verifiedLocale: 'sa-IN',
+      quotaSource: 'provider-reported',
+      remainingRequestsEstimate: configured ? 9999 : 0,
+      dailyLimitGuardrail: Math.max(settings.conservativeDailyRequestCap, 500),
+      dailyUsed,
+      monthlyLimitGuardrail: Math.max(settings.conservativeMonthlyRequestCap, 10000),
+      monthlyUsed: usage.totalRequests,
+      monthlyCharsUsed: usage.totalCharacters,
+      monthlyCharCap: Math.max(settings.conservativeMonthlyCharCap, 500000),
+      cooldownActive,
+      cooldownRemainingSec,
+      canGenerateNow,
+      statusMessage,
+    };
+  }
+
+  private buildWebSocketUrl(baseUrl: string): string {
+    const wsBase = baseUrl.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://');
+    return `${wsBase}/`;
+  }
+
+  private synthesizeViaWebSocket(
+    baseUrl: string,
+    text: string,
+    locale: string,
+    style: VexylVoiceStyle,
+    emotion: AudioEmotionProfile,
+    description: string,
+  ): Promise<Buffer> {
+    return new Promise((resolve, reject) => {
+      const wsUrl = this.buildWebSocketUrl(baseUrl);
+      const apiKey = this.getApiKey();
+      const requestId = `sf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+
+      let settled = false;
+      let ws: WebSocket;
+      try {
+        ws = apiKey
+          ? new (WebSocket as unknown as new (url: string, opts?: unknown) => WebSocket)(wsUrl, {
+              headers: { 'X-API-Key': apiKey },
+            })
+          : new WebSocket(wsUrl);
+      } catch (err) {
+        reject(err instanceof Error ? err : new Error('Failed to open VEXYL_TTS WebSocket.'));
+        return;
+      }
+
+      const cleanup = () => {
+        clearTimeout(timeoutId);
+        clearInterval(pingId);
+        try {
+          if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+            ws.close();
+          }
+        } catch {
+          // Ignore close errors
+        }
+      };
+
+      const finishOk = (buf: Buffer) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(buf);
+      };
+
+      const finishErr = (msg: string) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error(msg));
+      };
+
+      const timeoutId = setTimeout(() => {
+        finishErr(`VEXYL_TTS WebSocket synthesis timed out after ${VEXYL_WS_TIMEOUT_MS / 1000}s.`);
+      }, VEXYL_WS_TIMEOUT_MS);
+
+      const pingId = setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          try {
+            ws.send(JSON.stringify({ type: 'ping' }));
+          } catch {
+            // Ignore ping errors
+          }
+        }
+      }, 20_000);
+
+      let sent = false;
+      const sendRequest = () => {
+        if (sent || ws.readyState !== WebSocket.OPEN) return;
+        sent = true;
+        const emotionMeta = AUDIO_EMOTION_PROFILES[emotion] ?? AUDIO_EMOTION_PROFILES.default;
+        ws.send(
+          JSON.stringify({
+            type: 'synthesize',
+            text,
+            lang: locale,
+            style,
+            emotion: emotionMeta.id,
+            description,
+            request_id: requestId,
+          }),
+        );
+      };
+
+      ws.addEventListener('message', (event) => {
+        if (typeof event.data !== 'string') return;
+        try {
+          const msg = JSON.parse(event.data) as {
+            type?: string;
+            request_id?: string;
+            audio_b64?: string;
+            message?: string;
+          };
+          if (msg.type === 'ready') {
+            sendRequest();
+            return;
+          }
+          if (msg.type === 'pong') {
+            return;
+          }
+          if (msg.type === 'audio' && (!msg.request_id || msg.request_id === requestId)) {
+            if (!msg.audio_b64) {
+              finishErr('VEXYL_TTS returned empty audio_b64 payload.');
+              return;
+            }
+            const wavBuf = Buffer.from(msg.audio_b64, 'base64');
+            if (!isCompleteValidWav(wavBuf)) {
+              finishErr('VEXYL_TTS returned invalid or truncated audio bytes.');
+              return;
+            }
+            finishOk(wavBuf);
+            return;
+          }
+          if (msg.type === 'error' && (!msg.request_id || msg.request_id === requestId)) {
+            finishErr(msg.message || 'VEXYL_TTS returned a synthesis error.');
+          }
+        } catch {
+          // Ignore malformed keepalive frames
+        }
+      });
+
+      ws.addEventListener('error', () => {
+        finishErr('VEXYL_TTS WebSocket connection error.');
+      });
+
+      ws.addEventListener('close', (ev) => {
+        if (!settled) {
+          finishErr(`VEXYL_TTS WebSocket closed before audio arrived (code ${ev.code}).`);
+        }
+      });
+    });
+  }
+
+  private async synthesizeViaBatchRest(
+    baseUrl: string,
+    text: string,
+    locale: string,
+    style: VexylVoiceStyle,
+    emotion: AudioEmotionProfile,
+    description: string,
+  ): Promise<Buffer> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    const apiKey = this.getApiKey();
+    if (apiKey) headers['X-API-Key'] = apiKey;
+
+    const submitRes = await fetch(`${baseUrl}/batch/synthesize`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        text,
+        lang: locale,
+        style,
+        emotion,
+        description,
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    if (!submitRes.ok) {
+      throw new Error(`VEXYL_TTS batch submit failed with HTTP ${submitRes.status}.`);
+    }
+
+    const submitted = (await submitRes.json()) as { job_id?: string };
+    const jobId = submitted.job_id?.trim();
+    if (!jobId) {
+      throw new Error('VEXYL_TTS batch submit did not return a job_id.');
+    }
+
+    const deadline = Date.now() + VEXYL_BATCH_MAX_WAIT_MS;
+    const pollHeaders: Record<string, string> = apiKey ? { 'X-API-Key': apiKey } : {};
+
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, VEXYL_BATCH_POLL_INTERVAL_MS));
+
+      const res = await fetch(`${baseUrl}/batch/result/${encodeURIComponent(jobId)}`, {
+        method: 'GET',
+        headers: pollHeaders,
+        signal: AbortSignal.timeout(10_000),
+      });
+
+      if (res.status === 202) {
+        continue;
+      }
+
+      if (!res.ok) {
+        throw new Error(`VEXYL_TTS batch poll failed with HTTP ${res.status}.`);
+      }
+
+      const payload = (await res.json()) as {
+        status?: string;
+        audio_b64?: string;
+        error?: string;
+      };
+
+      if (payload.status === 'failed') {
+        throw new Error(payload.error || 'VEXYL_TTS batch synthesis failed.');
+      }
+
+      if (payload.audio_b64) {
+        const wavBuf = Buffer.from(payload.audio_b64, 'base64');
+        if (!isCompleteValidWav(wavBuf)) {
+          throw new Error('VEXYL_TTS batch returned invalid or truncated WAV bytes.');
+        }
+        return wavBuf;
+      }
+    }
+
+    throw new Error(`VEXYL_TTS batch job ${jobId} timed out after ${VEXYL_BATCH_MAX_WAIT_MS / 1000}s.`);
+  }
+
+  async synthesize(
+    req: TtsSynthesizeRequest,
+    settings: AudioBudgetSettings,
+  ): Promise<TtsSynthesizeOutcome> {
+    // Strictly Sanskrit-only generation (never generate Kannada, Hindi, or English TTS via VEXYL migration)
+    if (req.languageCode !== 'sa') {
+      return {
+        ok: false,
+        retryable: false,
+        code: 'UNSUPPORTED_LANGUAGE',
+        message: `ShabdaFun VEXYL_TTS generates Sanskrit (sa-IN) audio exclusively; skipping language "${req.languageCode}".`,
+      };
+    }
+
+    const baseUrl = this.getBaseUrl();
+    if (!baseUrl) {
+      return {
+        ok: false,
+        retryable: false,
+        code: 'PROVIDER_NOT_CONFIGURED',
+        message: 'VEXYL_TTS_BASE_URL is not configured or invalid.',
+      };
+    }
+
+    const cooldownSec = this.getCooldownRemainingSec();
+    if (cooldownSec > 0) {
+      return {
+        ok: false,
+        retryable: false,
+        code: 'QUOTA_EXHAUSTED',
+        message: `VEXYL_TTS temporarily paused after connection error; retrying in ${cooldownSec}s.`,
+        retryAfterSec: cooldownSec,
+      };
+    }
+
+    const spokenText = prepareSanskritTextForVexyl(req.sourceText, req.kind);
+    if (!spokenText) {
+      return {
+        ok: false,
+        retryable: false,
+        code: 'SYNTHESIS_FAILED',
+        message: 'Empty text cannot be synthesized.',
+      };
+    }
+
+    const locale = 'sa-IN';
+    const style = this.getDefaultStyle(settings);
+    const emotion = normalizeEmotionProfile(req.emotion);
+    const description = buildSanskritVexylDescription(spokenText, req.kind, emotion);
+    const voiceUsed = resolveVexylVoiceLabel(style);
+
+    let wsErr: unknown = null;
+    try {
+      const wavBuf = await this.synthesizeViaWebSocket(
+        baseUrl,
+        spokenText,
+        locale,
+        style,
+        emotion,
+        description,
+      );
+      this.unreachableUntilMs = 0;
+      return {
+        ok: true,
+        audioBuffer: wavBuf,
+        format: 'wav',
+        providerName: this.displayName,
+        resolvedLocale: locale,
+        modelUsed: VEXYL_MODEL_ID,
+        voiceUsed,
+      };
+    } catch (err) {
+      wsErr = err;
+    }
+
+    // Secondary transport inside VEXYL_TTS only (REST Batch survives reverse-proxy socket timeouts)
+    try {
+      const wavBuf = await this.synthesizeViaBatchRest(
+        baseUrl,
+        spokenText,
+        locale,
+        style,
+        emotion,
+        description,
+      );
+      this.unreachableUntilMs = 0;
+      return {
+        ok: true,
+        audioBuffer: wavBuf,
+        format: 'wav',
+        providerName: this.displayName,
+        resolvedLocale: locale,
+        modelUsed: VEXYL_MODEL_ID,
+        voiceUsed,
+      };
+    } catch (batchErr) {
+      const msg =
+        batchErr instanceof Error
+          ? batchErr.message
+          : wsErr instanceof Error
+            ? wsErr.message
+            : 'VEXYL_TTS synthesis failed.';
+      // Brief cooldown on hard DNS/connection refusal so bulk queue marks failed/pending cleanly without hanging
+      if (/ECONNREFUSED|ENOTFOUND/i.test(msg)) {
+        this.unreachableUntilMs = Date.now() + VEXYL_UNREACHABLE_COOLDOWN_MS;
+      }
+      return {
+        ok: false,
+        retryable: isTransientVexylError(msg) && !/ECONNREFUSED|ENOTFOUND/i.test(msg),
+        code: 'SYNTHESIS_FAILED',
+        message: msg,
+      };
+    }
+  }
+}
+
+const vexylAdapter = new VexylTtsAdapter();
 const manualAdapter = new ManualPreGeneratedOnlyAdapter();
 
-export function getTtsProviderAdapter(id: 'gemini-free-tier' | 'manual-only'): TtsProviderAdapter {
-  return id === 'manual-only' ? manualAdapter : geminiAdapter;
+export function getVexylTtsAdapter(): VexylTtsAdapter {
+  return vexylAdapter;
+}
+
+export function getTtsProviderAdapter(id: TtsProviderId): TtsProviderAdapter {
+  if (id === 'manual-only') return manualAdapter;
+  return vexylAdapter;
 }
 
 export function listTtsProviderAdapters(): TtsProviderAdapter[] {
-  return [geminiAdapter, manualAdapter];
+  return [vexylAdapter, manualAdapter];
 }

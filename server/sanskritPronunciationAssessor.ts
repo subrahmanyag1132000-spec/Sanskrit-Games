@@ -6,7 +6,7 @@
  *  1. Deterministic Sanskrit Śikṣā Phonetic Blueprint (`buildSanskritPhoneticBlueprint`)
  *  2. Deterministic PCM/WAV Acoustic DSP Analysis (`evaluateLearnerWavAcoustics`)
  *  3. Native Multimodal Audio Phonetic Analysis (`gemini-4-hydrogen` with learner audio
- *     + stored approved Kore reference audio when available)
+ *     + stored approved VEXYL Aryan reference audio when available)
  *  4. Strict Server-Side Scoring & Policy Guardrails (`fusePronunciationAssessment`)
  *
  * Guarantees:

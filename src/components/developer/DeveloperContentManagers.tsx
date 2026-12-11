@@ -142,7 +142,7 @@ export const DevOverviewView: React.FC<{
         >
           <div className="flex items-center gap-1.5 text-xs font-bold text-[#007AFF]">
             <Volume2 className="w-4 h-4" />
-            Approved AI ({overview?.aiAudio.voiceId ?? 'Kore'})
+            Approved AI ({overview?.aiAudio.voiceId ?? 'Aryan (VEXYL)'})
           </div>
           <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-1">
             {overview?.aiAudio.approved ?? 0}

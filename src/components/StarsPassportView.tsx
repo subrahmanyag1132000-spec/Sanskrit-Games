@@ -50,7 +50,7 @@ interface StarsPassportViewProps {
   onUpdateStudentName: (name: string) => void;
   onOpenSpeak: () => void;
   onOpenMap: () => void;
-  onResetProgress: () => void;
+  onResetProgress?: () => void;
 }
 
 const DASHBOARD_TOPICS: WordCategory[] = [
@@ -145,7 +145,7 @@ export const StarsPassportView: React.FC<StarsPassportViewProps> = ({
             </button>
           </form>
 
-          {(progress.stars > 0 || progress.learnedWordIds.length > 0 || progress.coins > 0) && (
+          {onResetProgress && (progress.stars > 0 || progress.learnedWordIds.length > 0 || progress.coins > 0) && (
             <button
               type="button"
               onClick={onResetProgress}

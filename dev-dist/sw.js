@@ -67,10 +67,14 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-b1bafff1'], (function (workbox) { 'use strict';
+define(['./workbox-846e8ea6'], (function (workbox) { 'use strict';
 
-  self.skipWaiting();
-  workbox.clientsClaim();
+  self.addEventListener('message', event => {
+    if (event.data && event.data.type === 'SKIP_WAITING') {
+      self.skipWaiting();
+    }
+  });
+
   /**
    * The precacheAndRoute() method efficiently caches and responds to
    * requests for URLs in the manifest.
@@ -78,13 +82,14 @@ define(['./workbox-b1bafff1'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "index.html",
-    "revision": "0.3npvfiju6ug"
+    "revision": "0.h0o1lkoaat"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
     allowlist: [/^\/$/],
-    denylist: [/^\/api\//]
+    denylist: [/^\/api\//, /^\/shabdafun-audio\//, /^\/audio\//, /^\/media\//, /^\/__\//]
   }));
+  workbox.registerRoute(/^https:\/\/(firestore|identitytoolkit|securetoken|firebaseinstallations)\.googleapis\.com\/.*/i, new workbox.NetworkOnly(), 'GET');
   workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
     "cacheName": "google-fonts-cache",
     plugins: [new workbox.ExpirationPlugin({
@@ -103,20 +108,21 @@ define(['./workbox-b1bafff1'], (function (workbox) { 'use strict';
       statuses: [0, 200]
     })]
   }), 'GET');
-  workbox.registerRoute(/\/audio\/.*\.(wav|mp3|ogg|m4a)$/i, new workbox.CacheFirst({
-    "cacheName": "shabdafun-sw-audio-cache",
+  workbox.registerRoute(/\/(audio|shabdafun-audio)\/.*\.(wav|mp3|ogg|m4a)$/i, new workbox.CacheFirst({
+    "cacheName": "shabdafun-sw-vexyl-audio-v2",
     plugins: [new workbox.ExpirationPlugin({
-      maxEntries: 250,
+      maxEntries: 350,
       maxAgeSeconds: 2592000
     }), new workbox.CacheableResponsePlugin({
       statuses: [0, 200]
     })]
   }), 'GET');
-  workbox.registerRoute(/\/api\/(abhyasa\/exercises|audio\/manifest|audio\/availability)$/i, new workbox.StaleWhileRevalidate({
-    "cacheName": "shabdafun-sw-content-cache",
+  workbox.registerRoute(/\/api\/(abhyasa\/exercises|audio\/manifest|audio\/availability)$/i, new workbox.NetworkFirst({
+    "cacheName": "shabdafun-sw-content-cache-v2",
+    "networkTimeoutSeconds": 3,
     plugins: [new workbox.ExpirationPlugin({
       maxEntries: 16,
-      maxAgeSeconds: 604800
+      maxAgeSeconds: 86400
     }), new workbox.CacheableResponsePlugin({
       statuses: [0, 200]
     })]

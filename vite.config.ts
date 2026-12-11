@@ -12,6 +12,7 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
+        injectRegister: false,
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
@@ -55,8 +56,12 @@ export default defineConfig(() => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/shabdafun-audio\//, /^\/audio\//, /^\/media\//, /^\/__\//],
           runtimeCaching: [
+            {
+              urlPattern: /^https:\/\/(firestore|identitytoolkit|securetoken|firebaseinstallations)\.googleapis\.com\/.*/i,
+              handler: 'NetworkOnly',
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
@@ -86,12 +91,12 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/audio\/.*\.(wav|mp3|ogg|m4a)$/i,
+              urlPattern: /\/(audio|shabdafun-audio)\/.*\.(wav|mp3|ogg|m4a)$/i,
               handler: 'CacheFirst',
               options: {
-                cacheName: 'shabdafun-sw-audio-cache',
+                cacheName: 'shabdafun-sw-vexyl-audio-v2',
                 expiration: {
-                  maxEntries: 250,
+                  maxEntries: 350,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: {
@@ -101,12 +106,13 @@ export default defineConfig(() => {
             },
             {
               urlPattern: /\/api\/(abhyasa\/exercises|audio\/manifest|audio\/availability)$/i,
-              handler: 'StaleWhileRevalidate',
+              handler: 'NetworkFirst',
               options: {
-                cacheName: 'shabdafun-sw-content-cache',
+                cacheName: 'shabdafun-sw-content-cache-v2',
+                networkTimeoutSeconds: 3,
                 expiration: {
                   maxEntries: 16,
-                  maxAgeSeconds: 60 * 60 * 24 * 7,
+                  maxAgeSeconds: 60 * 60 * 24,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -117,7 +123,7 @@ export default defineConfig(() => {
         },
         devOptions: {
           enabled: true,
-          type: 'module',
+          type: 'classic',
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like

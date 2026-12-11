@@ -12,7 +12,7 @@ export type TtsKind =
   | 'sfx';
 
 export type SpeechLanguage = 'sa' | 'en' | 'kn' | 'hi';
-export type StudioVoiceName = 'Kore';
+export type StudioVoiceName = 'Aryan (VEXYL)';
 export type AudioFileFormat = 'wav' | 'mp3' | 'ogg' | 'm4a';
 export type AudioPriority = 1 | 2 | 3;
 
@@ -33,13 +33,341 @@ export type ApprovalStatus =
   | 'rejected'
   | 'outdated';
 
+export interface AudioVersionSnapshot {
+  version: number;
+  sourceText: string;
+  fileLocation: string;
+  publicUrl: string | null;
+  fileFormat: AudioFileFormat | null;
+  fileSizeBytes: number;
+  providerId?: string;
+  providerName?: string;
+  modelId?: string;
+  voiceName: string;
+  emotion?: string | null;
+  approvalStatus: ApprovalStatus;
+  archivedAt: string;
+}
+
+export interface BatchGenerationError {
+  assetId: string;
+  sourceText: string;
+  message: string;
+  at: string;
+}
+
+export interface BatchGenerationStatus {
+  running: boolean;
+  stopRequested: boolean;
+  mode: 'sample' | 'missing' | 'failed' | 'feedback' | 'idle';
+  startedAt: string | null;
+  finishedAt: string | null;
+  totalPlanned: number;
+  completed: number;
+  succeeded: number;
+  failed: number;
+  skipped: number;
+  currentAssetId: string | null;
+  currentSourceText: string | null;
+  errors: BatchGenerationError[];
+}
+
+export type AudioContentType =
+  | 'word'
+  | 'sentence'
+  | 'question'
+  | 'answer'
+  | 'instruction'
+  | 'feedback'
+  | 'other';
+
+export type AudioEmotionProfile =
+  | 'default'
+  | 'happy'
+  | 'excited'
+  | 'gentle'
+  | 'curious'
+  | 'storytelling'
+  | 'encouraging'
+  | 'playful'
+  | 'surprised'
+  | 'serious';
+
+export const AUDIO_EMOTION_PROFILES: Record<
+  AudioEmotionProfile,
+  {
+    id: AudioEmotionProfile;
+    label: string;
+    purpose: string;
+    vexylDescription: string;
+  }
+> = {
+  default: {
+    id: 'default',
+    label: 'Default',
+    purpose: 'Vocabulary & general Sanskrit pronunciation',
+    vexylDescription:
+      'Aryan speaks clearly in classical Sanskrit with calm, steady pronunciation, distinct short and long vowels, and crisp syllable clarity.',
+  },
+  happy: {
+    id: 'happy',
+    label: 'Happy',
+    purpose: 'Praise & celebrations',
+    vexylDescription:
+      'Aryan speaks cheerfully and warmly in classical Sanskrit with bright, happy praise and crisp articulation.',
+  },
+  excited: {
+    id: 'excited',
+    label: 'Excited',
+    purpose: 'Big milestones, streaks & joyful victories',
+    vexylDescription:
+      'Aryan speaks with lively excitement and bright joyful energy in clear classical Sanskrit while keeping every syllable crisp.',
+  },
+  gentle: {
+    id: 'gentle',
+    label: 'Gentle',
+    purpose: 'Instructions & calm guidance',
+    vexylDescription:
+      'Aryan speaks softly, warmly, and gently in clear classical Sanskrit at a comfortable learning pace for children.',
+  },
+  curious: {
+    id: 'curious',
+    label: 'Curious',
+    purpose: 'Questions & discovery prompts',
+    vexylDescription:
+      'Aryan speaks in classical Sanskrit with an engaging, curious upward questioning intonation and clear phrasing.',
+  },
+  storytelling: {
+    id: 'storytelling',
+    label: 'Storytelling',
+    purpose: 'Stories, shlokas & subhashitas',
+    vexylDescription:
+      'Aryan speaks expressively in classical Sanskrit with rhythmic, warm storytelling cadence and natural verse pauses.',
+  },
+  encouraging: {
+    id: 'encouraging',
+    label: 'Encouraging',
+    purpose: 'Motivation & gentle retry',
+    vexylDescription:
+      'Aryan speaks with warm, kind encouragement in clear classical Sanskrit to gently motivate the learner.',
+  },
+  playful: {
+    id: 'playful',
+    label: 'Playful',
+    purpose: 'Frog reactions & playful responses',
+    vexylDescription:
+      'Aryan speaks playfully and crisply in classical Sanskrit with short light syllables and friendly humour.',
+  },
+  surprised: {
+    id: 'surprised',
+    label: 'Surprised',
+    purpose: 'Delightful reveals & wonder reactions',
+    vexylDescription:
+      'Aryan speaks with bright, delighted surprise and wonder in clear classical Sanskrit with expressive natural rise.',
+  },
+  serious: {
+    id: 'serious',
+    label: 'Serious',
+    purpose: 'Important instructions, rules & sutras',
+    vexylDescription:
+      'Aryan speaks firmly, steadily, and clearly in classical Sanskrit with precise articulation for important rules and sutras.',
+  },
+};
+
+export function normalizeEmotionProfile(raw?: string | null): AudioEmotionProfile {
+  const v = (raw ?? '').trim().toLowerCase();
+  if (
+    v === 'default' ||
+    v === 'happy' ||
+    v === 'excited' ||
+    v === 'gentle' ||
+    v === 'curious' ||
+    v === 'storytelling' ||
+    v === 'encouraging' ||
+    v === 'playful' ||
+    v === 'surprised' ||
+    v === 'serious'
+  ) {
+    return v;
+  }
+  if (v.includes('excit') || v.includes('enthusias') || v.includes('celebrat') || v.includes('victory')) {
+    return 'excited';
+  }
+  if (v.includes('surpris') || v.includes('wonder') || v.includes('amaze') || v.includes('wow')) {
+    return 'surprised';
+  }
+  if (v.includes('happy') || v.includes('praise')) return 'happy';
+  if (v.includes('encourag') || v.includes('motivat')) return 'encouraging';
+  if (v.includes('playful') || v.includes('short-wrong')) return 'playful';
+  if (v.includes('gentle')) return 'gentle';
+  if (v.includes('curious') || v.includes('question')) return 'curious';
+  if (v.includes('story')) return 'storytelling';
+  if (v.includes('serious')) return 'serious';
+  return 'default';
+}
+
+export function resolveDefaultEmotionForContent(params: {
+  id?: string;
+  sourceText?: string;
+  kind?: TtsKind;
+  contentType?: AudioContentType;
+  category?: string;
+  section?: string | null;
+  existingEmotion?: string | null;
+}): AudioEmotionProfile {
+  if (params.existingEmotion && params.existingEmotion !== 'neutral-teaching') {
+    const mapped = normalizeEmotionProfile(params.existingEmotion);
+    if (mapped !== 'default' || params.existingEmotion === 'default') {
+      return mapped;
+    }
+  }
+  const id = (params.id ?? '').toLowerCase();
+  const cat = `${params.category ?? ''} ${params.section ?? ''}`.toLowerCase();
+  const text = (params.sourceText ?? '').trim();
+
+  if (id.includes('atishobhanam') || id.includes('vijay') || cat.includes('celebrat') || cat.includes('milestone')) {
+    return 'excited';
+  }
+  if (id.includes('aho') || id.includes('adbhut') || cat.includes('surpris') || text.startsWith('अहो')) {
+    return 'surprised';
+  }
+  if (params.kind === 'companion-correct' || id.includes('uttamam') || id.includes('sundaram')) {
+    return 'happy';
+  }
+  if (id === 'p1-companion-wrong-gentle' || cat.includes('motivation')) {
+    return 'encouraging';
+  }
+  if (
+    params.kind === 'companion-wrong' ||
+    id.includes('wrong-playful') ||
+    id.includes('wrong-short') ||
+    cat.includes('frog')
+  ) {
+    return 'playful';
+  }
+  if (
+    params.kind === 'shloka' ||
+    params.kind === 'subhashita' ||
+    cat.includes('stor') ||
+    cat.includes('shloka') ||
+    cat.includes('subhashita')
+  ) {
+    return 'storytelling';
+  }
+  if (params.contentType === 'question' || text.endsWith('?') || cat.includes('question')) {
+    return 'curious';
+  }
+  if (cat.includes('important') || cat.includes('rule') || params.kind === 'sutra') {
+    return 'serious';
+  }
+  if (params.contentType === 'instruction' || params.kind === 'instruction' || cat.includes('instruction')) {
+    return 'gentle';
+  }
+  return 'default';
+}
+
+export type AudioNotificationEventType =
+  | 'section_started'
+  | 'section_completed'
+  | 'all_sections_completed'
+  | 'batch_failed'
+  | 'vexyl_unavailable'
+  | 'manual_attention'
+  | 'resumed_after_restart'
+  | 'auto_sync_enqueued';
+
+export interface AudioNotificationRecord {
+  id: string;
+  eventType: AudioNotificationEventType;
+  title: string;
+  message: string;
+  sectionName: string | null;
+  completionPct: number;
+  timestamp: string;
+  status: 'info' | 'success' | 'warning' | 'error';
+  read: boolean;
+}
+
+export interface SectionAudioSummary {
+  sectionName: string;
+  total: number;
+  existingValid: number;
+  completed: number;
+  pending: number;
+  generating: number;
+  failed: number;
+  needsRegeneration: number;
+  completionPct: number;
+  assignedEmotions: AudioEmotionProfile[];
+  queueStatus: 'idle' | 'queued' | 'running' | 'paused' | 'completed' | 'failed';
+}
+
+export interface BulkQueueState {
+  status: 'idle' | 'running' | 'paused' | 'completed';
+  mode: 'manual' | 'single-section' | 'all-sections' | 'auto-sync' | 'selected' | 'selected-items' | 'legacy';
+  scope:
+    | 'all-sanskrit'
+    | 'missing-sanskrit'
+    | 'failed'
+    | 'feedback'
+    | 'sample'
+    | 'section'
+    | 'selected'
+    | 'auto-sync';
+  concurrency: 1 | 2;
+  onlySanskrit: boolean;
+  sectionFilter: string | null;
+  activeSection: string | null;
+  sectionOrder: string[];
+  completedSections: string[];
+  pausedSections: string[];
+  retryCounts: Record<string, number>;
+  autoResumeOnRestart: boolean;
+  wasResumedAfterRestart: boolean;
+  contentTypeFilter: AudioContentType | null;
+  queueAssetIds: string[];
+  cursorIndex: number;
+  totalQueued: number;
+  completedIds: string[];
+  skippedIds: string[];
+  failedItems: BatchGenerationError[];
+  currentAssetIds: string[];
+  currentSourceTexts: string[];
+  startedAt: string | null;
+  updatedAt: string | null;
+  finishedAt: string | null;
+}
+
+export interface LibraryVerificationReport {
+  verifiedAt: string;
+  totalCatalogEntries: number;
+  totalSanskritEntries: number;
+  totalEnglishSupportEntries: number;
+  sanskritByContentType: Record<AudioContentType, { total: number; storedValid: number; pending: number; failed: number }>;
+  validStoredFiles: number;
+  validSanskritStoredFiles: number;
+  vexylStoredFiles: number;
+  googleRecordingsRemaining: number;
+  corruptFiles: Array<{ assetId: string; fileLocation: string; reason: string }>;
+  missingFiles: number;
+  failedItems: number;
+  pendingItems: number;
+  totalStorageBytes: number;
+  totalDurationSec: number;
+  storageLocations: string[];
+  manifestPath: string;
+}
+
 export interface AudioAssetRecord {
   id: string;
   sourceText: string;
   languageCode: SpeechLanguage;
   kind: TtsKind;
+  contentType?: AudioContentType;
   priority: AudioPriority;
   category: string;
+  section?: string | null;
+  emotion?: string | null;
   linkedWordId?: string;
   linkedLesson?: string;
   voiceName: string;
@@ -48,22 +376,33 @@ export interface AudioAssetRecord {
   modelId?: string;
   resolvedLocale?: string;
   storageFolder?: string;
+  filename?: string | null;
   publicUrl?: string | null;
   assetVersionKey?: string;
   fileLocation: string | null;
   fileFormat: AudioFileFormat | null;
   fileSizeBytes: number;
+  durationSec?: number | null;
+  sampleRate?: number | null;
+  generatedAt?: string | null;
   generationStatus: GenerationStatus;
   approvalStatus: ApprovalStatus;
   cacheKey: string;
+  contentHash?: string | null;
   pronunciationProfile: string;
   createdAt: string;
   updatedAt: string;
   lastVerifiedAt: string | null;
   audioVersion: number;
   requestCount: number;
+  retryCount?: number;
+  needsRegeneration?: boolean;
+  pendingReplacementReason?: string | null;
   lastError?: string | null;
   notes?: string | null;
+  previousVersions?: AudioVersionSnapshot[];
+  deletedBackup?: AudioVersionSnapshot | null;
+  deletedAt?: string | null;
 }
 
 export interface MonthlyUsageRecord {
@@ -85,9 +424,13 @@ export interface MonthlyUsageRecord {
   >;
 }
 
+export type TtsProviderId = 'vexyl-tts' | 'manual-only';
+export type VexylVoiceStyle = 'default' | 'warm' | 'formal';
+
 export interface AudioBudgetSettings {
   monthlySpendingLimitInr: 0; // Hard-locked ₹0 budget
-  activeProviderId: 'gemini-free-tier' | 'manual-only';
+  activeProviderId: TtsProviderId;
+  vexylVoiceStyle?: VexylVoiceStyle;
   allowLearnerOnDemandFreeGeneration: boolean;
   conservativeDailyRequestCap: number;
   conservativeMonthlyRequestCap: number;
@@ -157,6 +500,25 @@ export function computeStableCacheKey(params: {
   const profile =
     params.pronunciationProfile ?? getPronunciationProfile(params.languageCode, params.kind);
   const raw = `${profile}|${params.languageCode}|${params.kind}|${params.voiceName}|${normalized}`;
+  return crypto.createHash('sha256').update(raw).digest('hex');
+}
+
+/**
+ * Computes a deterministic content-change hash incorporating exact normalized text,
+ * language, voice, emotion profile, and pronunciation profile so unchanged saves/reloads
+ * NEVER trigger regeneration while genuine edits or emotion changes trigger clean regeneration.
+ */
+export function computeContentHash(params: {
+  sourceText: string;
+  languageCode: SpeechLanguage;
+  voiceName: string;
+  emotion?: string | null;
+  pronunciationProfile?: string;
+}): string {
+  const normalized = normalizeSourceText(params.sourceText);
+  const emotion = normalizeEmotionProfile(params.emotion);
+  const profile = params.pronunciationProfile ?? `${PRONUNCIATION_PROFILE_VERSION}:vocab`;
+  const raw = `ch2|${params.languageCode}|${params.voiceName}|${emotion}|${profile}|${normalized}`;
   return crypto.createHash('sha256').update(raw).digest('hex');
 }
 
@@ -258,21 +620,8 @@ export const SEED_AUDIO_SPECS: SeedAudioSpec[] = [
     priority: 1,
     category: 'Feedback & Mascot',
     linkedLesson: 'Correct Answer Celebration',
-    voiceName: 'Kore',
-    staticPublicFile: 'companion-correct-kore.wav',
-    notes: 'Verified authentic sa-IN pronunciation of उत्तमम्! (preloaded).',
-  },
-  {
-    id: 'p1-companion-wrong',
-    sourceText: 'Uh-un! Na-na-na-na!',
-    languageCode: 'en',
-    kind: 'companion-wrong',
-    priority: 1,
-    category: 'Feedback & Mascot',
-    linkedLesson: 'Gentle Incorrect Feedback',
-    voiceName: 'Kore',
-    staticPublicFile: 'companion-wrong-kore.wav',
-    notes: 'Verified warm English companion feedback (preloaded).',
+    voiceName: 'Aryan (VEXYL)',
+    notes: 'Authentic sa-IN VEXYL Aryan pronunciation of उत्तमम्! (preloaded).',
   },
   {
     id: 'p1-sfx-frog-happy',

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Archive,
   ArrowLeft,
   CheckCircle2,
   Download,
@@ -8,6 +9,7 @@ import {
   Link2,
   Lock,
   LogOut,
+  Pause,
   Play,
   Plus,
   RefreshCw,
@@ -19,8 +21,19 @@ import {
   XCircle,
   BookOpenCheck,
   BarChart3,
+  Trash2,
+  RotateCcw,
+  Volume2,
+  Layers,
+  Wand2,
 } from 'lucide-react';
-import { clearClientTtsCache } from '../utils/sound';
+import {
+  clearClientTtsCache,
+  previewFrogFeedbackExpression,
+  speakCompanionFeedback,
+} from '../utils/sound';
+import { MandukaFrog, type FrogPose } from './MandukaFrog';
+import type { FrogFeedbackEmotion } from '../../shared/frogFeedbackEngine';
 import { AdminAbhyasaManager } from './abhyasa/AdminAbhyasaManager';
 import { AdminLearnerAnalyticsPanel } from './admin/AdminLearnerAnalyticsPanel';
 
@@ -37,13 +50,94 @@ type TtsKind =
 
 type SpeechLanguage = 'sa' | 'en' | 'kn' | 'hi';
 
+interface AudioVersionSnapshot {
+  version: number;
+  fileLocation: string;
+  publicUrl?: string | null;
+  fileFormat: 'wav' | 'mp3' | 'ogg' | 'm4a' | null;
+  fileSizeBytes: number;
+  voiceName: string;
+  providerName: string;
+  providerId?: string;
+  modelId?: string;
+  approvalStatus: 'unreviewed' | 'pending_review' | 'approved' | 'rejected' | 'outdated';
+  archivedAt: string;
+  reason?: string;
+}
+
+interface BatchGenerationStatus {
+  running: boolean;
+  stopRequested: boolean;
+  mode: 'sample' | 'missing' | 'failed' | 'feedback' | 'idle';
+  startedAt: string | null;
+  finishedAt: string | null;
+  totalPlanned: number;
+  completed: number;
+  succeeded: number;
+  failed: number;
+  skipped: number;
+  currentAssetId: string | null;
+  currentText: string | null;
+  lastError: string | null;
+  recentErrors: Array<{ assetId: string; sourceText: string; error: string; at: string }>;
+}
+
+interface BulkQueueStatus {
+  status: 'idle' | 'running' | 'paused' | 'completed';
+  scope: 'all-sanskrit' | 'missing-sanskrit' | 'failed' | 'feedback' | 'sample';
+  workerActive: boolean;
+  concurrency: 1 | 2;
+  onlySanskrit: boolean;
+  totalQueued: number;
+  cursorIndex: number;
+  completedCount: number;
+  skippedCount: number;
+  failedCount: number;
+  remainingCount: number;
+  progressPercent: number;
+  currentAssetIds: string[];
+  currentSourceTexts: string[];
+  failedItems: Array<{ assetId: string; sourceText: string; message: string; at: string }>;
+}
+
+interface LibraryVerificationReport {
+  verifiedAt: string;
+  totalCatalogEntries: number;
+  totalSanskritEntries: number;
+  validStoredFiles: number;
+  validSanskritStoredFiles: number;
+  corruptFiles: Array<{ assetId: string; fileLocation: string; reason: string }>;
+  missingFiles: number;
+  failedItems: number;
+  pendingItems: number;
+  totalStorageBytes: number;
+  totalDurationSec: number;
+}
+
+interface FeedbackExpressionOverview {
+  id: string;
+  assetId: string;
+  outcome: 'correct' | 'wrong';
+  text: string;
+  iast: string;
+  english: string;
+  emotion: FrogFeedbackEmotion;
+  stored: boolean;
+  publicUrl: string | null;
+  approvalStatus: string;
+  voiceName: string;
+}
+
 interface AudioAssetRecord {
   id: string;
   sourceText: string;
   languageCode: SpeechLanguage;
   kind: TtsKind;
+  contentType?: string;
   priority: 1 | 2 | 3;
   category: string;
+  section?: string;
+  emotion?: string;
   linkedWordId?: string;
   linkedLesson?: string;
   voiceName: string;
@@ -52,11 +146,15 @@ interface AudioAssetRecord {
   modelId?: string;
   resolvedLocale?: string;
   storageFolder?: string;
+  filename?: string | null;
   publicUrl?: string | null;
   assetVersionKey?: string;
   fileLocation: string | null;
   fileFormat: 'wav' | 'mp3' | 'ogg' | 'm4a' | null;
   fileSizeBytes: number;
+  durationSec?: number | null;
+  sampleRate?: number | null;
+  generatedAt?: string | null;
   generationStatus:
     | 'missing'
     | 'pending'
@@ -76,11 +174,15 @@ interface AudioAssetRecord {
   requestCount: number;
   lastError?: string | null;
   notes?: string | null;
+  previousVersions?: AudioVersionSnapshot[];
+  deletedBackup?: AudioVersionSnapshot | null;
+  deletedAt?: string | null;
 }
 
 interface AudioBudgetSettings {
   monthlySpendingLimitInr: 0;
-  activeProviderId: 'gemini-free-tier' | 'manual-only';
+  activeProviderId: 'vexyl-tts' | 'manual-only';
+  vexylVoiceStyle?: 'default' | 'warm' | 'formal';
   allowLearnerOnDemandFreeGeneration: boolean;
   conservativeDailyRequestCap: number;
   conservativeMonthlyRequestCap: number;
@@ -126,13 +228,31 @@ interface AdminOverview {
     storageRoot: string;
     publicUrlPrefix: string;
     totalStoredOnDisk: number;
+    totalStorageBytes?: number;
+    totalDurationSec?: number;
     folderCounts: Record<string, { total: number; stored: number }>;
     audit?: {
       preservedPreGenerated: number;
-      migratedKoreFiles: number;
+      replacedGoogleRecordings?: number;
+      removedGoogleFiles?: number;
       quarantinedZephyrFiles: number;
       reconciledMissingLinks: number;
     };
+  };
+  sanskritSummary?: {
+    totalSanskrit: number;
+    totalSanskritStored: number;
+    totalSanskritPending: number;
+    totalSanskritFailed: number;
+    byContentType: Record<string, { total: number; stored: number; pending: number; failed: number }>;
+  };
+  bulkQueue?: BulkQueueStatus;
+  zipExport?: {
+    exists: boolean;
+    fileCount: number;
+    totalBytes: number;
+    createdAt: string | null;
+    downloadEndpoint: string;
   };
   counts: {
     total: number;
@@ -141,6 +261,7 @@ interface AdminOverview {
     missing: number;
     pendingRequests: number;
     failed: number;
+    deletedRecoverable?: number;
     activeQueueCount: number;
   };
   byPriority: {
@@ -148,6 +269,9 @@ interface AdminOverview {
     2: { total: number; approved: number };
     3: { total: number; approved: number };
   };
+  sectionCounts?: Record<string, { total: number; stored: number; sanskrit: number }>;
+  feedbackExpressions?: FeedbackExpressionOverview[];
+  batchStatus?: BatchGenerationStatus;
   usage: {
     monthKey: string;
     totalRequests: number;
@@ -214,7 +338,10 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
   // Filters
   const [priorityFilter, setPriorityFilter] = useState<'all' | '1' | '2' | '3'>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [languageFilter, setLanguageFilter] = useState<'all' | 'sa' | 'en'>('all');
+  const [sectionFilter, setSectionFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [visibleLimit, setVisibleLimit] = useState(60);
 
   // Preview audio state
   const [playingAssetId, setPlayingAssetId] = useState<string | null>(null);
@@ -224,6 +351,43 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
 
   // Per-row busy state
   const [busyAssetId, setBusyAssetId] = useState<string | null>(null);
+
+  // Inline overwrite confirmation for approved recordings
+  const [overwriteConfirm, setOverwriteConfirm] = useState<
+    | { type: 'generate'; asset: AudioAssetRecord }
+    | { type: 'upload'; asset: AudioAssetRecord; file: File }
+    | null
+  >(null);
+
+  // Batch generation, resumable bulk queue, verification & ZIP export state
+  const [batchStatus, setBatchStatus] = useState<BatchGenerationStatus | null>(null);
+  const [bulkQueue, setBulkQueue] = useState<BulkQueueStatus | null>(null);
+  const [bulkConcurrency, setBulkConcurrency] = useState<1 | 2>(1);
+  const [verifyingLibrary, setVerifyingLibrary] = useState(false);
+  const [downloadingZip, setDownloadingZip] = useState(false);
+  const [verificationReport, setVerificationReport] = useState<LibraryVerificationReport | null>(null);
+  const [batchMode, setBatchMode] = useState<'sample' | 'feedback' | 'missing' | 'failed'>('sample');
+  const [batchSize, setBatchSize] = useState<number>(5);
+  const [batchPriority, setBatchPriority] = useState<'all' | '1' | '2' | '3'>('all');
+  const [batchSection, setBatchSection] = useState<string>('all');
+  const [batchOnlySanskrit, setBatchOnlySanskrit] = useState<boolean>(true);
+  const [syncingInventory, setSyncingInventory] = useState(false);
+
+  // Frog feedback expression live previewer state
+  const [previewFrogPose, setPreviewFrogPose] = useState<FrogPose>('idle');
+  const [previewFrogEmotion, setPreviewFrogEmotion] = useState<FrogFeedbackEmotion | undefined>(undefined);
+  const [previewFrogMouth, setPreviewFrogMouth] = useState(0);
+  const [previewFrogKey, setPreviewFrogKey] = useState(0);
+  const [previewFrogLine, setPreviewFrogLine] = useState<string>('Tap any expression to hear Aryan (VEXYL) + frog sync');
+
+  // Generate audio for newly added text panel
+  const [showGenerateText, setShowGenerateText] = useState(false);
+  const [genText, setGenText] = useState('');
+  const [genLang, setGenLang] = useState<SpeechLanguage>('sa');
+  const [genKind, setGenKind] = useState<TtsKind>('sanskrit');
+  const [genPriority, setGenPriority] = useState<1 | 2 | 3>(1);
+  const [genCategory, setGenCategory] = useState('Custom Sanskrit Audio');
+  const [generatingNewText, setGeneratingNewText] = useState(false);
 
   // Upload new entry panel
   const [showNewUpload, setShowNewUpload] = useState(false);
@@ -320,6 +484,12 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
       const assetsJson = (await assetsRes.json()) as { assets: AudioAssetRecord[] };
       setOverview(ovJson);
       setAssets(assetsJson.assets);
+      if (ovJson.batchStatus) {
+        setBatchStatus(ovJson.batchStatus);
+      }
+      if (ovJson.bulkQueue) {
+        setBulkQueue(ovJson.bulkQueue);
+      }
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Failed to load dashboard.');
     } finally {
@@ -332,6 +502,55 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
       void fetchDashboardData();
     }
   }, [token, fetchDashboardData]);
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    setVisibleLimit(60);
+  }, [priorityFilter, statusFilter, languageFilter, sectionFilter, searchQuery]);
+
+  // Poll batch generation status while a background batch is running
+  useEffect(() => {
+    if (!token || !batchStatus?.running) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await fetch('/api/admin/audio/batch/status', { headers: authHeaders() });
+        if (!res.ok) return;
+        const data = (await res.json()) as { ok?: boolean; batchStatus?: BatchGenerationStatus };
+        if (data.batchStatus) {
+          setBatchStatus(data.batchStatus);
+          if (!data.batchStatus.running) {
+            clearClientTtsCache();
+            void fetchDashboardData();
+          }
+        }
+      } catch {
+        // ignore transient poll hiccup
+      }
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [token, batchStatus?.running, authHeaders, fetchDashboardData]);
+
+  // Poll resumable bulk queue status while active
+  useEffect(() => {
+    if (!token || !bulkQueue || (!bulkQueue.workerActive && bulkQueue.status !== 'running')) return;
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await fetch('/api/admin/audio/bulk/status', { headers: authHeaders() });
+        if (!res.ok) return;
+        const data = (await res.json()) as { ok?: boolean; bulkQueue?: BulkQueueStatus };
+        if (data.bulkQueue) {
+          setBulkQueue(data.bulkQueue);
+          if (!data.bulkQueue.workerActive && data.bulkQueue.status !== 'running') {
+            clearClientTtsCache();
+            void fetchDashboardData();
+          }
+        }
+      } catch {
+        // ignore transient poll hiccup
+      }
+    }, 2500);
+    return () => window.clearInterval(timer);
+  }, [token, bulkQueue?.workerActive, bulkQueue?.status, authHeaders, fetchDashboardData]);
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -470,23 +689,36 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
     }
   };
 
-  const handleGenerate = async (asset: AudioAssetRecord) => {
+  const handleGenerate = async (asset: AudioAssetRecord, confirmOverwriteApproved = false) => {
     if (!token) return;
+    if (!confirmOverwriteApproved && asset.approvalStatus === 'approved' && asset.fileLocation) {
+      setOverwriteConfirm({ type: 'generate', asset });
+      return;
+    }
     setBusyAssetId(asset.id);
     try {
       const res = await fetch(`/api/admin/audio/assets/${encodeURIComponent(asset.id)}/generate`, {
         method: 'POST',
         headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ voice: 'Kore' }),
+        body: JSON.stringify({ voice: 'Aryan (VEXYL)', confirmOverwriteApproved }),
       });
-      const data = (await res.json()) as { ok?: boolean; error?: string; resolvedLocale?: string };
+      const data = (await res.json()) as {
+        ok?: boolean;
+        code?: string;
+        error?: string;
+        resolvedLocale?: string;
+      };
+      if (res.status === 409 && data.code === 'CONFIRM_OVERWRITE_APPROVED') {
+        setOverwriteConfirm({ type: 'generate', asset });
+        return;
+      }
       if (!res.ok || !data.ok) {
         throw new Error(data.error || 'Generation skipped to protect ₹0 free budget.');
       }
       clearClientTtsCache();
       showToast(
         'success',
-        `Generated "${asset.sourceText}" (${data.resolvedLocale || 'sa-IN'}). Please preview and approve before publishing.`,
+        `Generated "${asset.sourceText}" (${data.resolvedLocale || 'sa-IN'}) permanently. Previous versions are preserved for recovery.`,
       );
       await fetchDashboardData();
     } catch (err) {
@@ -497,10 +729,319 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
     }
   };
 
-  const handleInlineUpload = async (asset: AudioAssetRecord, file: File) => {
+  const handleSoftDelete = async (asset: AudioAssetRecord) => {
+    if (!token || !asset.fileLocation) return;
+    setBusyAssetId(asset.id);
+    try {
+      const res = await fetch(`/api/admin/audio/assets/${encodeURIComponent(asset.id)}/delete`, {
+        method: 'POST',
+        headers: authHeaders(),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Could not remove audio file.');
+      }
+      clearClientTtsCache();
+      showToast(
+        'success',
+        `Removed active recording for "${asset.sourceText}". You can restore it anytime from Deleted / Recoverable.`,
+      );
+      await fetchDashboardData();
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Delete failed.');
+    } finally {
+      setBusyAssetId(null);
+    }
+  };
+
+  const handleRecover = async (asset: AudioAssetRecord, version?: number) => {
+    if (!token) return;
+    setBusyAssetId(asset.id);
+    try {
+      const res = await fetch(`/api/admin/audio/assets/${encodeURIComponent(asset.id)}/recover`, {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(version !== undefined ? { version } : {}),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string; asset?: AudioAssetRecord };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Could not recover audio recording.');
+      }
+      clearClientTtsCache();
+      showToast(
+        'success',
+        `Recovered recording for "${asset.sourceText}" (v${data.asset?.audioVersion ?? asset.audioVersion}).`,
+      );
+      await fetchDashboardData();
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Recovery failed.');
+    } finally {
+      setBusyAssetId(null);
+    }
+  };
+
+  const handleSyncInventory = async () => {
+    if (!token) return;
+    setSyncingInventory(true);
+    try {
+      const res = await fetch('/api/admin/audio/inventory-sync', {
+        method: 'POST',
+        headers: authHeaders(),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        summary?: {
+          totalInventoryItems: number;
+          newlyAdded: number;
+          alreadyPresent: number;
+          alreadyStored: number;
+        };
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Inventory sync failed.');
+      }
+      showToast(
+        'success',
+        `Inventory synced: ${data.summary?.totalInventoryItems ?? 0} total items (${data.summary?.newlyAdded ?? 0} newly detected, ${data.summary?.alreadyStored ?? 0} stored on disk).`,
+      );
+      await fetchDashboardData();
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Inventory sync failed.');
+    } finally {
+      setSyncingInventory(false);
+    }
+  };
+
+  const handleStartBatch = async (override?: {
+    mode?: 'sample' | 'feedback' | 'missing' | 'failed';
+    batchSize?: number;
+  }) => {
+    if (!token) return;
+    try {
+      const res = await fetch('/api/admin/audio/batch/start', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          mode: override?.mode ?? batchMode,
+          batchSize: override?.batchSize ?? batchSize,
+          priority: batchPriority === 'all' ? undefined : Number(batchPriority),
+          section: batchSection === 'all' ? undefined : batchSection,
+          onlySanskrit: batchOnlySanskrit,
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        batchStatus?: BatchGenerationStatus;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Could not start batch generation.');
+      }
+      if (data.batchStatus) {
+        setBatchStatus(data.batchStatus);
+      }
+      showToast(
+        'success',
+        `Started manageable batch (${data.batchStatus?.totalPlanned ?? 0} items) using VEXYL Aryan (sa-IN).`,
+      );
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Batch start failed.');
+    }
+  };
+
+  const handleStopBatch = async () => {
+    if (!token) return;
+    try {
+      const res = await fetch('/api/admin/audio/batch/stop', {
+        method: 'POST',
+        headers: authHeaders(),
+      });
+      const data = (await res.json()) as { ok?: boolean; batchStatus?: BatchGenerationStatus };
+      if (data.batchStatus) setBatchStatus(data.batchStatus);
+      showToast('success', 'Stop requested — finishing active item cleanly and saving progress.');
+    } catch {
+      showToast('error', 'Could not stop batch cleanly.');
+    }
+  };
+
+  const handleBulkQueueAction = async (
+    action: 'start-all' | 'pause' | 'resume' | 'retry-failed',
+  ) => {
+    if (!token) return;
+    try {
+      const endpoint =
+        action === 'start-all'
+          ? '/api/admin/audio/bulk/start'
+          : action === 'pause'
+            ? '/api/admin/audio/bulk/pause'
+            : action === 'resume'
+              ? '/api/admin/audio/bulk/resume'
+              : '/api/admin/audio/bulk/retry-failed';
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body:
+          action === 'start-all'
+            ? JSON.stringify({
+                scope: 'missing-sanskrit',
+                concurrency: bulkConcurrency,
+                onlySanskrit: batchOnlySanskrit,
+              })
+            : undefined,
+      });
+      const data = (await res.json()) as { ok?: boolean; bulkQueue?: BulkQueueStatus; error?: string };
+      if (!res.ok || !data.ok) throw new Error(data.error || 'Bulk queue action failed.');
+      if (data.bulkQueue) setBulkQueue(data.bulkQueue);
+      showToast(
+        'success',
+        action === 'pause'
+          ? 'Resumable bulk queue paused and checkpoint saved.'
+          : `Resumable bulk queue running (${data.bulkQueue?.totalQueued ?? 0} queued items).`,
+      );
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Bulk queue action failed.');
+    }
+  };
+
+  const handleVerifyLibrary = async () => {
+    if (!token) return;
+    setVerifyingLibrary(true);
+    try {
+      const res = await fetch('/api/admin/audio/verify', {
+        method: 'POST',
+        headers: authHeaders(),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        verification?: LibraryVerificationReport;
+        overview?: AdminOverview;
+        error?: string;
+      };
+      if (!res.ok || !data.ok || !data.verification) {
+        throw new Error(data.error || 'Verification failed.');
+      }
+      setVerificationReport(data.verification);
+      if (data.overview) setOverview(data.overview);
+      showToast(
+        'success',
+        `Verified ${data.verification.validStoredFiles} valid audio files (${formatBytes(data.verification.totalStorageBytes)}). Missing: ${data.verification.missingFiles}, Corrupt: ${data.verification.corruptFiles.length}.`,
+      );
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'Library verification failed.');
+    } finally {
+      setVerifyingLibrary(false);
+    }
+  };
+
+  const handleDownloadLibraryZip = async () => {
+    if (!token) return;
+    setDownloadingZip(true);
+    try {
+      const res = await fetch('/api/admin/audio/export-zip?rebuild=1', {
+        headers: authHeaders(),
+      });
+      if (!res.ok) throw new Error('Could not build or download audio library ZIP archive.');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'shabdafun-audio-library.zip';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 5000);
+      showToast(
+        'success',
+        `Downloaded shabdafun-audio-library.zip (${formatBytes(blob.size)}) with organized WAVs & manifest.`,
+      );
+      await fetchDashboardData();
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'ZIP download failed.');
+    } finally {
+      setDownloadingZip(false);
+    }
+  };
+
+  const handleGenerateNewTextSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !genText.trim()) return;
+    setGeneratingNewText(true);
+    try {
+      const res = await fetch('/api/admin/audio/generate-text', {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          sourceText: genText.trim(),
+          languageCode: genLang,
+          kind: genKind,
+          priority: genPriority,
+          category: genCategory.trim() || 'Custom Sanskrit Audio',
+        }),
+      });
+      const data = (await res.json()) as {
+        ok?: boolean;
+        error?: string;
+        asset?: AudioAssetRecord;
+      };
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || 'Could not generate audio for new text.');
+      }
+      clearClientTtsCache();
+      setGenText('');
+      setShowGenerateText(false);
+      showToast(
+        'success',
+        `Generated & saved "${data.asset?.sourceText ?? genText.trim()}" permanently using VEXYL Aryan.`,
+      );
+      await fetchDashboardData();
+    } catch (err) {
+      showToast('error', err instanceof Error ? err.message : 'New text generation failed.');
+    } finally {
+      setGeneratingNewText(false);
+    }
+  };
+
+  const handlePreviewFrogExpr = (expr: FeedbackExpressionOverview) => {
+    setPreviewFrogPose(expr.outcome === 'correct' ? 'happy' : 'wrong');
+    setPreviewFrogEmotion(expr.emotion);
+    setPreviewFrogKey((k) => k + 1);
+    const sel = previewFrogFeedbackExpression(
+      expr.id,
+      expr.outcome === 'correct' ? 'गजः' : undefined,
+      (s) => setPreviewFrogMouth(s.mouthOpen),
+    );
+    if (sel) {
+      setPreviewFrogLine(sel.spokenLine);
+    }
+  };
+
+  const handlePreviewRandomFrog = (outcome: 'correct' | 'wrong') => {
+    setPreviewFrogPose(outcome === 'correct' ? 'happy' : 'wrong');
+    setPreviewFrogKey((k) => k + 1);
+    const sel = speakCompanionFeedback(
+      outcome,
+      (s) => setPreviewFrogMouth(s.mouthOpen),
+      outcome === 'correct'
+        ? { correctAnswerText: 'गजः', correctAnswerItemKey: 'word:gaja', context: 'learning' }
+        : { context: 'learning' },
+    );
+    setPreviewFrogEmotion(sel.emotion);
+    setPreviewFrogLine(sel.spokenLine);
+  };
+
+  const handleInlineUpload = async (
+    asset: AudioAssetRecord,
+    file: File,
+    confirmOverwriteApproved = false,
+  ) => {
     if (!token) return;
     if (file.size > 5 * 1024 * 1024) {
       showToast('error', 'Audio file exceeds the 5 MB upload limit.');
+      return;
+    }
+    if (!confirmOverwriteApproved && asset.approvalStatus === 'approved' && asset.fileLocation) {
+      setOverwriteConfirm({ type: 'upload', asset, file });
       return;
     }
     setBusyAssetId(asset.id);
@@ -513,16 +1054,21 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
           assetId: asset.id,
           audioBase64,
           autoApprove: false,
+          confirmOverwriteApproved,
         }),
       });
       const data = (await res.json()) as { ok?: boolean; error?: string; asset?: AudioAssetRecord };
+      if (res.status === 409) {
+        setOverwriteConfirm({ type: 'upload', asset, file });
+        return;
+      }
       if (!res.ok || !data.ok) {
         throw new Error(data.error || 'Upload failed.');
       }
       clearClientTtsCache();
       showToast(
         'success',
-        `Uploaded "${file.name}" for "${asset.sourceText}" (v${data.asset?.audioVersion ?? asset.audioVersion + 1}). Preview and click Approve to publish.`,
+        `Uploaded "${file.name}" for "${asset.sourceText}" (v${data.asset?.audioVersion ?? asset.audioVersion + 1}). Previous version archived for recovery.`,
       );
       await fetchDashboardData();
     } catch (err) {
@@ -685,11 +1231,22 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
     }
   };
 
+  const availableSections = useMemo(() => {
+    const counts = overview?.sectionCounts;
+    if (counts && Object.keys(counts).length > 0) {
+      return Object.keys(counts).sort();
+    }
+    return Array.from(new Set(assets.map((a) => a.section || a.category))).sort();
+  }, [overview?.sectionCounts, assets]);
+
   const filteredAssets = useMemo(() => {
     return assets.filter((a) => {
       if (priorityFilter !== 'all' && String(a.priority) !== priorityFilter) return false;
+      if (languageFilter !== 'all' && a.languageCode !== languageFilter) return false;
+      if (sectionFilter !== 'all' && (a.section || a.category) !== sectionFilter) return false;
       if (statusFilter === 'approved' && !(a.approvalStatus === 'approved' && a.fileLocation))
         return false;
+      if (statusFilter === 'stored' && !a.fileLocation) return false;
       if (
         statusFilter === 'pending_review' &&
         !(a.approvalStatus === 'pending_review' && a.fileLocation)
@@ -702,11 +1259,13 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
         return false;
       if (statusFilter === 'failed' && a.generationStatus !== 'failed') return false;
       if (statusFilter === 'rejected' && a.approvalStatus !== 'rejected') return false;
+      if (statusFilter === 'deleted' && !a.deletedBackup) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.trim().toLowerCase();
         return (
           a.sourceText.toLowerCase().includes(q) ||
           a.category.toLowerCase().includes(q) ||
+          (a.section && a.section.toLowerCase().includes(q)) ||
           a.id.toLowerCase().includes(q) ||
           (a.linkedWordId && a.linkedWordId.toLowerCase().includes(q)) ||
           (a.linkedLesson && a.linkedLesson.toLowerCase().includes(q))
@@ -714,7 +1273,7 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
       }
       return true;
     });
-  }, [assets, priorityFilter, statusFilter, searchQuery]);
+  }, [assets, priorityFilter, languageFilter, sectionFilter, statusFilter, searchQuery]);
 
   // =========================================================================
   // Direct Learner Analytics View (Role-Gated via Firebase Admin Rules)
@@ -936,11 +1495,52 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
             <>
               <button
                 type="button"
-                onClick={() => setShowNewUpload((v) => !v)}
+                onClick={() => {
+                  setShowGenerateText((v) => !v);
+                  setShowNewUpload(false);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+              >
+                <Wand2 className="w-4 h-4" />
+                Generate New Text
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNewUpload((v) => !v);
+                  setShowGenerateText(false);
+                }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-semibold cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 Upload New Audio
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSyncInventory()}
+                disabled={syncingInventory}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-xs font-semibold cursor-pointer"
+              >
+                <Layers className={`w-4 h-4 ${syncingInventory ? 'animate-spin' : ''}`} />
+                {syncingInventory ? 'Syncing…' : 'Sync Inventory'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleVerifyLibrary()}
+                disabled={verifyingLibrary}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-semibold cursor-pointer"
+              >
+                <ShieldCheck className="w-4 h-4" />
+                {verifyingLibrary ? 'Verifying…' : 'Verify Library'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDownloadLibraryZip()}
+                disabled={downloadingZip}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold cursor-pointer"
+              >
+                <Archive className="w-4 h-4" />
+                {downloadingZip ? 'Building ZIP…' : 'Download All (ZIP)'}
               </button>
               <button
                 type="button"
@@ -1202,7 +1802,9 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
                 }`}
               >
                 {quota.canGenerateNow
-                  ? `Free Generation Ready (${quota.remainingRequestsEstimate ?? 0} left today)`
+                  ? quota.providerId === 'vexyl-tts'
+                    ? 'VEXYL_TTS Self-Hosted Ready (₹0)'
+                    : `Free Generation Ready (${quota.remainingRequestsEstimate ?? 0} left today)`
                   : quota.cooldownActive
                     ? `Cooldown (${Math.ceil(quota.cooldownRemainingSec / 60)}m)`
                     : 'Manual / Queue-Only Active'}
@@ -1218,16 +1820,39 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
                 disabled={savingSettings}
                 onChange={(e) =>
                   void handleUpdateSettings({
-                    activeProviderId: e.target.value as 'gemini-free-tier' | 'manual-only',
+                    activeProviderId: e.target.value as 'vexyl-tts' | 'manual-only',
                   })
                 }
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-800 font-medium"
               >
-                <option value="gemini-free-tier">Gemini Free-Tier TTS (sa-IN Verified)</option>
+                <option value="vexyl-tts">
+                  VEXYL_TTS Self-Hosted (Sole Provider · ai4bharat/indic-parler-tts · sa-IN)
+                </option>
                 <option value="manual-only">Pre-Generated & Admin Upload Only (Zero API)</option>
               </select>
+              {settings.activeProviderId === 'vexyl-tts' && (
+                <div className="pt-1 space-y-1">
+                  <label className="block font-bold text-slate-700">
+                    VEXYL Sanskrit Voice Style (sa-IN)
+                  </label>
+                  <select
+                    value={settings.vexylVoiceStyle ?? 'formal'}
+                    disabled={savingSettings}
+                    onChange={(e) =>
+                      void handleUpdateSettings({
+                        vexylVoiceStyle: e.target.value as 'default' | 'warm' | 'formal',
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-800 font-medium"
+                  >
+                    <option value="formal">Aryan — Sanskrit Speaker (Locked Default)</option>
+                    <option value="default">Vasudha — Calm & Clear</option>
+                    <option value="warm">Vasudha — Warm & Slow (Kids)</option>
+                  </select>
+                </div>
+              )}
               <p className="text-[11px] text-slate-500">
-                Paid endpoints and automatic paid fallbacks are permanently disabled (₹0 cap).
+                Generated WAV clips are saved permanently on the server for all-time reuse (₹0 cap).
               </p>
             </div>
 
@@ -1312,6 +1937,496 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
             </div>
           </div>
         </section>
+      )}
+
+      {/* Frog Feedback Expression Previewer & Randomized Engine Test */}
+      {overview?.feedbackExpressions && overview.feedbackExpressions.length > 0 && (
+        <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+                <MandukaFrog
+                  pose={previewFrogPose}
+                  emotion={previewFrogEmotion}
+                  mouthOpen={previewFrogMouth}
+                  reactionKey={previewFrogKey}
+                  className="w-14 h-14"
+                />
+              </div>
+              <div>
+                <h2 className="font-display text-lg font-extrabold text-slate-900">
+                  Frog Feedback Expressions &amp; Lip-Sync Preview
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5 font-devanagari">
+                  {previewFrogLine}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handlePreviewRandomFrog('correct')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold cursor-pointer"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                Test: गजः + Random Praise
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePreviewRandomFrog('wrong')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold cursor-pointer"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                Test: Random Wrong
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(batchStatus?.running) || !quota?.canGenerateNow}
+                onClick={() => void handleStartBatch({ mode: 'feedback', batchSize: 6 })}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-bold cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Generate Missing Frog Clips
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {overview.feedbackExpressions.map((expr) => (
+              <div
+                key={expr.id}
+                className={`rounded-xl border p-3 flex items-center justify-between gap-2 ${
+                  expr.outcome === 'correct'
+                    ? 'bg-emerald-50/40 border-emerald-200'
+                    : 'bg-amber-50/40 border-amber-200'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="font-devanagari text-base font-extrabold text-slate-900 truncate">
+                    {expr.text}
+                  </div>
+                  <div className="text-[11px] text-slate-600 truncate">
+                    {expr.iast} · {expr.english}
+                  </div>
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                        expr.stored
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-slate-200 text-slate-600'
+                      }`}
+                    >
+                      {expr.stored ? 'Stored Permanently' : 'Missing'}
+                    </span>
+                    <span className="text-[10px] text-slate-500">{expr.emotion}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handlePreviewFrogExpr(expr)}
+                  className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 text-xs font-bold cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  Play
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Manageable Batch Generation & Section Coverage */}
+      {overview && (
+        <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <Layers className="w-5 h-5 text-indigo-600" />
+                <h2 className="font-display text-lg font-extrabold text-slate-900">
+                  Manageable VEXYL Batch Audio Generation (Aryan · sa-IN)
+                </h2>
+              </div>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Generates missing or failed Sanskrit recordings sequentially with automatic WAV verification and permanent storage. Existing approved recordings are never overwritten.
+              </p>
+            </div>
+            {overview.counts.deletedRecoverable ? (
+              <button
+                type="button"
+                onClick={() => setStatusFilter('deleted')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-bold cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {overview.counts.deletedRecoverable} Recoverable Deleted Audio
+              </button>
+            ) : null}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs items-end">
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Batch Mode</label>
+              <select
+                value={batchMode}
+                disabled={Boolean(batchStatus?.running)}
+                onChange={(e) =>
+                  setBatchMode(e.target.value as 'sample' | 'feedback' | 'missing' | 'failed')
+                }
+                className="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold"
+              >
+                <option value="sample">Sample Batch (Verify First)</option>
+                <option value="feedback">Frog Feedback Clips</option>
+                <option value="missing">Missing Audio Batch</option>
+                <option value="failed">Retry Failed Items</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Batch Size</label>
+              <select
+                value={batchSize}
+                disabled={Boolean(batchStatus?.running)}
+                onChange={(e) => setBatchSize(Number(e.target.value))}
+                className="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold"
+              >
+                <option value={5}>5 items</option>
+                <option value={10}>10 items</option>
+                <option value={25}>25 items</option>
+                <option value={50}>50 items</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Priority</label>
+              <select
+                value={batchPriority}
+                disabled={Boolean(batchStatus?.running)}
+                onChange={(e) => setBatchPriority(e.target.value as 'all' | '1' | '2' | '3')}
+                className="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold"
+              >
+                <option value="all">All Priorities</option>
+                <option value="1">Priority 1</option>
+                <option value="2">Priority 2</option>
+                <option value="3">Priority 3</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Section</label>
+              <select
+                value={batchSection}
+                disabled={Boolean(batchStatus?.running)}
+                onChange={(e) => setBatchSection(e.target.value)}
+                className="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white font-semibold"
+              >
+                <option value="all">All Sections</option>
+                {availableSections.map((sec) => (
+                  <option key={sec} value={sec}>
+                    {sec}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <label className="flex items-center gap-2 py-2 font-semibold text-slate-700 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={batchOnlySanskrit}
+                disabled={Boolean(batchStatus?.running)}
+                onChange={(e) => setBatchOnlySanskrit(e.target.checked)}
+              />
+              Sanskrit (sa-IN) only
+            </label>
+
+            <div>
+              {batchStatus?.running ? (
+                <button
+                  type="button"
+                  onClick={() => void handleStopBatch()}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+                >
+                  <Square className="w-3.5 h-3.5" />
+                  Stop Batch
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!quota?.canGenerateNow}
+                  onClick={() => void handleStartBatch()}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white font-bold cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Start Batch
+                </button>
+              )}
+            </div>
+          </div>
+
+          {batchStatus && (batchStatus.running || batchStatus.totalPlanned > 0) && (
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-slate-800">
+                  {batchStatus.running
+                    ? `Generating (${batchStatus.completed}/${batchStatus.totalPlanned})…`
+                    : `Last Batch (${batchStatus.mode}): ${batchStatus.completed}/${batchStatus.totalPlanned} completed`}
+                </span>
+                <span className="text-slate-600 tabular-nums">
+                  <strong className="text-emerald-700">{batchStatus.succeeded}</strong> saved ·{' '}
+                  <strong className="text-rose-700">{batchStatus.failed}</strong> failed ·{' '}
+                  <strong>{batchStatus.skipped}</strong> skipped
+                </span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                <div
+                  className="h-full bg-indigo-600 transition-all duration-300"
+                  style={{
+                    width: `${
+                      batchStatus.totalPlanned > 0
+                        ? Math.min(100, Math.round((batchStatus.completed / batchStatus.totalPlanned) * 100))
+                        : 0
+                    }%`,
+                  }}
+                />
+              </div>
+              {batchStatus.currentText && batchStatus.running && (
+                <div className="text-slate-600">
+                  Active clip: <span className="font-devanagari font-bold text-slate-900">{batchStatus.currentText}</span>
+                </div>
+              )}
+              {batchStatus.recentErrors.length > 0 && (
+                <div className="pt-1 space-y-1">
+                  <div className="font-bold text-rose-700">Recent Batch Errors:</div>
+                  {batchStatus.recentErrors.slice(-4).map((err, i) => (
+                    <div key={`${err.assetId}-${i}`} className="text-[11px] text-rose-700">
+                      <span className="font-devanagari font-semibold">{err.sourceText}</span>: {err.error}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Resumable Full-Library Bulk Queue & Sanskrit Extraction Breakdown */}
+          <div className="pt-3 border-t border-slate-100 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs">
+                <span className="font-extrabold text-slate-900">
+                  Persisted Resumable Bulk Queue:
+                </span>{' '}
+                <span className="text-slate-600">
+                  {overview.sanskritSummary
+                    ? `${overview.sanskritSummary.totalSanskritStored}/${overview.sanskritSummary.totalSanskrit} Sanskrit items stored (${overview.sanskritSummary.totalSanskritPending} remaining)`
+                    : 'Ready'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <select
+                  value={bulkConcurrency}
+                  disabled={Boolean(bulkQueue?.workerActive || bulkQueue?.status === 'running')}
+                  onChange={(e) => setBulkConcurrency(Number(e.target.value) === 2 ? 2 : 1)}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold"
+                >
+                  <option value={1}>Concurrency: 1</option>
+                  <option value={2}>Concurrency: 2</option>
+                </select>
+                {bulkQueue?.workerActive || bulkQueue?.status === 'running' ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleBulkQueueAction('pause')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer"
+                  >
+                    <Pause className="w-3.5 h-3.5" />
+                    Pause Bulk Queue
+                  </button>
+                ) : (
+                  <>
+                    {bulkQueue &&
+                      bulkQueue.status === 'paused' &&
+                      bulkQueue.remainingCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void handleBulkQueueAction('resume')}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                        >
+                          <Play className="w-3.5 h-3.5" />
+                          Resume ({bulkQueue.remainingCount} left)
+                        </button>
+                      )}
+                    <button
+                      type="button"
+                      disabled={!quota?.canGenerateNow}
+                      onClick={() => void handleBulkQueueAction('start-all')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-bold cursor-pointer"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Queue All Missing Sanskrit
+                    </button>
+                    {((bulkQueue?.failedCount ?? 0) > 0 ||
+                      (overview.sanskritSummary?.totalSanskritFailed ?? 0) > 0) && (
+                      <button
+                        type="button"
+                        onClick={() => void handleBulkQueueAction('retry-failed')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Retry Failed
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+
+            {overview.sanskritSummary && (
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                {Object.entries(overview.sanskritSummary.byContentType).map(([ct, counts]) => (
+                  <span
+                    key={ct}
+                    className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-bold"
+                  >
+                    {ct}: {counts.stored}/{counts.total}
+                  </span>
+                ))}
+                {overview.storageSummary?.totalStorageBytes ? (
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+                    Disk: {formatBytes(overview.storageSummary.totalStorageBytes)}
+                  </span>
+                ) : null}
+              </div>
+            )}
+
+            {bulkQueue && bulkQueue.totalQueued > 0 && (
+              <div className="rounded-xl bg-indigo-50/70 border border-indigo-200 p-3 text-xs space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-indigo-950">
+                    Bulk Queue ({bulkQueue.status.toUpperCase()}): {bulkQueue.cursorIndex}/{bulkQueue.totalQueued} ({bulkQueue.progressPercent}%)
+                  </span>
+                  <span className="text-indigo-800 tabular-nums">
+                    <strong>{bulkQueue.completedCount}</strong> saved · <strong>{bulkQueue.failedCount}</strong> failed ·{' '}
+                    <strong>{bulkQueue.skippedCount}</strong> skipped
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-indigo-200 overflow-hidden">
+                  <div
+                    className="h-full bg-indigo-600 transition-all duration-300"
+                    style={{ width: `${bulkQueue.progressPercent}%` }}
+                  />
+                </div>
+                {bulkQueue.currentSourceTexts.length > 0 && bulkQueue.workerActive && (
+                  <div className="text-indigo-900">
+                    Active: <span className="font-devanagari font-bold">{bulkQueue.currentSourceTexts.join(' · ')}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {verificationReport && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs font-semibold text-emerald-900">
+                Library Verification: {verificationReport.validStoredFiles} valid audio ({verificationReport.validSanskritStoredFiles} Sanskrit) ·{' '}
+                {verificationReport.missingFiles} missing · {verificationReport.corruptFiles.length} corrupt ·{' '}
+                {formatBytes(verificationReport.totalStorageBytes)} ({verificationReport.totalDurationSec.toFixed(1)}s total audio)
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Generate Audio for Newly Added Text Panel */}
+      {showGenerateText && (
+        <form
+          onSubmit={handleGenerateNewTextSubmit}
+          className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-5 space-y-4"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-lg font-extrabold text-slate-900">
+              Generate &amp; Permanently Store Audio for Newly Added Text (VEXYL Aryan)
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowGenerateText(false)}
+              className="text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className="md:col-span-2">
+              <label className="block font-bold text-slate-700 mb-1">
+                Exact Sanskrit Text (Devanagari) *
+              </label>
+              <input
+                type="text"
+                required
+                value={genText}
+                onChange={(e) => setGenText(e.target.value)}
+                placeholder="e.g., बालकः पठति। or सुन्दरम्!"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-devanagari text-sm"
+              />
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Speech Kind</label>
+              <select
+                value={genKind}
+                onChange={(e) => setGenKind(e.target.value as TtsKind)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
+              >
+                <option value="sanskrit">Vocabulary Word</option>
+                <option value="sentence">Sanskrit Sentence / Q&amp;A</option>
+                <option value="sutra">Pāṇini Sūtra</option>
+                <option value="shloka">Śloka</option>
+                <option value="instruction">Instruction</option>
+                <option value="companion-correct">Frog Praise</option>
+                <option value="companion-wrong">Frog Wrong Reaction</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">Language &amp; Priority</label>
+              <div className="grid grid-cols-2 gap-1.5">
+                <select
+                  value={genLang}
+                  onChange={(e) => setGenLang(e.target.value as SpeechLanguage)}
+                  className="px-2 py-2 rounded-xl border border-slate-300 bg-white"
+                >
+                  <option value="sa">sa-IN</option>
+                  <option value="en">en</option>
+                </select>
+                <select
+                  value={genPriority}
+                  onChange={(e) => setGenPriority(Number(e.target.value) as 1 | 2 | 3)}
+                  className="px-2 py-2 rounded-xl border border-slate-300 bg-white"
+                >
+                  <option value={1}>P1</option>
+                  <option value={2}>P2</option>
+                  <option value={3}>P3</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block font-bold text-slate-700 mb-1">Section / Category</label>
+              <input
+                type="text"
+                value={genCategory}
+                onChange={(e) => setGenCategory(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
+              />
+            </div>
+
+            <div className="md:col-span-2 flex items-end justify-end">
+              <button
+                type="submit"
+                disabled={generatingNewText || !quota?.canGenerateNow}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold cursor-pointer"
+              >
+                <Wand2 className="w-4 h-4" />
+                {generatingNewText ? 'Generating with VEXYL Aryan…' : 'Generate & Save Permanently'}
+              </button>
+            </div>
+          </div>
+        </form>
       )}
 
       {/* Upload New Audio Panel */}
@@ -1483,11 +2598,38 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
             className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold"
           >
             <option value="all">All Statuses</option>
+            <option value="stored">Stored on Disk</option>
             <option value="approved">Approved Only</option>
             <option value="pending_review">Pending Review</option>
             <option value="missing_or_pending">Missing / Pending Queue</option>
-            <option value="failed">Failed</option>
+            <option value="failed">Failed Generations</option>
             <option value="rejected">Rejected</option>
+            <option value="deleted">Deleted / Recoverable</option>
+          </select>
+
+          <select
+            value={languageFilter}
+            onChange={(e) => setLanguageFilter(e.target.value as 'all' | 'sa' | 'en')}
+            aria-label="Filter by language"
+            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold"
+          >
+            <option value="all">All Languages</option>
+            <option value="sa">Sanskrit (sa-IN)</option>
+            <option value="en">English Support</option>
+          </select>
+
+          <select
+            value={sectionFilter}
+            onChange={(e) => setSectionFilter(e.target.value)}
+            aria-label="Filter by section"
+            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold max-w-[200px]"
+          >
+            <option value="all">All Sections</option>
+            {availableSections.map((sec) => (
+              <option key={sec} value={sec}>
+                {sec}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -1497,7 +2639,7 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search Sanskrit word, category, lesson..."
+            placeholder="Search Sanskrit word, section, lesson..."
             className="w-full pl-9 pr-3 py-1.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-sky-500"
           />
         </div>
@@ -1507,17 +2649,18 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
       <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between text-xs text-slate-500">
           <span>
-            Showing <strong className="text-slate-800">{filteredAssets.length}</strong> of{' '}
-            {assets.length} audio assets
+            Showing <strong className="text-slate-800">{Math.min(visibleLimit, filteredAssets.length)}</strong> of{' '}
+            <strong className="text-slate-800">{filteredAssets.length}</strong> matching ({assets.length} total catalog)
           </span>
           <span>Click Preview before approving generated Sanskrit speech</span>
         </div>
 
         <div className="divide-y divide-slate-100">
-          {filteredAssets.map((asset) => {
+          {filteredAssets.slice(0, visibleLimit).map((asset) => {
             const isBusy = busyAssetId === asset.id;
             const isPlaying = playingAssetId === asset.id;
             const hasFile = Boolean(asset.fileLocation);
+            const hasRecovery = Boolean(asset.deletedBackup) || Boolean(asset.previousVersions && asset.previousVersions.length > 0);
 
             return (
               <div
@@ -1699,6 +2842,38 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
                     </button>
                   )}
 
+                  {/* Soft Delete (Archives for Recovery) */}
+                  {hasFile && asset.kind !== 'sfx' && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleSoftDelete(asset)}
+                      title="Remove active audio (kept safely in recovery backup)"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-rose-50 hover:border-rose-200 disabled:opacity-50 text-rose-700 text-xs font-semibold cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Delete
+                    </button>
+                  )}
+
+                  {/* Recover Deleted / Previous Version */}
+                  {hasRecovery && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void handleRecover(asset)}
+                      title={
+                        asset.deletedBackup
+                          ? `Restore deleted v${asset.deletedBackup.version}`
+                          : `Restore previous v${asset.previousVersions?.[0]?.version ?? 1}`
+                      }
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 disabled:opacity-50 text-amber-900 text-xs font-semibold cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      {asset.deletedBackup ? 'Recover Deleted' : 'Restore Previous'}
+                    </button>
+                  )}
+
                   {/* Link Word / Lesson */}
                   <button
                     type="button"
@@ -1714,6 +2889,18 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
             );
           })}
 
+          {filteredAssets.length > visibleLimit && (
+            <div className="p-4 text-center bg-slate-50/70">
+              <button
+                type="button"
+                onClick={() => setVisibleLimit((n) => n + 60)}
+                className="px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-bold cursor-pointer"
+              >
+                Show 60 More ({filteredAssets.length - visibleLimit} remaining)
+              </button>
+            </div>
+          )}
+
           {filteredAssets.length === 0 && (
             <div className="p-8 text-center text-sm text-slate-500">
               No audio assets match the current filters.
@@ -1721,6 +2908,54 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
           )}
         </div>
       </div>
+
+      {/* Confirm Overwrite Approved Recording Modal */}
+      {overwriteConfirm && (
+        <div className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white border border-amber-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <h3 className="font-display text-lg font-extrabold text-slate-900">
+                  Replace Approved Recording?
+                </h3>
+                <p className="text-xs text-slate-600 mt-1">
+                  <strong className="font-devanagari text-sm text-slate-900">
+                    {overwriteConfirm.asset.sourceText}
+                  </strong>{' '}
+                  already has an approved recording (v{overwriteConfirm.asset.audioVersion},{' '}
+                  {overwriteConfirm.asset.voiceName}). Confirming will archive the current file so
+                  you can restore it anytime.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setOverwriteConfirm(null)}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = overwriteConfirm;
+                  setOverwriteConfirm(null);
+                  if (target.type === 'generate') {
+                    void handleGenerate(target.asset, true);
+                  } else {
+                    void handleInlineUpload(target.asset, target.file, true);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Confirm &amp; Archive Previous
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Link Word / Lesson Modal */}
       {linkingAsset && (

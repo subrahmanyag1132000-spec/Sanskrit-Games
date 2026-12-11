@@ -4,39 +4,117 @@ import path from 'node:path';
 import type {
   AudioAssetRecord,
   AudioBudgetSettings,
+  AudioContentType,
+  AudioEmotionProfile,
   AudioFileFormat,
+  AudioNotificationEventType,
+  AudioNotificationRecord,
   AudioPriority,
+  AudioVersionSnapshot,
+  BatchGenerationStatus,
+  BulkQueueState,
+  LibraryVerificationReport,
   MonthlyUsageRecord,
   ProviderQuotaStatus,
+  SectionAudioSummary,
   SpeechLanguage,
   StudioVoiceName,
   TtsKind,
+  TtsProviderId,
+  VexylVoiceStyle,
 } from './audioTypes.ts';
 import {
-  computeLegacyV3Hash,
+  computeContentHash,
   computeStableCacheKey,
   detectAudioFormatFromMagicBytes,
   getMimeForFormat,
   getPronunciationProfile,
+  normalizeEmotionProfile,
   normalizeSourceText,
+  resolveDefaultEmotionForContent,
   SEED_AUDIO_SPECS,
 } from './audioTypes.ts';
 import { getTtsProviderAdapter } from './ttsProviderAdapter.ts';
 import {
   APPROVED_VOICE_CONFIG,
   AUDIO_STORAGE_FOLDERS,
+  SHABDAFUN_AUDIO_BUCKETS,
+  SHABDAFUN_AUDIO_ROOT,
+  SHABDAFUN_AUDIO_URL_PREFIX,
   computeVersionedAssetKey,
   enforceApprovedVoiceId,
   resolveAudioStorageFolder,
   resolveLocaleForLanguage,
+  resolveShabdafunAudioBucket,
   type AudioStorageFolder,
+  type ShabdafunAudioBucket,
 } from './approvedVoiceConfig.ts';
 import { createSeedAbhyasaExercises } from '../shared/abhyasaSeedData.ts';
+import type { AbhyasaExercise } from '../shared/abhyasaTypes.ts';
+import type { DevGameConfig, DevSanskritContentItem } from '../shared/developerTypes.ts';
+import { ALL_FROG_FEEDBACK_EXPRESSIONS } from '../shared/frogFeedbackEngine.ts';
+import {
+  buildCompleteShabdaFunAudioInventory,
+  classifyAudioContentType,
+  isPrimarilySanskrit,
+} from './contentAudioInventory.ts';
+import {
+  createZipArchive,
+  parseWavHeader,
+  type ZipArchiveResult,
+  type ZipInputEntry,
+} from './wavAndZipUtils.ts';
+import {
+  evaluateStoredSanskritLibrary,
+  type PronunciationQualityReport,
+} from './pronunciationQualityEvaluator.ts';
 
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB strict cap
 const MAX_TRANSIENT_RETRIES = 2;
 const LEARNER_IP_WINDOW_MS = 60 * 60 * 1000; // 1 hour
-const LEARNER_IP_MAX_NEW_GENS_PER_HOUR = 6; // Prevent any single learner from exhausting free quota
+const LEARNER_IP_MAX_NEW_GENS_PER_HOUR_SELF_HOSTED = 120; // Generous hourly cap for self-hosted VEXYL_TTS
+
+function parseProviderId(value: unknown): TtsProviderId | null {
+  if (value === 'vexyl-tts' || value === 'manual-only') {
+    return value;
+  }
+  return null;
+}
+
+function isGoogleGeneratedAsset(asset: Pick<AudioAssetRecord, 'providerId' | 'providerName' | 'modelId' | 'voiceName' | 'fileLocation'>): boolean {
+  // Genuine VEXYL recordings (ai4bharat/indic-parler-tts) are never Google even if a legacy migration wrote a stale providerName
+  if (asset.providerId === 'vexyl-tts' && asset.modelId === 'ai4bharat/indic-parler-tts') {
+    return false;
+  }
+  if (asset.providerId === 'gemini-free-tier') return true;
+  if (asset.voiceName === 'Kore' || asset.voiceName === 'Zephyr') return true;
+  if (asset.modelId && /gemini/i.test(asset.modelId)) return true;
+  if (asset.providerName && /gemini|google/i.test(asset.providerName)) return true;
+  if (
+    asset.fileLocation &&
+    /(companion-correct-kore|companion-wrong-kore)\.wav$/i.test(asset.fileLocation)
+  ) {
+    return true;
+  }
+  if (
+    asset.fileLocation &&
+    /^(public\/audio|audio-library\/files)\/.*p1-instr-namaste-v1\.wav$/i.test(asset.fileLocation)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function stripEndPunctuation(text: string): string {
+  return text.replace(/[।॥!?.,]+$/g, '').trim();
+}
+
+function parseVexylVoiceStyle(value: unknown): VexylVoiceStyle | null {
+  if (value === 'default' || value === 'warm' || value === 'formal') {
+    return value;
+  }
+  return null;
+}
 
 export type ResolvePlaybackResult =
   | {
@@ -76,16 +154,33 @@ export class AudioLibraryStore {
   readonly libraryDir: string;
   readonly filesDir: string;
   readonly quarantineDir: string;
+  readonly googleMigrationBackupDir: string;
+  readonly replacedAudioBackupDir: string;
   readonly publicAudioDir: string;
+  readonly publicShabdafunAudioDir: string;
+  readonly publicManifestPath: string;
+  readonly exportZipPath: string;
   readonly legacyTtsCacheDir: string;
 
   private readonly catalogPath: string;
   private readonly usagePath: string;
   private readonly settingsPath: string;
+  private readonly bulkQueuePath: string;
+  private readonly notificationsPath: string;
+  private readonly googleMigrationManifestPath: string;
+  private readonly pronunciationQualityReportPath: string;
 
   private assets: AudioAssetRecord[] = [];
   private usage: MonthlyUsageRecord;
   private settings: AudioBudgetSettings;
+  private bulkQueue: BulkQueueState;
+  private notifications: AudioNotificationRecord[] = [];
+  private lastPronunciationReport: PronunciationQualityReport | null = null;
+  private pendingAutoResumeAfterRestart = false;
+  private consecutiveBulkFailures = 0;
+  private bulkWorkerRunning = false;
+  private bulkPauseRequested = false;
+  private lastZipResult: ZipArchiveResult | null = null;
 
   // Startup migration & reconciliation audit summary
   private storageAudit = {
@@ -93,12 +188,33 @@ export class AudioLibraryStore {
     migratedKoreFiles: 0,
     quarantinedZephyrFiles: 0,
     reconciledMissingLinks: 0,
+    replacedGoogleRecordings: 0,
+    removedGoogleFiles: 0,
+    migratedGoogleMetadataRows: 0,
+    replacedGoogleAssetIds: [] as string[],
     lastReconciledAt: '',
   };
 
   // In-memory decoded/raw file LRU cache for fast repeat playback
   private memoryFileCache = new Map<string, Buffer>();
-  private readonly maxMemoryEntries = 200;
+  private readonly maxMemoryEntries = 260;
+
+  // O(1) lookup indexes (rebuilt whenever catalog changes)
+  private assetById = new Map<string, AudioAssetRecord>();
+  private assetByCacheKey = new Map<string, AudioAssetRecord>();
+  private playableByLangNormText = new Map<string, AudioAssetRecord>();
+
+  // Pre-serialized public audio manifest + ETag cache (invalidated on catalog/settings mutations)
+  private cachedPublicManifest: {
+    data: ReturnType<AudioLibraryStore['buildPublicAudioManifest']>;
+    json: string;
+    etag: string;
+  } | null = null;
+
+  // Deferred async analytics flush so playback hot paths NEVER block the event loop with 6MB disk writes
+  private analyticsFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  private analyticsCatalogDirty = false;
+  private analyticsUsageDirty = false;
 
   // Controlled sequential queue (concurrency = 1) + request deduplication
   private inFlightByCacheKey = new Map<string, Promise<ResolvePlaybackResult>>();
@@ -108,25 +224,55 @@ export class AudioLibraryStore {
   // Per-IP learner on-demand generation limiter
   private learnerIpGenWindow = new Map<string, { count: number; resetAt: number }>();
 
+  // Controlled developer batch generation manager (sequential, resumable, error-tracked)
+  private batchStatus: BatchGenerationStatus = {
+    running: false,
+    stopRequested: false,
+    mode: 'idle',
+    startedAt: null,
+    finishedAt: null,
+    totalPlanned: 0,
+    completed: 0,
+    succeeded: 0,
+    failed: 0,
+    skipped: 0,
+    currentAssetId: null,
+    currentSourceText: null,
+    errors: [],
+  };
+
   constructor(rootDir: string) {
     this.libraryDir = path.resolve(rootDir, 'audio-library');
     this.filesDir = path.resolve(this.libraryDir, 'files');
     this.quarantineDir = path.resolve(this.libraryDir, 'quarantine-zephyr');
+    this.googleMigrationBackupDir = path.resolve(this.libraryDir, 'migration-backup-google-tts');
+    this.replacedAudioBackupDir = path.resolve(this.libraryDir, 'replaced-audio-backup');
     this.publicAudioDir = path.resolve(rootDir, 'public', 'audio');
+    this.publicShabdafunAudioDir = path.resolve(rootDir, 'public', 'shabdafun-audio');
+    this.publicManifestPath = path.join(this.publicShabdafunAudioDir, 'manifest', 'audio-manifest.json');
+    this.exportZipPath = path.join(this.libraryDir, 'exports', 'shabdafun-audio-library.zip');
     this.legacyTtsCacheDir = path.resolve(rootDir, '.tts-cache');
 
     this.catalogPath = path.join(this.libraryDir, 'catalog.json');
     this.usagePath = path.join(this.libraryDir, 'usage.json');
     this.settingsPath = path.join(this.libraryDir, 'settings.json');
+    this.bulkQueuePath = path.join(this.libraryDir, 'bulk-queue.json');
+    this.notificationsPath = path.join(this.libraryDir, 'notifications.json');
+    this.googleMigrationManifestPath = path.join(this.googleMigrationBackupDir, 'migration-manifest.json');
+    this.pronunciationQualityReportPath = path.join(this.libraryDir, 'pronunciation-quality-report.json');
 
     fs.mkdirSync(this.filesDir, { recursive: true });
+    fs.mkdirSync(path.dirname(this.exportZipPath), { recursive: true });
     this.ensureOrganizedPublicAudioFolders();
 
     this.settings = this.loadSettings();
     this.usage = this.loadUsage();
     this.assets = this.loadCatalog();
+    this.notifications = this.loadNotifications();
+    this.bulkQueue = this.loadBulkQueue();
     this.seedInitialCatalog();
     this.reconcileAndMigrateStorage();
+    this.rebuildIndexes();
     this.persistCatalog();
     this.persistUsage();
     this.persistSettings();
@@ -137,14 +283,19 @@ export class AudioLibraryStore {
     for (const folder of AUDIO_STORAGE_FOLDERS) {
       fs.mkdirSync(path.join(this.publicAudioDir, folder), { recursive: true });
     }
+    fs.mkdirSync(this.publicShabdafunAudioDir, { recursive: true });
+    for (const bucket of SHABDAFUN_AUDIO_BUCKETS) {
+      fs.mkdirSync(path.join(this.publicShabdafunAudioDir, bucket), { recursive: true });
+    }
   }
 
   private defaultSettings(): AudioBudgetSettings {
     return {
       monthlySpendingLimitInr: 0,
-      activeProviderId: 'gemini-free-tier',
-      allowLearnerOnDemandFreeGeneration: true,
-      conservativeDailyRequestCap: 18, // Conservative free-tier cap across the two Gemini free models
+      activeProviderId: 'vexyl-tts',
+      vexylVoiceStyle: 'formal', // Aryan speaker voice (sa-IN)
+      allowLearnerOnDemandFreeGeneration: false,
+      conservativeDailyRequestCap: 18, // Conservative free-tier cap when Gemini rollback is selected
       conservativeMonthlyRequestCap: 300,
       conservativeMonthlyCharCap: 15000,
       requireAdminApprovalForGeneratedPlayback: false,
@@ -172,12 +323,9 @@ export class AudioLibraryStore {
         const defaults = this.defaultSettings();
         return {
           monthlySpendingLimitInr: 0, // Strictly hard-locked to ₹0
-          activeProviderId:
-            parsed.activeProviderId === 'manual-only' ? 'manual-only' : 'gemini-free-tier',
-          allowLearnerOnDemandFreeGeneration:
-            typeof parsed.allowLearnerOnDemandFreeGeneration === 'boolean'
-              ? parsed.allowLearnerOnDemandFreeGeneration
-              : defaults.allowLearnerOnDemandFreeGeneration,
+          activeProviderId: parseProviderId(parsed.activeProviderId) ?? defaults.activeProviderId,
+          vexylVoiceStyle: parseVexylVoiceStyle(parsed.vexylVoiceStyle) ?? defaults.vexylVoiceStyle,
+          allowLearnerOnDemandFreeGeneration: false, // Hard-locked: learner clicks NEVER trigger live TTS
           conservativeDailyRequestCap:
             typeof parsed.conservativeDailyRequestCap === 'number' &&
             parsed.conservativeDailyRequestCap >= 0 &&
@@ -255,18 +403,348 @@ export class AudioLibraryStore {
     return [];
   }
 
+  private defaultBulkQueue(): BulkQueueState {
+    return {
+      status: 'idle',
+      mode: 'manual',
+      scope: 'missing-sanskrit',
+      concurrency: 1,
+      onlySanskrit: true,
+      sectionFilter: null,
+      activeSection: null,
+      sectionOrder: [],
+      completedSections: [],
+      pausedSections: [],
+      retryCounts: {},
+      autoResumeOnRestart: true,
+      wasResumedAfterRestart: false,
+      contentTypeFilter: null,
+      queueAssetIds: [],
+      cursorIndex: 0,
+      totalQueued: 0,
+      completedIds: [],
+      skippedIds: [],
+      failedItems: [],
+      currentAssetIds: [],
+      currentSourceTexts: [],
+      startedAt: null,
+      updatedAt: null,
+      finishedAt: null,
+    };
+  }
+
+  private loadNotifications(): AudioNotificationRecord[] {
+    try {
+      if (fs.existsSync(this.notificationsPath)) {
+        const parsed = JSON.parse(fs.readFileSync(this.notificationsPath, 'utf8'));
+        if (Array.isArray(parsed)) {
+          return parsed.slice(0, 150) as AudioNotificationRecord[];
+        }
+      }
+    } catch {
+      // Ignore corrupt notification log
+    }
+    return [];
+  }
+
+  private persistNotifications(): void {
+    try {
+      fs.mkdirSync(this.libraryDir, { recursive: true });
+      const tmpPath = `${this.notificationsPath}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(this.notifications.slice(0, 150), null, 2), 'utf8');
+      fs.renameSync(tmpPath, this.notificationsPath);
+    } catch {
+      // Ignore write issues in read-only env
+    }
+  }
+
+  emitNotification(params: {
+    eventType: AudioNotificationEventType;
+    title: string;
+    message: string;
+    sectionName?: string | null;
+    completionPct?: number;
+    status?: AudioNotificationRecord['status'];
+  }): AudioNotificationRecord {
+    const completionPct =
+      typeof params.completionPct === 'number' && Number.isFinite(params.completionPct)
+        ? Math.max(0, Math.min(100, Number(params.completionPct.toFixed(1))))
+        : this.computeOverallSanskritCompletionPct();
+    const record: AudioNotificationRecord = {
+      id: `notif-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+      eventType: params.eventType,
+      title: params.title,
+      message: params.message,
+      sectionName: params.sectionName ?? null,
+      completionPct,
+      timestamp: new Date().toISOString(),
+      status: params.status ?? 'info',
+      read: false,
+    };
+    this.notifications.unshift(record);
+    if (this.notifications.length > 150) {
+      this.notifications = this.notifications.slice(0, 150);
+    }
+    this.persistNotifications();
+    return record;
+  }
+
+  listNotifications(limit = 60): AudioNotificationRecord[] {
+    return this.notifications.slice(0, Math.max(1, Math.min(150, limit)));
+  }
+
+  getUnreadNotificationCount(): number {
+    return this.notifications.filter((n) => !n.read).length;
+  }
+
+  markNotificationsRead(id?: string): { unreadCount: number } {
+    for (const n of this.notifications) {
+      if (!id || n.id === id) {
+        n.read = true;
+      }
+    }
+    this.persistNotifications();
+    return { unreadCount: this.getUnreadNotificationCount() };
+  }
+
+  clearNotifications(): void {
+    this.notifications = [];
+    this.persistNotifications();
+  }
+
+  private computeOverallSanskritCompletionPct(): number {
+    let total = 0;
+    let valid = 0;
+    for (const a of this.assets) {
+      if (a.languageCode === 'sa' && a.kind !== 'sfx') {
+        total += 1;
+        if (a.fileLocation && !a.needsRegeneration && a.approvalStatus !== 'rejected' && a.approvalStatus !== 'outdated' && !isGoogleGeneratedAsset(a)) {
+          valid += 1;
+        }
+      }
+    }
+    return total > 0 ? Number(((valid / total) * 100).toFixed(1)) : 0;
+  }
+
+  private loadBulkQueue(): BulkQueueState {
+    try {
+      if (fs.existsSync(this.bulkQueuePath)) {
+        const parsed = JSON.parse(fs.readFileSync(this.bulkQueuePath, 'utf8')) as Partial<BulkQueueState>;
+        const defaults = this.defaultBulkQueue();
+        const queueAssetIds = Array.isArray(parsed.queueAssetIds)
+          ? parsed.queueAssetIds.filter((id): id is string => typeof id === 'string')
+          : [];
+        const cursorIndex =
+          typeof parsed.cursorIndex === 'number' && Number.isFinite(parsed.cursorIndex)
+            ? Math.max(0, Math.min(queueAssetIds.length, Math.floor(parsed.cursorIndex)))
+            : 0;
+        const rawStatus = parsed.status;
+        const autoResume = parsed.autoResumeOnRestart !== false;
+        const hasRemainingInQueue = cursorIndex < queueAssetIds.length;
+        const sectionOrder = Array.isArray(parsed.sectionOrder)
+          ? parsed.sectionOrder.filter((s): s is string => typeof s === 'string')
+          : [];
+        const completedSections = Array.isArray(parsed.completedSections)
+          ? parsed.completedSections.filter((s): s is string => typeof s === 'string')
+          : [];
+        const hasRemainingSections =
+          parsed.mode === 'all-sections' &&
+          sectionOrder.some((s) => !completedSections.includes(s));
+
+        if (rawStatus === 'running' && autoResume && (hasRemainingInQueue || hasRemainingSections)) {
+          this.pendingAutoResumeAfterRestart = true;
+        }
+
+        const recoveredStatus: BulkQueueState['status'] =
+          rawStatus === 'running'
+            ? hasRemainingInQueue || hasRemainingSections
+              ? 'paused'
+              : 'completed'
+            : rawStatus === 'paused' || rawStatus === 'completed' || rawStatus === 'idle'
+              ? rawStatus
+              : defaults.status;
+        return {
+          ...defaults,
+          status: recoveredStatus,
+          mode:
+            parsed.mode === 'single-section' ||
+            parsed.mode === 'all-sections' ||
+            parsed.mode === 'auto-sync' ||
+            parsed.mode === 'selected' ||
+            parsed.mode === 'manual'
+              ? parsed.mode
+              : defaults.mode,
+          scope:
+            parsed.scope === 'all-sanskrit' ||
+            parsed.scope === 'missing-sanskrit' ||
+            parsed.scope === 'failed' ||
+            parsed.scope === 'feedback' ||
+            parsed.scope === 'sample' ||
+            parsed.scope === 'section' ||
+            parsed.scope === 'selected' ||
+            parsed.scope === 'auto-sync'
+              ? parsed.scope
+              : defaults.scope,
+          concurrency: parsed.concurrency === 2 ? 2 : 1,
+          onlySanskrit: typeof parsed.onlySanskrit === 'boolean' ? parsed.onlySanskrit : true,
+          sectionFilter: typeof parsed.sectionFilter === 'string' ? parsed.sectionFilter : null,
+          activeSection: typeof parsed.activeSection === 'string' ? parsed.activeSection : null,
+          sectionOrder,
+          completedSections,
+          pausedSections: Array.isArray(parsed.pausedSections)
+            ? parsed.pausedSections.filter((s): s is string => typeof s === 'string')
+            : [],
+          retryCounts:
+            parsed.retryCounts && typeof parsed.retryCounts === 'object'
+              ? (parsed.retryCounts as Record<string, number>)
+              : {},
+          autoResumeOnRestart: autoResume,
+          wasResumedAfterRestart: Boolean(parsed.wasResumedAfterRestart),
+          contentTypeFilter: typeof parsed.contentTypeFilter === 'string'
+            ? (parsed.contentTypeFilter as AudioContentType)
+            : null,
+          queueAssetIds,
+          cursorIndex,
+          totalQueued: queueAssetIds.length,
+          completedIds: Array.isArray(parsed.completedIds)
+            ? parsed.completedIds.filter((id): id is string => typeof id === 'string')
+            : [],
+          skippedIds: Array.isArray(parsed.skippedIds)
+            ? parsed.skippedIds.filter((id): id is string => typeof id === 'string')
+            : [],
+          failedItems: Array.isArray(parsed.failedItems) ? parsed.failedItems.slice(0, 200) : [],
+          currentAssetIds: [],
+          currentSourceTexts: [],
+          startedAt: typeof parsed.startedAt === 'string' ? parsed.startedAt : null,
+          updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null,
+          finishedAt: typeof parsed.finishedAt === 'string' ? parsed.finishedAt : null,
+        };
+      }
+    } catch {
+      // Fallback to clean idle queue
+    }
+    return this.defaultBulkQueue();
+  }
+
+  private persistBulkQueue(): void {
+    try {
+      fs.mkdirSync(this.libraryDir, { recursive: true });
+      const tmpPath = `${this.bulkQueuePath}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(this.bulkQueue, null, 2), 'utf8');
+      fs.renameSync(tmpPath, this.bulkQueuePath);
+    } catch {
+      // Ignore write issues in read-only env
+    }
+  }
+
+  private invalidateManifestCache(): void {
+    this.cachedPublicManifest = null;
+  }
+
+  private isAssetPlayableForLearners(a: AudioAssetRecord): boolean {
+    if (!a.publicUrl || !a.fileLocation) return false;
+    // Defense-in-depth: NEVER allow any Google/Gemini/Kore recording to play for learners
+    if (a.kind !== 'sfx' && isGoogleGeneratedAsset(a)) return false;
+    if (a.approvalStatus === 'rejected' || a.approvalStatus === 'outdated') return false;
+    if (this.settings.requireAdminApprovalForGeneratedPlayback && a.approvalStatus !== 'approved') {
+      return false;
+    }
+    return true;
+  }
+
+  private rebuildIndexes(): void {
+    this.assetById.clear();
+    this.assetByCacheKey.clear();
+    this.playableByLangNormText.clear();
+    for (const a of this.assets) {
+      this.assetById.set(a.id, a);
+      if (a.cacheKey) {
+        this.assetByCacheKey.set(a.cacheKey, a);
+      }
+      if (a.kind !== 'sfx' && this.isAssetPlayableForLearners(a)) {
+        const norm = normalizeSourceText(a.sourceText);
+        if (norm) {
+          const langTextKey = `${a.languageCode}|${norm}`;
+          const existing = this.playableByLangNormText.get(langTextKey);
+          if (!existing || a.approvalStatus === 'approved') {
+            this.playableByLangNormText.set(langTextKey, a);
+          }
+          // Also index punctuation-trimmed form so "पुनः प्रयत्नं करोतु।" and "पुनः प्रयत्नं करोतु!" both resolve instantly
+          const stripped = stripEndPunctuation(norm);
+          if (stripped && stripped !== norm) {
+            const strippedKey = `${a.languageCode}|${stripped}`;
+            if (!this.playableByLangNormText.has(strippedKey)) {
+              this.playableByLangNormText.set(strippedKey, a);
+            }
+          }
+        }
+      }
+    }
+    this.invalidateManifestCache();
+  }
+
+  private scheduleDeferredAnalyticsFlush(target: 'catalog' | 'usage'): void {
+    if (target === 'catalog') this.analyticsCatalogDirty = true;
+    if (target === 'usage') this.analyticsUsageDirty = true;
+    if (this.analyticsFlushTimer) return;
+    this.analyticsFlushTimer = setTimeout(() => {
+      this.analyticsFlushTimer = null;
+      const flushCatalog = this.analyticsCatalogDirty;
+      const flushUsage = this.analyticsUsageDirty;
+      this.analyticsCatalogDirty = false;
+      this.analyticsUsageDirty = false;
+      if (flushCatalog) {
+        const payload = JSON.stringify(this.assets);
+        const tmpPath = `${this.catalogPath}.analytics.tmp`;
+        void fs.promises
+          .mkdir(this.libraryDir, { recursive: true })
+          .then(() => fs.promises.writeFile(tmpPath, payload, 'utf8'))
+          .then(() => fs.promises.rename(tmpPath, this.catalogPath))
+          .catch(() => {});
+      }
+      if (flushUsage) {
+        const payload = JSON.stringify(this.usage, null, 2);
+        const tmpPath = `${this.usagePath}.analytics.tmp`;
+        void fs.promises
+          .mkdir(this.libraryDir, { recursive: true })
+          .then(() => fs.promises.writeFile(tmpPath, payload, 'utf8'))
+          .then(() => fs.promises.rename(tmpPath, this.usagePath))
+          .catch(() => {});
+      }
+    }, 20_000);
+    if (typeof this.analyticsFlushTimer.unref === 'function') {
+      this.analyticsFlushTimer.unref();
+    }
+  }
+
   private persistCatalog(): void {
+    this.rebuildIndexes();
+    this.analyticsCatalogDirty = false;
     try {
       fs.mkdirSync(this.libraryDir, { recursive: true });
       const tmpPath = `${this.catalogPath}.tmp`;
-      fs.writeFileSync(tmpPath, JSON.stringify(this.assets, null, 2), 'utf8');
+      fs.writeFileSync(tmpPath, JSON.stringify(this.assets), 'utf8');
       fs.renameSync(tmpPath, this.catalogPath);
+    } catch {
+      // Ignore write issues in read-only env
+    }
+    this.persistPublicManifest();
+  }
+
+  private persistPublicManifest(): void {
+    try {
+      const manifest = this.buildPersistentManifestDocument();
+      fs.mkdirSync(path.dirname(this.publicManifestPath), { recursive: true });
+      const tmpPath = `${this.publicManifestPath}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(manifest, null, 2), 'utf8');
+      fs.renameSync(tmpPath, this.publicManifestPath);
     } catch {
       // Ignore write issues in read-only env
     }
   }
 
   private persistUsage(): void {
+    this.analyticsUsageDirty = false;
     try {
       fs.mkdirSync(this.libraryDir, { recursive: true });
       const tmpPath = `${this.usagePath}.tmp`;
@@ -278,6 +756,7 @@ export class AudioLibraryStore {
   }
 
   private persistSettings(): void {
+    this.rebuildIndexes();
     try {
       fs.mkdirSync(this.libraryDir, { recursive: true });
       const tmpPath = `${this.settingsPath}.tmp`;
@@ -291,6 +770,12 @@ export class AudioLibraryStore {
   private resolveSafeFilePath(fileLocation: string): string | null {
     if (!fileLocation || fileLocation.includes('..') || fileLocation.includes('\0')) {
       return null;
+    }
+    if (fileLocation.startsWith(`${SHABDAFUN_AUDIO_ROOT}/`)) {
+      const rel = fileLocation.slice(`${SHABDAFUN_AUDIO_ROOT}/`.length);
+      const resolved = path.resolve(this.publicShabdafunAudioDir, rel);
+      if (!resolved.startsWith(this.publicShabdafunAudioDir + path.sep)) return null;
+      return resolved;
     }
     if (fileLocation.startsWith('public/audio/')) {
       const rel = fileLocation.slice('public/audio/'.length);
@@ -338,16 +823,21 @@ export class AudioLibraryStore {
   }
 
   private writeLibraryAudioFile(
-    asset: Pick<AudioAssetRecord, 'id' | 'kind' | 'category' | 'linkedLesson' | 'sourceText'>,
+    asset: Pick<AudioAssetRecord, 'id' | 'kind' | 'contentType' | 'category' | 'section' | 'linkedLesson' | 'sourceText'>,
     version: number,
     format: AudioFileFormat,
     buf: Buffer,
-  ): { fileLocation: string; publicUrl: string; storageFolder: AudioStorageFolder } {
+  ): {
+    fileLocation: string;
+    publicUrl: string;
+    storageFolder: ShabdafunAudioBucket;
+    filename: string;
+  } {
     const cleanId = sanitizeAssetId(asset.id) || crypto.randomBytes(6).toString('hex');
-    const storageFolder = resolveAudioStorageFolder(asset);
-    const folderDir = path.resolve(this.publicAudioDir, storageFolder);
-    if (!folderDir.startsWith(this.publicAudioDir + path.sep)) {
-      throw new Error('Resolved audio folder escaped confined public/audio directory.');
+    const storageFolder = resolveShabdafunAudioBucket(asset);
+    const folderDir = path.resolve(this.publicShabdafunAudioDir, storageFolder);
+    if (!folderDir.startsWith(this.publicShabdafunAudioDir + path.sep)) {
+      throw new Error('Resolved audio folder escaped confined public/shabdafun-audio directory.');
     }
     const filename = `${cleanId}-v${version}.${format}`;
     const resolved = path.resolve(folderDir, filename);
@@ -355,35 +845,154 @@ export class AudioLibraryStore {
       throw new Error('Resolved audio path escaped confined storage directory.');
     }
     fs.mkdirSync(folderDir, { recursive: true });
-    fs.writeFileSync(resolved, buf);
-    const fileLocation = `public/audio/${storageFolder}/${filename}`;
-    const publicUrl = `${APPROVED_VOICE_CONFIG.publicUrlPrefix}/${storageFolder}/${filename}`;
+    const tmpPath = `${resolved}.tmp`;
+    fs.writeFileSync(tmpPath, buf);
+    fs.renameSync(tmpPath, resolved);
+    const fileLocation = `${SHABDAFUN_AUDIO_ROOT}/${storageFolder}/${filename}`;
+    const publicUrl = `${SHABDAFUN_AUDIO_URL_PREFIX}/${storageFolder}/${filename}`;
     this.putMemoryCache(fileLocation, buf);
-    return { fileLocation, publicUrl, storageFolder };
+    return { fileLocation, publicUrl, storageFolder, filename };
+  }
+
+  private backupAndRemoveGoogleFile(sourcePath: string, relativeLabel: string): boolean {
+    try {
+      if (!fs.existsSync(sourcePath) || !fs.statSync(sourcePath).isFile()) return false;
+      fs.mkdirSync(this.googleMigrationBackupDir, { recursive: true });
+      const safeName = relativeLabel.replace(/[^a-zA-Z0-9._-]/g, '__');
+      const destPath = path.resolve(this.googleMigrationBackupDir, safeName);
+      if (!destPath.startsWith(this.googleMigrationBackupDir + path.sep)) return false;
+      if (!fs.existsSync(destPath)) {
+        fs.copyFileSync(sourcePath, destPath);
+      }
+      fs.unlinkSync(sourcePath);
+      this.memoryFileCache.delete(relativeLabel);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private loadGoogleMigrationLog(): {
+    migratedAt: string;
+    replacedGoogleAssetIds: string[];
+    removedFiles: string[];
+  } {
+    try {
+      if (fs.existsSync(this.googleMigrationManifestPath)) {
+        const parsed = JSON.parse(fs.readFileSync(this.googleMigrationManifestPath, 'utf8')) as {
+          migratedAt?: string;
+          replacedGoogleAssetIds?: string[];
+          removedFiles?: string[];
+        };
+        return {
+          migratedAt: parsed.migratedAt || new Date().toISOString(),
+          replacedGoogleAssetIds: Array.isArray(parsed.replacedGoogleAssetIds)
+            ? parsed.replacedGoogleAssetIds.filter((x): x is string => typeof x === 'string')
+            : [],
+          removedFiles: Array.isArray(parsed.removedFiles)
+            ? parsed.removedFiles.filter((x): x is string => typeof x === 'string')
+            : [],
+        };
+      }
+    } catch {
+      // Ignore parse error
+    }
+    return { migratedAt: new Date().toISOString(), replacedGoogleAssetIds: [], removedFiles: [] };
+  }
+
+  private saveGoogleMigrationLog(log: {
+    migratedAt: string;
+    replacedGoogleAssetIds: string[];
+    removedFiles: string[];
+  }): void {
+    try {
+      fs.mkdirSync(this.googleMigrationBackupDir, { recursive: true });
+      const tmp = `${this.googleMigrationManifestPath}.tmp`;
+      fs.writeFileSync(tmp, JSON.stringify(log, null, 2), 'utf8');
+      fs.renameSync(tmp, this.googleMigrationManifestPath);
+    } catch {
+      // Non-fatal
+    }
   }
 
   /**
-   * Reconciles catalog metadata against actual files on disk, organizes all genuine approved
-   * Kore & frog audio into permanent `public/audio/<folder>/` storage, and quarantines any
-   * accidental `Zephyr` recordings so they can never be served to learners.
+   * Reconciles catalog metadata against actual files on disk:
+   * 1. Backs up and permanently removes ALL old Google/Gemini/Kore TTS recordings outside `public/`.
+   * 2. Preserves all 3 Bio-Acoustic frog croak SFX and all verified VEXYL WAV recordings.
+   * 3. Recovers any valid VEXYL WAVs sitting in `public/shabdafun-audio/<bucket>/`.
+   * 4. Migrates all remaining catalog metadata cleanly to VEXYL_TTS (`Aryan (VEXYL)` · `sa-IN`).
    */
   private reconcileAndMigrateStorage(): void {
     const now = new Date().toISOString();
     let preservedPreGenerated = 0;
-    let migratedKoreFiles = 0;
     let quarantinedZephyrFiles = 0;
     let reconciledMissingLinks = 0;
+    let migratedGoogleMetadataRows = 0;
 
-    // Step 1: Drop any accidental Zephyr-only catalog rows and quarantine their files
+    const migrationLog = this.loadGoogleMigrationLog();
+    const replacedIdSet = new Set<string>(migrationLog.replacedGoogleAssetIds);
+    const removedFileSet = new Set<string>(migrationLog.removedFiles);
+
+    // Step 0: Back up & remove known legacy Google/Gemini Kore WAV files from public/audio and audio-library/files
+    const knownGoogleFiles: Array<{ fullPath: string; label: string; assetId?: string }> = [
+      {
+        fullPath: path.resolve(this.publicAudioDir, 'companion-correct-kore.wav'),
+        label: 'public/audio/companion-correct-kore.wav',
+        assetId: 'p1-companion-uttamam',
+      },
+      {
+        fullPath: path.resolve(this.publicAudioDir, 'frog-feedback', 'companion-correct-kore.wav'),
+        label: 'public/audio/frog-feedback/companion-correct-kore.wav',
+        assetId: 'p1-companion-uttamam',
+      },
+      {
+        fullPath: path.resolve(this.publicAudioDir, 'companion-wrong-kore.wav'),
+        label: 'public/audio/companion-wrong-kore.wav',
+        assetId: 'p1-companion-wrong',
+      },
+      {
+        fullPath: path.resolve(this.publicAudioDir, 'frog-feedback', 'companion-wrong-kore.wav'),
+        label: 'public/audio/frog-feedback/companion-wrong-kore.wav',
+        assetId: 'p1-companion-wrong',
+      },
+      {
+        fullPath: path.resolve(this.publicAudioDir, 'instructions', 'p1-instr-namaste-v1.wav'),
+        label: 'public/audio/instructions/p1-instr-namaste-v1.wav',
+        assetId: 'p1-instr-namaste',
+      },
+      {
+        fullPath: path.resolve(this.filesDir, 'p1-instr-namaste-v1.wav'),
+        label: 'audio-library/files/p1-instr-namaste-v1.wav',
+        assetId: 'p1-instr-namaste',
+      },
+    ];
+    for (const item of knownGoogleFiles) {
+      if (this.backupAndRemoveGoogleFile(item.fullPath, item.label)) {
+        removedFileSet.add(item.label);
+        if (item.assetId) replacedIdSet.add(item.assetId);
+      }
+    }
+
+    // Step 1: Drop obsolete English Gemini companion-wrong & any Zephyr rows
     const keptAssets: AudioAssetRecord[] = [];
     for (const asset of this.assets) {
-      if (asset.voiceName === 'Zephyr') {
+      if (asset.id === 'p1-companion-wrong' || asset.voiceName === 'Zephyr') {
         if (asset.fileLocation) {
           const src = this.resolveSafeFilePath(asset.fileLocation);
           if (src && fs.existsSync(src)) {
-            this.quarantineLegacyFile(src);
-            quarantinedZephyrFiles += 1;
+            if (asset.id === 'p1-companion-wrong') {
+              if (this.backupAndRemoveGoogleFile(src, asset.fileLocation)) {
+                removedFileSet.add(asset.fileLocation);
+                replacedIdSet.add(asset.id);
+              }
+            } else {
+              this.quarantineLegacyFile(src);
+              quarantinedZephyrFiles += 1;
+            }
           }
+        }
+        if (asset.id === 'p1-companion-wrong') {
+          replacedIdSet.add(asset.id);
         }
         continue;
       }
@@ -391,25 +1000,39 @@ export class AudioLibraryStore {
     }
     this.assets = keptAssets;
 
-    // Step 2: Preserve & organize pre-generated frog/companion assets into subfolders
-    // while keeping root `public/audio/*.wav` files untouched for backward compatibility.
+    // Step 2: Preserve Bio-Acoustic frog croak SFX files only
     const staticFileBySeedId = new Map<string, string>();
     for (const spec of SEED_AUDIO_SPECS) {
-      if (spec.staticPublicFile) {
+      if (spec.staticPublicFile && spec.kind === 'sfx') {
         staticFileBySeedId.set(spec.id, spec.staticPublicFile);
       }
     }
 
-    // Track filenames in `audio-library/files/` that are verified genuine Kore recordings
-    const verifiedLegacyKoreFilenames = new Set<string>([
-      'p1-instr-namaste-v1.wav',
-      'p2-vocab-gaja-v2.wav',
-    ]);
-
     for (const asset of this.assets) {
       const folder = resolveAudioStorageFolder(asset);
-      asset.storageFolder = folder;
+      asset.storageFolder = asset.fileLocation?.startsWith(`${SHABDAFUN_AUDIO_ROOT}/`)
+        ? asset.storageFolder || resolveShabdafunAudioBucket(asset)
+        : folder;
       asset.resolvedLocale = resolveLocaleForLanguage(asset.languageCode);
+
+      // Strip any Google/Gemini/Kore snapshots from version history or deletedBackup so they can never be restored
+      if (Array.isArray(asset.previousVersions)) {
+        asset.previousVersions = asset.previousVersions.filter(
+          (v) =>
+            v.providerId !== 'gemini-free-tier' &&
+            v.voiceName !== 'Kore' &&
+            v.voiceName !== 'Zephyr' &&
+            !(v.modelId && /gemini/i.test(v.modelId)),
+        );
+      }
+      if (
+        asset.deletedBackup &&
+        (asset.deletedBackup.providerId === 'gemini-free-tier' ||
+          asset.deletedBackup.voiceName === 'Kore' ||
+          (asset.deletedBackup.modelId && /gemini/i.test(asset.deletedBackup.modelId)))
+      ) {
+        asset.deletedBackup = null;
+      }
 
       if (asset.kind === 'sfx') {
         asset.voiceName = APPROVED_VOICE_CONFIG.sfxVoiceId;
@@ -418,13 +1041,48 @@ export class AudioLibraryStore {
       } else if (asset.generationStatus === 'uploaded') {
         asset.providerId = 'admin-upload';
         asset.modelId = asset.modelId || 'human-upload';
+      } else if (asset.providerId === 'vexyl-tts' && asset.modelId === 'ai4bharat/indic-parler-tts') {
+        // Genuine VEXYL recording — preserve WAV and normalize provider display name (fixes stale Gemini label on p2-vocab-gaja)
+        asset.providerId = 'vexyl-tts';
+        asset.modelId = 'ai4bharat/indic-parler-tts';
+        asset.voiceName = asset.voiceName || 'Aryan (VEXYL)';
+        if (asset.fileLocation && (!asset.providerName || /gemini|google/i.test(asset.providerName))) {
+          asset.providerName = APPROVED_VOICE_CONFIG.providerDisplayName;
+        }
       } else {
-        asset.voiceName = APPROVED_VOICE_CONFIG.voiceId;
+        // Any remaining Google/Gemini/Kore asset: back up & detach its active WAV file and migrate metadata to VEXYL
+        const hadGoogleFile = Boolean(asset.fileLocation) && isGoogleGeneratedAsset(asset);
+        if (hadGoogleFile && asset.fileLocation) {
+          const src = this.resolveSafeFilePath(asset.fileLocation);
+          if (src && fs.existsSync(src)) {
+            if (this.backupAndRemoveGoogleFile(src, asset.fileLocation)) {
+              removedFileSet.add(asset.fileLocation);
+            }
+          }
+          replacedIdSet.add(asset.id);
+          asset.fileLocation = null;
+          asset.publicUrl = null;
+          asset.filename = null;
+          asset.fileFormat = null;
+          asset.fileSizeBytes = 0;
+          asset.durationSec = null;
+          asset.sampleRate = null;
+          asset.generationStatus = 'missing';
+          asset.approvalStatus = 'unreviewed';
+          asset.lastVerifiedAt = null;
+        }
+        if (asset.providerId === 'gemini-free-tier' || asset.voiceName === 'Kore' || (asset.modelId && /gemini/i.test(asset.modelId))) {
+          migratedGoogleMetadataRows += 1;
+        }
         asset.providerId = APPROVED_VOICE_CONFIG.providerId;
         asset.modelId = APPROVED_VOICE_CONFIG.modelId;
+        asset.voiceName = APPROVED_VOICE_CONFIG.voiceId;
+        if (!asset.fileLocation) {
+          asset.providerName = 'none';
+        }
       }
 
-      // 2a. Organize the 5 pre-generated approved frog/companion WAVs into `frog-feedback/` and `sound-effects/`
+      // 2a. Preserve Bio-Acoustic frog croak SFX files in `public/audio/sound-effects/`
       const staticName = staticFileBySeedId.get(asset.id);
       if (staticName) {
         const rootSrc = path.resolve(this.publicAudioDir, staticName);
@@ -442,7 +1100,7 @@ export class AudioLibraryStore {
         if (fs.existsSync(targetPath)) {
           const stat = fs.statSync(targetPath);
           asset.fileLocation = `public/audio/${folder}/${staticName}`;
-          asset.publicUrl = `${APPROVED_VOICE_CONFIG.publicUrlPrefix}/${folder}/${staticName}`;
+          asset.publicUrl = `${APPROVED_VOICE_CONFIG.legacyPublicUrlPrefix}/${folder}/${staticName}`;
           asset.fileFormat = 'wav';
           asset.fileSizeBytes = stat.size;
           asset.generationStatus = 'pregenerated';
@@ -452,113 +1110,68 @@ export class AudioLibraryStore {
         }
       }
 
-      // 2b. Recover & migrate genuine Kore recordings previously stored in `audio-library/files/`
-      // Specifically recovers `p1-instr-namaste-v1.wav` and `p2-vocab-gaja-v2.wav` even when
-      // `catalog.json` had stale `fileLocation` or outdated pointer, plus any existing Kore fileLocation.
-      const candidateLegacyNames: Array<{ filename: string; version: number; autoApprove: boolean }> = [];
-      if (asset.id === 'p1-instr-namaste') {
-        candidateLegacyNames.push({ filename: 'p1-instr-namaste-v1.wav', version: 1, autoApprove: true });
-      } else if (asset.id === 'p2-vocab-gaja') {
-        candidateLegacyNames.push({ filename: 'p2-vocab-gaja-v2.wav', version: 2, autoApprove: true });
-      } else if (asset.fileLocation && asset.fileLocation.startsWith('audio-library/files/')) {
-        const base = path.basename(asset.fileLocation);
-        candidateLegacyNames.push({
-          filename: base,
-          version: asset.audioVersion || 1,
-          autoApprove: asset.approvalStatus === 'approved',
-        });
-      }
+      // 2c. Verify that any remaining `fileLocation` actually exists on disk and inspect WAV header
+      asset.contentType = classifyAudioContentType({
+        sourceText: asset.sourceText,
+        kind: asset.kind,
+        category: asset.category,
+        explicitContentType: asset.contentType,
+      });
 
-      for (const candidate of candidateLegacyNames) {
-        const legacyFull = path.resolve(this.filesDir, candidate.filename);
-        const targetFilename = candidate.filename;
-        const targetPath = path.resolve(this.publicAudioDir, folder, targetFilename);
-
-        // If already migrated into `public/audio/<folder>/`, link it cleanly
-        if (
-          targetPath.startsWith(this.publicAudioDir + path.sep) &&
-          fs.existsSync(targetPath)
-        ) {
-          const stat = fs.statSync(targetPath);
-          if (stat.size >= 64) {
-            verifiedLegacyKoreFilenames.add(candidate.filename);
-            asset.fileLocation = `public/audio/${folder}/${targetFilename}`;
-            asset.publicUrl = `${APPROVED_VOICE_CONFIG.publicUrlPrefix}/${folder}/${targetFilename}`;
-            asset.fileFormat = detectAudioFormatFromMagicBytes(fs.readFileSync(targetPath)) ?? 'wav';
-            asset.fileSizeBytes = stat.size;
-            asset.audioVersion = Math.max(asset.audioVersion || 1, candidate.version);
-            asset.providerName = APPROVED_VOICE_CONFIG.providerDisplayName;
-            asset.generationStatus = asset.generationStatus === 'uploaded' ? 'uploaded' : 'generated';
-            if (candidate.autoApprove && asset.approvalStatus !== 'rejected') {
-              asset.approvalStatus = 'approved';
-              asset.lastVerifiedAt = asset.lastVerifiedAt || now;
-            }
-            break;
-          }
-        }
-
-        // Otherwise migrate from `audio-library/files/` into permanent `public/audio/<folder>/`
-        if (
-          legacyFull.startsWith(this.filesDir + path.sep) &&
-          fs.existsSync(legacyFull) &&
-          targetPath.startsWith(this.publicAudioDir + path.sep)
-        ) {
-          try {
-            const buf = fs.readFileSync(legacyFull);
-            const detected = detectAudioFormatFromMagicBytes(buf);
-            if (detected && buf.length >= 64) {
-              fs.mkdirSync(path.dirname(targetPath), { recursive: true });
-              fs.writeFileSync(targetPath, buf);
-              verifiedLegacyKoreFilenames.add(candidate.filename);
-              asset.fileLocation = `public/audio/${folder}/${targetFilename}`;
-              asset.publicUrl = `${APPROVED_VOICE_CONFIG.publicUrlPrefix}/${folder}/${targetFilename}`;
-              asset.fileFormat = detected;
-              asset.fileSizeBytes = buf.length;
-              asset.audioVersion = Math.max(asset.audioVersion || 1, candidate.version);
-              asset.providerName = APPROVED_VOICE_CONFIG.providerDisplayName;
-              asset.generationStatus = asset.generationStatus === 'uploaded' ? 'uploaded' : 'generated';
-              if (candidate.autoApprove && asset.approvalStatus !== 'rejected') {
-                asset.approvalStatus = 'approved';
-                asset.lastVerifiedAt = asset.lastVerifiedAt || now;
-              } else if (asset.approvalStatus === 'unreviewed' || asset.approvalStatus === 'outdated') {
-                asset.approvalStatus = 'pending_review';
-              }
-              asset.lastError = null;
-              migratedKoreFiles += 1;
-              break;
-            }
-          } catch {
-            // Fall through to disk verification
-          }
-        }
-      }
-
-      // 2c. Verify that any remaining `fileLocation` actually exists on disk
       if (asset.fileLocation) {
         const resolved = this.resolveSafeFilePath(asset.fileLocation);
         if (resolved && fs.existsSync(resolved)) {
           const stat = fs.statSync(resolved);
           if (stat.size >= 64) {
             asset.fileSizeBytes = stat.size;
-            if (asset.fileLocation.startsWith('public/audio/')) {
+            asset.filename = path.basename(asset.fileLocation);
+            if (asset.fileLocation.startsWith(`${SHABDAFUN_AUDIO_ROOT}/`)) {
+              const rel = asset.fileLocation.slice(`${SHABDAFUN_AUDIO_ROOT}/`.length);
+              asset.publicUrl = `${SHABDAFUN_AUDIO_URL_PREFIX}/${rel}`;
+              asset.storageFolder = rel.split('/')[0] || resolveShabdafunAudioBucket(asset);
+            } else if (asset.fileLocation.startsWith('public/audio/')) {
               const rel = asset.fileLocation.slice('public/audio/'.length);
-              asset.publicUrl = `${APPROVED_VOICE_CONFIG.publicUrlPrefix}/${rel}`;
+              asset.publicUrl = `${APPROVED_VOICE_CONFIG.legacyPublicUrlPrefix}/${rel}`;
+            }
+            if (!asset.durationSec || !asset.sampleRate) {
+              try {
+                const buf = fs.readFileSync(resolved);
+                const detected = detectAudioFormatFromMagicBytes(buf);
+                if (detected) asset.fileFormat = detected;
+                if (detected === 'wav') {
+                  const wav = parseWavHeader(buf);
+                  if (wav.valid) {
+                    asset.durationSec = wav.durationSec;
+                    asset.sampleRate = wav.sampleRate;
+                  }
+                }
+              } catch {
+                // Non-fatal metadata enrichment
+              }
+            }
+            if (!asset.generatedAt) {
+              asset.generatedAt = asset.lastVerifiedAt || asset.updatedAt || now;
             }
           } else {
             asset.fileLocation = null;
             asset.publicUrl = null;
+            asset.filename = null;
             asset.fileFormat = null;
             asset.fileSizeBytes = 0;
+            asset.durationSec = null;
+            asset.sampleRate = null;
             asset.generationStatus = 'missing';
             asset.approvalStatus = 'unreviewed';
             reconciledMissingLinks += 1;
           }
         } else {
-          // Dangling link (file does not exist on disk): cleanly mark missing
           asset.fileLocation = null;
           asset.publicUrl = null;
+          asset.filename = null;
           asset.fileFormat = null;
           asset.fileSizeBytes = 0;
+          asset.durationSec = null;
+          asset.sampleRate = null;
           if (asset.generationStatus !== 'pending' && asset.generationStatus !== 'queued') {
             asset.generationStatus = 'missing';
           }
@@ -569,9 +1182,83 @@ export class AudioLibraryStore {
         }
       } else {
         asset.publicUrl = null;
+        asset.filename = null;
       }
 
-      // 2d. Compute stable versioned asset identifier incorporating provider + model + voice + profile + version
+      // 2c-pre: Migrate playful wrong-answer pronunciation to exact short-a "न न न!" (never "ना ना ना" / "ननाना")
+      if (asset.id === 'p1-companion-wrong-playful') {
+        const currentNorm = normalizeSourceText(asset.sourceText);
+        if (currentNorm !== 'न न न!') {
+          // Move old elongated/incorrect WAV out of active public folder into safe replaced backup
+          if (asset.fileLocation) {
+            const oldAbs = this.resolveSafeFilePath(asset.fileLocation);
+            if (oldAbs && fs.existsSync(oldAbs)) {
+              try {
+                fs.mkdirSync(this.replacedAudioBackupDir, { recursive: true });
+                const backupName = `old-nanana-${path.basename(oldAbs)}`;
+                const dest = path.resolve(this.replacedAudioBackupDir, backupName);
+                if (dest.startsWith(this.replacedAudioBackupDir + path.sep)) {
+                  if (!fs.existsSync(dest)) {
+                    fs.renameSync(oldAbs, dest);
+                  } else {
+                    fs.unlinkSync(oldAbs);
+                  }
+                }
+              } catch {
+                // Non-fatal backup move
+              }
+            }
+          }
+          asset.sourceText = 'न न न!';
+          asset.emotion = 'playful';
+          asset.notes = 'Playful short-a frog wrong-answer reaction: न न न! (three crisp short syllables)';
+          asset.fileLocation = null;
+          asset.publicUrl = null;
+          asset.filename = null;
+          asset.fileFormat = null;
+          asset.fileSizeBytes = 0;
+          asset.durationSec = null;
+          asset.sampleRate = null;
+          asset.generationStatus = 'missing';
+          asset.approvalStatus = 'unreviewed';
+          asset.needsRegeneration = true;
+          asset.pendingReplacementReason = 'Updated playful wrong-answer text to exact short-a न न न!';
+          asset.previousVersions = [];
+        } else {
+          asset.emotion = 'playful';
+        }
+      } else if (asset.id === 'p1-companion-wrong-gentle') {
+        if (normalizeSourceText(asset.sourceText) === 'पुनः प्रयत्नं करोतु!') {
+          asset.sourceText = 'पुनः प्रयत्नं करोतु।';
+        }
+        asset.emotion = 'encouraging';
+      }
+
+      // 2d. Assign canonical 8-profile emotion & recompute stable cacheKey + contentHash
+      asset.emotion = resolveDefaultEmotionForContent({
+        id: asset.id,
+        sourceText: asset.sourceText,
+        kind: asset.kind,
+        contentType: asset.contentType,
+        category: asset.category,
+        section: asset.section,
+        existingEmotion: asset.emotion,
+      });
+      asset.pronunciationProfile = asset.pronunciationProfile || getPronunciationProfile(asset.languageCode, asset.kind);
+      asset.cacheKey = computeStableCacheKey({
+        sourceText: normalizeSourceText(asset.sourceText),
+        languageCode: asset.languageCode,
+        kind: asset.kind,
+        voiceName: asset.voiceName,
+        pronunciationProfile: asset.pronunciationProfile,
+      });
+      asset.contentHash = computeContentHash({
+        sourceText: asset.sourceText,
+        languageCode: asset.languageCode,
+        voiceName: asset.voiceName,
+        emotion: asset.emotion,
+        pronunciationProfile: asset.pronunciationProfile,
+      });
       asset.assetVersionKey = computeVersionedAssetKey({
         sourceText: asset.sourceText,
         languageCode: asset.languageCode,
@@ -584,8 +1271,108 @@ export class AudioLibraryStore {
       });
     }
 
-    // Step 3: Quarantine any unreferenced files sitting in `audio-library/files/`
-    // (these are the 7 accidental Zephyr recordings from earlier sessions).
+    // Step 2e: Reconcile any valid already-generated VEXYL WAV files sitting on disk inside
+    // `public/shabdafun-audio/<bucket>/<assetId>-v<version>.<ext>` so verified VEXYL clips are never orphaned
+    const assetBySanitizedId = new Map<string, AudioAssetRecord>();
+    for (const a of this.assets) {
+      assetBySanitizedId.set(sanitizeAssetId(a.id), a);
+    }
+    for (const bucket of SHABDAFUN_AUDIO_BUCKETS) {
+      if (bucket === 'manifest') continue;
+      const bucketDir = path.resolve(this.publicShabdafunAudioDir, bucket);
+      if (!bucketDir.startsWith(this.publicShabdafunAudioDir + path.sep) || !fs.existsSync(bucketDir)) {
+        continue;
+      }
+      try {
+        const files = fs.readdirSync(bucketDir);
+        for (const filename of files) {
+          const match = /^(.+)-v(\d+)\.(wav|mp3|ogg|m4a)$/i.exec(filename);
+          if (!match) continue;
+          const sanitizedId = match[1].toLowerCase();
+          const version = Math.max(1, Number(match[2]) || 1);
+          const asset = assetBySanitizedId.get(sanitizedId);
+          if (!asset || asset.fileLocation || asset.deletedAt) continue;
+          const full = path.resolve(bucketDir, filename);
+          if (!full.startsWith(bucketDir + path.sep)) continue;
+          const stat = fs.statSync(full);
+          if (!stat.isFile() || stat.size < 64) continue;
+          const buf = fs.readFileSync(full);
+          const detected = detectAudioFormatFromMagicBytes(buf);
+          if (!detected) continue;
+          const wav = detected === 'wav' ? parseWavHeader(buf) : null;
+          if (detected === 'wav' && (!wav || !wav.valid)) continue;
+          asset.fileLocation = `${SHABDAFUN_AUDIO_ROOT}/${bucket}/${filename}`;
+          asset.publicUrl = `${SHABDAFUN_AUDIO_URL_PREFIX}/${bucket}/${filename}`;
+          asset.storageFolder = bucket;
+          asset.filename = filename;
+          asset.fileFormat = detected;
+          asset.fileSizeBytes = stat.size;
+          asset.durationSec = wav?.valid ? wav.durationSec : null;
+          asset.sampleRate = wav?.valid ? wav.sampleRate : null;
+          asset.audioVersion = Math.max(asset.audioVersion || 1, version);
+          asset.generationStatus = 'generated';
+          if (asset.approvalStatus === 'unreviewed' || asset.approvalStatus === 'outdated') {
+            asset.approvalStatus = 'pending_review';
+          }
+          asset.providerId = APPROVED_VOICE_CONFIG.providerId;
+          asset.providerName = APPROVED_VOICE_CONFIG.providerDisplayName;
+          asset.modelId = APPROVED_VOICE_CONFIG.modelId;
+          asset.voiceName = APPROVED_VOICE_CONFIG.voiceId;
+          asset.generatedAt = stat.mtime.toISOString();
+          asset.lastVerifiedAt = now;
+          asset.lastError = null;
+          asset.updatedAt = now;
+          preservedPreGenerated += 1;
+        }
+      } catch {
+        // Non-fatal directory scan
+      }
+    }
+
+    // Step 2f: Deduplicate non-SFX catalog entries that share the exact same (languageCode, normalizedText)
+    // (cleans up legacy pre-migration Kore vs Aryan duplicate rows while always preserving stored WAVs & seed IDs)
+    const rankAssetForDedup = (a: AudioAssetRecord): number => {
+      let score = 0;
+      if (a.fileLocation) score += 10000;
+      if (a.approvalStatus === 'approved') score += 5000;
+      else if (a.approvalStatus === 'pending_review') score += 2000;
+      if (/^p[123]-/.test(a.id)) score += 1000;
+      if (a.section) score += 200;
+      score += (4 - (a.priority || 3)) * 50;
+      return score;
+    };
+    const dedupWinners = new Map<string, AudioAssetRecord>();
+    const dedupedAssets: AudioAssetRecord[] = [];
+    for (const asset of this.assets) {
+      if (asset.kind === 'sfx' || asset.deletedAt) {
+        dedupedAssets.push(asset);
+        continue;
+      }
+      const key = `${asset.languageCode}|${normalizeSourceText(asset.sourceText)}`;
+      const existing = dedupWinners.get(key);
+      if (!existing) {
+        dedupWinners.set(key, asset);
+        dedupedAssets.push(asset);
+        continue;
+      }
+      const incomingRank = rankAssetForDedup(asset);
+      const existingRank = rankAssetForDedup(existing);
+      if (incomingRank > existingRank) {
+        asset.requestCount = (asset.requestCount || 0) + (existing.requestCount || 0);
+        if (!asset.section && existing.section) asset.section = existing.section;
+        if (!asset.emotion && existing.emotion) asset.emotion = existing.emotion;
+        const idx = dedupedAssets.indexOf(existing);
+        if (idx >= 0) dedupedAssets[idx] = asset;
+        dedupWinners.set(key, asset);
+      } else {
+        existing.requestCount = (existing.requestCount || 0) + (asset.requestCount || 0);
+        if (!existing.section && asset.section) existing.section = asset.section;
+        if (!existing.emotion && asset.emotion) existing.emotion = asset.emotion;
+      }
+    }
+    this.assets = dedupedAssets;
+
+    // Step 3: Back up & remove any unreferenced legacy files sitting in `audio-library/files/`
     try {
       if (fs.existsSync(this.filesDir)) {
         const entries = fs.readdirSync(this.filesDir);
@@ -593,25 +1380,40 @@ export class AudioLibraryStore {
           if (!entry.endsWith('.wav') && !entry.endsWith('.mp3') && !entry.endsWith('.ogg') && !entry.endsWith('.m4a')) {
             continue;
           }
-          if (verifiedLegacyKoreFilenames.has(entry)) {
-            continue;
-          }
           const full = path.resolve(this.filesDir, entry);
           if (full.startsWith(this.filesDir + path.sep) && fs.statSync(full).isFile()) {
-            this.quarantineLegacyFile(full);
-            quarantinedZephyrFiles += 1;
+            if (this.backupAndRemoveGoogleFile(full, `audio-library/files/${entry}`)) {
+              removedFileSet.add(`audio-library/files/${entry}`);
+            }
           }
         }
       }
     } catch {
-      // Ignore filesystem errors during quarantine sweep
+      // Ignore filesystem errors
+    }
+
+    const updatedReplacedIds = Array.from(replacedIdSet);
+    const updatedRemovedFiles = Array.from(removedFileSet);
+    if (
+      updatedReplacedIds.length !== migrationLog.replacedGoogleAssetIds.length ||
+      updatedRemovedFiles.length !== migrationLog.removedFiles.length
+    ) {
+      this.saveGoogleMigrationLog({
+        migratedAt: migrationLog.migratedAt || now,
+        replacedGoogleAssetIds: updatedReplacedIds,
+        removedFiles: updatedRemovedFiles,
+      });
     }
 
     this.storageAudit = {
       preservedPreGenerated,
-      migratedKoreFiles,
+      migratedKoreFiles: 0,
       quarantinedZephyrFiles,
       reconciledMissingLinks,
+      replacedGoogleRecordings: updatedReplacedIds.length,
+      removedGoogleFiles: updatedRemovedFiles.length,
+      migratedGoogleMetadataRows,
+      replacedGoogleAssetIds: updatedReplacedIds,
       lastReconciledAt: now,
     };
   }
@@ -642,7 +1444,7 @@ export class AudioLibraryStore {
     const now = new Date().toISOString();
 
     for (const spec of SEED_AUDIO_SPECS) {
-      const voiceName = spec.voiceName ?? 'Kore';
+      const voiceName = spec.kind === 'sfx' ? APPROVED_VOICE_CONFIG.sfxVoiceId : APPROVED_VOICE_CONFIG.voiceId;
       const normalized = normalizeSourceText(spec.sourceText);
       const profile = getPronunciationProfile(spec.languageCode, spec.kind);
       const cacheKey = computeStableCacheKey({
@@ -665,8 +1467,8 @@ export class AudioLibraryStore {
       let providerName = 'none';
       let lastVerifiedAt: string | null = null;
 
-      // 1. Check static pre-generated public/audio files
-      if (spec.staticPublicFile) {
+      // Preserve static Bio-Acoustic frog croak SFX files only (never legacy Google voice files)
+      if (spec.staticPublicFile && spec.kind === 'sfx') {
         const publicCandidate = path.resolve(this.publicAudioDir, spec.staticPublicFile);
         if (
           publicCandidate.startsWith(this.publicAudioDir + path.sep) &&
@@ -685,51 +1487,6 @@ export class AudioLibraryStore {
         }
       }
 
-      // 2. Migrate any matching verified v3 WAV already sitting in `.tts-cache/`
-      if (!fileLocation && spec.kind !== 'sfx') {
-        const legacyHash = computeLegacyV3Hash({
-          sourceText: normalized,
-          languageCode: spec.languageCode,
-          kind: spec.kind,
-          voiceName,
-        });
-        const legacyPath = path.resolve(this.legacyTtsCacheDir, `${legacyHash}.wav`);
-        if (
-          legacyPath.startsWith(this.legacyTtsCacheDir + path.sep) &&
-          fs.existsSync(legacyPath)
-        ) {
-          try {
-            const buf = fs.readFileSync(legacyPath);
-            const detected = detectAudioFormatFromMagicBytes(buf);
-            if (detected && buf.length > 64) {
-              const written = this.writeLibraryAudioFile(
-                {
-                  id: spec.id,
-                  kind: spec.kind,
-                  category: spec.category,
-                  linkedLesson: spec.linkedLesson,
-                  sourceText: normalized,
-                },
-                1,
-                detected,
-                buf,
-              );
-              fileLocation = written.fileLocation;
-              fileFormat = detected;
-              fileSizeBytes = buf.length;
-              generationStatus = 'generated';
-              approvalStatus = spec.autoApproveIfFoundInLegacyCache
-                ? 'approved'
-                : 'pending_review';
-              providerName = APPROVED_VOICE_CONFIG.providerDisplayName;
-              lastVerifiedAt = spec.autoApproveIfFoundInLegacyCache ? now : null;
-            }
-          } catch {
-            // Leave missing if legacy file unreadable
-          }
-        }
-      }
-
       const record: AudioAssetRecord = {
         id: spec.id,
         sourceText: normalized,
@@ -741,6 +1498,8 @@ export class AudioLibraryStore {
         linkedLesson: spec.linkedLesson,
         voiceName,
         providerName,
+        providerId: spec.kind === 'sfx' ? 'pregenerated-local' : APPROVED_VOICE_CONFIG.providerId,
+        modelId: spec.kind === 'sfx' ? 'bio-acoustic-sfx-v1' : APPROVED_VOICE_CONFIG.modelId,
         fileLocation,
         fileFormat,
         fileSizeBytes,
@@ -763,6 +1522,331 @@ export class AudioLibraryStore {
     }
 
     this.seedAbhyasaCatalogEntries(existingById, existingByCacheKey, now);
+    this.syncCompleteInventory({ persist: false });
+  }
+
+  /**
+   * Scans the entire ShabdaFun codebase + live Abhyāsa & Developer CMS stores and registers
+   * every missing word, sentence, question, answer, instruction, explanation, heading, and
+   * frog feedback expression into the central audio catalog without overwriting existing audio.
+   */
+  syncCompleteInventory(options?: {
+    liveAbhyasaExercises?: AbhyasaExercise[];
+    liveCmsItems?: DevSanskritContentItem[];
+    liveCmsGames?: DevGameConfig[];
+    persist?: boolean;
+    autoEnqueueChanges?: boolean;
+  }): {
+    scannedAt: string;
+    totalInventoryItems: number;
+    sanskritEntries: number;
+    englishSupportEntries: number;
+    sanskritBreakdown: Record<AudioContentType, number>;
+    newlyAdded: number;
+    newlyAddedAssetIds: string[];
+    changedAssetIds: string[];
+    unchangedSkipped: number;
+    autoEnqueuedCount: number;
+    alreadyPresent: number;
+    alreadyStored: number;
+    reclassifiedEnglish: number;
+    bySection: Record<string, number>;
+  } {
+    const report = buildCompleteShabdaFunAudioInventory({
+      liveAbhyasaExercises: options?.liveAbhyasaExercises,
+      liveCmsItems: options?.liveCmsItems,
+      liveCmsGames: options?.liveCmsGames,
+    });
+    const voiceName: StudioVoiceName = APPROVED_VOICE_CONFIG.voiceId;
+    const now = new Date().toISOString();
+
+    // Re-classify any older catalog entries whose English explanations/instructions were mistakenly tagged 'sa'
+    let reclassifiedEnglish = 0;
+    for (const a of this.assets) {
+      if (
+        a.languageCode === 'sa' &&
+        !a.fileLocation &&
+        a.kind !== 'sfx' &&
+        !isPrimarilySanskrit(a.sourceText)
+      ) {
+        a.languageCode = 'en';
+        a.kind = 'instruction';
+        a.contentType = 'instruction';
+        a.resolvedLocale = resolveLocaleForLanguage('en');
+        a.pronunciationProfile = getPronunciationProfile('en', 'instruction');
+        a.cacheKey = computeStableCacheKey({
+          sourceText: a.sourceText,
+          languageCode: 'en',
+          kind: 'instruction',
+          voiceName,
+          pronunciationProfile: a.pronunciationProfile,
+        });
+        a.contentHash = computeContentHash({
+          sourceText: a.sourceText,
+          languageCode: 'en',
+          voiceName,
+          emotion: a.emotion,
+          pronunciationProfile: a.pronunciationProfile,
+        });
+        reclassifiedEnglish += 1;
+      } else if (!a.contentType) {
+        a.contentType = classifyAudioContentType({
+          sourceText: a.sourceText,
+          kind: a.kind,
+          category: a.category,
+        });
+      }
+    }
+
+    const byId = new Map(this.assets.map((a) => [a.id, a]));
+    const byCacheKey = new Map(this.assets.map((a) => [a.cacheKey, a]));
+    const byTextSignature = new Map(
+      this.assets.map((a) => [`${a.languageCode}|${a.kind}|${normalizeSourceText(a.sourceText)}`, a]),
+    );
+    const byLangText = new Map<string, AudioAssetRecord>();
+    for (const a of this.assets) {
+      const key = `${a.languageCode}|${normalizeSourceText(a.sourceText)}`;
+      const prev = byLangText.get(key);
+      // Prefer stored / approved record if multiple legacy records share the exact same text
+      if (
+        !prev ||
+        (Boolean(a.fileLocation) && !prev.fileLocation) ||
+        (a.approvalStatus === 'approved' && prev.approvalStatus !== 'approved')
+      ) {
+        byLangText.set(key, a);
+      }
+    }
+
+    let newlyAdded = 0;
+    const newlyAddedAssetIds: string[] = [];
+    const changedAssetIds: string[] = [];
+    let unchangedSkipped = 0;
+    let alreadyPresent = 0;
+
+    for (const item of report.entries) {
+      const normalized = normalizeSourceText(item.sourceText);
+      if (!normalized) continue;
+      const profile = getPronunciationProfile(item.languageCode, item.kind);
+      const effectiveVoice: StudioVoiceName =
+        this.settings.activeProviderId === 'vexyl-tts' && item.languageCode === 'sa'
+          ? 'Aryan (VEXYL)'
+          : voiceName;
+      const itemEmotion = resolveDefaultEmotionForContent({
+        id: item.explicitId,
+        sourceText: normalized,
+        kind: item.kind,
+        contentType: item.contentType,
+        category: item.category,
+        section: item.section,
+        existingEmotion: item.emotion,
+      });
+      const cacheKey = computeStableCacheKey({
+        sourceText: normalized,
+        languageCode: item.languageCode,
+        kind: item.kind,
+        voiceName: effectiveVoice,
+        pronunciationProfile: profile,
+      });
+      const textSig = `${item.languageCode}|${item.kind}|${normalized}`;
+      const langTextSig = `${item.languageCode}|${normalized}`;
+
+      // First check explicitId match (tracks genuine edits on CMS / curriculum items!)
+      const existingByExplicitId = item.explicitId ? byId.get(item.explicitId) : undefined;
+      if (existingByExplicitId) {
+        alreadyPresent += 1;
+        const prevNormalized = normalizeSourceText(existingByExplicitId.sourceText);
+        if (prevNormalized !== normalized) {
+          // Check if another identical approved/stored asset already covers the edited text -> reuse it cleanly!
+          const identicalStored = byLangText.get(langTextSig);
+          if (
+            identicalStored &&
+            identicalStored.id !== existingByExplicitId.id &&
+            identicalStored.fileLocation &&
+            !isGoogleGeneratedAsset(identicalStored)
+          ) {
+            existingByExplicitId.sourceText = normalized;
+            existingByExplicitId.cacheKey = cacheKey;
+            existingByExplicitId.contentHash = computeContentHash({
+              sourceText: normalized,
+              languageCode: existingByExplicitId.languageCode,
+              voiceName: existingByExplicitId.voiceName,
+              emotion: existingByExplicitId.emotion,
+              pronunciationProfile: existingByExplicitId.pronunciationProfile,
+            });
+            existingByExplicitId.fileLocation = identicalStored.fileLocation;
+            existingByExplicitId.publicUrl = identicalStored.publicUrl;
+            existingByExplicitId.filename = identicalStored.filename;
+            existingByExplicitId.fileFormat = identicalStored.fileFormat;
+            existingByExplicitId.fileSizeBytes = identicalStored.fileSizeBytes;
+            existingByExplicitId.durationSec = identicalStored.durationSec;
+            existingByExplicitId.sampleRate = identicalStored.sampleRate;
+            existingByExplicitId.generationStatus = 'generated';
+            existingByExplicitId.needsRegeneration = false;
+            existingByExplicitId.pendingReplacementReason = null;
+            existingByExplicitId.updatedAt = now;
+            unchangedSkipped += 1;
+          } else {
+            // Genuine content edit -> keep previous approved WAV active until replacement succeeds & validates!
+            existingByExplicitId.sourceText = normalized;
+            existingByExplicitId.kind = item.kind;
+            existingByExplicitId.contentType = item.contentType;
+            existingByExplicitId.cacheKey = cacheKey;
+            existingByExplicitId.contentHash = computeContentHash({
+              sourceText: normalized,
+              languageCode: existingByExplicitId.languageCode,
+              voiceName: existingByExplicitId.voiceName,
+              emotion: existingByExplicitId.emotion,
+              pronunciationProfile: existingByExplicitId.pronunciationProfile,
+            });
+            existingByExplicitId.needsRegeneration = true;
+            existingByExplicitId.pendingReplacementReason = `Content updated from "${prevNormalized}"`;
+            existingByExplicitId.updatedAt = now;
+            changedAssetIds.push(existingByExplicitId.id);
+          }
+        } else {
+          unchangedSkipped += 1;
+        }
+        if (!existingByExplicitId.section && item.section) existingByExplicitId.section = item.section;
+        if (!existingByExplicitId.emotion) existingByExplicitId.emotion = itemEmotion;
+        if (!existingByExplicitId.contentType || existingByExplicitId.contentType === 'other') {
+          existingByExplicitId.contentType = item.contentType;
+        }
+        if (item.priority < existingByExplicitId.priority) existingByExplicitId.priority = item.priority;
+        continue;
+      }
+
+      const existing =
+        byCacheKey.get(cacheKey) ??
+        byTextSignature.get(textSig) ??
+        byLangText.get(langTextSig);
+
+      if (existing) {
+        alreadyPresent += 1;
+        unchangedSkipped += 1;
+        if (!existing.section && item.section) existing.section = item.section;
+        if (!existing.emotion) existing.emotion = itemEmotion;
+        if (!existing.contentType || existing.contentType === 'other') {
+          existing.contentType = item.contentType;
+        }
+        if (item.priority < existing.priority) existing.priority = item.priority;
+        continue;
+      }
+
+      const rawId = item.explicitId || `${item.suggestedIdPrefix}-${cacheKey.slice(0, 10)}`;
+      let id = sanitizeAssetId(rawId);
+      if (!id || byId.has(id)) {
+        id = sanitizeAssetId(`${item.suggestedIdPrefix}-${cacheKey.slice(0, 14)}`);
+      }
+      if (byId.has(id)) {
+        alreadyPresent += 1;
+        unchangedSkipped += 1;
+        continue;
+      }
+
+      const storageFolder = resolveShabdafunAudioBucket({
+        id,
+        kind: item.kind,
+        contentType: item.contentType,
+        category: item.category,
+        section: item.section,
+        sourceText: normalized,
+      });
+
+      const contentHash = computeContentHash({
+        sourceText: normalized,
+        languageCode: item.languageCode,
+        voiceName: effectiveVoice,
+        emotion: itemEmotion,
+        pronunciationProfile: profile,
+      });
+
+      const record: AudioAssetRecord = {
+        id,
+        sourceText: normalized,
+        languageCode: item.languageCode,
+        kind: item.kind,
+        contentType: item.contentType,
+        priority: item.priority,
+        category: item.category,
+        section: item.section,
+        emotion: itemEmotion,
+        linkedWordId: item.linkedWordId,
+        linkedLesson: item.linkedLesson,
+        voiceName: effectiveVoice,
+        providerName: 'none',
+        providerId: this.settings.activeProviderId,
+        modelId:
+          this.settings.activeProviderId === 'vexyl-tts'
+            ? 'ai4bharat/indic-parler-tts'
+            : APPROVED_VOICE_CONFIG.modelId,
+        resolvedLocale: resolveLocaleForLanguage(item.languageCode),
+        storageFolder,
+        filename: null,
+        publicUrl: null,
+        fileLocation: null,
+        fileFormat: null,
+        fileSizeBytes: 0,
+        durationSec: null,
+        sampleRate: null,
+        generatedAt: null,
+        generationStatus: 'missing',
+        approvalStatus: 'unreviewed',
+        cacheKey,
+        contentHash,
+        pronunciationProfile: profile,
+        createdAt: now,
+        updatedAt: now,
+        lastVerifiedAt: null,
+        audioVersion: 1,
+        requestCount: 0,
+        retryCount: 0,
+        needsRegeneration: false,
+        pendingReplacementReason: null,
+        lastError: null,
+        notes: item.notes ?? null,
+      };
+
+      this.assets.push(record);
+      byId.set(record.id, record);
+      byCacheKey.set(record.cacheKey, record);
+      byTextSignature.set(textSig, record);
+      byLangText.set(langTextSig, record);
+      newlyAdded += 1;
+      newlyAddedAssetIds.push(record.id);
+    }
+
+    if (options?.persist !== false && (newlyAdded > 0 || changedAssetIds.length > 0 || reclassifiedEnglish > 0)) {
+      this.persistCatalog();
+    }
+
+    let autoEnqueuedCount = 0;
+    if (options?.autoEnqueueChanges) {
+      const toEnqueue = [...newlyAddedAssetIds, ...changedAssetIds].filter((assetId) => {
+        const a = this.getAssetById(assetId);
+        return Boolean(a && a.languageCode === 'sa' && a.kind !== 'sfx');
+      });
+      if (toEnqueue.length > 0) {
+        autoEnqueuedCount = this.enqueueAutoSyncItems(toEnqueue);
+      }
+    }
+
+    const alreadyStored = this.assets.filter((a) => Boolean(a.fileLocation)).length;
+    return {
+      scannedAt: report.scannedAt,
+      totalInventoryItems: report.totalUniqueEntries,
+      sanskritEntries: report.sanskritEntries,
+      englishSupportEntries: report.englishSupportEntries,
+      sanskritBreakdown: report.sanskritBreakdown,
+      newlyAdded,
+      newlyAddedAssetIds,
+      changedAssetIds,
+      unchangedSkipped,
+      autoEnqueuedCount,
+      alreadyPresent,
+      alreadyStored,
+      reclassifiedEnglish,
+      bySection: report.bySection,
+    };
   }
 
   /**
@@ -775,7 +1859,12 @@ export class AudioLibraryStore {
     existingByCacheKey: Map<string, AudioAssetRecord>,
     now: string,
   ): void {
-    const voiceName: StudioVoiceName = 'Kore';
+    const voiceName: StudioVoiceName = APPROVED_VOICE_CONFIG.voiceId;
+    const existingByLangText = new Set(
+      this.assets
+        .filter((a) => a.kind !== 'sfx')
+        .map((a) => `${a.languageCode}|${normalizeSourceText(a.sourceText)}`),
+    );
 
     const registerUnique = (params: {
       prefix: string;
@@ -788,6 +1877,11 @@ export class AudioLibraryStore {
     }) => {
       const normalized = normalizeSourceText(params.rawText);
       if (!normalized || normalized.length < 2) return;
+
+      const langTextKey = `sa|${normalized}`;
+      if (existingByLangText.has(langTextKey)) {
+        return;
+      }
 
       const profile = getPronunciationProfile('sa', params.kind);
       const cacheKey = computeStableCacheKey({
@@ -806,52 +1900,7 @@ export class AudioLibraryStore {
       if (existingById.has(id)) {
         return;
       }
-
-      let fileLocation: string | null = null;
-      let fileFormat: AudioFileFormat | null = null;
-      let fileSizeBytes = 0;
-      let generationStatus: AudioAssetRecord['generationStatus'] = 'missing';
-      let approvalStatus: AudioAssetRecord['approvalStatus'] = 'unreviewed';
-      let providerName = 'none';
-
-      const legacyHash = computeLegacyV3Hash({
-        sourceText: normalized,
-        languageCode: 'sa',
-        kind: params.kind,
-        voiceName,
-      });
-      const legacyPath = path.resolve(this.legacyTtsCacheDir, `${legacyHash}.wav`);
-      if (
-        legacyPath.startsWith(this.legacyTtsCacheDir + path.sep) &&
-        fs.existsSync(legacyPath)
-      ) {
-        try {
-          const buf = fs.readFileSync(legacyPath);
-          const detected = detectAudioFormatFromMagicBytes(buf);
-          if (detected && buf.length > 64) {
-            const written = this.writeLibraryAudioFile(
-              {
-                id,
-                kind: params.kind,
-                category: params.category,
-                linkedLesson: params.linkedLesson,
-                sourceText: normalized,
-              },
-              1,
-              detected,
-              buf,
-            );
-            fileLocation = written.fileLocation;
-            fileFormat = detected;
-            fileSizeBytes = buf.length;
-            generationStatus = 'generated';
-            approvalStatus = 'pending_review';
-            providerName = APPROVED_VOICE_CONFIG.providerDisplayName;
-          }
-        } catch {
-          // Leave missing if legacy file unreadable
-        }
-      }
+      existingByLangText.add(langTextKey);
 
       const record: AudioAssetRecord = {
         id,
@@ -862,12 +1911,14 @@ export class AudioLibraryStore {
         category: params.category,
         linkedLesson: params.linkedLesson,
         voiceName,
-        providerName,
-        fileLocation,
-        fileFormat,
-        fileSizeBytes,
-        generationStatus,
-        approvalStatus,
+        providerName: 'none',
+        providerId: APPROVED_VOICE_CONFIG.providerId,
+        modelId: APPROVED_VOICE_CONFIG.modelId,
+        fileLocation: null,
+        fileFormat: null,
+        fileSizeBytes: 0,
+        generationStatus: 'missing',
+        approvalStatus: 'unreviewed',
         cacheKey,
         pronunciationProfile: profile,
         createdAt: now,
@@ -941,16 +1992,10 @@ export class AudioLibraryStore {
     const next: AudioBudgetSettings = {
       ...this.settings,
       monthlySpendingLimitInr: 0, // Strictly non-negotiable ₹0 cap
-      activeProviderId:
-        patch.activeProviderId === 'manual-only'
-          ? 'manual-only'
-          : patch.activeProviderId === 'gemini-free-tier'
-            ? 'gemini-free-tier'
-            : this.settings.activeProviderId,
-      allowLearnerOnDemandFreeGeneration:
-        typeof patch.allowLearnerOnDemandFreeGeneration === 'boolean'
-          ? patch.allowLearnerOnDemandFreeGeneration
-          : this.settings.allowLearnerOnDemandFreeGeneration,
+      activeProviderId: parseProviderId(patch.activeProviderId) ?? this.settings.activeProviderId,
+      vexylVoiceStyle:
+        parseVexylVoiceStyle(patch.vexylVoiceStyle) ?? this.settings.vexylVoiceStyle ?? 'formal',
+      allowLearnerOnDemandFreeGeneration: false, // Hard-locked: learner clicks NEVER trigger live TTS
       conservativeDailyRequestCap:
         typeof patch.conservativeDailyRequestCap === 'number' &&
         Number.isFinite(patch.conservativeDailyRequestCap)
@@ -1040,14 +2085,136 @@ export class AudioLibraryStore {
       }
     }
 
+    const deletedRecoverable = this.assets.filter((a) => Boolean(a.deletedBackup)).length;
+    const sectionCounts: Record<string, { total: number; stored: number; sanskrit: number }> = {};
+    for (const a of this.assets) {
+      const sec = a.section || a.category || 'General';
+      if (!sectionCounts[sec]) sectionCounts[sec] = { total: 0, stored: 0, sanskrit: 0 };
+      sectionCounts[sec].total += 1;
+      if (a.fileLocation) sectionCounts[sec].stored += 1;
+      if (a.languageCode === 'sa') sectionCounts[sec].sanskrit += 1;
+    }
+
+    const feedbackExpressions = ALL_FROG_FEEDBACK_EXPRESSIONS.map((expr) => {
+      const asset = this.assets.find(
+        (a) =>
+          a.id === expr.assetId ||
+          (a.languageCode === 'sa' &&
+            normalizeSourceText(a.sourceText) === normalizeSourceText(expr.text) &&
+            a.kind === expr.ttsKind),
+      );
+      return {
+        id: expr.id,
+        assetId: asset?.id ?? expr.assetId,
+        outcome: expr.outcome,
+        text: expr.text,
+        iast: expr.iast,
+        english: expr.english,
+        emotion: expr.emotion,
+        stored: Boolean(asset?.fileLocation),
+        publicUrl: asset?.publicUrl ?? null,
+        approvalStatus: asset?.approvalStatus ?? 'unreviewed',
+        voiceName: asset?.voiceName ?? 'Aryan (VEXYL)',
+      };
+    });
+
+    const sanskritByContentType: Record<
+      AudioContentType,
+      { total: number; stored: number; pending: number; failed: number }
+    > = {
+      word: { total: 0, stored: 0, pending: 0, failed: 0 },
+      sentence: { total: 0, stored: 0, pending: 0, failed: 0 },
+      question: { total: 0, stored: 0, pending: 0, failed: 0 },
+      answer: { total: 0, stored: 0, pending: 0, failed: 0 },
+      instruction: { total: 0, stored: 0, pending: 0, failed: 0 },
+      feedback: { total: 0, stored: 0, pending: 0, failed: 0 },
+      other: { total: 0, stored: 0, pending: 0, failed: 0 },
+    };
+    let totalSanskrit = 0;
+    let totalSanskritStored = 0;
+    let totalSanskritVexyl = 0;
+    let totalSanskritGenerating = 0;
+    let totalSanskritFailed = 0;
+    let totalStorageBytes = 0;
+    let totalDurationSec = 0;
+
+    for (const a of this.assets) {
+      if (a.fileLocation) {
+        totalStorageBytes += a.fileSizeBytes || 0;
+        totalDurationSec += a.durationSec || 0;
+      }
+      if (a.languageCode === 'sa' && a.kind !== 'sfx') {
+        totalSanskrit += 1;
+        const ct =
+          a.contentType ??
+          classifyAudioContentType({
+            sourceText: a.sourceText,
+            kind: a.kind,
+            category: a.category,
+          });
+        sanskritByContentType[ct].total += 1;
+        if (a.fileLocation && a.approvalStatus !== 'rejected' && a.approvalStatus !== 'outdated' && !isGoogleGeneratedAsset(a)) {
+          sanskritByContentType[ct].stored += 1;
+          totalSanskritStored += 1;
+          if (a.providerId === 'vexyl-tts') {
+            totalSanskritVexyl += 1;
+          }
+        } else if (a.generationStatus === 'generating') {
+          totalSanskritGenerating += 1;
+          sanskritByContentType[ct].pending += 1;
+        } else if (a.generationStatus === 'failed') {
+          sanskritByContentType[ct].failed += 1;
+          totalSanskritFailed += 1;
+        } else {
+          sanskritByContentType[ct].pending += 1;
+        }
+      }
+    }
+
+    const totalSanskritPending = Math.max(
+      0,
+      totalSanskrit - totalSanskritStored - totalSanskritFailed - totalSanskritGenerating,
+    );
+    const overallCompletionPercent =
+      totalSanskrit > 0 ? Number(((totalSanskritStored / totalSanskrit) * 100).toFixed(2)) : 0;
+    const googleRecordingsRemaining = this.assets.filter(
+      (a) => a.kind !== 'sfx' && Boolean(a.fileLocation) && isGoogleGeneratedAsset(a),
+    ).length;
+
     return {
       approvedVoice: APPROVED_VOICE_CONFIG,
       storageSummary: {
-        storageRoot: APPROVED_VOICE_CONFIG.storageRoot,
-        publicUrlPrefix: APPROVED_VOICE_CONFIG.publicUrlPrefix,
+        storageRoot: SHABDAFUN_AUDIO_ROOT,
+        legacyStorageRoot: APPROVED_VOICE_CONFIG.legacyStorageRoot,
+        publicUrlPrefix: SHABDAFUN_AUDIO_URL_PREFIX,
+        manifestUrl: `${SHABDAFUN_AUDIO_URL_PREFIX}/manifest/audio-manifest.json`,
         totalStoredOnDisk,
+        totalStorageBytes,
+        totalDurationSec: Number(totalDurationSec.toFixed(2)),
         folderCounts,
         audit: this.storageAudit,
+      },
+      migrationSummary: {
+        soleProvider: 'VEXYL_TTS (ai4bharat/indic-parler-tts)',
+        voiceIdentity: APPROVED_VOICE_CONFIG.voiceId,
+        googleTtsDisabled: true,
+        googleRecordingsRemaining,
+        replacedGoogleRecordings: this.storageAudit.replacedGoogleRecordings,
+        removedGoogleFiles: this.storageAudit.removedGoogleFiles,
+        vexylGeneratedRecordings: totalSanskritVexyl,
+        currentlyGenerating: Math.max(totalSanskritGenerating, this.bulkQueue.currentAssetIds.length),
+        overallCompletionPercent,
+      },
+      sanskritSummary: {
+        totalSanskrit,
+        totalSanskritStored,
+        totalSanskritVexyl,
+        totalSanskritGenerating: Math.max(totalSanskritGenerating, this.bulkQueue.currentAssetIds.length),
+        totalSanskritPending,
+        totalSanskritFailed,
+        replacedGoogleRecordings: this.storageAudit.replacedGoogleRecordings,
+        overallCompletionPercent,
+        byContentType: sanskritByContentType,
       },
       counts: {
         total,
@@ -1056,9 +2223,17 @@ export class AudioLibraryStore {
         missing,
         pendingRequests,
         failed,
+        deletedRecoverable,
         activeQueueCount: this.activeQueueCount,
       },
       byPriority,
+      sectionCounts,
+      sections: this.getSectionSummaries(),
+      unreadNotifications: this.getUnreadNotificationCount(),
+      feedbackExpressions,
+      batchStatus: this.getBatchGenerationStatus(),
+      bulkQueue: this.getBulkQueueStatus(),
+      zipExport: this.getExportZipInfo(),
       usage: this.getUsage(),
       settings: this.getSettings(),
       providerQuota: this.getProviderQuotaStatus(),
@@ -1071,10 +2246,31 @@ export class AudioLibraryStore {
     approval?: string;
     search?: string;
     kind?: string;
+    contentType?: string;
+    section?: string;
+    language?: string;
   }): AudioAssetRecord[] {
     let list = [...this.assets];
     if (filters?.priority && [1, 2, 3].includes(filters.priority)) {
       list = list.filter((a) => a.priority === filters.priority);
+    }
+    if (filters?.language && filters.language !== 'all') {
+      list = list.filter((a) => a.languageCode === filters.language);
+    }
+    if (filters?.contentType && filters.contentType !== 'all') {
+      list = list.filter((a) => {
+        const ct =
+          a.contentType ??
+          classifyAudioContentType({
+            sourceText: a.sourceText,
+            kind: a.kind,
+            category: a.category,
+          });
+        return ct === filters.contentType;
+      });
+    }
+    if (filters?.section && filters.section !== 'all') {
+      list = list.filter((a) => (a.section || a.category) === filters.section);
     }
     if (filters?.status && filters.status !== 'all') {
       if (filters.status === 'missing_or_pending') {
@@ -1085,6 +2281,10 @@ export class AudioLibraryStore {
             a.generationStatus === 'pending' ||
             a.generationStatus === 'queued',
         );
+      } else if (filters.status === 'deleted') {
+        list = list.filter((a) => Boolean(a.deletedBackup) || Boolean(a.deletedAt));
+      } else if (filters.status === 'stored') {
+        list = list.filter((a) => Boolean(a.fileLocation));
       } else {
         list = list.filter((a) => a.generationStatus === filters.status);
       }
@@ -1101,13 +2301,16 @@ export class AudioLibraryStore {
         (a) =>
           a.sourceText.toLowerCase().includes(q) ||
           a.category.toLowerCase().includes(q) ||
+          (a.section && a.section.toLowerCase().includes(q)) ||
+          (a.contentType && a.contentType.toLowerCase().includes(q)) ||
+          (a.emotion && a.emotion.toLowerCase().includes(q)) ||
           (a.linkedWordId && a.linkedWordId.toLowerCase().includes(q)) ||
           (a.linkedLesson && a.linkedLesson.toLowerCase().includes(q)) ||
           a.id.toLowerCase().includes(q),
       );
     }
 
-    // Sort: Priority 1 → 2 → 3, then highest learner demand first, then created date
+    // Sort: Priority 1 → 2 → 3, then stored/demand first, then id
     list.sort((a, b) => {
       if (a.priority !== b.priority) return a.priority - b.priority;
       if (a.requestCount !== b.requestCount) return b.requestCount - a.requestCount;
@@ -1117,7 +2320,71 @@ export class AudioLibraryStore {
   }
 
   getAssetById(id: string): AudioAssetRecord | undefined {
-    return this.assets.find((a) => a.id === id);
+    return this.assetById.get(id) ?? this.assets.find((a) => a.id === id);
+  }
+
+  /**
+   * Instant O(1) read-only playback lookup by content ID (`GET /api/audio/by-id/:id`).
+   * Never calls any TTS API and never blocks on synchronous disk writes.
+   */
+  getStoredPlayableAssetById(
+    id: string,
+  ): { asset: AudioAssetRecord; buffer: Buffer; mimeType: string; etag: string } | null {
+    const asset = this.getAssetById(id);
+    if (!asset || !this.isAssetPlayableForLearners(asset)) return null;
+    const buffer = this.readAssetBuffer(asset);
+    if (!buffer || buffer.length < 64) return null;
+    this.recordCacheHit();
+    const etag = `"${asset.id}-v${asset.audioVersion || 1}-${buffer.length}"`;
+    return {
+      asset,
+      buffer,
+      mimeType: getMimeForFormat(asset.fileFormat),
+      etag,
+    };
+  }
+
+  /**
+   * Instant O(1) read-only playback lookup by text/language/kind (`GET /api/audio/resolve`).
+   * Strictly zero TTS generation and zero synchronous disk writes.
+   */
+  getStoredPlayableAssetByText(params: {
+    sourceText: string;
+    languageCode: SpeechLanguage;
+    kind: TtsKind;
+  }): { asset: AudioAssetRecord; buffer: Buffer; mimeType: string; etag: string } | null {
+    const normalized = normalizeSourceText(params.sourceText);
+    if (!normalized) return null;
+
+    const lockedVoice: StudioVoiceName = APPROVED_VOICE_CONFIG.voiceId;
+    const profile = getPronunciationProfile(params.languageCode, params.kind);
+    const cacheKey = computeStableCacheKey({
+      sourceText: normalized,
+      languageCode: params.languageCode,
+      kind: params.kind,
+      voiceName: lockedVoice,
+      pronunciationProfile: profile,
+    });
+
+    const exact = this.assetByCacheKey.get(cacheKey);
+    const stripped = stripEndPunctuation(normalized);
+    const candidate =
+      exact && this.isAssetPlayableForLearners(exact)
+        ? exact
+        : this.playableByLangNormText.get(`${params.languageCode}|${normalized}`) ??
+          (stripped ? this.playableByLangNormText.get(`${params.languageCode}|${stripped}`) : undefined);
+    if (!candidate || !this.isAssetPlayableForLearners(candidate)) return null;
+
+    const buffer = this.readAssetBuffer(candidate);
+    if (!buffer || buffer.length < 64) return null;
+    this.recordCacheHit();
+    const etag = `"${candidate.id}-v${candidate.audioVersion || 1}-${buffer.length}"`;
+    return {
+      asset: candidate,
+      buffer,
+      mimeType: getMimeForFormat(candidate.fileFormat),
+      etag,
+    };
   }
 
   /**
@@ -1186,58 +2453,140 @@ export class AudioLibraryStore {
   }
 
   /**
-   * Public read-only manifest of permanently stored audio assets with direct `/audio/<folder>/<file>`
-   * URLs so the frontend Central Audio Asset Manager can load and cache recordings directly with
-   * zero TTS API calls. Exposes zero secrets or admin fields.
+   * Builds the canonical persistent manifest JSON written to
+   * `public/shabdafun-audio/manifest/audio-manifest.json` and bundled in the export ZIP.
    */
-  getPublicAudioManifest(): {
-    approvedVoice: typeof APPROVED_VOICE_CONFIG;
-    totalCatalog: number;
-    totalStored: number;
-    freeGenerationAvailable: boolean;
-    assets: Array<{
-      id: string;
-      sourceText: string;
-      languageCode: SpeechLanguage;
-      kind: TtsKind;
-      storageFolder: string;
-      publicUrl: string;
-      voiceName: string;
-      modelId: string;
-      audioVersion: number;
-      approvalStatus: AudioAssetRecord['approvalStatus'];
-      cacheKey: string;
-    }>;
-  } {
-    const quota = this.getProviderQuotaStatus();
+  buildPersistentManifestDocument() {
     const playable = this.assets.filter(
       (a) =>
         Boolean(a.publicUrl) &&
         Boolean(a.fileLocation) &&
-        (a.approvalStatus === 'approved' ||
-          (!this.settings.requireAdminApprovalForGeneratedPlayback &&
-            a.approvalStatus === 'pending_review')),
+        (a.kind === 'sfx' || !isGoogleGeneratedAsset(a)) &&
+        a.approvalStatus !== 'rejected' &&
+        a.approvalStatus !== 'outdated',
+    );
+    const totalStorageBytes = playable.reduce((sum, a) => sum + (a.fileSizeBytes || 0), 0);
+    const totalDurationSec = Number(
+      playable.reduce((sum, a) => sum + (a.durationSec || 0), 0).toFixed(2),
+    );
+    const sanskritAssets = this.assets.filter((a) => a.languageCode === 'sa' && a.kind !== 'sfx');
+    const sanskritStored = playable.filter((a) => a.languageCode === 'sa' && a.kind !== 'sfx');
+
+    return {
+      schemaVersion: '3.0',
+      generatedAt: new Date().toISOString(),
+      voiceProfile: {
+        provider: 'VEXYL_TTS (ai4bharat/indic-parler-tts)',
+        providerId: APPROVED_VOICE_CONFIG.providerId,
+        voiceName: APPROVED_VOICE_CONFIG.voiceId,
+        languageCode: APPROVED_VOICE_CONFIG.sanskritLocale,
+        fallbackProvider: null,
+      },
+      summary: {
+        totalCatalog: this.assets.length,
+        totalSanskrit: sanskritAssets.length,
+        totalStored: playable.length,
+        totalSanskritStored: sanskritStored.length,
+        totalStorageBytes,
+        totalDurationSec,
+      },
+      entries: playable.map((a) => ({
+        id: a.id,
+        sourceText: a.sourceText,
+        contentType:
+          a.contentType ??
+          classifyAudioContentType({ sourceText: a.sourceText, kind: a.kind, category: a.category }),
+        category: a.category,
+        section: a.section ?? a.category,
+        languageCode: a.languageCode,
+        resolvedLocale: a.resolvedLocale ?? resolveLocaleForLanguage(a.languageCode),
+        kind: a.kind,
+        provider: a.kind === 'sfx' ? 'pregenerated-local' : a.providerId || APPROVED_VOICE_CONFIG.providerId,
+        voiceName: a.voiceName,
+        modelId: a.modelId || APPROVED_VOICE_CONFIG.modelId,
+        emotion: a.emotion ?? 'neutral-teaching',
+        filename: a.filename ?? (a.fileLocation ? path.basename(a.fileLocation) : null),
+        filePath: a.fileLocation,
+        storageFolder: a.storageFolder || resolveShabdafunAudioBucket(a),
+        publicUrl: a.publicUrl as string,
+        fileFormat: a.fileFormat ?? 'wav',
+        generationStatus: a.generationStatus,
+        approvalStatus: a.approvalStatus,
+        fileSizeBytes: a.fileSizeBytes,
+        durationSec: a.durationSec ?? null,
+        sampleRate: a.sampleRate ?? null,
+        generatedAt: a.generatedAt ?? a.updatedAt,
+        audioVersion: a.audioVersion,
+        cacheKey: a.cacheKey,
+      })),
+    };
+  }
+
+  /**
+   * Builds the public read-only manifest object of permanently stored VEXYL audio assets.
+   */
+  private buildPublicAudioManifest() {
+    const playable = this.assets.filter((a) => this.isAssetPlayableForLearners(a));
+    const totalStorageBytes = playable.reduce((sum, a) => sum + (a.fileSizeBytes || 0), 0);
+    const totalDurationSec = Number(
+      playable.reduce((sum, a) => sum + (a.durationSec || 0), 0).toFixed(2),
     );
     return {
       approvedVoice: APPROVED_VOICE_CONFIG,
+      manifestUrl: `${SHABDAFUN_AUDIO_URL_PREFIX}/manifest/audio-manifest.json`,
       totalCatalog: this.assets.length,
       totalStored: playable.length,
-      freeGenerationAvailable:
-        this.settings.allowLearnerOnDemandFreeGeneration && quota.canGenerateNow,
+      totalStorageBytes,
+      totalDurationSec,
+      freeGenerationAvailable: false,
       assets: playable.map((a) => ({
         id: a.id,
         sourceText: a.sourceText,
+        contentType:
+          a.contentType ??
+          classifyAudioContentType({ sourceText: a.sourceText, kind: a.kind, category: a.category }),
+        category: a.category,
+        section: a.section ?? a.category,
         languageCode: a.languageCode,
         kind: a.kind,
-        storageFolder: a.storageFolder || resolveAudioStorageFolder(a),
+        emotion: a.emotion ?? 'neutral-teaching',
+        provider: a.kind === 'sfx' ? 'pregenerated-local' : a.providerId || APPROVED_VOICE_CONFIG.providerId,
+        storageFolder: a.storageFolder || resolveShabdafunAudioBucket(a),
+        filename: a.filename ?? (a.fileLocation ? path.basename(a.fileLocation) : null),
         publicUrl: a.publicUrl as string,
         voiceName: a.voiceName,
         modelId: a.modelId || APPROVED_VOICE_CONFIG.modelId,
         audioVersion: a.audioVersion,
+        generationStatus: a.generationStatus,
         approvalStatus: a.approvalStatus,
+        fileSizeBytes: a.fileSizeBytes,
+        durationSec: a.durationSec ?? null,
+        sampleRate: a.sampleRate ?? null,
+        generatedAt: a.generatedAt ?? a.updatedAt,
         cacheKey: a.cacheKey,
       })),
     };
+  }
+
+  /**
+   * Returns pre-serialized public manifest JSON + ETag in < 0.1ms (rebuilt only on catalog mutations).
+   */
+  getCachedPublicAudioManifest(): {
+    data: ReturnType<AudioLibraryStore['buildPublicAudioManifest']>;
+    json: string;
+    etag: string;
+  } {
+    if (!this.cachedPublicManifest) {
+      const data = this.buildPublicAudioManifest();
+      const json = JSON.stringify(data);
+      const etag = `"${crypto.createHash('sha1').update(json).digest('hex').slice(0, 16)}"`;
+      this.cachedPublicManifest = { data, json, etag };
+    }
+    return this.cachedPublicManifest;
+  }
+
+  getPublicAudioManifest() {
+    return this.getCachedPublicAudioManifest().data;
   }
 
   private findOrCreateAsset(params: {
@@ -1257,20 +2606,12 @@ export class AudioLibraryStore {
       pronunciationProfile: profile,
     });
 
-    const exactMatch = this.assets.find((a) => a.cacheKey === cacheKey);
+    const exactMatch = this.assetByCacheKey.get(cacheKey);
     if (exactMatch) return exactMatch;
 
-    // Also check if an approved recording exists for the exact same text+language+kind
-    const uploadedApproved = this.assets.find(
-      (a) =>
-        a.sourceText === normalized &&
-        a.languageCode === params.languageCode &&
-        a.kind === params.kind &&
-        (a.generationStatus === 'uploaded' || a.generationStatus === 'pregenerated') &&
-        a.approvalStatus === 'approved' &&
-        Boolean(a.fileLocation),
-    );
-    if (uploadedApproved) return uploadedApproved;
+    // Also check if an already-stored playable recording exists for the exact same language + normalized text
+    const playableMatch = this.playableByLangNormText.get(`${params.languageCode}|${normalized}`);
+    if (playableMatch) return playableMatch;
 
     const now = new Date().toISOString();
     const shortHash = cacheKey.slice(0, 10);
@@ -1298,52 +2639,20 @@ export class AudioLibraryStore {
               : 'On-Demand Vocabulary';
 
     const assetId = `audio-${shortHash}`;
-    const storageFolder = resolveAudioStorageFolder({
+    const storageFolder = resolveShabdafunAudioBucket({
       id: assetId,
       kind: params.kind,
       category,
       sourceText: normalized,
     });
 
-    // Check if an unmigrated legacy v3 WAV exists in `.tts-cache/`
-    let fileLocation: string | null = null;
-    let publicUrl: string | null = null;
-    let fileFormat: AudioFileFormat | null = null;
-    let fileSizeBytes = 0;
-    let generationStatus: AudioAssetRecord['generationStatus'] = 'missing';
-    let approvalStatus: AudioAssetRecord['approvalStatus'] = 'unreviewed';
-    let providerName = 'none';
-
-    const legacyHash = computeLegacyV3Hash({
-      sourceText: normalized,
-      languageCode: params.languageCode,
-      kind: params.kind,
-      voiceName: lockedVoice,
-    });
-    const legacyPath = path.resolve(this.legacyTtsCacheDir, `${legacyHash}.wav`);
-    if (legacyPath.startsWith(this.legacyTtsCacheDir + path.sep) && fs.existsSync(legacyPath)) {
-      try {
-        const buf = fs.readFileSync(legacyPath);
-        const detected = detectAudioFormatFromMagicBytes(buf);
-        if (detected && buf.length > 64) {
-          const written = this.writeLibraryAudioFile(
-            { id: assetId, kind: params.kind, category, sourceText: normalized },
-            1,
-            detected,
-            buf,
-          );
-          fileLocation = written.fileLocation;
-          publicUrl = written.publicUrl;
-          fileFormat = detected;
-          fileSizeBytes = buf.length;
-          generationStatus = 'generated';
-          approvalStatus = 'pending_review';
-          providerName = APPROVED_VOICE_CONFIG.providerDisplayName;
-        }
-      } catch {
-        // Leave missing
-      }
-    }
+    const fileLocation: string | null = null;
+    const publicUrl: string | null = null;
+    const fileFormat: AudioFileFormat | null = null;
+    const fileSizeBytes = 0;
+    const generationStatus: AudioAssetRecord['generationStatus'] = 'missing';
+    const approvalStatus: AudioAssetRecord['approvalStatus'] = 'unreviewed';
+    const providerName = 'none';
 
     const record: AudioAssetRecord = {
       id: assetId,
@@ -1383,18 +2692,25 @@ export class AudioLibraryStore {
     };
 
     this.assets.push(record);
-    this.persistCatalog();
+    this.assetById.set(record.id, record);
+    this.assetByCacheKey.set(record.cacheKey, record);
+    if (record.fileLocation) {
+      this.persistCatalog();
+    } else {
+      this.scheduleDeferredAnalyticsFlush('catalog');
+    }
     return record;
   }
 
   private checkLearnerIpBurst(ip: string): boolean {
     const now = Date.now();
     const rec = this.learnerIpGenWindow.get(ip);
+    const maxPerHour = LEARNER_IP_MAX_NEW_GENS_PER_HOUR_SELF_HOSTED;
     if (!rec || rec.resetAt <= now) {
       this.learnerIpGenWindow.set(ip, { count: 1, resetAt: now + LEARNER_IP_WINDOW_MS });
       return true;
     }
-    if (rec.count >= LEARNER_IP_MAX_NEW_GENS_PER_HOUR) {
+    if (rec.count >= maxPerHour) {
       return false;
     }
     rec.count += 1;
@@ -1404,7 +2720,7 @@ export class AudioLibraryStore {
   private recordCacheHit(): void {
     this.ensureUsageCurrentMonth();
     this.usage.cacheHits += 1;
-    this.persistUsage();
+    this.scheduleDeferredAnalyticsFlush('usage');
   }
 
   private recordGenerationAttempt(charCount: number, succeeded: boolean): void {
@@ -1446,7 +2762,7 @@ export class AudioLibraryStore {
     isAdminTrigger?: boolean;
     forceRegenerate?: boolean;
   }): Promise<ResolvePlaybackResult> {
-    // Strictly lock to ShabdaFun's originally approved voice (`Kore`).
+    // Strictly lock to ShabdaFun's sole approved voice (`Aryan (VEXYL)`).
     const lockedVoice: StudioVoiceName = APPROVED_VOICE_CONFIG.voiceId;
     const asset = this.findOrCreateAsset({
       sourceText: params.sourceText,
@@ -1458,10 +2774,10 @@ export class AudioLibraryStore {
     if (!params.isAdminTrigger) {
       asset.requestCount += 1;
       asset.updatedAt = new Date().toISOString();
-      this.persistCatalog();
+      this.scheduleDeferredAnalyticsFlush('catalog');
     }
 
-    // Step 1: Approved audio file exists → play immediately, ZERO API requests
+    // Step 1: Approved audio file exists → play immediately, ZERO API requests, ZERO sync disk writes
     if (!params.forceRegenerate && asset.approvalStatus === 'approved' && asset.fileLocation) {
       const buf = this.readAssetBuffer(asset);
       if (buf) {
@@ -1515,17 +2831,16 @@ export class AudioLibraryStore {
       };
     }
 
-    // Step 3: Check free generation eligibility (strict ₹0 budget)
+    // Step 3: Normal learner playback NEVER triggers live TTS generation; only developer controls
+    // or the background bulk queue may call VEXYL_TTS.
     const quota = this.getProviderQuotaStatus();
-    const learnerAllowed =
-      params.isAdminTrigger ||
-      (this.settings.allowLearnerOnDemandFreeGeneration && this.checkLearnerIpBurst(params.callerIp));
+    const learnerAllowed = Boolean(params.isAdminTrigger);
 
     if (!quota.canGenerateNow || !learnerAllowed) {
       if (!asset.fileLocation || params.forceRegenerate) {
         asset.generationStatus = 'pending';
         asset.updatedAt = new Date().toISOString();
-        this.persistCatalog();
+        this.scheduleDeferredAnalyticsFlush('catalog');
       }
       return {
         ok: false,
@@ -1533,7 +2848,7 @@ export class AudioLibraryStore {
         code: 'PENDING_FREE_QUOTA',
         message: !quota.canGenerateNow
           ? quota.statusMessage
-          : 'Audio queued for administrator review to protect the free audio allowance.',
+          : 'Audio queued for background generation — zero wait during learning.',
         retryAfterSec: quota.cooldownActive ? quota.cooldownRemainingSec : undefined,
       };
     }
@@ -1605,12 +2920,14 @@ export class AudioLibraryStore {
         asset.updatedAt = new Date().toISOString();
         this.persistCatalog();
 
+        const emotionProfile = normalizeEmotionProfile(asset.emotion);
         let outcome = await adapter.synthesize(
           {
             sourceText: asset.sourceText,
             languageCode: asset.languageCode,
             kind: asset.kind,
             voiceName,
+            emotion: emotionProfile,
           },
           this.settings,
           this.usage,
@@ -1626,6 +2943,7 @@ export class AudioLibraryStore {
               languageCode: asset.languageCode,
               kind: asset.kind,
               voiceName,
+              emotion: emotionProfile,
             },
             this.settings,
             this.usage,
@@ -1634,6 +2952,8 @@ export class AudioLibraryStore {
 
         if (!outcome.ok) {
           this.recordGenerationAttempt(asset.sourceText.length, false);
+          asset.retryCount = (asset.retryCount ?? 0) + 1;
+          // CRITICAL: Never delete or detach a previously stored valid WAV on regeneration failure!
           asset.generationStatus =
             outcome.code === 'QUOTA_EXHAUSTED' || outcome.code === 'NO_FREE_PROVIDER'
               ? 'pending'
@@ -1641,6 +2961,15 @@ export class AudioLibraryStore {
           asset.lastError = outcome.message;
           asset.updatedAt = new Date().toISOString();
           this.persistCatalog();
+          if (asset.retryCount >= 3) {
+            this.emitNotification({
+              eventType: 'manual_attention',
+              title: 'Manual Attention Required',
+              message: `Audio generation failed ${asset.retryCount} times for "${asset.sourceText}" (${outcome.message}). Previous approved audio (if any) was preserved.`,
+              sectionName: asset.section || asset.category || null,
+              status: 'warning',
+            });
+          }
           return {
             ok: false,
             asset,
@@ -1653,23 +2982,32 @@ export class AudioLibraryStore {
           };
         }
 
-        // Validate audio bytes before saving
+        // Validate audio bytes & WAV header integrity before saving (keeps previous WAV intact on validation failure!)
         const detectedFormat = detectAudioFormatFromMagicBytes(outcome.audioBuffer);
-        if (!detectedFormat) {
+        const wavInfo = detectedFormat === 'wav' ? parseWavHeader(outcome.audioBuffer) : null;
+        if (!detectedFormat || (detectedFormat === 'wav' && (!wavInfo || !wavInfo.valid))) {
           this.recordGenerationAttempt(asset.sourceText.length, false);
+          asset.retryCount = (asset.retryCount ?? 0) + 1;
           asset.generationStatus = 'failed';
-          asset.lastError = 'Provider response failed audio header validation.';
+          asset.lastError =
+            wavInfo && !wavInfo.valid
+              ? `WAV validation failed: ${wavInfo.reason ?? 'invalid header'}`
+              : 'Provider response failed audio header validation.';
           asset.updatedAt = new Date().toISOString();
           this.persistCatalog();
           return {
             ok: false,
             asset,
             code: 'GENERATION_FAILED',
-            message: 'Generated audio failed validation.',
+            message: asset.lastError,
           };
         }
 
         this.recordGenerationAttempt(asset.sourceText.length, true);
+        const now = new Date().toISOString();
+        if (asset.fileLocation) {
+          this.archiveCurrentVersion(asset, now);
+        }
         const nextVersion = incrementVersion || asset.fileLocation ? asset.audioVersion + 1 : asset.audioVersion;
         const written = this.writeLibraryAudioFile(
           asset,
@@ -1678,18 +3016,35 @@ export class AudioLibraryStore {
           outcome.audioBuffer,
         );
 
-        const now = new Date().toISOString();
         asset.audioVersion = nextVersion;
         asset.fileLocation = written.fileLocation;
         asset.publicUrl = written.publicUrl;
         asset.storageFolder = written.storageFolder;
+        asset.filename = written.filename;
         asset.fileFormat = detectedFormat;
         asset.fileSizeBytes = outcome.audioBuffer.length;
+        asset.durationSec = wavInfo?.valid ? wavInfo.durationSec : null;
+        asset.sampleRate = wavInfo?.valid ? wavInfo.sampleRate : null;
+        asset.generatedAt = now;
+        asset.lastVerifiedAt = now;
         asset.providerName = outcome.providerName;
-        asset.providerId = APPROVED_VOICE_CONFIG.providerId;
+        asset.providerId = adapter.id;
         asset.modelId = outcome.modelUsed;
         asset.resolvedLocale = outcome.resolvedLocale;
-        asset.voiceName = APPROVED_VOICE_CONFIG.voiceId;
+        asset.voiceName = outcome.voiceUsed || APPROVED_VOICE_CONFIG.voiceId;
+        asset.emotion = emotionProfile;
+        asset.deletedAt = null;
+        asset.deletedBackup = null;
+        asset.needsRegeneration = false;
+        asset.pendingReplacementReason = null;
+        asset.retryCount = 0;
+        asset.contentHash = computeContentHash({
+          sourceText: asset.sourceText,
+          languageCode: asset.languageCode,
+          voiceName: asset.voiceName,
+          emotion: asset.emotion,
+          pronunciationProfile: asset.pronunciationProfile,
+        });
         asset.assetVersionKey = computeVersionedAssetKey({
           sourceText: asset.sourceText,
           languageCode: asset.languageCode,
@@ -1813,13 +3168,17 @@ export class AudioLibraryStore {
     }
 
     if (textOrKindChanged) {
+      if (asset.fileLocation) {
+        // Keep previous recording safely archived for recovery when text changes
+        this.archiveCurrentVersion(asset, now);
+      }
       // Version & invalidate outdated audio rather than playing a mismatched recording
       asset.pronunciationProfile = getPronunciationProfile(asset.languageCode, asset.kind);
       asset.cacheKey = computeStableCacheKey({
         sourceText: asset.sourceText,
         languageCode: asset.languageCode,
         kind: asset.kind,
-        voiceName: asset.voiceName,
+        voiceName: APPROVED_VOICE_CONFIG.voiceId,
         pronunciationProfile: asset.pronunciationProfile,
       });
       asset.audioVersion += 1;
@@ -1831,6 +3190,110 @@ export class AudioLibraryStore {
     asset.updatedAt = now;
     this.persistCatalog();
     return asset;
+  }
+
+  private archiveCurrentVersion(asset: AudioAssetRecord, archivedAt: string): void {
+    if (!asset.fileLocation) return;
+    const snap: AudioVersionSnapshot = {
+      version: asset.audioVersion,
+      sourceText: asset.sourceText,
+      fileLocation: asset.fileLocation,
+      publicUrl: asset.publicUrl ?? null,
+      fileFormat: asset.fileFormat,
+      fileSizeBytes: asset.fileSizeBytes,
+      providerId: asset.providerId,
+      providerName: asset.providerName,
+      modelId: asset.modelId,
+      voiceName: asset.voiceName,
+      emotion: asset.emotion ?? null,
+      approvalStatus: asset.approvalStatus,
+      archivedAt,
+    };
+    const existing = Array.isArray(asset.previousVersions) ? asset.previousVersions : [];
+    const deduped = existing.filter(
+      (v) => v.fileLocation !== snap.fileLocation || v.version !== snap.version,
+    );
+    deduped.unshift(snap);
+    asset.previousVersions = deduped.slice(0, 10);
+  }
+
+  softDeleteAssetAudio(id: string): AudioAssetRecord | null {
+    const asset = this.getAssetById(id);
+    if (!asset || asset.kind === 'sfx' || !asset.fileLocation) return null;
+    const now = new Date().toISOString();
+    asset.deletedBackup = {
+      version: asset.audioVersion,
+      sourceText: asset.sourceText,
+      fileLocation: asset.fileLocation,
+      publicUrl: asset.publicUrl ?? null,
+      fileFormat: asset.fileFormat,
+      fileSizeBytes: asset.fileSizeBytes,
+      providerId: asset.providerId,
+      providerName: asset.providerName,
+      modelId: asset.modelId,
+      voiceName: asset.voiceName,
+      emotion: asset.emotion ?? null,
+      approvalStatus: asset.approvalStatus,
+      archivedAt: now,
+    };
+    this.archiveCurrentVersion(asset, now);
+    this.memoryFileCache.delete(asset.fileLocation);
+    asset.fileLocation = null;
+    asset.publicUrl = null;
+    asset.fileFormat = null;
+    asset.fileSizeBytes = 0;
+    asset.generationStatus = 'missing';
+    asset.approvalStatus = 'unreviewed';
+    asset.deletedAt = now;
+    asset.updatedAt = now;
+    this.persistCatalog();
+    return asset;
+  }
+
+  recoverAssetAudio(
+    id: string,
+    targetVersion?: number,
+  ): { ok: true; asset: AudioAssetRecord } | { ok: false; error: string } {
+    const asset = this.getAssetById(id);
+    if (!asset) return { ok: false, error: 'Audio asset not found.' };
+
+    const candidate: AudioVersionSnapshot | null =
+      typeof targetVersion === 'number'
+        ? (asset.previousVersions ?? []).find((v) => v.version === targetVersion) ?? null
+        : asset.deletedBackup ?? (asset.previousVersions ?? [])[0] ?? null;
+
+    if (!candidate || !candidate.fileLocation) {
+      return { ok: false, error: 'No recoverable backup version exists for this item.' };
+    }
+
+    const fullPath = this.resolveSafeFilePath(candidate.fileLocation);
+    if (!fullPath || !fs.existsSync(fullPath)) {
+      return { ok: false, error: 'Backup audio file is no longer present on disk.' };
+    }
+
+    const now = new Date().toISOString();
+    if (asset.fileLocation && asset.fileLocation !== candidate.fileLocation) {
+      this.archiveCurrentVersion(asset, now);
+    }
+
+    asset.audioVersion = candidate.version;
+    asset.fileLocation = candidate.fileLocation;
+    asset.publicUrl = candidate.publicUrl;
+    asset.fileFormat = candidate.fileFormat ?? 'wav';
+    asset.fileSizeBytes = fs.statSync(fullPath).size;
+    asset.providerId = candidate.providerId ?? asset.providerId;
+    asset.providerName = candidate.providerName ?? asset.providerName;
+    asset.modelId = candidate.modelId ?? asset.modelId;
+    asset.voiceName = candidate.voiceName || asset.voiceName;
+    asset.generationStatus = candidate.providerId === 'admin-upload' ? 'uploaded' : 'generated';
+    asset.approvalStatus =
+      candidate.approvalStatus === 'approved' ? 'approved' : 'pending_review';
+    asset.deletedBackup = null;
+    asset.deletedAt = null;
+    asset.lastError = null;
+    asset.updatedAt = now;
+    this.persistCatalog();
+    return { ok: true, asset };
   }
 
   /**
@@ -1847,6 +3310,7 @@ export class AudioLibraryStore {
     linkedLesson?: string;
     voiceName?: string;
     autoApprove?: boolean;
+    confirmOverwriteApproved?: boolean;
     audioBase64: string;
   }): { ok: true; asset: AudioAssetRecord } | { ok: false; status: number; error: string } {
     const cleanB64 = params.audioBase64.replace(/\s+/g, '');
@@ -1936,17 +3400,36 @@ export class AudioLibraryStore {
       }
     }
 
+    if (asset.fileLocation) {
+      if (asset.approvalStatus === 'approved' && !params.confirmOverwriteApproved) {
+        return {
+          ok: false,
+          status: 409,
+          error:
+            'This recording is already Approved. Please confirm replacement before overwriting it.',
+        };
+      }
+      this.archiveCurrentVersion(asset, now);
+    }
+
     const nextVersion = asset.audioVersion + 1;
     const written = this.writeLibraryAudioFile(asset, nextVersion, format, buf);
+    const wavInfo = format === 'wav' ? parseWavHeader(buf) : null;
     asset.audioVersion = nextVersion;
     asset.fileLocation = written.fileLocation;
     asset.publicUrl = written.publicUrl;
     asset.storageFolder = written.storageFolder;
+    asset.filename = written.filename;
     asset.fileFormat = format;
     asset.fileSizeBytes = buf.length;
+    asset.durationSec = wavInfo?.valid ? wavInfo.durationSec : null;
+    asset.sampleRate = wavInfo?.valid ? wavInfo.sampleRate : null;
+    asset.generatedAt = now;
     asset.providerName = 'admin-upload';
     asset.providerId = 'admin-upload';
     asset.modelId = 'human-upload';
+    asset.deletedAt = null;
+    asset.deletedBackup = null;
     asset.resolvedLocale = resolveLocaleForLanguage(asset.languageCode);
     asset.assetVersionKey = computeVersionedAssetKey({
       sourceText: asset.sourceText,
@@ -1977,9 +3460,26 @@ export class AudioLibraryStore {
   async adminGenerateOrRegenerate(
     id: string,
     _voiceName: StudioVoiceName = APPROVED_VOICE_CONFIG.voiceId,
+    options?: { confirmOverwriteApproved?: boolean },
   ): Promise<ResolvePlaybackResult | null> {
     const asset = this.getAssetById(id);
     if (!asset || asset.kind === 'sfx') return null;
+
+    // Never overwrite an already-approved recording without explicit developer confirmation
+    if (
+      asset.approvalStatus === 'approved' &&
+      asset.fileLocation &&
+      !options?.confirmOverwriteApproved
+    ) {
+      return {
+        ok: false,
+        asset,
+        code: 'GENERATION_FAILED',
+        message:
+          'CONFIRM_OVERWRITE_APPROVED: This recording is approved. Please confirm before regenerating.',
+      };
+    }
+
     const lockedVoice: StudioVoiceName = APPROVED_VOICE_CONFIG.voiceId;
 
     const quota = this.getProviderQuotaStatus();
@@ -1996,31 +3496,233 @@ export class AudioLibraryStore {
       };
     }
 
-    if (asset.voiceName !== lockedVoice) {
-      asset.voiceName = lockedVoice;
-      asset.cacheKey = computeStableCacheKey({
-        sourceText: asset.sourceText,
-        languageCode: asset.languageCode,
-        kind: asset.kind,
-        voiceName: lockedVoice,
-        pronunciationProfile: asset.pronunciationProfile,
-      });
-      this.persistCatalog();
-    }
-
     const inflightKey = `${asset.cacheKey}|regen`;
     const existingJob = this.inFlightByCacheKey.get(inflightKey);
     if (existingJob) {
       return existingJob;
     }
 
-    const jobPromise = this.enqueueControlledGeneration(asset, lockedVoice, true);
+    const jobPromise = this.enqueueControlledGeneration(asset, lockedVoice, Boolean(asset.fileLocation));
     this.inFlightByCacheKey.set(inflightKey, jobPromise);
     try {
       return await jobPromise;
     } finally {
       this.inFlightByCacheKey.delete(inflightKey);
     }
+  }
+
+  /**
+   * Registers (or reuses) a newly entered Sanskrit word/sentence and immediately generates
+   * & permanently stores its WAV using the active TTS provider (VEXYL_TTS Aryan).
+   */
+  async createAndGenerateNewText(params: {
+    sourceText: string;
+    languageCode?: SpeechLanguage;
+    kind?: TtsKind;
+    priority?: AudioPriority;
+    category?: string;
+    emotion?: string;
+    linkedLesson?: string;
+    notes?: string;
+  }): Promise<ResolvePlaybackResult> {
+    const normalized = normalizeSourceText(params.sourceText);
+    const languageCode: SpeechLanguage =
+      params.languageCode === 'en' || params.languageCode === 'kn' || params.languageCode === 'hi'
+        ? params.languageCode
+        : 'sa';
+    const kind: TtsKind = params.kind ?? (/\s|[।॥?!]/.test(normalized) ? 'sentence' : 'sanskrit');
+    const asset = this.findOrCreateAsset({
+      sourceText: normalized,
+      languageCode,
+      kind,
+      voiceName: APPROVED_VOICE_CONFIG.voiceId,
+    });
+    if (params.priority && [1, 2, 3].includes(params.priority)) asset.priority = params.priority;
+    if (params.category?.trim()) asset.category = params.category.trim().slice(0, 80);
+    if (params.emotion?.trim()) asset.emotion = params.emotion.trim().slice(0, 40);
+    if (params.linkedLesson?.trim()) asset.linkedLesson = params.linkedLesson.trim().slice(0, 140);
+    if (params.notes?.trim()) asset.notes = params.notes.trim().slice(0, 300);
+    this.persistCatalog();
+
+    // Reuse existing recording if already saved and valid!
+    if (asset.fileLocation && asset.approvalStatus !== 'rejected' && asset.approvalStatus !== 'outdated') {
+      const existingBuf = this.readAssetBuffer(asset);
+      if (existingBuf) {
+        return {
+          ok: true,
+          asset,
+          audioBuffer: existingBuf,
+          mimeType: getMimeForFormat(asset.fileFormat),
+          source: asset.approvalStatus === 'approved' ? 'approved-library' : 'cached-pending-review',
+          resolvedLocale: resolveLocaleForLanguage(asset.languageCode),
+        };
+      }
+    }
+
+    const res = await this.adminGenerateOrRegenerate(asset.id, APPROVED_VOICE_CONFIG.voiceId, {
+      confirmOverwriteApproved: false,
+    });
+    if (!res) {
+      return {
+        ok: false,
+        asset,
+        code: 'GENERATION_FAILED',
+        message: 'Unable to generate audio for this entry.',
+      };
+    }
+    return res;
+  }
+
+  getBatchGenerationStatus(): BatchGenerationStatus {
+    return {
+      ...this.batchStatus,
+      errors: [...this.batchStatus.errors],
+    };
+  }
+
+  stopBatchGeneration(): BatchGenerationStatus {
+    if (this.batchStatus.running) {
+      this.batchStatus.stopRequested = true;
+    }
+    return this.getBatchGenerationStatus();
+  }
+
+  startBatchGeneration(options: {
+    mode: 'sample' | 'missing' | 'failed' | 'feedback';
+    batchSize?: number;
+    priority?: AudioPriority;
+    section?: string;
+    onlySanskrit?: boolean;
+  }): { ok: true; status: BatchGenerationStatus } | { ok: false; error: string } {
+    if (this.batchStatus.running) {
+      return {
+        ok: false,
+        error: 'A batch generation job is already running. Stop it first or wait for completion.',
+      };
+    }
+
+    const quota = this.getProviderQuotaStatus();
+    if (!quota.canGenerateNow) {
+      return { ok: false, error: quota.statusMessage };
+    }
+
+    const maxBatch = Math.max(1, Math.min(100, Math.floor(options.batchSize ?? (options.mode === 'sample' ? 5 : 10))));
+    const onlySanskrit = options.onlySanskrit !== false;
+
+    let candidates: AudioAssetRecord[] = [];
+    if (options.mode === 'feedback') {
+      const feedbackIds = new Set(ALL_FROG_FEEDBACK_EXPRESSIONS.map((e) => e.assetId));
+      const feedbackTexts = new Set(ALL_FROG_FEEDBACK_EXPRESSIONS.map((e) => normalizeSourceText(e.text)));
+      candidates = this.assets.filter(
+        (a) =>
+          (feedbackIds.has(a.id) ||
+            (a.languageCode === 'sa' &&
+              (a.kind === 'companion-correct' || a.kind === 'companion-wrong') &&
+              feedbackTexts.has(normalizeSourceText(a.sourceText)))) &&
+          (!a.fileLocation || a.approvalStatus === 'outdated' || a.approvalStatus === 'rejected'),
+      );
+    } else if (options.mode === 'failed') {
+      candidates = this.assets.filter(
+        (a) =>
+          a.kind !== 'sfx' &&
+          a.generationStatus === 'failed' &&
+          a.approvalStatus !== 'approved' &&
+          (!onlySanskrit || a.languageCode === 'sa'),
+      );
+    } else {
+      candidates = this.assets.filter((a) => {
+        if (a.kind === 'sfx') return false;
+        if (a.approvalStatus === 'approved' && a.fileLocation) return false;
+        if (a.fileLocation && a.approvalStatus === 'pending_review') return false;
+        if (onlySanskrit && a.languageCode !== 'sa') return false;
+        if (options.priority && a.priority !== options.priority) return false;
+        if (options.section && options.section !== 'all' && (a.section || a.category) !== options.section) {
+          return false;
+        }
+        return true;
+      });
+    }
+
+    candidates.sort((a, b) => {
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      if (a.requestCount !== b.requestCount) return b.requestCount - a.requestCount;
+      return a.id.localeCompare(b.id);
+    });
+
+    const selected = candidates.slice(0, maxBatch);
+    const now = new Date().toISOString();
+
+    this.batchStatus = {
+      running: selected.length > 0,
+      stopRequested: false,
+      mode: options.mode,
+      startedAt: now,
+      finishedAt: selected.length === 0 ? now : null,
+      totalPlanned: selected.length,
+      completed: 0,
+      succeeded: 0,
+      failed: 0,
+      skipped: 0,
+      currentAssetId: null,
+      currentSourceText: null,
+      errors: [],
+    };
+
+    if (selected.length === 0) {
+      return { ok: true, status: this.getBatchGenerationStatus() };
+    }
+
+    // Sequential background loop — strictly 1 clip at a time to protect MPS server stability
+    void (async () => {
+      try {
+        for (const item of selected) {
+          if (this.batchStatus.stopRequested) break;
+          // Double-check never overwriting approved or already-filled audio
+          if (item.approvalStatus === 'approved' && item.fileLocation) {
+            this.batchStatus.skipped += 1;
+            this.batchStatus.completed += 1;
+            continue;
+          }
+          if (options.mode !== 'failed' && item.fileLocation && item.approvalStatus === 'pending_review') {
+            this.batchStatus.skipped += 1;
+            this.batchStatus.completed += 1;
+            continue;
+          }
+
+          this.batchStatus.currentAssetId = item.id;
+          this.batchStatus.currentSourceText = item.sourceText;
+
+          const res = await this.enqueueControlledGeneration(
+            item,
+            APPROVED_VOICE_CONFIG.voiceId,
+            Boolean(item.fileLocation),
+          );
+
+          this.batchStatus.completed += 1;
+          if (res.ok) {
+            this.batchStatus.succeeded += 1;
+          } else {
+            this.batchStatus.failed += 1;
+            this.batchStatus.errors.push({
+              assetId: item.id,
+              sourceText: item.sourceText,
+              message: res.message,
+              at: new Date().toISOString(),
+            });
+            if (this.batchStatus.errors.length > 50) {
+              this.batchStatus.errors.shift();
+            }
+          }
+        }
+      } finally {
+        this.batchStatus.running = false;
+        this.batchStatus.currentAssetId = null;
+        this.batchStatus.currentSourceText = null;
+        this.batchStatus.finishedAt = new Date().toISOString();
+      }
+    })();
+
+    return { ok: true, status: this.getBatchGenerationStatus() };
   }
 
   exportMissingAssets(): {
@@ -2069,8 +3771,1418 @@ export class AudioLibraryStore {
         approvalStatus: a.approvalStatus,
         requestCount: a.requestCount,
         cacheKey: a.cacheKey,
-        suggestedFilename: `${sanitizeAssetId(a.id)}.mp3`,
+        suggestedFilename: `${sanitizeAssetId(a.id)}.wav`,
       })),
+    };
+  }
+
+  // =========================================================================
+  // Per-Item Emotion Profiles, Section Discovery & Durable Section-Wise Queue
+  // =========================================================================
+
+  private sectionSortRank(sectionName: string): number {
+    const order = [
+      'Frog Feedback',
+      'Classroom Instructions',
+      'Sanskrit Alphabet',
+      'Vocabulary & Chitra Pada Kosha',
+      'Food & Fruits',
+      'Vachana & Grammar',
+      'Grammar & Sentences',
+      'Pronunciation Drills',
+      'Abhyāsa Section 1',
+      'Abhyāsa Section 2',
+      'Abhyāsa Section 3',
+      'Abhyāsa Section 4',
+      'Sandhi Lab & Sutras',
+      'Games & Activities',
+      'Headings & Prompts',
+      'Custom Studio Content',
+    ];
+    const idx = order.indexOf(sectionName);
+    return idx >= 0 ? idx : 100;
+  }
+
+  getSectionSummaries(): SectionAudioSummary[] {
+    const map = new Map<
+      string,
+      {
+        total: number;
+        existingValid: number;
+        completed: number;
+        pending: number;
+        generating: number;
+        failed: number;
+        needsRegeneration: number;
+        emotions: Set<AudioEmotionProfile>;
+      }
+    >();
+
+    for (const a of this.assets) {
+      if (a.languageCode !== 'sa' || a.kind === 'sfx') continue;
+      const sectionName = a.section || a.category || 'General';
+      let bucket = map.get(sectionName);
+      if (!bucket) {
+        bucket = {
+          total: 0,
+          existingValid: 0,
+          completed: 0,
+          pending: 0,
+          generating: 0,
+          failed: 0,
+          needsRegeneration: 0,
+          emotions: new Set<AudioEmotionProfile>(),
+        };
+        map.set(sectionName, bucket);
+      }
+      bucket.total += 1;
+      bucket.emotions.add(normalizeEmotionProfile(a.emotion));
+      if (a.needsRegeneration) {
+        bucket.needsRegeneration += 1;
+      }
+
+      const isCurrentlyGenerating =
+        a.generationStatus === 'generating' || this.bulkQueue.currentAssetIds.includes(a.id);
+      const isValidStored =
+        Boolean(a.fileLocation) &&
+        !isGoogleGeneratedAsset(a) &&
+        a.approvalStatus !== 'rejected' &&
+        a.approvalStatus !== 'outdated';
+
+      if (isValidStored && !a.needsRegeneration) {
+        bucket.existingValid += 1;
+        bucket.completed += 1;
+      } else if (isCurrentlyGenerating) {
+        bucket.generating += 1;
+      } else if (a.generationStatus === 'failed') {
+        bucket.failed += 1;
+      } else {
+        bucket.pending += 1;
+      }
+    }
+
+    const activeSection = this.bulkQueue.activeSection || this.bulkQueue.sectionFilter;
+    const summaries: SectionAudioSummary[] = [];
+    for (const [sectionName, bucket] of map.entries()) {
+      const completionPct =
+        bucket.total > 0 ? Number(((bucket.completed / bucket.total) * 100).toFixed(1)) : 100;
+      let queueStatus: SectionAudioSummary['queueStatus'] = 'idle';
+      if (bucket.total > 0 && bucket.completed >= bucket.total && bucket.failed === 0 && bucket.pending === 0) {
+        queueStatus = 'completed';
+      } else if (this.bulkWorkerRunning && activeSection === sectionName) {
+        queueStatus = 'running';
+      } else if (
+        this.bulkQueue.status === 'paused' &&
+        (activeSection === sectionName || this.bulkQueue.pausedSections.includes(sectionName))
+      ) {
+        queueStatus = 'paused';
+      } else if (
+        this.bulkQueue.mode === 'all-sections' &&
+        this.bulkQueue.sectionOrder.includes(sectionName) &&
+        !this.bulkQueue.completedSections.includes(sectionName) &&
+        (this.bulkWorkerRunning || this.bulkQueue.status === 'running')
+      ) {
+        queueStatus = 'queued';
+      } else if (bucket.failed > 0 && bucket.pending === 0) {
+        queueStatus = 'failed';
+      }
+
+      summaries.push({
+        sectionName,
+        total: bucket.total,
+        existingValid: bucket.existingValid,
+        completed: bucket.completed,
+        pending: bucket.pending,
+        generating: bucket.generating,
+        failed: bucket.failed,
+        needsRegeneration: bucket.needsRegeneration,
+        completionPct,
+        assignedEmotions: Array.from(bucket.emotions),
+        queueStatus,
+      });
+    }
+
+    summaries.sort((a, b) => {
+      const ra = this.sectionSortRank(a.sectionName);
+      const rb = this.sectionSortRank(b.sectionName);
+      if (ra !== rb) return ra - rb;
+      return a.sectionName.localeCompare(b.sectionName);
+    });
+    return summaries;
+  }
+
+  private getSectionPendingAssetIds(sectionName: string, includeFailedOnly = false): string[] {
+    const contentTypeRank: Record<AudioContentType, number> = {
+      feedback: 0,
+      word: 1,
+      question: 2,
+      answer: 3,
+      sentence: 4,
+      instruction: 5,
+      other: 6,
+    };
+
+    const candidates = this.assets.filter((a) => {
+      if (a.kind === 'sfx' || a.languageCode !== 'sa') return false;
+      if ((a.section || a.category || 'General') !== sectionName) return false;
+      if (includeFailedOnly) {
+        return a.generationStatus === 'failed' || (Boolean(a.lastError) && Boolean(a.needsRegeneration));
+      }
+      if (a.needsRegeneration) return true;
+      if (a.fileLocation && a.approvalStatus !== 'rejected' && a.approvalStatus !== 'outdated' && !isGoogleGeneratedAsset(a)) {
+        return false;
+      }
+      return true;
+    });
+
+    candidates.sort((a, b) => {
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      const ctA = a.contentType ?? classifyAudioContentType({ sourceText: a.sourceText, kind: a.kind, category: a.category });
+      const ctB = b.contentType ?? classifyAudioContentType({ sourceText: b.sourceText, kind: b.kind, category: b.category });
+      if (contentTypeRank[ctA] !== contentTypeRank[ctB]) return contentTypeRank[ctA] - contentTypeRank[ctB];
+      return a.id.localeCompare(b.id);
+    });
+
+    return candidates.map((a) => a.id);
+  }
+
+  /**
+   * Updates an individual asset's emotion profile. Optionally enqueues ONLY that single item
+   * for safe background regeneration (preserving previous approved WAV until ready).
+   */
+  updateAssetEmotion(
+    assetId: string,
+    rawEmotion: string,
+    regenerateNow = false,
+  ):
+    | { ok: true; asset: AudioAssetRecord; enqueued: boolean }
+    | { ok: false; error: string } {
+    const asset = this.getAssetById(assetId);
+    if (!asset) {
+      return { ok: false, error: `Audio asset "${assetId}" not found.` };
+    }
+    const nextEmotion = normalizeEmotionProfile(rawEmotion);
+    const prevEmotion = normalizeEmotionProfile(asset.emotion);
+    const changed = nextEmotion !== prevEmotion;
+
+    asset.emotion = nextEmotion;
+    asset.contentHash = computeContentHash({
+      sourceText: asset.sourceText,
+      languageCode: asset.languageCode,
+      voiceName: asset.voiceName,
+      emotion: nextEmotion,
+      pronunciationProfile: asset.pronunciationProfile,
+    });
+    if (changed || regenerateNow) {
+      asset.needsRegeneration = true;
+      asset.pendingReplacementReason = `Emotion changed to ${nextEmotion}`;
+    }
+    asset.updatedAt = new Date().toISOString();
+    this.persistCatalog();
+
+    let enqueued = false;
+    if (regenerateNow && asset.languageCode === 'sa' && asset.kind !== 'sfx') {
+      const regRes = this.regenerateSelectedAssets([asset.id]);
+      enqueued = regRes.ok;
+    }
+    return { ok: true, asset, enqueued };
+  }
+
+  /**
+   * Regenerates ONLY the explicitly selected asset IDs in the background, preserving each
+   * item's previous approved WAV until the new VEXYL recording succeeds and validates.
+   */
+  regenerateSelectedAssets(
+    assetIds: string[],
+    emotionOverride?: string,
+  ):
+    | { ok: true; queuedCount: number; status: ReturnType<AudioLibraryStore['getBulkQueueStatus']> }
+    | { ok: false; error: string } {
+    const uniqueIds = Array.from(new Set(assetIds.filter((id) => typeof id === 'string' && id.trim().length > 0)));
+    const validIds: string[] = [];
+    const now = new Date().toISOString();
+
+    for (const id of uniqueIds) {
+      const asset = this.getAssetById(id);
+      if (!asset || asset.kind === 'sfx') continue;
+      if (emotionOverride) {
+        asset.emotion = normalizeEmotionProfile(emotionOverride);
+      }
+      asset.needsRegeneration = true;
+      asset.pendingReplacementReason = emotionOverride
+        ? `Manual regeneration (${normalizeEmotionProfile(emotionOverride)} emotion)`
+        : 'Manual selected regeneration';
+      asset.contentHash = computeContentHash({
+        sourceText: asset.sourceText,
+        languageCode: asset.languageCode,
+        voiceName: asset.voiceName,
+        emotion: asset.emotion,
+        pronunciationProfile: asset.pronunciationProfile,
+      });
+      asset.updatedAt = now;
+      validIds.push(asset.id);
+    }
+
+    if (validIds.length === 0) {
+      return { ok: false, error: 'No valid audio items were selected for regeneration.' };
+    }
+    this.persistCatalog();
+
+    // If queue is already running, append cleanly without duplicates
+    if (this.bulkWorkerRunning) {
+      const remaining = new Set(this.bulkQueue.queueAssetIds.slice(this.bulkQueue.cursorIndex));
+      for (const id of validIds) {
+        if (!remaining.has(id)) {
+          this.bulkQueue.queueAssetIds.push(id);
+          remaining.add(id);
+        }
+      }
+      this.bulkQueue.totalQueued = this.bulkQueue.queueAssetIds.length;
+      this.bulkQueue.updatedAt = now;
+      this.persistBulkQueue();
+      return { ok: true, queuedCount: validIds.length, status: this.getBulkQueueStatus() };
+    }
+
+    const quota = this.getProviderQuotaStatus();
+    if (!quota.canGenerateNow) {
+      return { ok: false, error: quota.statusMessage };
+    }
+
+    this.bulkQueue = {
+      ...this.defaultBulkQueue(),
+      status: 'running',
+      mode: 'selected',
+      scope: 'selected',
+      concurrency: 1,
+      onlySanskrit: false,
+      queueAssetIds: validIds,
+      cursorIndex: 0,
+      totalQueued: validIds.length,
+      startedAt: now,
+      updatedAt: now,
+      finishedAt: null,
+    };
+    this.bulkPauseRequested = false;
+    this.consecutiveBulkFailures = 0;
+    this.persistBulkQueue();
+    this.launchBulkQueueWorkers();
+    return { ok: true, queuedCount: validIds.length, status: this.getBulkQueueStatus() };
+  }
+
+  /**
+   * Starts durable background audio generation for ONE specific learning section.
+   */
+  startSectionGeneration(
+    sectionName: string,
+    options?: { concurrency?: 1 | 2; retryFailedOnly?: boolean },
+  ):
+    | { ok: true; status: ReturnType<AudioLibraryStore['getBulkQueueStatus']>; queuedCount: number }
+    | { ok: false; error: string } {
+    if (this.bulkWorkerRunning) {
+      return {
+        ok: false,
+        error: `Background queue is currently running (${this.bulkQueue.activeSection || this.bulkQueue.mode}). Pause it before starting another section.`,
+      };
+    }
+    const quota = this.getProviderQuotaStatus();
+    if (!quota.canGenerateNow) {
+      return { ok: false, error: quota.statusMessage };
+    }
+
+    const selectedIds = this.getSectionPendingAssetIds(sectionName, Boolean(options?.retryFailedOnly));
+    const now = new Date().toISOString();
+
+    if (selectedIds.length === 0) {
+      this.emitNotification({
+        eventType: 'section_completed',
+        title: `Section Already Complete: ${sectionName}`,
+        message: `All Sanskrit audio items in "${sectionName}" are already stored and valid.`,
+        sectionName,
+        completionPct: 100,
+        status: 'success',
+      });
+      return { ok: true, status: this.getBulkQueueStatus(), queuedCount: 0 };
+    }
+
+    this.bulkQueue = {
+      ...this.defaultBulkQueue(),
+      status: 'running',
+      mode: 'single-section',
+      scope: options?.retryFailedOnly ? 'failed' : 'section',
+      concurrency: options?.concurrency === 2 ? 2 : 1,
+      onlySanskrit: true,
+      sectionFilter: sectionName,
+      activeSection: sectionName,
+      sectionOrder: [sectionName],
+      completedSections: [],
+      pausedSections: [],
+      queueAssetIds: selectedIds,
+      cursorIndex: 0,
+      totalQueued: selectedIds.length,
+      startedAt: now,
+      updatedAt: now,
+      finishedAt: null,
+    };
+    this.bulkPauseRequested = false;
+    this.consecutiveBulkFailures = 0;
+    this.persistBulkQueue();
+
+    this.emitNotification({
+      eventType: 'section_started',
+      title: `Section Generation Started: ${sectionName}`,
+      message: `Queued ${selectedIds.length} Sanskrit recording${selectedIds.length === 1 ? '' : 's'} for "${sectionName}" via VEXYL Aryan.`,
+      sectionName,
+      status: 'info',
+    });
+
+    this.launchBulkQueueWorkers();
+    return { ok: true, status: this.getBulkQueueStatus(), queuedCount: selectedIds.length };
+  }
+
+  /**
+   * Starts automatic sequential section-by-section generation across ALL discovered sections
+   * that still have missing/changed/failed Sanskrit items.
+   */
+  startAllSectionsGeneration(options?: {
+    concurrency?: 1 | 2;
+  }):
+    | { ok: true; status: ReturnType<AudioLibraryStore['getBulkQueueStatus']>; sectionOrder: string[] }
+    | { ok: false; error: string } {
+    if (this.bulkWorkerRunning) {
+      return {
+        ok: false,
+        error: `Background queue is already running (${this.bulkQueue.activeSection || this.bulkQueue.mode}).`,
+      };
+    }
+    const quota = this.getProviderQuotaStatus();
+    if (!quota.canGenerateNow) {
+      return { ok: false, error: quota.statusMessage };
+    }
+
+    const summaries = this.getSectionSummaries();
+    const sectionsWithWork = summaries
+      .filter((s) => s.pending > 0 || s.failed > 0 || s.completed < s.total)
+      .map((s) => s.sectionName);
+
+    if (sectionsWithWork.length === 0) {
+      this.emitNotification({
+        eventType: 'all_sections_completed',
+        title: 'All Sections Already Complete',
+        message: 'Every Sanskrit section in ShabdaFun already has valid VEXYL recordings.',
+        completionPct: 100,
+        status: 'success',
+      });
+      return { ok: true, status: this.getBulkQueueStatus(), sectionOrder: [] };
+    }
+
+    const firstSection = sectionsWithWork[0];
+    const firstIds = this.getSectionPendingAssetIds(firstSection, false);
+    const now = new Date().toISOString();
+
+    this.bulkQueue = {
+      ...this.defaultBulkQueue(),
+      status: 'running',
+      mode: 'all-sections',
+      scope: 'section',
+      concurrency: options?.concurrency === 2 ? 2 : 1,
+      onlySanskrit: true,
+      sectionFilter: firstSection,
+      activeSection: firstSection,
+      sectionOrder: sectionsWithWork,
+      completedSections: [],
+      pausedSections: [],
+      queueAssetIds: firstIds,
+      cursorIndex: 0,
+      totalQueued: firstIds.length,
+      startedAt: now,
+      updatedAt: now,
+      finishedAt: null,
+    };
+    this.bulkPauseRequested = false;
+    this.consecutiveBulkFailures = 0;
+    this.persistBulkQueue();
+
+    this.emitNotification({
+      eventType: 'section_started',
+      title: `All-Sections Queue Started (${sectionsWithWork.length} sections)`,
+      message: `Starting section 1/${sectionsWithWork.length}: "${firstSection}" (${firstIds.length} items).`,
+      sectionName: firstSection,
+      status: 'info',
+    });
+
+    this.launchBulkQueueWorkers();
+    return { ok: true, status: this.getBulkQueueStatus(), sectionOrder: sectionsWithWork };
+  }
+
+  /**
+   * Automatically enqueues newly added or changed Sanskrit items from content mutations and
+   * starts the background worker immediately if idle.
+   */
+  enqueueAutoSyncItems(assetIds: string[]): number {
+    const uniqueValid = Array.from(new Set(assetIds)).filter((id) => {
+      const a = this.getAssetById(id);
+      if (!a || a.kind === 'sfx' || a.languageCode !== 'sa') return false;
+      if (a.needsRegeneration) return true;
+      return !a.fileLocation || a.approvalStatus === 'rejected' || a.approvalStatus === 'outdated';
+    });
+    if (uniqueValid.length === 0) return 0;
+
+    const now = new Date().toISOString();
+    const quota = this.getProviderQuotaStatus();
+
+    if (this.bulkWorkerRunning) {
+      const remainingSet = new Set(this.bulkQueue.queueAssetIds.slice(this.bulkQueue.cursorIndex));
+      let appended = 0;
+      for (const id of uniqueValid) {
+        if (!remainingSet.has(id)) {
+          this.bulkQueue.queueAssetIds.push(id);
+          remainingSet.add(id);
+          appended += 1;
+        }
+      }
+      if (appended > 0) {
+        this.bulkQueue.totalQueued = this.bulkQueue.queueAssetIds.length;
+        this.bulkQueue.updatedAt = now;
+        this.persistBulkQueue();
+      }
+      return appended;
+    }
+
+    // If paused with remaining items, append so nothing is lost
+    if (
+      this.bulkQueue.status === 'paused' &&
+      this.bulkQueue.cursorIndex < this.bulkQueue.queueAssetIds.length
+    ) {
+      const remainingSet = new Set(this.bulkQueue.queueAssetIds.slice(this.bulkQueue.cursorIndex));
+      let appended = 0;
+      for (const id of uniqueValid) {
+        if (!remainingSet.has(id)) {
+          this.bulkQueue.queueAssetIds.push(id);
+          remainingSet.add(id);
+          appended += 1;
+        }
+      }
+      if (appended > 0) {
+        this.bulkQueue.totalQueued = this.bulkQueue.queueAssetIds.length;
+        this.bulkQueue.updatedAt = now;
+        this.persistBulkQueue();
+      }
+      return appended;
+    }
+
+    this.bulkQueue = {
+      ...this.defaultBulkQueue(),
+      status: quota.canGenerateNow ? 'running' : 'paused',
+      mode: 'auto-sync',
+      scope: 'auto-sync',
+      concurrency: 1,
+      onlySanskrit: true,
+      activeSection: this.getAssetById(uniqueValid[0])?.section || 'Custom Studio Content',
+      queueAssetIds: uniqueValid,
+      cursorIndex: 0,
+      totalQueued: uniqueValid.length,
+      startedAt: now,
+      updatedAt: now,
+      finishedAt: null,
+    };
+    this.bulkPauseRequested = false;
+    this.consecutiveBulkFailures = 0;
+    this.persistBulkQueue();
+
+    this.emitNotification({
+      eventType: 'auto_sync_enqueued',
+      title: `Auto-Sync Queued ${uniqueValid.length} Updated Item${uniqueValid.length === 1 ? '' : 's'}`,
+      message: quota.canGenerateNow
+        ? `Detected ${uniqueValid.length} new or edited Sanskrit item${uniqueValid.length === 1 ? '' : 's'} — generating in background via VEXYL Aryan.`
+        : `Detected ${uniqueValid.length} new or edited Sanskrit item${uniqueValid.length === 1 ? '' : 's'} — queued for generation once VEXYL is available.`,
+      sectionName: this.bulkQueue.activeSection,
+      status: 'info',
+    });
+
+    if (quota.canGenerateNow) {
+      this.launchBulkQueueWorkers();
+    }
+    return uniqueValid.length;
+  }
+
+  /**
+   * Called once on backend server startup to automatically resume unfinished persisted jobs
+   * without duplicating completed recordings.
+   */
+  resumePendingWorkAfterRestart(): { resumed: boolean; remaining: number; activeSection: string | null } {
+    if (!this.pendingAutoResumeAfterRestart || this.bulkWorkerRunning) {
+      return { resumed: false, remaining: 0, activeSection: this.bulkQueue.activeSection };
+    }
+    this.pendingAutoResumeAfterRestart = false;
+
+    const remainingInSection = Math.max(0, this.bulkQueue.queueAssetIds.length - this.bulkQueue.cursorIndex);
+    const remainingSections =
+      this.bulkQueue.mode === 'all-sections'
+        ? this.bulkQueue.sectionOrder.filter((s) => !this.bulkQueue.completedSections.includes(s))
+        : [];
+
+    if (remainingInSection === 0 && remainingSections.length === 0) {
+      return { resumed: false, remaining: 0, activeSection: null };
+    }
+
+    const quota = this.getProviderQuotaStatus();
+    if (!quota.canGenerateNow) {
+      this.emitNotification({
+        eventType: 'vexyl_unavailable',
+        title: 'Auto-Resume Deferred — VEXYL Unavailable',
+        message: `Unfinished audio job (${remainingInSection} items remaining) could not auto-resume on restart because VEXYL is unavailable: ${quota.statusMessage}`,
+        sectionName: this.bulkQueue.activeSection,
+        status: 'warning',
+      });
+      return { resumed: false, remaining: remainingInSection, activeSection: this.bulkQueue.activeSection };
+    }
+
+    this.bulkQueue.wasResumedAfterRestart = true;
+    this.bulkQueue.status = 'running';
+    this.bulkQueue.finishedAt = null;
+    this.bulkQueue.updatedAt = new Date().toISOString();
+    this.bulkPauseRequested = false;
+    this.persistBulkQueue();
+
+    this.emitNotification({
+      eventType: 'resumed_after_restart',
+      title: 'Background Audio Queue Auto-Resumed',
+      message: `Resumed persisted VEXYL generation after server restart (${remainingInSection} item${remainingInSection === 1 ? '' : 's'} remaining${this.bulkQueue.activeSection ? ` in "${this.bulkQueue.activeSection}"` : ''}).`,
+      sectionName: this.bulkQueue.activeSection,
+      status: 'info',
+    });
+
+    this.launchBulkQueueWorkers();
+    return { resumed: true, remaining: remainingInSection, activeSection: this.bulkQueue.activeSection };
+  }
+
+  getBulkQueueStatus() {
+    const remaining = Math.max(0, this.bulkQueue.queueAssetIds.length - this.bulkQueue.cursorIndex);
+    const total = this.bulkQueue.queueAssetIds.length;
+    const progressPercent = total > 0 ? Math.min(100, Math.round((this.bulkQueue.cursorIndex / total) * 100)) : 0;
+    return {
+      ...this.bulkQueue,
+      completedCount: this.bulkQueue.completedIds.length,
+      skippedCount: this.bulkQueue.skippedIds.length,
+      failedCount: this.bulkQueue.failedItems.length,
+      remainingCount: remaining,
+      progressPercent,
+      workerActive: this.bulkWorkerRunning,
+    };
+  }
+
+  /**
+   * Starts a persisted, resumable background bulk generation queue for ShabdaFun's Sanskrit audio library.
+   * Never overwrites already-approved or already-stored valid recordings.
+   */
+  startBulkQueue(options?: {
+    scope?: BulkQueueState['scope'];
+    batchLimit?: number;
+    concurrency?: 1 | 2;
+    onlySanskrit?: boolean;
+    section?: string;
+    contentType?: AudioContentType;
+  }): { ok: true; status: ReturnType<AudioLibraryStore['getBulkQueueStatus']> } | { ok: false; error: string } {
+    if (this.bulkWorkerRunning) {
+      return {
+        ok: false,
+        error: 'Bulk generation queue is already running. Pause it before starting a new queue.',
+      };
+    }
+
+    const quota = this.getProviderQuotaStatus();
+    if (!quota.canGenerateNow) {
+      return { ok: false, error: quota.statusMessage };
+    }
+
+    const scope: BulkQueueState['scope'] = options?.scope ?? 'missing-sanskrit';
+    const onlySanskrit = options?.onlySanskrit !== false;
+    const concurrency: 1 | 2 = options?.concurrency === 2 ? 2 : 1;
+
+    const feedbackIds = new Set(ALL_FROG_FEEDBACK_EXPRESSIONS.map((e) => e.assetId));
+    const candidates = this.assets.filter((a) => {
+      if (a.kind === 'sfx') return false;
+      if (onlySanskrit && a.languageCode !== 'sa') return false;
+      if (options?.section && options.section !== 'all' && (a.section || a.category) !== options.section) {
+        return false;
+      }
+      if (options?.contentType) {
+        const ct =
+          a.contentType ??
+          classifyAudioContentType({ sourceText: a.sourceText, kind: a.kind, category: a.category });
+        if (ct !== options.contentType) return false;
+      }
+      if (scope === 'feedback') {
+        return (
+          feedbackIds.has(a.id) &&
+          (Boolean(a.needsRegeneration) || !a.fileLocation || a.approvalStatus === 'rejected' || a.approvalStatus === 'outdated')
+        );
+      }
+      if (scope === 'failed') {
+        return a.generationStatus === 'failed' && a.approvalStatus !== 'approved';
+      }
+      if (a.needsRegeneration) return true;
+      // Never overwrite approved or already-stored valid recordings automatically
+      if (a.fileLocation && a.approvalStatus !== 'rejected' && a.approvalStatus !== 'outdated') {
+        return false;
+      }
+      return true;
+    });
+
+    const contentTypeRank: Record<AudioContentType, number> = {
+      feedback: 0,
+      word: 1,
+      question: 2,
+      answer: 3,
+      sentence: 4,
+      instruction: 5,
+      other: 6,
+    };
+
+    candidates.sort((a, b) => {
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      const ctA = a.contentType ?? classifyAudioContentType({ sourceText: a.sourceText, kind: a.kind, category: a.category });
+      const ctB = b.contentType ?? classifyAudioContentType({ sourceText: b.sourceText, kind: b.kind, category: b.category });
+      if (contentTypeRank[ctA] !== contentTypeRank[ctB]) return contentTypeRank[ctA] - contentTypeRank[ctB];
+      if (a.requestCount !== b.requestCount) return b.requestCount - a.requestCount;
+      return a.id.localeCompare(b.id);
+    });
+
+    const limit =
+      typeof options?.batchLimit === 'number' && Number.isFinite(options.batchLimit) && options.batchLimit > 0
+        ? Math.floor(options.batchLimit)
+        : scope === 'sample'
+          ? 8
+          : candidates.length;
+
+    const selectedIds = candidates.slice(0, limit).map((a) => a.id);
+    const now = new Date().toISOString();
+    const sectionFilter = options?.section && options.section !== 'all' ? options.section : null;
+
+    this.bulkQueue = {
+      ...this.defaultBulkQueue(),
+      status: selectedIds.length > 0 ? 'running' : 'completed',
+      mode: sectionFilter ? 'single-section' : 'manual',
+      scope,
+      concurrency,
+      onlySanskrit,
+      sectionFilter,
+      activeSection: sectionFilter,
+      sectionOrder: sectionFilter ? [sectionFilter] : [],
+      contentTypeFilter: options?.contentType ?? null,
+      queueAssetIds: selectedIds,
+      cursorIndex: 0,
+      totalQueued: selectedIds.length,
+      startedAt: now,
+      updatedAt: now,
+      finishedAt: selectedIds.length === 0 ? now : null,
+    };
+    this.bulkPauseRequested = false;
+    this.consecutiveBulkFailures = 0;
+    this.persistBulkQueue();
+
+    if (selectedIds.length > 0) {
+      this.launchBulkQueueWorkers();
+    }
+
+    return { ok: true, status: this.getBulkQueueStatus() };
+  }
+
+  pauseBulkQueue(sectionName?: string) {
+    if (sectionName && !this.bulkQueue.pausedSections.includes(sectionName)) {
+      this.bulkQueue.pausedSections.push(sectionName);
+    }
+    if (this.bulkWorkerRunning || this.bulkQueue.status === 'running') {
+      this.bulkPauseRequested = true;
+      this.bulkQueue.status = 'paused';
+      this.bulkQueue.updatedAt = new Date().toISOString();
+      this.persistBulkQueue();
+    }
+    return this.getBulkQueueStatus();
+  }
+
+  resumeBulkQueue(sectionName?: string):
+    | { ok: true; status: ReturnType<AudioLibraryStore['getBulkQueueStatus']> }
+    | { ok: false; error: string } {
+    if (sectionName) {
+      this.bulkQueue.pausedSections = this.bulkQueue.pausedSections.filter((s) => s !== sectionName);
+    }
+    if (this.bulkWorkerRunning) {
+      return { ok: true, status: this.getBulkQueueStatus() };
+    }
+    const hasRemainingItems =
+      this.bulkQueue.queueAssetIds.length > 0 &&
+      this.bulkQueue.cursorIndex < this.bulkQueue.queueAssetIds.length;
+    const hasRemainingSections =
+      this.bulkQueue.mode === 'all-sections' &&
+      this.bulkQueue.sectionOrder.some((s) => !this.bulkQueue.completedSections.includes(s));
+
+    if (!hasRemainingItems && !hasRemainingSections) {
+      if (sectionName) {
+        const startRes = this.startSectionGeneration(sectionName);
+        if (startRes.ok) return { ok: true, status: startRes.status };
+        return startRes;
+      }
+      return { ok: false, error: 'No paused items remaining in bulk queue. Start a new section or bulk queue instead.' };
+    }
+    const quota = this.getProviderQuotaStatus();
+    if (!quota.canGenerateNow) {
+      return { ok: false, error: quota.statusMessage };
+    }
+    this.bulkPauseRequested = false;
+    this.consecutiveBulkFailures = 0;
+    this.bulkQueue.status = 'running';
+    this.bulkQueue.finishedAt = null;
+    this.bulkQueue.updatedAt = new Date().toISOString();
+    this.persistBulkQueue();
+    this.launchBulkQueueWorkers();
+    return { ok: true, status: this.getBulkQueueStatus() };
+  }
+
+  retryFailedBulkQueue(sectionName?: string):
+    | { ok: true; status: ReturnType<AudioLibraryStore['getBulkQueueStatus']> }
+    | { ok: false; error: string } {
+    if (sectionName) {
+      const res = this.startSectionGeneration(sectionName, {
+        concurrency: this.bulkQueue.concurrency,
+        retryFailedOnly: true,
+      });
+      if (res.ok) return { ok: true, status: res.status };
+      return res;
+    }
+    return this.startBulkQueue({
+      scope: 'failed',
+      concurrency: this.bulkQueue.concurrency,
+      onlySanskrit: this.bulkQueue.onlySanskrit,
+    });
+  }
+
+  /**
+   * Appends newly detected missing Sanskrit content IDs into the active or paused bulk queue
+   * without duplicating existing entries or overwriting approved audio.
+   */
+  enqueueNewMissingSanskritItems(assetIds: string[]): number {
+    if (!assetIds.length) return 0;
+    const existingSet = new Set(this.bulkQueue.queueAssetIds);
+    let added = 0;
+    for (const id of assetIds) {
+      const asset = this.getAssetById(id);
+      if (!asset || asset.kind === 'sfx' || asset.languageCode !== 'sa') continue;
+      if (
+        !asset.needsRegeneration &&
+        asset.fileLocation &&
+        asset.approvalStatus !== 'rejected' &&
+        asset.approvalStatus !== 'outdated'
+      ) {
+        continue;
+      }
+      if (existingSet.has(id)) continue;
+      this.bulkQueue.queueAssetIds.push(id);
+      existingSet.add(id);
+      added += 1;
+    }
+    if (added > 0) {
+      this.bulkQueue.totalQueued = this.bulkQueue.queueAssetIds.length;
+      this.bulkQueue.updatedAt = new Date().toISOString();
+      if (this.bulkQueue.status === 'completed') {
+        this.bulkQueue.status = 'paused';
+        this.bulkQueue.finishedAt = null;
+      }
+      this.persistBulkQueue();
+    }
+    return added;
+  }
+
+  private launchBulkQueueWorkers(): void {
+    if (this.bulkWorkerRunning) return;
+    this.bulkWorkerRunning = true;
+
+    const workerCount = this.bulkQueue.concurrency === 2 ? 2 : 1;
+    const runSingleWorker = async () => {
+      while (!this.bulkPauseRequested) {
+        const idx = this.bulkQueue.cursorIndex;
+        if (idx >= this.bulkQueue.queueAssetIds.length) break;
+        this.bulkQueue.cursorIndex = idx + 1;
+        const assetId = this.bulkQueue.queueAssetIds[idx];
+        const asset = this.getAssetById(assetId);
+        if (!asset) {
+          this.bulkQueue.skippedIds.push(assetId);
+          this.bulkQueue.updatedAt = new Date().toISOString();
+          this.persistBulkQueue();
+          continue;
+        }
+
+        // Strict duplicate/overwrite guard — bypass ONLY when explicitly flagged needsRegeneration or selected scope
+        const allowOverwrite = Boolean(asset.needsRegeneration) || this.bulkQueue.scope === 'selected';
+        if (
+          !allowOverwrite &&
+          asset.fileLocation &&
+          (asset.approvalStatus === 'approved' ||
+            (this.bulkQueue.scope !== 'failed' && asset.approvalStatus === 'pending_review'))
+        ) {
+          const buf = this.readAssetBuffer(asset);
+          if (buf && buf.length >= 64) {
+            this.bulkQueue.skippedIds.push(assetId);
+            this.bulkQueue.updatedAt = new Date().toISOString();
+            this.persistBulkQueue();
+            continue;
+          }
+        }
+
+        this.bulkQueue.currentAssetIds.push(asset.id);
+        this.bulkQueue.currentSourceTexts.push(asset.sourceText);
+        this.bulkQueue.updatedAt = new Date().toISOString();
+        this.persistBulkQueue();
+
+        try {
+          const res = await this.enqueueControlledGeneration(
+            asset,
+            APPROVED_VOICE_CONFIG.voiceId,
+            Boolean(asset.fileLocation) || allowOverwrite,
+          );
+          if (res.ok) {
+            this.consecutiveBulkFailures = 0;
+            this.bulkQueue.completedIds.push(asset.id);
+          } else {
+            this.consecutiveBulkFailures += 1;
+            this.bulkQueue.retryCounts[asset.id] = (this.bulkQueue.retryCounts[asset.id] ?? 0) + 1;
+            this.bulkQueue.failedItems.push({
+              assetId: asset.id,
+              sourceText: asset.sourceText,
+              message: res.message,
+              at: new Date().toISOString(),
+            });
+            if (this.bulkQueue.failedItems.length > 200) {
+              this.bulkQueue.failedItems.shift();
+            }
+            if (
+              this.consecutiveBulkFailures >= 3 &&
+              /unreachable|ECONNREFUSED|timeout|502|503|504|unavailable|WebSocket/i.test(res.message)
+            ) {
+              this.bulkPauseRequested = true;
+              this.emitNotification({
+                eventType: 'vexyl_unavailable',
+                title: 'VEXYL TTS Server Unavailable — Queue Paused',
+                message: `Paused background generation after ${this.consecutiveBulkFailures} consecutive VEXYL errors: ${res.message}`,
+                sectionName: this.bulkQueue.activeSection,
+                status: 'error',
+              });
+            }
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Unexpected bulk generation error';
+          this.consecutiveBulkFailures += 1;
+          this.bulkQueue.retryCounts[asset.id] = (this.bulkQueue.retryCounts[asset.id] ?? 0) + 1;
+          this.bulkQueue.failedItems.push({
+            assetId: asset.id,
+            sourceText: asset.sourceText,
+            message: msg,
+            at: new Date().toISOString(),
+          });
+        } finally {
+          this.bulkQueue.currentAssetIds = this.bulkQueue.currentAssetIds.filter((x) => x !== asset.id);
+          this.bulkQueue.currentSourceTexts = this.bulkQueue.currentSourceTexts.filter(
+            (x) => x !== asset.sourceText,
+          );
+          this.bulkQueue.updatedAt = new Date().toISOString();
+          this.persistBulkQueue();
+        }
+      }
+    };
+
+    void (async () => {
+      let shouldAdvanceNextSection = false;
+      try {
+        await Promise.all(Array.from({ length: workerCount }, () => runSingleWorker()));
+      } finally {
+        this.bulkWorkerRunning = false;
+        this.bulkQueue.currentAssetIds = [];
+        this.bulkQueue.currentSourceTexts = [];
+        const now = new Date().toISOString();
+        this.bulkQueue.updatedAt = now;
+
+        const finishedCurrentBatch = this.bulkQueue.cursorIndex >= this.bulkQueue.queueAssetIds.length;
+        if (this.bulkPauseRequested && !finishedCurrentBatch) {
+          this.bulkQueue.status = 'paused';
+        } else if (finishedCurrentBatch) {
+          const finishedSection = this.bulkQueue.activeSection;
+          const batchFailedCount = this.bulkQueue.failedItems.length;
+          const batchCompletedCount = this.bulkQueue.completedIds.length;
+
+          if (finishedSection && !this.bulkQueue.completedSections.includes(finishedSection)) {
+            this.bulkQueue.completedSections.push(finishedSection);
+          }
+
+          if (finishedSection && (this.bulkQueue.mode === 'single-section' || this.bulkQueue.mode === 'all-sections')) {
+            const secSummary = this.getSectionSummaries().find((s) => s.sectionName === finishedSection);
+            this.emitNotification({
+              eventType: batchFailedCount > 0 && batchCompletedCount === 0 ? 'batch_failed' : 'section_completed',
+              title:
+                batchFailedCount > 0 && batchCompletedCount === 0
+                  ? `Section Failed: ${finishedSection}`
+                  : `Section Completed: ${finishedSection}`,
+              message: `Finished "${finishedSection}": ${batchCompletedCount} generated, ${this.bulkQueue.skippedIds.length} skipped, ${batchFailedCount} failed.`,
+              sectionName: finishedSection,
+              completionPct: secSummary?.completionPct,
+              status: batchFailedCount > 0 ? (batchCompletedCount > 0 ? 'warning' : 'error') : 'success',
+            });
+          } else if (batchFailedCount > 0) {
+            this.emitNotification({
+              eventType: 'batch_failed',
+              title: 'Background Audio Batch Completed With Failures',
+              message: `${batchCompletedCount} generated, ${batchFailedCount} failed. Use Retry Failed in Developer Panel.`,
+              sectionName: finishedSection,
+              status: batchCompletedCount > 0 ? 'warning' : 'error',
+            });
+          } else if (batchCompletedCount > 0 && (this.bulkQueue.mode === 'auto-sync' || this.bulkQueue.mode === 'selected')) {
+            this.emitNotification({
+              eventType: 'section_completed',
+              title:
+                this.bulkQueue.mode === 'auto-sync'
+                  ? 'Auto-Synced Audio Ready'
+                  : 'Selected Audio Regenerated',
+              message: `Generated ${batchCompletedCount} VEXYL Aryan recording${batchCompletedCount === 1 ? '' : 's'} cleanly.`,
+              sectionName: finishedSection,
+              status: 'success',
+            });
+          }
+
+          // In all-sections mode, automatically advance to the next remaining section!
+          if (!this.bulkPauseRequested && this.bulkQueue.mode === 'all-sections') {
+            const nextSection = this.bulkQueue.sectionOrder.find(
+              (s) => !this.bulkQueue.completedSections.includes(s) && !this.bulkQueue.pausedSections.includes(s),
+            );
+            if (nextSection) {
+              const nextIds = this.getSectionPendingAssetIds(nextSection, false);
+              if (nextIds.length > 0) {
+                this.bulkQueue.activeSection = nextSection;
+                this.bulkQueue.sectionFilter = nextSection;
+                this.bulkQueue.queueAssetIds = nextIds;
+                this.bulkQueue.cursorIndex = 0;
+                this.bulkQueue.totalQueued = nextIds.length;
+                this.bulkQueue.completedIds = [];
+                this.bulkQueue.skippedIds = [];
+                this.bulkQueue.failedItems = [];
+                this.bulkQueue.status = 'running';
+                this.bulkQueue.finishedAt = null;
+                this.emitNotification({
+                  eventType: 'section_started',
+                  title: `Starting Next Section: ${nextSection}`,
+                  message: `Automatically advancing to "${nextSection}" (${nextIds.length} Sanskrit items remaining).`,
+                  sectionName: nextSection,
+                  status: 'info',
+                });
+                shouldAdvanceNextSection = true;
+              } else {
+                this.bulkQueue.completedSections.push(nextSection);
+                shouldAdvanceNextSection = this.bulkQueue.sectionOrder.some(
+                  (s) => !this.bulkQueue.completedSections.includes(s),
+                );
+                if (!shouldAdvanceNextSection) {
+                  this.bulkQueue.status = 'completed';
+                  this.bulkQueue.finishedAt = now;
+                  this.emitNotification({
+                    eventType: 'all_sections_completed',
+                    title: 'All Sections Audio Generation Finished',
+                    message: `Completed all ${this.bulkQueue.sectionOrder.length} scheduled Sanskrit sections via VEXYL Aryan.`,
+                    sectionName: null,
+                    status: 'success',
+                  });
+                }
+              }
+            } else {
+              this.bulkQueue.status = 'completed';
+              this.bulkQueue.finishedAt = now;
+              this.emitNotification({
+                eventType: 'all_sections_completed',
+                title: 'All Sections Audio Generation Finished',
+                message: `Completed all ${this.bulkQueue.sectionOrder.length} scheduled Sanskrit sections via VEXYL Aryan.`,
+                sectionName: null,
+                status: 'success',
+              });
+            }
+          } else {
+            this.bulkQueue.status = 'completed';
+            this.bulkQueue.finishedAt = now;
+          }
+        }
+        this.persistBulkQueue();
+        this.persistPublicManifest();
+      }
+      if (shouldAdvanceNextSection && !this.bulkPauseRequested) {
+        this.launchBulkQueueWorkers();
+      }
+    })();
+  }
+
+  // =========================================================================
+  // Library Integrity Verification & ZIP Archive Export
+  // =========================================================================
+
+  /**
+   * Scans every catalog record against disk, verifies WAV headers & duration, recalculates
+   * total storage used, refreshes `audio-manifest.json`, and returns a factual report.
+   */
+  verifyLibraryIntegrity(): LibraryVerificationReport {
+    const now = new Date().toISOString();
+    const sanskritByContentType: LibraryVerificationReport['sanskritByContentType'] = {
+      word: { total: 0, storedValid: 0, pending: 0, failed: 0 },
+      sentence: { total: 0, storedValid: 0, pending: 0, failed: 0 },
+      question: { total: 0, storedValid: 0, pending: 0, failed: 0 },
+      answer: { total: 0, storedValid: 0, pending: 0, failed: 0 },
+      instruction: { total: 0, storedValid: 0, pending: 0, failed: 0 },
+      feedback: { total: 0, storedValid: 0, pending: 0, failed: 0 },
+      other: { total: 0, storedValid: 0, pending: 0, failed: 0 },
+    };
+
+    let totalSanskritEntries = 0;
+    let totalEnglishSupportEntries = 0;
+    let validStoredFiles = 0;
+    let validSanskritStoredFiles = 0;
+    let vexylStoredFiles = 0;
+    let googleRecordingsRemaining = 0;
+    let missingFiles = 0;
+    let failedItems = 0;
+    let pendingItems = 0;
+    let totalStorageBytes = 0;
+    let totalDurationSec = 0;
+    const corruptFiles: Array<{ assetId: string; fileLocation: string; reason: string }> = [];
+
+    for (const asset of this.assets) {
+      const ct =
+        asset.contentType ??
+        classifyAudioContentType({
+          sourceText: asset.sourceText,
+          kind: asset.kind,
+          category: asset.category,
+        });
+      asset.contentType = ct;
+
+      const isSanskritContent = asset.languageCode === 'sa' && asset.kind !== 'sfx';
+      if (isSanskritContent) {
+        totalSanskritEntries += 1;
+        sanskritByContentType[ct].total += 1;
+      } else if (asset.languageCode !== 'sa') {
+        totalEnglishSupportEntries += 1;
+      }
+
+      if (!asset.fileLocation) {
+        missingFiles += 1;
+        if (asset.generationStatus === 'failed') {
+          failedItems += 1;
+          if (isSanskritContent) sanskritByContentType[ct].failed += 1;
+        } else {
+          pendingItems += 1;
+          if (isSanskritContent) sanskritByContentType[ct].pending += 1;
+        }
+        continue;
+      }
+
+      if (asset.kind !== 'sfx' && isGoogleGeneratedAsset(asset)) {
+        googleRecordingsRemaining += 1;
+      }
+
+      const fullPath = this.resolveSafeFilePath(asset.fileLocation);
+      if (!fullPath || !fs.existsSync(fullPath)) {
+        corruptFiles.push({
+          assetId: asset.id,
+          fileLocation: asset.fileLocation,
+          reason: 'File missing on disk',
+        });
+        missingFiles += 1;
+        if (isSanskritContent) sanskritByContentType[ct].pending += 1;
+        continue;
+      }
+
+      try {
+        const buf = fs.readFileSync(fullPath);
+        const fmt = detectAudioFormatFromMagicBytes(buf);
+        if (!fmt) {
+          corruptFiles.push({
+            assetId: asset.id,
+            fileLocation: asset.fileLocation,
+            reason: 'Unrecognized audio magic bytes',
+          });
+          failedItems += 1;
+          if (isSanskritContent) sanskritByContentType[ct].failed += 1;
+          continue;
+        }
+
+        if (fmt === 'wav') {
+          const wav = parseWavHeader(buf);
+          if (!wav.valid) {
+            corruptFiles.push({
+              assetId: asset.id,
+              fileLocation: asset.fileLocation,
+              reason: wav.reason || 'Invalid WAV header',
+            });
+            failedItems += 1;
+            if (isSanskritContent) sanskritByContentType[ct].failed += 1;
+            continue;
+          }
+          asset.durationSec = wav.durationSec;
+          asset.sampleRate = wav.sampleRate;
+          totalDurationSec += wav.durationSec;
+        }
+
+        asset.fileFormat = fmt;
+        asset.fileSizeBytes = buf.length;
+        asset.filename = path.basename(asset.fileLocation);
+        asset.lastVerifiedAt = now;
+        totalStorageBytes += buf.length;
+        validStoredFiles += 1;
+        if (asset.providerId === 'vexyl-tts') {
+          vexylStoredFiles += 1;
+        }
+        if (isSanskritContent) {
+          validSanskritStoredFiles += 1;
+          sanskritByContentType[ct].storedValid += 1;
+        }
+      } catch (err) {
+        corruptFiles.push({
+          assetId: asset.id,
+          fileLocation: asset.fileLocation,
+          reason: err instanceof Error ? err.message : 'Read failure',
+        });
+        failedItems += 1;
+        if (isSanskritContent) sanskritByContentType[ct].failed += 1;
+      }
+    }
+
+    this.persistCatalog();
+
+    return {
+      verifiedAt: now,
+      totalCatalogEntries: this.assets.length,
+      totalSanskritEntries,
+      totalEnglishSupportEntries,
+      sanskritByContentType,
+      validStoredFiles,
+      validSanskritStoredFiles,
+      vexylStoredFiles,
+      googleRecordingsRemaining,
+      corruptFiles,
+      missingFiles,
+      failedItems,
+      pendingItems,
+      totalStorageBytes,
+      totalDurationSec: Number(totalDurationSec.toFixed(2)),
+      storageLocations: [SHABDAFUN_AUDIO_ROOT, APPROVED_VOICE_CONFIG.legacyStorageRoot],
+      manifestPath: `${SHABDAFUN_AUDIO_ROOT}/manifest/audio-manifest.json`,
+    };
+  }
+
+  getExportZipInfo(): {
+    exists: boolean;
+    fileCount: number;
+    totalBytes: number;
+    createdAt: string | null;
+    downloadEndpoint: string;
+  } {
+    const exists = fs.existsSync(this.exportZipPath);
+    if (!exists) {
+      return {
+        exists: false,
+        fileCount: 0,
+        totalBytes: 0,
+        createdAt: null,
+        downloadEndpoint: '/api/admin/audio/export-zip',
+      };
+    }
+    try {
+      const stat = fs.statSync(this.exportZipPath);
+      return {
+        exists: true,
+        fileCount: this.lastZipResult?.fileCount ?? 0,
+        totalBytes: stat.size,
+        createdAt: this.lastZipResult?.createdAt ?? stat.mtime.toISOString(),
+        downloadEndpoint: '/api/admin/audio/export-zip',
+      };
+    } catch {
+      return {
+        exists: false,
+        fileCount: 0,
+        totalBytes: 0,
+        createdAt: null,
+        downloadEndpoint: '/api/admin/audio/export-zip',
+      };
+    }
+  }
+
+  /**
+   * Verifies every stored recording on disk and builds a standards-compliant ZIP archive
+   * containing all verified WAV/audio files organized by folder + `manifest/audio-manifest.json`.
+   */
+  buildLibraryZipArchive(): {
+    zip: ZipArchiveResult;
+    verification: LibraryVerificationReport;
+  } {
+    const verification = this.verifyLibraryIntegrity();
+    const entries: ZipInputEntry[] = [];
+    const seenZipNames = new Set<string>();
+
+    for (const asset of this.assets) {
+      if (!asset.fileLocation) continue;
+      if (asset.approvalStatus === 'rejected' || asset.approvalStatus === 'outdated') continue;
+      const fullPath = this.resolveSafeFilePath(asset.fileLocation);
+      if (!fullPath || !fs.existsSync(fullPath)) continue;
+      try {
+        const buf = fs.readFileSync(fullPath);
+        const fmt = detectAudioFormatFromMagicBytes(buf);
+        if (!fmt) continue;
+        if (fmt === 'wav' && !parseWavHeader(buf).valid) continue;
+
+        const bucket = resolveShabdafunAudioBucket(asset);
+        const baseName = path.basename(asset.fileLocation);
+        let zipEntryName = `shabdafun-audio/${bucket}/${baseName}`;
+        if (seenZipNames.has(zipEntryName)) {
+          zipEntryName = `shabdafun-audio/${bucket}/${sanitizeAssetId(asset.id)}-${baseName}`;
+        }
+        seenZipNames.add(zipEntryName);
+        entries.push({ name: zipEntryName, data: buf });
+      } catch {
+        // Skip unreadable file
+      }
+    }
+
+    const manifestDoc = this.buildPersistentManifestDocument();
+    const manifestBuf = Buffer.from(JSON.stringify(manifestDoc, null, 2), 'utf8');
+    entries.push({
+      name: 'shabdafun-audio/manifest/audio-manifest.json',
+      data: manifestBuf,
+    });
+
+    const zip = createZipArchive(entries, this.exportZipPath);
+    this.lastZipResult = zip;
+    return { zip, verification };
+  }
+
+  /**
+   * Returns the latest persisted Sanskrit Pronunciation Quality Evaluation report (if available).
+   */
+  getPronunciationQualityReport(): PronunciationQualityReport | null {
+    if (this.lastPronunciationReport) {
+      return this.lastPronunciationReport;
+    }
+    try {
+      if (fs.existsSync(this.pronunciationQualityReportPath)) {
+        const parsed = JSON.parse(
+          fs.readFileSync(this.pronunciationQualityReportPath, 'utf8'),
+        ) as PronunciationQualityReport;
+        if (parsed && typeof parsed.totalTested === 'number') {
+          this.lastPronunciationReport = parsed;
+          return parsed;
+        }
+      }
+    } catch {
+      // Ignore corrupt report file; caller can run a fresh evaluation
+    }
+    return null;
+  }
+
+  /**
+   * Runs the 7-criteria classical Sanskrit pronunciation quality evaluation over all
+   * stored VEXYL Sanskrit recordings and persists the report to disk.
+   */
+  async runPronunciationQualityEvaluation(options?: {
+    maxItems?: number;
+    multimodalSampleLimit?: number;
+  }): Promise<PronunciationQualityReport> {
+    const report = await evaluateStoredSanskritLibrary({
+      assets: this.assets,
+      resolveFilePath: (loc) => this.resolveSafeFilePath(loc),
+      maxItems: options?.maxItems,
+      multimodalSampleLimit: options?.multimodalSampleLimit ?? 0,
+    });
+    this.lastPronunciationReport = report;
+    try {
+      fs.mkdirSync(this.libraryDir, { recursive: true });
+      const tmpPath = `${this.pronunciationQualityReportPath}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(report, null, 2), 'utf8');
+      fs.renameSync(tmpPath, this.pronunciationQualityReportPath);
+    } catch {
+      // Keep in-memory report even if disk persist fails
+    }
+    return report;
+  }
+
+  /**
+   * Selectively regenerates ONLY recordings flagged as needing review in the pronunciation
+   * quality report using the locked VEXYL TTS Aryan voice. Never overwrites approved
+   * recordings unless `includeApproved: true` is explicitly passed by an authorized developer.
+   */
+  async regenerateFlaggedPronunciationAssets(options?: {
+    assetIds?: string[];
+    includeApproved?: boolean;
+    maxToRegenerate?: number;
+  }): Promise<{
+    ok: boolean;
+    attempted: number;
+    succeeded: number;
+    failed: number;
+    skippedApproved: number;
+    regeneratedIds: string[];
+    errors: Array<{ assetId: string; message: string }>;
+    report: PronunciationQualityReport;
+  }> {
+    const currentReport =
+      this.getPronunciationQualityReport() ?? (await this.runPronunciationQualityEvaluation());
+
+    const requestedIds =
+      Array.isArray(options?.assetIds) && options.assetIds.length > 0
+        ? new Set(options.assetIds)
+        : null;
+
+    const flaggedCandidates = currentReport.flaggedItems.filter((item) =>
+      requestedIds ? requestedIds.has(item.assetId) : true,
+    );
+
+    const maxToRegenerate = Math.max(1, Math.min(50, options?.maxToRegenerate ?? 25));
+    const includeApproved = Boolean(options?.includeApproved);
+
+    let attempted = 0;
+    let succeeded = 0;
+    let failed = 0;
+    let skippedApproved = 0;
+    const regeneratedIds: string[] = [];
+    const errors: Array<{ assetId: string; message: string }> = [];
+
+    for (const item of flaggedCandidates) {
+      if (attempted >= maxToRegenerate) break;
+      const asset = this.getAssetById(item.assetId);
+      if (!asset || asset.kind === 'sfx' || asset.languageCode !== 'sa') continue;
+
+      if (asset.approvalStatus === 'approved' && !includeApproved) {
+        skippedApproved += 1;
+        continue;
+      }
+
+      attempted += 1;
+      const outcome = await this.adminGenerateOrRegenerate(asset.id, APPROVED_VOICE_CONFIG.voiceId, {
+        confirmOverwriteApproved: includeApproved,
+      });
+      if (outcome && outcome.ok) {
+        succeeded += 1;
+        regeneratedIds.push(asset.id);
+      } else {
+        failed += 1;
+        errors.push({
+          assetId: asset.id,
+          message: outcome ? outcome.message : 'Asset not found or cannot be regenerated.',
+        });
+      }
+    }
+
+    const updatedReport = await this.runPronunciationQualityEvaluation();
+    return {
+      ok: failed === 0,
+      attempted,
+      succeeded,
+      failed,
+      skippedApproved,
+      regeneratedIds,
+      errors,
+      report: updatedReport,
     };
   }
 }

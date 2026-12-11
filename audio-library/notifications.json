@@ -1,0 +1,24 @@
+[
+  {
+    "id": "notif-1796814724153-a3f059",
+    "eventType": "section_completed",
+    "title": "Section Completed: Frog Feedback",
+    "message": "Finished \"Frog Feedback\": 1 generated, 0 skipped, 0 failed.",
+    "sectionName": "Frog Feedback",
+    "completionPct": 100,
+    "timestamp": "2026-12-09T11:12:04.153Z",
+    "status": "success",
+    "read": false
+  },
+  {
+    "id": "notif-1796814599848-4940aa",
+    "eventType": "section_started",
+    "title": "Section Generation Started: Frog Feedback",
+    "message": "Queued 1 Sanskrit recording for \"Frog Feedback\" via VEXYL Aryan.",
+    "sectionName": "Frog Feedback",
+    "completionPct": 0.6,
+    "timestamp": "2026-12-09T11:09:59.848Z",
+    "status": "info",
+    "read": false
+  }
+]

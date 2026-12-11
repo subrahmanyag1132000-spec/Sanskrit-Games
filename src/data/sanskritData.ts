@@ -1,10 +1,10 @@
-import { CHITRA_PADA_KOSHA_RAW } from './chitraPadaKoshaData';
+import { CHITRA_PADA_KOSHA_RAW } from './chitraPadaKoshaData.ts';
 import {
   devanagariToPhonetic,
   devanagariToRomanSearch,
   splitDevanagariSyllables,
   transliterateDevanagariToIAST,
-} from '../utils/devanagari';
+} from '../utils/devanagari.ts';
 
 export type DifficultyLevel = 'starter' | 'explorer' | 'scholar';
 

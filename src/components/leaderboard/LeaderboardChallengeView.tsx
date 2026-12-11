@@ -178,6 +178,12 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
     : 25;
 
   const loadLeaderboard = useCallback(async () => {
+    if (!firebaseUser) {
+      setEntries([]);
+      setBoardError(null);
+      setLoadingBoard(false);
+      return;
+    }
     setLoadingBoard(true);
     setBoardError(null);
     try {
@@ -193,7 +199,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
     } finally {
       setLoadingBoard(false);
     }
-  }, [ageGroupFilter, timeframe, category]);
+  }, [firebaseUser, ageGroupFilter, timeframe, category]);
 
   const loadChallenges = useCallback(async () => {
     if (!profile) {
@@ -368,7 +374,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
   return (
     <div className="space-y-5 sm:space-y-6">
       {/* Compact Top Arena Header */}
-      <section className="bevel-highlight relative overflow-hidden rounded-2xl sm:rounded-[28px] border-2 border-violet-300/80 dark:border-violet-500/35 bg-gradient-to-br from-amber-50/75 via-white to-violet-50/85 dark:from-[#211A30] dark:via-[#182030] dark:to-[#241D14] p-4 sm:p-6 shadow-[0_5px_0_#6D28D9,0_14px_26px_-12px_rgba(109,40,217,0.22)]">
+      <section className="glass-panel relative overflow-hidden rounded-2xl sm:rounded-[28px] p-4 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
             <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-violet-700 dark:text-violet-300">
@@ -388,7 +394,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
             <div
               role="tablist"
               aria-label="Leaderboard and Challenge views"
-              className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex p-1 rounded-2xl bg-[#EFECE4]/90 dark:bg-[#141B29] border border-slate-200 dark:border-white/10 shadow-xs gap-1"
+              className="glass-inset w-full sm:w-auto grid grid-cols-2 sm:inline-flex p-1 rounded-2xl gap-1"
             >
               <button
                 type="button"
@@ -460,14 +466,14 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
       {activeTab === 'leaderboard' && (
         <div className="space-y-6">
           {/* Controls Bar: Timeframe, Refresh & Topic */}
-          <div className="bevel-highlight bg-white dark:bg-[#182030] border border-slate-200 dark:border-slate-700/80 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 space-y-3 shadow-xs">
+          <div className="glass-panel rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               {/* Timeframe Switch (for Overall Points) */}
               <div className="flex items-center justify-between w-full gap-2">
                 <div
                   role="group"
                   aria-label="Leaderboard timeframe"
-                  className="inline-flex p-1 rounded-xl bg-[#EFECE4] dark:bg-[#141B29] gap-1"
+                  className="glass-inset inline-flex p-1 rounded-xl gap-1"
                 >
                   {(
                     [

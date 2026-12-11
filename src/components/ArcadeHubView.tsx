@@ -109,7 +109,7 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
               playPop();
               onBack();
             }}
-            className="arcade-press inline-flex items-center gap-1.5 min-h-[42px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#182030] border border-slate-200 dark:border-white/12 hover:bg-slate-50 dark:hover:bg-[#212A3E] text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 transition-all cursor-pointer shrink-0"
+            className="glass-control arcade-press inline-flex items-center gap-1.5 min-h-[42px] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
             <span>{activeCategory !== 'all' ? 'All Games' : 'Home'}</span>
@@ -150,7 +150,7 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
               className={`arcade-press min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold border whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                 isSelected
                   ? 'bg-[#EA580C] text-white border-[#C2410C] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_2px_0_#9A3412]'
-                  : 'bg-white dark:bg-[#182030] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-orange-300 dark:hover:border-orange-500/40'
+                  : 'glass-control text-slate-700 dark:text-slate-200 hover:border-orange-300 dark:hover:border-orange-500/40'
               }`}
             >
               {cat.label} ({cat.gameIds.length})

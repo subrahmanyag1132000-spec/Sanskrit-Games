@@ -9,7 +9,13 @@ import { DeveloperModeProvider } from './contexts/DeveloperModeContext';
 import { StarEconomyProvider } from './contexts/StarEconomyContext';
 
 initTheme();
-registerSW({ immediate: true });
+registerSW({
+  immediate: true,
+  onNeedReload() {
+    // Allow updated service worker caches to activate cleanly in the background
+    // without forcing an unexpected mid-session reload that interrupts learner progress.
+  },
+});
 
 createRoot(document.getElementById('root')!).render(
   <FirebaseErrorBoundary>

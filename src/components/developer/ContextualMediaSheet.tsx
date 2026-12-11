@@ -387,7 +387,7 @@ export const ContextualMediaSheet: React.FC = () => {
     }
   };
 
-  // ---- Audio Playback (Draft -> Active Custom -> Approved AI Kore) ----
+  // ---- Audio Playback (Draft -> Active Custom -> Approved VEXYL Aryan) ----
   const handlePlayCurrentAudio = async () => {
     if (isPlayingAudio) {
       stopAudioPreview();
@@ -414,7 +414,7 @@ export const ContextualMediaSheet: React.FC = () => {
       return;
     }
 
-    // Play existing approved AI Kore voice for this exact item
+    // Play existing approved VEXYL Aryan voice for this exact item
     const textToSpeak = editTarget.sanskritText || editTarget.itemLabel;
     if (!textToSpeak) return;
     setIsPlayingAudio(true);
@@ -472,7 +472,7 @@ export const ContextualMediaSheet: React.FC = () => {
         type: 'err',
         text:
           kind === 'audio'
-            ? 'This item is using the approved default Kore recording. Record or upload custom audio first.'
+            ? 'This item is using the approved default Aryan (VEXYL) recording. Record or upload custom audio first.'
             : `No custom ${kind} is attached to this item.`,
       });
       return;

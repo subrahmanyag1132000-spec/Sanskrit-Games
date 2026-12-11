@@ -516,11 +516,11 @@ async function runAllTests() {
   const audioStore = new AudioLibraryStore(rootDir);
 
   const saptaWavPath = path.resolve(rootDir, 'public/audio/vocabulary/p1-num-sapta-v1.wav');
-  const uttamamWavPath = path.resolve(rootDir, 'public/audio/companion-correct-kore.wav');
+  const uttamamRef = audioStore.getStoredReferenceAudio('उत्तमम्!');
 
-  if (process.env.GEMINI_API_KEY?.trim() && fs.existsSync(saptaWavPath) && fs.existsSync(uttamamWavPath)) {
+  if (process.env.GEMINI_API_KEY?.trim() && fs.existsSync(saptaWavPath) && uttamamRef) {
     const saptaBuf = fs.readFileSync(saptaWavPath);
-    const uttamamBuf = fs.readFileSync(uttamamWavPath);
+    const uttamamBuf = uttamamRef.buffer;
 
     await checkAsync('Live: Pure silence WAV is immediately rejected as unassessable (0%, no mastery)', async () => {
       const silenceWav = synthesizeSpeechWav([{ kind: 'silence', ms: 1000 }]);

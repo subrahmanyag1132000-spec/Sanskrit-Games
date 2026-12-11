@@ -7,11 +7,19 @@
     --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
     --font-devanagari: 'Noto Sans Devanagari', 'Plus Jakarta Sans', sans-serif;
 
-    /* Psychologically Balanced Warm Arcade Canvas & Surfaces (Light) */
-    --bg-canvas: #FAF7F0;
+    /* Psychologically Balanced Warm Daylight Canvas & Refined Glass Tokens (Light) */
+    --bg-canvas: #F8F5EE;
     --bg-surface: #FFFFFF;
-    --bg-subtle: #F2EDE2;
-    --bg-chrome: rgba(250, 247, 240, 0.88);
+    --bg-subtle: #F1ECE1;
+    --bg-chrome: rgba(250, 248, 243, 0.86);
+    --glass-bg: rgba(255, 255, 255, 0.84);
+    --glass-bg-strong: rgba(255, 255, 255, 0.91);
+    --glass-control-bg: rgba(255, 255, 255, 0.80);
+    --glass-inset-bg: rgba(241, 245, 249, 0.72);
+    --glass-border: rgba(255, 255, 255, 0.82);
+    --glass-outer-ring: rgba(15, 23, 42, 0.08);
+    --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.08) 42%, rgba(255, 255, 255, 0) 100%);
+    --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 2px 6px -1px rgba(15, 23, 42, 0.05), 0 12px 28px -14px rgba(15, 23, 42, 0.11);
     --border-hairline: rgba(30, 41, 59, 0.09);
     --text-primary: #0F172A;
     --text-secondary: #475569;
@@ -28,11 +36,19 @@
   }
 
   .dark {
-    /* Calm Deep Indigo-Slate Canvas & Surfaces (Dark) */
-    --bg-canvas: #0E131D;
-    --bg-surface: #182030;
-    --bg-subtle: #212A3E;
-    --bg-chrome: rgba(14, 19, 29, 0.88);
+    /* Calm Deep Indigo-Slate Canvas & Refined Glass Tokens (Dark) */
+    --bg-canvas: #0D131F;
+    --bg-surface: #172032;
+    --bg-subtle: #1F2A40;
+    --bg-chrome: rgba(13, 19, 31, 0.84);
+    --glass-bg: rgba(23, 32, 50, 0.80);
+    --glass-bg-strong: rgba(25, 35, 55, 0.88);
+    --glass-control-bg: rgba(30, 41, 63, 0.74);
+    --glass-inset-bg: rgba(15, 23, 42, 0.56);
+    --glass-border: rgba(255, 255, 255, 0.13);
+    --glass-outer-ring: rgba(0, 0, 0, 0.36);
+    --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.02) 40%, rgba(255, 255, 255, 0) 100%);
+    --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.10) inset, 0 4px 12px -4px rgba(0, 0, 0, 0.38), 0 14px 30px -16px rgba(0, 0, 0, 0.52);
     --border-hairline: rgba(255, 255, 255, 0.11);
     --text-primary: #F4F6FA;
     --text-secondary: #A6B2C7;
@@ -79,6 +95,22 @@
   }
 }
 
+/* Subtle atmospheric light canvas so translucent glass borders & specular highlights read cleanly */
+.shabdafun-canvas {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(62rem 36rem at 8% -6%, rgba(59, 130, 246, 0.075), transparent 62%),
+    radial-gradient(52rem 32rem at 94% 4%, rgba(16, 185, 129, 0.065), transparent 60%),
+    radial-gradient(48rem 28rem at 52% 102%, rgba(245, 158, 11, 0.055), transparent 64%);
+}
+.dark .shabdafun-canvas {
+  background-color: var(--bg-canvas);
+  background-image:
+    radial-gradient(58rem 34rem at 10% -8%, rgba(59, 130, 246, 0.12), transparent 62%),
+    radial-gradient(50rem 30rem at 92% 6%, rgba(20, 184, 166, 0.09), transparent 60%),
+    radial-gradient(44rem 26rem at 50% 104%, rgba(139, 92, 246, 0.08), transparent 65%);
+}
+
 .font-devanagari {
   font-family: var(--font-devanagari);
   line-height: 1.48;
@@ -98,19 +130,97 @@
   display: none;
 }
 
-/* Frosted tactile header & bottom tab chrome */
+/* Refined Low-Blur Glass Navigation Chrome (crisp, zero heavy fog) */
 .apple-chrome {
   background-color: var(--bg-chrome);
-  backdrop-filter: saturate(175%) blur(18px);
-  -webkit-backdrop-filter: saturate(175%) blur(18px);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 100%);
+  backdrop-filter: saturate(135%) blur(8px);
+  -webkit-backdrop-filter: saturate(135%) blur(8px);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.65) inset, 0 6px 18px -12px rgba(15, 23, 42, 0.12);
+}
+.dark .apple-chrome {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(255, 255, 255, 0) 100%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 8px 20px -12px rgba(0, 0, 0, 0.5);
+}
+
+/* Primary Premium Glass Panel — subtle transparency, thin light border, soft specular reflection, low blur */
+.glass-panel {
+  background-color: var(--glass-bg);
+  background-image: var(--glass-sheen);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow), 0 0 0 1px var(--glass-outer-ring);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+@media (min-width: 640px) {
+  .glass-panel {
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+}
+
+/* Compact Glass HUD / Status Bar */
+.glass-hud {
+  background-color: var(--glass-bg-strong);
+  background-image: var(--glass-sheen);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.85) inset, 0 2px 8px -4px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--glass-outer-ring);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.dark .glass-hud {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.09) inset, 0 4px 12px -4px rgba(0, 0, 0, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Refined Glass Tile Overlay — adds specular top light edge and layered glass depth to colored tiles */
+.glass-tile {
+  background-image: linear-gradient(165deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.14) 38%, rgba(255, 255, 255, 0) 76%);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.dark .glass-tile {
+  background-image: linear-gradient(165deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.02) 38%, rgba(255, 255, 255, 0) 76%);
+}
+
+/* Crisp Glass Control (secondary buttons, inputs, selects, back buttons) */
+.glass-control {
+  background-color: var(--glass-control-bg);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0) 60%);
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.88) inset, 0 1px 2px rgba(15, 23, 42, 0.05);
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.glass-control:hover:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.95);
+  border-color: rgba(15, 23, 42, 0.18);
+}
+.dark .glass-control {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 60%);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset, 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+.dark .glass-control:hover:not(:disabled) {
+  background-color: rgba(38, 52, 78, 0.88);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+/* Inset Glass Track / Segmented Switcher Well */
+.glass-inset {
+  background-color: var(--glass-inset-bg);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+.dark .glass-inset {
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 /* Subtle top specular bevel for premium 3D arcade cards */
 .bevel-highlight {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 .dark .bevel-highlight {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
 }
 
 /* Tactile 3D interactive press-in for standard CTA buttons (zero layout shift) */

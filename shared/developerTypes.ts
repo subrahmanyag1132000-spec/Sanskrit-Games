@@ -1,4 +1,4 @@
-import type { GameId } from '../src/data/sanskritData';
+import type { GameId } from '../src/data/sanskritData.ts';
 
 export type DevModuleId =
   | 'overview'

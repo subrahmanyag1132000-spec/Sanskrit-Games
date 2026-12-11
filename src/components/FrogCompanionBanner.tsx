@@ -1,12 +1,14 @@
 import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { MandukaFrog, type FrogPose } from './MandukaFrog';
+import type { FrogFeedbackEmotion } from '../../shared/frogFeedbackEngine';
 
 export type CompanionMood = 'idle' | 'correct' | 'wrong' | 'hopping';
 
 interface FrogCompanionBannerProps {
   mood: CompanionMood;
   mouthOpen: number;
+  emotion?: FrogFeedbackEmotion;
   reactionKey: number;
   message: string;
   subtext?: string;
@@ -20,6 +22,7 @@ interface FrogCompanionBannerProps {
 export const FrogCompanionBanner: React.FC<FrogCompanionBannerProps> = ({
   mood,
   mouthOpen,
+  emotion,
   reactionKey,
   message,
   subtext,
@@ -104,6 +107,7 @@ export const FrogCompanionBanner: React.FC<FrogCompanionBannerProps> = ({
           <MandukaFrog
             pose={frogPose}
             mouthOpen={mouthOpen}
+            emotion={emotion}
             reactionKey={reactionKey}
             className="w-14 h-12"
           />

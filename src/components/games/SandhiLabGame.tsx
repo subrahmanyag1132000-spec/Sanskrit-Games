@@ -24,6 +24,7 @@ import {
 import { AudioSpeakerButton } from '../AudioSpeakerButton';
 import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
 import { FrogCompanionBanner, type CompanionMood } from '../FrogCompanionBanner';
+import type { FrogFeedbackEmotion } from '../../../shared/frogFeedbackEngine';
 import { MINI_TILE_SPRING } from '../ArcadeTileElements';
 
 type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'GAME_OVER' | 'SUTRA_GUIDE';
@@ -75,6 +76,8 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
   const [solved, setSolved] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'correct' | 'wrong'; text: string } | null>(null);
   const [companionMood, setCompanionMood] = useState<CompanionMood>('idle');
+  const [companionEmotion, setCompanionEmotion] = useState<FrogFeedbackEmotion | undefined>(undefined);
+  const [companionHeadline, setCompanionHeadline] = useState<string | null>(null);
   const [mouthOpen, setMouthOpen] = useState(0);
   const [reactionKey, setReactionKey] = useState(0);
   const hopTimerRef = useRef<number | null>(null);
@@ -210,10 +213,23 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
       setSolved(true);
       setCompanionMood('correct');
       setReactionKey((k) => k + 1);
-      // Speaks "उत्तमम्!" first in studio voice, then plays happy frog croak cleanly after
-      speakCompanionFeedback('correct', ({ mouthOpen: nextMouth }) => {
-        setMouthOpen(nextMouth);
-      });
+      const answerSpoken =
+        labMode === 'identify-sutra'
+          ? currentSutra.sutraDevanagari
+          : currentPuzzle.result.devanagari;
+      const selection = speakCompanionFeedback(
+        'correct',
+        ({ mouthOpen: nextMouth }) => {
+          setMouthOpen(nextMouth);
+        },
+        {
+          correctAnswerText: answerSpoken,
+          correctAnswerKind: labMode === 'identify-sutra' ? 'sutra' : 'sanskrit',
+          context: 'learning',
+        },
+      );
+      setCompanionEmotion(selection.emotion);
+      setCompanionHeadline(selection.spokenLine);
 
       const clean = wrongIds.length === 0;
       const gained = clean ? 150 : 75;
@@ -228,17 +244,22 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
     } else {
       setCompanionMood('wrong');
       setReactionKey((k) => k + 1);
-      // Speaks "Uh-un! Na-na-na-na!" playfully, then plays gentle frog croak cleanly after
-      speakCompanionFeedback('wrong', ({ mouthOpen: nextMouth }) => {
-        setMouthOpen(nextMouth);
-      });
+      const selection = speakCompanionFeedback(
+        'wrong',
+        ({ mouthOpen: nextMouth }) => {
+          setMouthOpen(nextMouth);
+        },
+        { context: 'learning' },
+      );
+      setCompanionEmotion(selection.emotion);
+      setCompanionHeadline(selection.spokenLine);
       setWrongIds((prev) => (prev.includes(opt.id) ? prev : [...prev, opt.id]));
       setFeedback({
         type: 'wrong',
         text:
           labMode === 'identify-sutra'
-            ? `Look closely at the meeting sounds: ${currentPuzzle.ruleHint}`
-            : `Apply ${currentSutra.sutraDevanagari} (${currentSutra.sutraRef}): ${currentPuzzle.ruleHint}`,
+            ? `${selection.expression.english} Look closely at the meeting sounds: ${currentPuzzle.ruleHint}`
+            : `${selection.expression.english} Apply ${currentSutra.sutraDevanagari} (${currentSutra.sutraRef}): ${currentPuzzle.ruleHint}`,
       });
     }
   };
@@ -887,12 +908,13 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
             <FrogCompanionBanner
               mood={companionMood}
               mouthOpen={mouthOpen}
+              emotion={companionEmotion}
               reactionKey={reactionKey}
               message={
                 companionMood === 'correct'
-                  ? 'उत्तमम्! (Uttamam!)'
+                  ? companionHeadline || 'उत्तमम्!'
                   : companionMood === 'wrong'
-                    ? 'Uh-un! Na-na-na-na!'
+                    ? companionHeadline || 'पुनः प्रयत्नं करोतु!'
                     : companionMood === 'hopping'
                       ? 'Croak! Croak! Hopping to the next Sandhi!'
                       : 'Choose the right Sandhi match — Manduka is cheering you on!'

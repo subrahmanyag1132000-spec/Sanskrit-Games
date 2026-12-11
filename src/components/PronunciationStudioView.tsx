@@ -29,6 +29,7 @@ import {
 } from '../../shared/sanskritPhonetics';
 import { AudioSpeakerButton } from './AudioSpeakerButton';
 import { FrogCompanionBanner, type CompanionMood } from './FrogCompanionBanner';
+import type { FrogFeedbackEmotion } from '../../shared/frogFeedbackEngine';
 import { WordVisual } from './WordVisual';
 import { MINI_TILE_SPRING } from './ArcadeTileElements';
 import { DeveloperEditTrigger } from './developer/DeveloperEditTrigger';
@@ -149,6 +150,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
   const [isReplayingSelf, setIsReplayingSelf] = useState(false);
 
   const [companionMood, setCompanionMood] = useState<CompanionMood>('idle');
+  const [companionEmotion, setCompanionEmotion] = useState<FrogFeedbackEmotion | undefined>(undefined);
   const [companionMessage, setCompanionMessage] = useState(
     'Tap Listen First to hear the Sanskrit word, then press Speak Into Mic!',
   );
@@ -276,6 +278,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
       if (withCroak) {
         playNextWordFrogCroak();
         setCompanionMood('hopping');
+        setCompanionEmotion(undefined);
         setReactionKey((k) => k + 1);
         setCompanionMessage(`Croak! Croak! Let’s practice ${nextWord.devanagari} (${nextBlueprint.iast})!`);
         setCompanionSubtext(`Meaning: ${nextWord.english} · ${nextBlueprint.summaryCue}`);
@@ -385,20 +388,35 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
 
         if (!evalResult.assessable) {
           setCompanionMood('idle');
+          setCompanionEmotion(undefined);
           setCompanionMessage('Unable to assess clearly. Please try again.');
           setCompanionSubtext(evalResult.tip);
         } else if (evalResult.passed && evalResult.mastered) {
           const isFirstTime = !practicedWordIds.includes(word.id);
+          const selection = speakCompanionFeedback(
+            'correct',
+            (state) => setMouthOpen(state.mouthOpen),
+            {
+              correctAnswerText: word.devanagari,
+              correctAnswerItemKey: `word:${word.id}`,
+              context: 'learning',
+            },
+          );
           setCompanionMood('correct');
-          setCompanionMessage(`उत्तमम्! ${evalResult.score}% pronunciation accuracy on ${word.devanagari}!`);
+          setCompanionEmotion(selection.emotion);
+          setCompanionMessage(`${selection.spokenLine} (${evalResult.score}% accuracy)`);
           setCompanionSubtext(evalResult.feedback);
-          speakCompanionFeedback('correct', (state) => setMouthOpen(state.mouthOpen));
           onPronunciationSuccess(word, evalResult.score, isFirstTime);
         } else {
+          const selection = speakCompanionFeedback(
+            'wrong',
+            (state) => setMouthOpen(state.mouthOpen),
+            { context: 'learning' },
+          );
           setCompanionMood('wrong');
-          setCompanionMessage(evalResult.feedback);
+          setCompanionEmotion(selection.emotion);
+          setCompanionMessage(`${selection.spokenLine} · ${evalResult.feedback}`);
           setCompanionSubtext(evalResult.tip);
-          speakCompanionFeedback('wrong', (state) => setMouthOpen(state.mouthOpen));
         }
       } catch (err: unknown) {
         const msg =
@@ -407,6 +425,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
             : 'Unable to assess clearly. Please try again.';
         setErrorMessage(msg);
         setCompanionMood('idle');
+        setCompanionEmotion(undefined);
         setCompanionMessage('Unable to assess clearly. Please try again.');
         setCompanionSubtext(msg);
       } finally {
@@ -509,6 +528,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
       recorder.start();
       setIsRecording(true);
       setCompanionMood('idle');
+      setCompanionEmotion(undefined);
       setCompanionMessage(`Listening… Say "${currentWord.devanagari}" (${wordBlueprint.iast}) clearly!`);
       setCompanionSubtext('Tap Stop & Check right after you finish speaking (auto-stops in 4.5 seconds).');
 
@@ -604,6 +624,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
       {/* Manduka Frog Companion Feedback */}
       <FrogCompanionBanner
         mood={companionMood}
+        emotion={companionEmotion}
         mouthOpen={mouthOpen}
         reactionKey={reactionKey}
         message={companionMessage}

@@ -1,11 +1,16 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Lightbulb, RotateCcw, Trophy, CheckCircle2 } from 'lucide-react';
 import { CATEGORIES, SANSKRIT_WORDS, type SanskritWord, type WordCategory } from '../../data/sanskritData';
-import { playCorrect, playPop, playVictory, playWrong, speakSanskrit } from '../../utils/sound';
+import { playPop, playVictory, speakCompanionFeedback } from '../../utils/sound';
 import { WordVisual } from '../WordVisual';
 import { deduplicateWordsByMeaning } from '../../utils/quizOptions';
 import { AudioSpeakerButton } from '../AudioSpeakerButton';
 import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
+import { useLearnerAuth } from '../../contexts/LearnerAuthContext';
+import {
+  selectEligibleRecognitionWords,
+  type WordRecognitionHistoryState,
+} from '../../../shared/wordRecognitionHistory';
 
 type GamePhase = 'TITLE_MENU' | 'PLAYING' | 'GAME_OVER';
 type GridMode = 'phonetic' | 'devanagari';
@@ -43,6 +48,7 @@ function generateBoard(
   mode: GridMode,
   targetCount: PuzzleSize,
   topic: WordCategory | 'All' = 'All',
+  history?: WordRecognitionHistoryState,
 ): PuzzleBoard {
   const size =
     mode === 'phonetic'
@@ -61,20 +67,28 @@ function generateBoard(
       ? w.romanSearch.length >= 4 && w.romanSearch.length <= size - 1
       : w.syllables.length >= 2 && w.syllables.length <= 3;
 
-  const primaryPool = shuffle(
-    deduplicateWordsByMeaning(
-      SANSKRIT_WORDS.filter((w) => fitsGrid(w) && (topic === 'All' || w.category === topic)),
-    ),
+  const rawPrimary = deduplicateWordsByMeaning(
+    SANSKRIT_WORDS.filter((w) => fitsGrid(w) && (topic === 'All' || w.category === topic)),
   );
-  const fallbackPool =
+  const rawFallback =
     topic === 'All'
       ? []
-      : shuffle(
-          deduplicateWordsByMeaning(
-            SANSKRIT_WORDS.filter((w) => fitsGrid(w) && w.category !== topic),
-          ),
+      : deduplicateWordsByMeaning(
+          SANSKRIT_WORDS.filter((w) => fitsGrid(w) && w.category !== topic),
         );
-  const pool = deduplicateWordsByMeaning([...primaryPool, ...fallbackPool]);
+
+  const primaryEligible = selectEligibleRecognitionWords({
+    pool: rawPrimary,
+    count: rawPrimary.length,
+    history,
+  }).selected;
+  const fallbackEligible = selectEligibleRecognitionWords({
+    pool: rawFallback,
+    count: rawFallback.length,
+    history,
+  }).selected;
+
+  const pool = deduplicateWordsByMeaning([...primaryEligible, ...fallbackEligible]);
 
   for (const word of pool) {
     if (placed.length >= targetCount) break;
@@ -154,11 +168,14 @@ function getLineCells(start: { r: number; c: number }, end: { r: number; c: numb
 }
 
 export const WordSeekGame: React.FC<WordSeekGameProps> = ({ onComplete }) => {
+  const { wordRecognitionHistory, recordRecognizedWords } = useLearnerAuth();
   const [phase, setPhase] = useState<GamePhase>('TITLE_MENU');
   const [mode, setMode] = useState<GridMode>('phonetic');
   const [puzzleSize, setPuzzleSize] = useState<PuzzleSize>(7);
   const [topicFilter, setTopicFilter] = useState<WordCategory | 'All'>('All');
-  const [board, setBoard] = useState<PuzzleBoard>(() => generateBoard('phonetic', 7, 'All'));
+  const [board, setBoard] = useState<PuzzleBoard>(() =>
+    generateBoard('phonetic', 7, 'All', wordRecognitionHistory),
+  );
   const [foundIds, setFoundIds] = useState<string[]>([]);
   const [startCell, setStartCell] = useState<{ r: number; c: number } | null>(null);
   const [hoverCell, setHoverCell] = useState<{ r: number; c: number } | null>(null);
@@ -178,7 +195,11 @@ export const WordSeekGame: React.FC<WordSeekGameProps> = ({ onComplete }) => {
       setMode(selectedMode);
       setPuzzleSize(size);
       setTopicFilter(topic);
-      setBoard(generateBoard(selectedMode, size, topic));
+      const nextBoard = generateBoard(selectedMode, size, topic, wordRecognitionHistory);
+      setBoard(nextBoard);
+      if (nextBoard.placed.length > 0) {
+        recordRecognizedWords(nextBoard.placed.map((p) => p.word.id));
+      }
       setFoundIds([]);
       setStartCell(null);
       setHoverCell(null);
@@ -187,7 +208,7 @@ export const WordSeekGame: React.FC<WordSeekGameProps> = ({ onComplete }) => {
       setStatusMessage('Tap the first tile, then tap the last tile of any word on the list!');
       setPhase('PLAYING');
     },
-    [mode, puzzleSize, topicFilter],
+    [mode, puzzleSize, topicFilter, wordRecognitionHistory, recordRecognizedWords],
   );
 
   const nextUnfound = useMemo(
@@ -260,15 +281,18 @@ export const WordSeekGame: React.FC<WordSeekGameProps> = ({ onComplete }) => {
     });
 
     if (matched) {
-      playCorrect();
-      speakSanskrit(matched.word.devanagari, matched.word.phonetic, 'sanskrit', undefined, `word:${matched.word.id}`);
+      const selection = speakCompanionFeedback('correct', undefined, {
+        correctAnswerText: matched.word.devanagari,
+        correctAnswerItemKey: `word:${matched.word.id}`,
+        context: 'fast-paced',
+      });
       const nextFound = [...foundIds, matched.word.id];
       setFoundIds(nextFound);
       setStartCell(null);
       setHoverCell(null);
       setHintLevel(0);
       setStatusMessage(
-        `Found ${matched.word.devanagari} (${matched.word.phonetic}) — ${matched.word.english}!`,
+        `${selection.spokenLine} (${matched.word.phonetic}) — ${matched.word.english}`,
       );
 
       if (nextFound.length === board.placed.length) {
@@ -281,10 +305,10 @@ export const WordSeekGame: React.FC<WordSeekGameProps> = ({ onComplete }) => {
         }, 650);
       }
     } else {
-      playWrong();
+      const selection = speakCompanionFeedback('wrong', undefined, { context: 'fast-paced' });
       setStartCell(null);
       setHoverCell(null);
-      setStatusMessage('Not one of the hidden words — try tapping the first and last tile again!');
+      setStatusMessage(`${selection.spokenLine} — Not one of the hidden words, try tapping the first and last tile again!`);
     }
   };
 

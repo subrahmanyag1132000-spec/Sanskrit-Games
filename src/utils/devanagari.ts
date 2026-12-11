@@ -1,4 +1,4 @@
-import type { SyllableTile } from '../data/sanskritData';
+import type { SyllableTile } from '../data/sanskritData.ts';
 
 const VOWELS: Record<string, string> = {
   'अ': 'a',

@@ -643,12 +643,16 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
           const attemptsOnThisQ = wrongAttemptsOnCurrent.length + 1;
           setSolvedCurrent(true);
         setFrogPose('happy');
+        const correctSpoken = chosenOption.audioText || chosenOption.sentence;
+        const praiseSelection = speakCompanionFeedback('correct', setFrogSpeech, {
+          correctAnswerText: correctSpoken,
+          context: 'learning',
+        });
         setFeedbackBanner({
           kind: 'correct',
-          title: 'उत्तमम्!',
+          title: praiseSelection.spokenLine,
           detail: serverNote || `${chosenOption.sentence} — Great observation!`,
         });
-        speakCompanionFeedback('correct', setFrogSpeech);
 
         const nextOutcome: QuestionOutcome = {
           question: currentQuestion,
@@ -720,12 +724,14 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
         } else {
           setFrogPose('wrong');
           setWrongAttemptsOnCurrent((prev) => (prev.includes(optIdx) ? prev : [...prev, optIdx]));
+          const wrongSelection = speakCompanionFeedback('wrong', setFrogSpeech, {
+            context: 'learning',
+          });
           setFeedbackBanner({
             kind: 'wrong',
-            title: 'Try once more!',
-            detail: 'Look closely at the picture and listen to each Sanskrit sentence, then pick again.',
+            title: wrongSelection.spokenLine,
+            detail: `${wrongSelection.expression.english} Look closely at the picture and listen to each Sanskrit sentence, then pick again.`,
           });
-          speakCompanionFeedback('wrong', setFrogSpeech);
         }
       } finally {
         selectingOptionRef.current = false;
@@ -1539,6 +1545,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 <MandukaFrog
                   pose={frogPose}
                   mouthOpen={frogSpeech.mouthOpen}
+                  emotion={frogSpeech.emotion}
                   reactionKey={`${currentIdx}-${wrongAttemptsOnCurrent.length}-${solvedCurrent}`}
                   className="w-12 h-10"
                 />

@@ -55,6 +55,8 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
   const {
     firebaseUser,
     profile,
+    profileLoadError,
+    cloudArcadeLoadError,
     syncStatus,
     syncError,
     lastSyncedAtIso,
@@ -65,16 +67,17 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
   } = useLearnerAuth();
   const { isDeveloperAuthenticated } = useDeveloperMode();
   const isArcadeActive = activeView === 'arcade' || activeView === 'game' || activeView === 'speak';
+  const hasSyncError = syncStatus === 'error' || Boolean(profileLoadError) || Boolean(cloudArcadeLoadError);
 
   const syncTitle =
     syncStatus === 'syncing'
       ? 'Syncing progress to cloud…'
-      : syncStatus === 'synced'
-        ? `Cloud synced${lastSyncedAtIso ? ` · ${new Date(lastSyncedAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}`
+      : hasSyncError
+        ? profileLoadError || cloudArcadeLoadError || syncError || 'Cloud sync paused — tap to retry'
         : syncStatus === 'offline'
-          ? 'Offline — changes will sync automatically when reconnected'
-          : syncStatus === 'error'
-            ? syncError || 'Cloud sync paused — tap to retry'
+          ? 'Offline — changes are queued safely and will sync automatically when reconnected'
+          : syncStatus === 'synced'
+            ? `Cloud synced${lastSyncedAtIso ? ` · ${new Date(lastSyncedAtIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}`
             : 'Cloud sync ready';
 
   return (
@@ -97,14 +100,14 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
             <PWAInstallButton />
             {isDeveloperAuthenticated && <AtmosphericAudioPanel />}
 
-            {firebaseUser && profile && (
+            {firebaseUser && (
               <button
                 type="button"
                 onClick={() => void refreshLearnerData()}
                 aria-label={syncTitle}
                 title={syncTitle}
                 className={`arcade-press inline-flex items-center justify-center gap-1 min-w-[34px] min-h-[38px] px-2 py-1.5 rounded-xl border text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  syncStatus === 'error'
+                  hasSyncError
                     ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/35 text-rose-700 dark:text-rose-300'
                     : syncStatus === 'offline'
                       ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/35 text-amber-700 dark:text-amber-300'
@@ -117,7 +120,7 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
                   <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0" />
                 ) : syncStatus === 'offline' ? (
                   <CloudOff className="w-3.5 h-3.5 shrink-0" />
-                ) : syncStatus === 'error' ? (
+                ) : hasSyncError ? (
                   <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                 ) : (
                   <Cloud className="w-3.5 h-3.5 shrink-0" />
@@ -127,7 +130,7 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
                     ? 'Syncing'
                     : syncStatus === 'offline'
                       ? 'Offline'
-                      : syncStatus === 'error'
+                      : hasSyncError
                         ? 'Retry'
                         : 'Synced'}
                 </span>
@@ -142,7 +145,7 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
                 }
                 aria-label="Learner account settings"
                 title={profile?.nickname ? `${profile.nickname} — Account & Sign Out` : 'Learner account settings'}
-                className="arcade-press relative inline-flex items-center justify-center gap-1.5 min-w-[38px] min-h-[38px] max-w-[130px] px-2 sm:px-2.5 py-1.5 rounded-xl bg-[#F2EDE2]/90 dark:bg-[#212A3E] hover:bg-[#E7E0D0] dark:hover:bg-[#2B3650] border border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-slate-100 text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
+                className="glass-control arcade-press relative inline-flex items-center justify-center gap-1.5 min-w-[38px] min-h-[38px] max-w-[130px] px-2 sm:px-2.5 py-1.5 rounded-xl text-slate-800 dark:text-slate-100 text-xs font-bold cursor-pointer whitespace-nowrap"
               >
                 <span className="text-sm leading-none shrink-0" aria-hidden="true">
                   {profile
@@ -166,7 +169,7 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
                 onClick={() => openAuthModal('login')}
                 aria-label="Sign in with Google to save progress"
                 title="Sign in with Google to sync progress across devices"
-                className="arcade-press inline-flex items-center justify-center gap-1.5 min-w-[38px] min-h-[38px] px-2 sm:px-2.5 py-1.5 rounded-xl bg-[#F2EDE2]/90 dark:bg-[#212A3E] hover:bg-[#E7E0D0] dark:hover:bg-[#2B3650] border border-slate-200/80 dark:border-white/10 text-slate-800 dark:text-slate-100 text-xs font-bold transition-all cursor-pointer whitespace-nowrap"
+                className="glass-control arcade-press inline-flex items-center justify-center gap-1.5 min-w-[38px] min-h-[38px] px-2 sm:px-2.5 py-1.5 rounded-xl text-slate-800 dark:text-slate-100 text-xs font-bold cursor-pointer whitespace-nowrap"
               >
                 <LogIn className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
                 <span className="hidden sm:inline">Sign In</span>
@@ -208,8 +211,8 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
                 onClick={() => onNavigate(id)}
                 className={`arcade-press relative min-h-[44px] flex flex-col md:flex-row items-center justify-center gap-0.5 md:gap-2 px-1 md:px-3 py-1 rounded-xl transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
                   active
-                    ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/45 text-[#1D4ED8] dark:text-[#60A5FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-900/[0.04] dark:hover:bg-white/[0.06]'
+                    ? 'bg-blue-50/85 dark:bg-[#1E3A8A]/45 border border-blue-200/75 dark:border-blue-400/25 text-[#1D4ED8] dark:text-[#60A5FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-4px_rgba(29,78,216,0.22)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/[0.06]'
                 }`}
               >
                 {active && (

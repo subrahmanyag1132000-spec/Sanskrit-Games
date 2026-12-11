@@ -18,6 +18,7 @@ import { AudioSpeakerButton } from '../AudioSpeakerButton';
 import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
 import { WordVisual } from '../WordVisual';
 import { FrogCompanionBanner, type CompanionMood } from '../FrogCompanionBanner';
+import type { FrogFeedbackEmotion } from '../../../shared/frogFeedbackEngine';
 import {
   deduplicateWordsByMeaning,
   getWordTopicLabel,
@@ -85,6 +86,8 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
   const [feedback, setFeedback] = useState<{ type: 'correct' | 'hint' | 'wrong'; text: string } | null>(null);
   const [solvedNow, setSolvedNow] = useState(false);
   const [companionMood, setCompanionMood] = useState<CompanionMood>('idle');
+  const [companionEmotion, setCompanionEmotion] = useState<FrogFeedbackEmotion | undefined>(undefined);
+  const [companionHeadline, setCompanionHeadline] = useState<string | null>(null);
   const [mouthOpen, setMouthOpen] = useState(0);
   const [reactionKey, setReactionKey] = useState(0);
   const timersRef = useRef<number[]>([]);
@@ -158,10 +161,19 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
         setSolvedNow(true);
         setCompanionMood('correct');
         setReactionKey((k) => k + 1);
-        // Speaks "उत्तमम्!" first in studio voice, then plays happy frog croak cleanly after
-        speakCompanionFeedback('correct', ({ mouthOpen: nextMouth }) => {
-          setMouthOpen(nextMouth);
-        });
+        const selection = speakCompanionFeedback(
+          'correct',
+          ({ mouthOpen: nextMouth }) => {
+            setMouthOpen(nextMouth);
+          },
+          {
+            correctAnswerText: word.devanagari,
+            correctAnswerItemKey: `word:${word.id}`,
+            context: 'learning',
+          },
+        );
+        setCompanionEmotion(selection.emotion);
+        setCompanionHeadline(selection.spokenLine);
         const nextScore = score + 120;
         setScore(nextScore);
         setFeedback({
@@ -178,20 +190,27 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
           } else {
             const next = words[wordIdx + 1];
             playNextWordFrogCroak();
+            setCompanionHeadline(null);
+            setCompanionEmotion(undefined);
             setWordIdx((prev) => prev + 1);
             if (next) loadWord(next, true);
           }
-        }, 2350);
+        }, 3100);
       } else {
         setCompanionMood('wrong');
         setReactionKey((k) => k + 1);
-        // Speaks "Uh-un! Na-na-na-na!" playfully, then plays gentle frog croak cleanly after
-        speakCompanionFeedback('wrong', ({ mouthOpen: nextMouth }) => {
-          setMouthOpen(nextMouth);
-        });
+        const selection = speakCompanionFeedback(
+          'wrong',
+          ({ mouthOpen: nextMouth }) => {
+            setMouthOpen(nextMouth);
+          },
+          { context: 'learning' },
+        );
+        setCompanionEmotion(selection.emotion);
+        setCompanionHeadline(selection.spokenLine);
         setFeedback({
           type: 'wrong',
-          text: 'Tap a placed block to swap it, or listen to the word for a sound clue.',
+          text: `${selection.expression.english} Tap a placed block to swap it, or listen to the word for a sound clue.`,
         });
       }
     },
@@ -591,12 +610,13 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
           <FrogCompanionBanner
             mood={companionMood}
             mouthOpen={mouthOpen}
+            emotion={companionEmotion}
             reactionKey={reactionKey}
             message={
               companionMood === 'correct'
-                ? 'उत्तमम्! (Uttamam!)'
+                ? companionHeadline || 'उत्तमम्!'
                 : companionMood === 'wrong'
-                  ? 'Uh-un! Na-na-na-na!'
+                  ? companionHeadline || 'पुनः प्रयत्नं करोतु!'
                   : companionMood === 'hopping'
                     ? 'Croak! Croak! Hopping to the next word!'
                     : feedback?.type === 'hint'

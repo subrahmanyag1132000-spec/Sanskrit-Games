@@ -1,4 +1,4 @@
-import type { WordCategory } from './sanskritData';
+import type { WordCategory } from './sanskritData.ts';
 
 /**
  * Complete vocabulary extracted from संस्कृत चित्रपदकोशः (Sanskrit Chitra Pada Kosha, Pages 1–88).

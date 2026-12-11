@@ -50,6 +50,11 @@ import {
   type QuestionResponseRecord,
   type VerifiedAttemptResult,
 } from '../../shared/learnerTypes';
+import {
+  boundWordHistoryMap,
+  mergeWordRecognitionHistories,
+  type WordRecognitionHistoryState,
+} from '../../shared/wordRecognitionHistory';
 
 const OFFLINE_QUEUE_KEY = 'shabdafun_offline_abhyasa_queue_v1';
 
@@ -379,10 +384,24 @@ export async function createLearnerProfile(input: {
     lastActivityAt: serverTimestamp(),
   };
 
+  let existingProfile: LearnerProfile | null = null;
   try {
-    await setDoc(doc(db, 'users', input.uid), profilePayload);
+    existingProfile = await runTransaction(db, async (tx) => {
+      const userRef = doc(db, 'users', input.uid);
+      const existingSnap = await tx.get(userRef);
+      if (existingSnap.exists()) {
+        // CRITICAL SAFETY GUARD: Never overwrite an existing learner profile with zeroed initial values
+        return mapUserDoc(existingSnap.data());
+      }
+      tx.set(userRef, profilePayload);
+      return null;
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `users/${input.uid}`);
+  }
+
+  if (existingProfile) {
+    return existingProfile;
   }
 
   // Strictly isolated PII subdocument
@@ -831,28 +850,80 @@ export async function finalizeAndPersistAttempt(
   const attRef = doc(db, 'exerciseAttempts', payload.attemptId);
   const userRef = doc(db, 'users', profile.uid);
 
-  // 1. Write verified question responses while attempt is still in_progress (idempotent per questionId)
+  // 1. Ensure attempt doc exists (crucial for offline-queued attempts) and write verified responses safely
   try {
-    const preSnap = await getDoc(attRef);
+    let preSnap = await getDoc(attRef);
+    if (!preSnap.exists()) {
+      const prevCount = latestProfileBeforeGrade.exerciseSummaries?.[payload.exerciseId]?.attemptsCount ?? 0;
+      await setDoc(attRef, {
+        attemptId: payload.attemptId,
+        userId: profile.uid,
+        exerciseId: payload.exerciseId,
+        exerciseTitle: payload.exerciseTitle.slice(0, 120),
+        attemptNumber: Math.max(1, prevCount + 1),
+        mode: payload.mode,
+        totalQuestions: Math.max(1, Math.min(25, verified.totalQuestions)),
+        answeredCount: 0,
+        correctCount: 0,
+        incorrectCount: 0,
+        retriesCount: 0,
+        score: 0,
+        accuracy: 0,
+        earnedStars: 0,
+        pointsAwarded: 0,
+        durationSec: 0,
+        currentQuestionIndex: 0,
+        status: 'in_progress',
+        startedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      preSnap = await getDoc(attRef);
+    }
+
     if (preSnap.exists() && preSnap.data().status === 'in_progress') {
+      // Load any previously checkpointed responses so immutable first-try fields remain intact on update
+      const existingRespSnap = await getDocs(
+        query(
+          collection(db, 'exerciseAttempts', payload.attemptId, 'responses'),
+          where('userId', '==', profile.uid),
+        ),
+      );
+      const existingByQId = new Map<string, DocumentData>();
+      for (const d of existingRespSnap.docs) {
+        existingByQId.set(d.id, d.data());
+      }
+
       const respBatch = writeBatch(db);
       for (const r of verified.verifiedResponses) {
         const respRef = doc(db, 'exerciseAttempts', payload.attemptId, 'responses', r.questionId);
-        respBatch.set(respRef, {
-          attemptId: payload.attemptId,
-          userId: profile.uid,
-          exerciseId: payload.exerciseId,
-          questionId: r.questionId,
-          questionOrder: r.questionOrder,
-          selectedAnswerId: r.selectedAnswerId,
-          firstSelectedAnswerId: r.firstSelectedAnswerId,
-          correctAnswerId: r.correctAnswerId,
-          isCorrect: r.isCorrect,
-          firstTryCorrect: r.firstTryCorrect,
-          attemptsCount: r.attemptsCount,
-          completed: r.completed,
-          answeredAt: serverTimestamp(),
-        });
+        const existingResp = existingByQId.get(r.questionId);
+        if (existingResp) {
+          respBatch.update(respRef, {
+            questionOrder: Math.max(1, Math.min(25, r.questionOrder)),
+            selectedAnswerId: r.selectedAnswerId,
+            correctAnswerId: r.correctAnswerId,
+            isCorrect: r.isCorrect,
+            attemptsCount: Math.max(1, Math.min(20, r.attemptsCount)),
+            completed: r.completed,
+            answeredAt: serverTimestamp(),
+          });
+        } else {
+          respBatch.set(respRef, {
+            attemptId: payload.attemptId,
+            userId: profile.uid,
+            exerciseId: payload.exerciseId,
+            questionId: r.questionId,
+            questionOrder: Math.max(1, Math.min(25, r.questionOrder)),
+            selectedAnswerId: r.selectedAnswerId,
+            firstSelectedAnswerId: r.firstSelectedAnswerId,
+            correctAnswerId: r.correctAnswerId,
+            isCorrect: r.isCorrect,
+            firstTryCorrect: r.firstTryCorrect,
+            attemptsCount: Math.max(1, Math.min(20, r.attemptsCount)),
+            completed: r.completed,
+            answeredAt: serverTimestamp(),
+          });
+        }
       }
       await respBatch.commit();
     }
@@ -1871,6 +1942,13 @@ export async function saveCloudArcadeProgressTransaction(
         uid,
       });
 
+      const boundedDailyDates = merged.completedDailyDates.slice(-2000);
+      const boundedDailyResults: CloudArcadeProgress['dailyResults'] = {};
+      const resultKeys = Object.keys(merged.dailyResults).sort().slice(-2000);
+      for (const k of resultKeys) {
+        boundedDailyResults[k] = merged.dailyResults[k];
+      }
+
       const writePayload = {
         uid: merged.uid,
         stars: merged.stars,
@@ -1883,8 +1961,8 @@ export async function saveCloudArcadeProgressTransaction(
         practicedPronunciationIds: merged.practicedPronunciationIds.slice(0, 400),
         pronunciationAttempts: merged.pronunciationAttempts,
         gamesPlayedIds: merged.gamesPlayedIds.slice(0, 20),
-        completedDailyDates: merged.completedDailyDates.slice(0, 500),
-        dailyResults: merged.dailyResults,
+        completedDailyDates: boundedDailyDates,
+        dailyResults: boundedDailyResults,
         unlockedRealmIds: merged.unlockedRealmIds.slice(0, 20),
         completedRealmIds: merged.completedRealmIds.slice(0, 20),
         activityHistory: merged.activityHistory.slice(0, 40),
@@ -2087,3 +2165,298 @@ export function subscribePronunciationHistory(
     },
   );
 }
+
+// =============================================================================
+// 9. Per-Learner 6-Hour Word Recognition Repetition History (Cross-Device Sync)
+// =============================================================================
+
+function mapWordRecognitionDoc(raw: DocumentData, fallbackUid: string): WordRecognitionHistoryState {
+  const rawSeen =
+    raw.seenAtMs && typeof raw.seenAtMs === 'object'
+      ? (raw.seenAtMs as Record<string, number>)
+      : {};
+  return {
+    uid: typeof raw.uid === 'string' && raw.uid.trim() ? raw.uid : fallbackUid,
+    seenAtMs: boundWordHistoryMap(rawSeen),
+    lastWordId:
+      typeof raw.lastWordId === 'string' && raw.lastWordId.trim() ? raw.lastWordId : null,
+    syncVersion: typeof raw.syncVersion === 'number' ? raw.syncVersion : 0,
+    updatedAtIso: tsToIso(raw.updatedAt),
+  };
+}
+
+export async function fetchWordRecognitionHistory(
+  uid: string,
+): Promise<WordRecognitionHistoryState | null> {
+  const path = `users/${uid}/progress/wordRecognition`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid, 'progress', 'wordRecognition'));
+    if (!snap.exists()) return null;
+    return mapWordRecognitionDoc(snap.data(), uid);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+}
+
+export async function saveWordRecognitionHistoryTransaction(
+  uid: string,
+  localState: WordRecognitionHistoryState,
+): Promise<WordRecognitionHistoryState> {
+  const docRef = doc(db, 'users', uid, 'progress', 'wordRecognition');
+  const path = `users/${uid}/progress/wordRecognition`;
+
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(docRef);
+      const remote = snap.exists() ? mapWordRecognitionDoc(snap.data(), uid) : null;
+      const merged = mergeWordRecognitionHistories(remote, localState, uid);
+
+      const writePayload = {
+        uid,
+        seenAtMs: merged.seenAtMs,
+        lastWordId: merged.lastWordId ?? null,
+        syncVersion: merged.syncVersion,
+        updatedAt: serverTimestamp(),
+      };
+
+      if (snap.exists()) {
+        tx.update(docRef, writePayload);
+      } else {
+        tx.set(docRef, writePayload);
+      }
+
+      return merged;
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export function subscribeWordRecognitionHistory(
+  uid: string,
+  onUpdate: (history: WordRecognitionHistoryState | null) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(db, 'users', uid, 'progress', 'wordRecognition'),
+    (snap) => {
+      onUpdate(snap.exists() ? mapWordRecognitionDoc(snap.data(), uid) : null);
+    },
+    (err) => {
+      if (onError) onError(err);
+      else console.error('[Firestore] Word recognition history listener error:', err);
+    },
+  );
+}
+
+// =============================================================================
+// 10. Permanent Firestore Star Wallet & Durable Per-UID Pending Arcade Sync Queue
+// =============================================================================
+
+export interface CloudStarWalletRecord {
+  uid: string;
+  balance: number;
+  lifetimeEarned: number;
+  lifetimeSpent: number;
+  legacyMigrated: boolean;
+  transactionCount: number;
+  syncVersion: number;
+  updatedAtIso: string;
+}
+
+function clampNonNeg(val: unknown, max: number): number {
+  const n = typeof val === 'number' && Number.isFinite(val) ? Math.round(val) : 0;
+  return Math.max(0, Math.min(max, n));
+}
+
+function mapCloudStarWalletDoc(raw: DocumentData, fallbackUid: string): CloudStarWalletRecord {
+  return {
+    uid: typeof raw.uid === 'string' && raw.uid.trim() ? raw.uid : fallbackUid,
+    balance: clampNonNeg(raw.balance, 500000),
+    lifetimeEarned: clampNonNeg(raw.lifetimeEarned, 500000),
+    lifetimeSpent: clampNonNeg(raw.lifetimeSpent, 500000),
+    legacyMigrated: Boolean(raw.legacyMigrated),
+    transactionCount: clampNonNeg(raw.transactionCount, 500000),
+    syncVersion: clampNonNeg(raw.syncVersion, 10000000),
+    updatedAtIso: tsToIso(raw.updatedAt),
+  };
+}
+
+/**
+ * Reconciles a persisted Firestore star wallet with an incoming update.
+ * Guarantees that an ephemeral container restart (which resets the server JSON file
+ * to { balance: 0, lifetimeEarned: 0, lifetimeSpent: 0, legacyMigrated: false })
+ * can NEVER wipe or decrease a learner's permanently persisted Firestore star balance.
+ */
+export function reconcileStarWallets(
+  remote: CloudStarWalletRecord | null,
+  incoming: {
+    uid: string;
+    balance: number;
+    lifetimeEarned: number;
+    lifetimeSpent: number;
+    legacyMigrated: boolean;
+    transactionCount: number;
+    explicitSpendOrAdjust?: boolean;
+  },
+): CloudStarWalletRecord {
+  const safeInBalance = clampNonNeg(incoming.balance, 500000);
+  const safeInEarned = clampNonNeg(incoming.lifetimeEarned, 500000);
+  const safeInSpent = clampNonNeg(incoming.lifetimeSpent, 500000);
+  const safeInTx = clampNonNeg(incoming.transactionCount, 500000);
+
+  if (!remote) {
+    return {
+      uid: incoming.uid,
+      balance: safeInBalance,
+      lifetimeEarned: Math.max(safeInEarned, safeInBalance + safeInSpent),
+      lifetimeSpent: safeInSpent,
+      legacyMigrated: Boolean(incoming.legacyMigrated || safeInBalance > 0 || safeInEarned > 0),
+      transactionCount: safeInTx,
+      syncVersion: 1,
+      updatedAtIso: new Date().toISOString(),
+    };
+  }
+
+  // If incoming looks like a wiped/un-migrated ephemeral wallet while Firestore already has stars, preserve Firestore!
+  const looksLikeWipedEphemeral =
+    !incoming.explicitSpendOrAdjust &&
+    safeInBalance < remote.balance &&
+    safeInSpent <= remote.lifetimeSpent &&
+    safeInEarned < remote.lifetimeEarned;
+
+  if (looksLikeWipedEphemeral) {
+    return {
+      ...remote,
+      updatedAtIso: new Date().toISOString(),
+    };
+  }
+
+  const nextLifetimeEarned = Math.max(remote.lifetimeEarned, safeInEarned);
+  const nextLifetimeSpent = Math.max(remote.lifetimeSpent, safeInSpent);
+  const nextBalance = incoming.explicitSpendOrAdjust
+    ? safeInBalance
+    : Math.max(remote.balance, safeInBalance, Math.max(0, nextLifetimeEarned - nextLifetimeSpent));
+
+  return {
+    uid: incoming.uid,
+    balance: clampNonNeg(nextBalance, 500000),
+    lifetimeEarned: clampNonNeg(Math.max(nextLifetimeEarned, nextBalance + nextLifetimeSpent), 500000),
+    lifetimeSpent: clampNonNeg(nextLifetimeSpent, 500000),
+    legacyMigrated: Boolean(remote.legacyMigrated || incoming.legacyMigrated || nextBalance > 0),
+    transactionCount: clampNonNeg(Math.max(remote.transactionCount, safeInTx), 500000),
+    syncVersion: remote.syncVersion + 1,
+    updatedAtIso: new Date().toISOString(),
+  };
+}
+
+export async function fetchCloudStarWallet(uid: string): Promise<CloudStarWalletRecord | null> {
+  const path = `users/${uid}/progress/starWallet`;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid, 'progress', 'starWallet'));
+    if (!snap.exists()) return null;
+    return mapCloudStarWalletDoc(snap.data(), uid);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+}
+
+export async function saveCloudStarWalletTransaction(
+  uid: string,
+  incoming: {
+    balance: number;
+    lifetimeEarned: number;
+    lifetimeSpent: number;
+    legacyMigrated: boolean;
+    transactionCount: number;
+    explicitSpendOrAdjust?: boolean;
+  },
+): Promise<CloudStarWalletRecord> {
+  const walletRef = doc(db, 'users', uid, 'progress', 'starWallet');
+  const path = `users/${uid}/progress/starWallet`;
+
+  try {
+    return await runTransaction(db, async (tx) => {
+      const snap = await tx.get(walletRef);
+      const remote = snap.exists() ? mapCloudStarWalletDoc(snap.data(), uid) : null;
+      const merged = reconcileStarWallets(remote, { uid, ...incoming });
+
+      const payload = {
+        uid: merged.uid,
+        balance: merged.balance,
+        lifetimeEarned: merged.lifetimeEarned,
+        lifetimeSpent: merged.lifetimeSpent,
+        legacyMigrated: merged.legacyMigrated,
+        transactionCount: merged.transactionCount,
+        syncVersion: merged.syncVersion,
+        updatedAt: serverTimestamp(),
+      };
+
+      if (snap.exists()) {
+        tx.update(walletRef, payload);
+      } else {
+        tx.set(walletRef, payload);
+      }
+
+      return merged;
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+}
+
+export function subscribeCloudStarWallet(
+  uid: string,
+  onUpdate: (wallet: CloudStarWalletRecord | null) => void,
+  onError?: (err: Error) => void,
+): Unsubscribe {
+  return onSnapshot(
+    doc(db, 'users', uid, 'progress', 'starWallet'),
+    (snap) => {
+      onUpdate(snap.exists() ? mapCloudStarWalletDoc(snap.data(), uid) : null);
+    },
+    (err) => {
+      if (onError) onError(err);
+      else console.error('[Firestore] Star wallet listener error:', err);
+    },
+  );
+}
+
+const PENDING_ARCADE_SYNC_PREFIX = 'shabdafun_pending_arcade_sync_v1_';
+
+export type PendingArcadePayload = Omit<CloudArcadeProgress, 'uid' | 'syncVersion' | 'updatedAtIso'>;
+
+export function savePendingArcadeSync(uid: string, payload: PendingArcadePayload): void {
+  if (typeof window === 'undefined' || !uid) return;
+  try {
+    window.localStorage.setItem(
+      `${PENDING_ARCADE_SYNC_PREFIX}${uid}`,
+      JSON.stringify({ payload, queuedAtIso: new Date().toISOString() }),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadPendingArcadeSync(uid: string): PendingArcadePayload | null {
+  if (typeof window === 'undefined' || !uid) return null;
+  try {
+    const raw = window.localStorage.getItem(`${PENDING_ARCADE_SYNC_PREFIX}${uid}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { payload?: PendingArcadePayload };
+    return parsed?.payload ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingArcadeSync(uid: string): void {
+  if (typeof window === 'undefined' || !uid) return;
+  try {
+    window.localStorage.removeItem(`${PENDING_ARCADE_SYNC_PREFIX}${uid}`);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+

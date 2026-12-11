@@ -20,21 +20,27 @@ import {
 } from 'firebase/auth';
 import { auth, BOOTSTRAPPED_ADMIN_EMAIL, googleProvider } from '../firebase';
 import {
+  clearPendingArcadeSync,
   createLearnerProfile,
   fetchCloudArcadeProgress,
   fetchLearnerAttempts,
   fetchLearnerProfile,
   fetchLearnerRewards,
   fetchPronunciationHistory,
+  fetchWordRecognitionHistory,
   flushOfflineAttemptQueue,
   loadOfflineQueue,
+  loadPendingArcadeSync,
   saveCloudArcadeProgressTransaction,
+  savePendingArcadeSync,
   savePronunciationAttemptRecord,
+  saveWordRecognitionHistoryTransaction,
   subscribeCloudArcadeProgress,
   subscribeLearnerAttempts,
   subscribeLearnerProfile,
   subscribeLearnerRewards,
   subscribePronunciationHistory,
+  subscribeWordRecognitionHistory,
   updateLearnerProfileSettings,
   updateLearnerResumePosition,
   type ResumePositionPatch,
@@ -50,6 +56,13 @@ import {
   type LearnerRewardRecord,
   type PronunciationAttemptRecord,
 } from '../../shared/learnerTypes';
+import {
+  boundWordHistoryMap,
+  createEmptyWordRecognitionHistory,
+  mergeWordRecognitionHistories,
+  recordShownWordsInHistory,
+  type WordRecognitionHistoryState,
+} from '../../shared/wordRecognitionHistory';
 import { createSeedAbhyasaExercises } from '../../shared/abhyasaSeedData';
 
 export type AuthModalTab = 'login' | 'register' | 'reset' | 'onboarding' | 'settings';
@@ -67,16 +80,21 @@ interface LearnerAuthContextValue {
   authReady: boolean;
   profile: LearnerProfile | null;
   profileLoading: boolean;
+  profileLoadError: string | null;
   attempts: ExerciseAttemptRecord[];
   rewards: LearnerRewardRecord[];
   cloudArcadeProgress: CloudArcadeProgress | null;
   cloudArcadeLoaded: boolean;
+  cloudArcadeLoadError: string | null;
+  wordRecognitionHistory: WordRecognitionHistoryState;
+  wordRecognitionLoaded: boolean;
   pronunciationHistory: PronunciationAttemptRecord[];
   continueTarget: ContinueLearningTarget | null;
   syncStatus: CloudSyncStatus;
   lastSyncedAtIso: string | null;
   syncError: string | null;
   pendingSyncCount: number;
+  pendingArcadeSync: boolean;
   isAdmin: boolean;
   needsOnboarding: boolean;
   needsEmailVerification: boolean;
@@ -106,6 +124,7 @@ interface LearnerAuthContextValue {
   syncArcadeProgressToCloud: (
     localPayload: Omit<CloudArcadeProgress, 'uid' | 'syncVersion' | 'updatedAtIso'>,
   ) => Promise<CloudArcadeProgress | null>;
+  recordRecognizedWords: (wordIds: string | readonly string[]) => void;
   recordPronunciationAttempt: (input: {
     wordId: string;
     devanagari: string;
@@ -126,6 +145,40 @@ interface LearnerAuthContextValue {
 const LearnerAuthContext = createContext<LearnerAuthContextValue | null>(null);
 
 const DRAFT_STORAGE_KEY = 'shabdafun_onboarding_draft_v1';
+const WORD_RECOG_STORAGE_PREFIX = 'shabdafun_word_recog_v1_';
+
+function getWordRecogStorageKey(uid: string | null): string {
+  return `${WORD_RECOG_STORAGE_PREFIX}${uid || 'guest'}`;
+}
+
+function loadLocalWordRecogHistory(uid: string | null): WordRecognitionHistoryState {
+  const effectiveUid = uid || 'guest';
+  try {
+    if (typeof window === 'undefined') return createEmptyWordRecognitionHistory(effectiveUid);
+    const raw = window.localStorage.getItem(getWordRecogStorageKey(uid));
+    if (!raw) return createEmptyWordRecognitionHistory(effectiveUid);
+    const parsed = JSON.parse(raw) as Partial<WordRecognitionHistoryState>;
+    return {
+      uid: effectiveUid,
+      seenAtMs: boundWordHistoryMap(parsed.seenAtMs),
+      lastWordId: typeof parsed.lastWordId === 'string' ? parsed.lastWordId : null,
+      syncVersion: typeof parsed.syncVersion === 'number' ? parsed.syncVersion : 0,
+      updatedAtIso:
+        typeof parsed.updatedAtIso === 'string' ? parsed.updatedAtIso : new Date().toISOString(),
+    };
+  } catch {
+    return createEmptyWordRecognitionHistory(effectiveUid);
+  }
+}
+
+function saveLocalWordRecogHistory(uid: string | null, history: WordRecognitionHistoryState) {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(getWordRecogStorageKey(uid), JSON.stringify(history));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
 
 function savePendingDraft(draft: PendingOnboardingDraft | null) {
   try {
@@ -154,20 +207,39 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<LearnerProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [profileConfirmedMissing, setProfileConfirmedMissing] = useState(false);
+  const [profileLoadError, setProfileLoadError] = useState<string | null>(null);
   const [attempts, setAttempts] = useState<ExerciseAttemptRecord[]>([]);
   const [rewards, setRewards] = useState<LearnerRewardRecord[]>([]);
   const [cloudArcadeProgress, setCloudArcadeProgress] = useState<CloudArcadeProgress | null>(null);
   const [cloudArcadeLoaded, setCloudArcadeLoaded] = useState(false);
+  const [cloudArcadeLoadError, setCloudArcadeLoadError] = useState<string | null>(null);
+  const [wordRecognitionHistory, setWordRecognitionHistory] = useState<WordRecognitionHistoryState>(
+    () => loadLocalWordRecogHistory(null),
+  );
+  const [wordRecognitionLoaded, setWordRecognitionLoaded] = useState(true);
   const [pronunciationHistory, setPronunciationHistory] = useState<PronunciationAttemptRecord[]>([]);
   const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('idle');
   const [lastSyncedAtIso, setLastSyncedAtIso] = useState<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [pendingArcadeSync, setPendingArcadeSync] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<AuthModalTab>('login');
 
   const seedExercises = useMemo(() => createSeedAbhyasaExercises(), []);
   const activeUidRef = useRef<string | null>(null);
+  const profileRef = useRef<LearnerProfile | null>(null);
+  const wordRecogHistoryRef = useRef<WordRecognitionHistoryState>(wordRecognitionHistory);
+  const wordRecogPushTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
+
+  useEffect(() => {
+    wordRecogHistoryRef.current = wordRecognitionHistory;
+  }, [wordRecognitionHistory]);
 
   const isAdmin = useMemo(() => {
     if (!firebaseUser) return false;
@@ -180,8 +252,15 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, [firebaseUser]);
 
   const needsEmailVerification = Boolean(firebaseUser && !firebaseUser.emailVerified);
+  // CRITICAL: Only prompt onboarding when Firestore explicitly confirmed the profile document does NOT exist.
+  // Never prompt onboarding when fetchLearnerProfile failed due to a network/Firestore error!
   const needsOnboarding = Boolean(
-    firebaseUser && firebaseUser.emailVerified && !profileLoading && !profile,
+    firebaseUser &&
+      firebaseUser.emailVerified &&
+      !profileLoading &&
+      !profile &&
+      profileConfirmedMissing &&
+      !profileLoadError,
   );
 
   const continueTarget = useMemo<ContinueLearningTarget | null>(() => {
@@ -203,6 +282,8 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const loadAccountData = useCallback(
     async (user: User) => {
       setProfileLoading(true);
+      setProfileLoadError(null);
+      setCloudArcadeLoadError(null);
       setSyncStatus('syncing');
       setSyncError(null);
       try {
@@ -222,39 +303,118 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
         if (activeUidRef.current !== user.uid) return;
 
         if (loadedProfile) {
+          setProfileConfirmedMissing(false);
+          setProfileLoadError(null);
           setProfile(loadedProfile);
           const flushed = await flushOfflineAttemptQueue(loadedProfile);
           if (flushed.syncedCount > 0) {
             loadedProfile = flushed.updatedProfile;
             setProfile(loadedProfile);
           }
-          const [attPage, rewardList, arcadeDoc, pronList] = await Promise.all([
+
+          // Load attempts, rewards, arcade progress, pronunciation, and 6h word recognition history
+          // CRITICAL: Never swallow fetchCloudArcadeProgress errors as `null` — track load errors explicitly!
+          let arcadeDoc: CloudArcadeProgress | null = null;
+          let arcadeFailed = false;
+          const [attPage, rewardList, pronList, wordRecogDoc] = await Promise.all([
             fetchLearnerAttempts(user.uid, 50),
             fetchLearnerRewards(user.uid),
-            fetchCloudArcadeProgress(user.uid).catch(() => null),
-            fetchPronunciationHistory(user.uid, 40).catch(() => []),
+            fetchPronunciationHistory(user.uid, 40).catch((err) => {
+              console.warn('[LearnerAuth] Pronunciation history read failed:', err);
+              return [] as PronunciationAttemptRecord[];
+            }),
+            fetchWordRecognitionHistory(user.uid).catch((err) => {
+              console.warn('[LearnerAuth] Word recognition read failed:', err);
+              return null;
+            }),
           ]);
+
+          try {
+            arcadeDoc = await fetchCloudArcadeProgress(user.uid);
+            // If there is a pending local arcade write queued from a previous offline/failed save, flush it now!
+            const pendingArcade = loadPendingArcadeSync(user.uid);
+            if (pendingArcade) {
+              try {
+                const mergedSaved = await saveCloudArcadeProgressTransaction(user.uid, pendingArcade);
+                arcadeDoc = mergedSaved;
+                clearPendingArcadeSync(user.uid);
+                setPendingArcadeSync(false);
+              } catch (flushErr) {
+                console.error('[LearnerAuth] Pending arcade sync flush failed:', flushErr);
+                setPendingArcadeSync(true);
+                arcadeFailed = true;
+                setCloudArcadeLoadError(
+                  'Your unsaved arcade progress is safely queued on this device, but cloud sync failed. Tap Retry Sync.',
+                );
+              }
+            } else {
+              setPendingArcadeSync(false);
+            }
+          } catch (arcadeErr) {
+            console.error('[LearnerAuth] Could not load cloud arcade progress:', arcadeErr);
+            arcadeFailed = true;
+            setCloudArcadeLoadError(
+              'Could not load your saved arcade progress from the cloud. Keeping your device backup safe until connection returns.',
+            );
+          }
+
           if (activeUidRef.current !== user.uid) return;
           setAttempts(attPage.attempts);
           setRewards(rewardList);
-          setCloudArcadeProgress(arcadeDoc);
-          setCloudArcadeLoaded(true);
+          if (!arcadeFailed) {
+            setCloudArcadeProgress(arcadeDoc);
+            setCloudArcadeLoaded(true);
+            setCloudArcadeLoadError(null);
+          }
           setPronunciationHistory(pronList);
-          markSyncedNow();
+          const localUidHistory = loadLocalWordRecogHistory(user.uid);
+          const mergedWordRecog = mergeWordRecognitionHistories(
+            wordRecogDoc,
+            localUidHistory,
+            user.uid,
+          );
+          saveLocalWordRecogHistory(user.uid, mergedWordRecog);
+          setWordRecognitionHistory(mergedWordRecog);
+          setWordRecognitionLoaded(true);
+          // Push local offline entries up to cloud if local had newer stamps
+          if (
+            Object.keys(localUidHistory.seenAtMs).some(
+              (wid) => (localUidHistory.seenAtMs[wid] ?? 0) > (wordRecogDoc?.seenAtMs?.[wid] ?? 0),
+            )
+          ) {
+            void saveWordRecognitionHistoryTransaction(user.uid, mergedWordRecog).catch(() => {});
+          }
+
+          if (arcadeFailed) {
+            setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
+            setSyncError('Could not complete cloud sync — tap Retry Sync so your latest progress is saved.');
+          } else {
+            markSyncedNow();
+          }
         } else {
+          setProfileConfirmedMissing(true);
+          setProfileLoadError(null);
           setProfile(null);
           setAttempts([]);
           setRewards([]);
           setCloudArcadeProgress(null);
           setCloudArcadeLoaded(true);
+          setCloudArcadeLoadError(null);
+          setWordRecognitionHistory(loadLocalWordRecogHistory(user.uid));
+          setWordRecognitionLoaded(true);
           setPronunciationHistory([]);
+          setPendingArcadeSync(Boolean(loadPendingArcadeSync(user.uid)));
           setSyncStatus('idle');
         }
         syncOfflineQueueCount(user.uid);
       } catch (err) {
         console.error('[LearnerAuth] Could not load profile:', err);
+        const message =
+          'Could not connect to your cloud account right now. Your saved data has NOT been reset — please tap Retry Sync.';
+        setProfileConfirmedMissing(false);
+        setProfileLoadError(message);
         setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'error');
-        setSyncError(err instanceof Error ? err.message : 'Cloud sync encountered an error.');
+        setSyncError(message);
       } finally {
         setProfileLoading(false);
       }
@@ -268,16 +428,28 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
       setFirebaseUser(user);
       setAuthReady(true);
       if (user) {
+        setProfileConfirmedMissing(false);
+        setProfileLoadError(null);
+        setCloudArcadeLoadError(null);
         setCloudArcadeLoaded(false);
+        setWordRecognitionLoaded(false);
+        setWordRecognitionHistory(loadLocalWordRecogHistory(user.uid));
+        setPendingArcadeSync(Boolean(loadPendingArcadeSync(user.uid)));
         void loadAccountData(user);
       } else {
         setProfile(null);
+        setProfileConfirmedMissing(false);
+        setProfileLoadError(null);
         setAttempts([]);
         setRewards([]);
         setCloudArcadeProgress(null);
         setCloudArcadeLoaded(false);
+        setCloudArcadeLoadError(null);
+        setWordRecognitionHistory(loadLocalWordRecogHistory(null));
+        setWordRecognitionLoaded(true);
         setPronunciationHistory([]);
         setPendingSyncCount(0);
+        setPendingArcadeSync(false);
         setSyncStatus('idle');
         setLastSyncedAtIso(null);
         setSyncError(null);
@@ -346,32 +518,63 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
       40,
     );
 
+    const unsubWordRecog = subscribeWordRecognitionHistory(
+      uid,
+      (remoteHistory) => {
+        if (!remoteHistory) return;
+        setWordRecognitionHistory((prev) => {
+          const merged = mergeWordRecognitionHistories(remoteHistory, prev, uid);
+          saveLocalWordRecogHistory(uid, merged);
+          return merged;
+        });
+        setWordRecognitionLoaded(true);
+      },
+      handleListenerError,
+    );
+
     return () => {
       unsubProfile();
       unsubAttempts();
       unsubRewards();
       unsubArcade();
       unsubPron();
+      unsubWordRecog();
     };
   }, [authReady, firebaseUser, profile?.uid, markSyncedNow]);
 
-  // Track online/offline state and flush offline queue when reconnected
+  // Track online/offline state and flush ALL pending offline queues (attempts + arcade progress) when reconnected
   useEffect(() => {
     const handleOnline = () => {
-      if (firebaseUser && profile) {
-        setSyncStatus('syncing');
-        void flushOfflineAttemptQueue(profile)
-          .then((res) => {
-            if (res.syncedCount > 0) {
-              setProfile(res.updatedProfile);
-            }
-            syncOfflineQueueCount(firebaseUser.uid);
-            markSyncedNow();
-          })
-          .catch(() => {
-            setSyncStatus('error');
-          });
+      if (!firebaseUser) return;
+      if (!profile) {
+        void loadAccountData(firebaseUser);
+        return;
       }
+      setSyncStatus('syncing');
+      void (async () => {
+        try {
+          const res = await flushOfflineAttemptQueue(profile);
+          if (res.syncedCount > 0) {
+            setProfile(res.updatedProfile);
+          }
+          syncOfflineQueueCount(firebaseUser.uid);
+
+          const pendingArcade = loadPendingArcadeSync(firebaseUser.uid);
+          if (pendingArcade) {
+            const merged = await saveCloudArcadeProgressTransaction(firebaseUser.uid, pendingArcade);
+            clearPendingArcadeSync(firebaseUser.uid);
+            setPendingArcadeSync(false);
+            setCloudArcadeProgress(merged);
+            setCloudArcadeLoaded(true);
+            setCloudArcadeLoadError(null);
+          }
+          markSyncedNow();
+        } catch (err) {
+          console.error('[LearnerAuth] Online reconnect sync failed:', err);
+          setSyncStatus('error');
+          setSyncError('Reconnect sync failed — tap Retry Sync to save your queued progress.');
+        }
+      })();
     };
     const handleOffline = () => {
       if (firebaseUser) {
@@ -384,7 +587,7 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [firebaseUser, profile, markSyncedNow, syncOfflineQueueCount]);
+  }, [firebaseUser, profile, loadAccountData, markSyncedNow, syncOfflineQueueCount]);
 
   // Automatically open onboarding modal when a verified user has no profile yet
   useEffect(() => {
@@ -498,6 +701,8 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
         ...input,
       });
       savePendingDraft(null);
+      setProfileConfirmedMissing(false);
+      setProfileLoadError(null);
       setProfile(created);
       setCloudArcadeLoaded(true);
       markSyncedNow();
@@ -520,14 +725,33 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
   );
 
   const signOutLearner = useCallback(async () => {
+    // Best-effort flush of any pending arcade progress before signing out so nothing is ever lost on logout
+    const currentUser = auth.currentUser;
+    if (currentUser && currentUser.emailVerified && profileRef.current) {
+      const pendingArcade = loadPendingArcadeSync(currentUser.uid);
+      if (pendingArcade && (typeof navigator === 'undefined' || navigator.onLine)) {
+        try {
+          await saveCloudArcadeProgressTransaction(currentUser.uid, pendingArcade);
+          clearPendingArcadeSync(currentUser.uid);
+        } catch (err) {
+          // Keep pending queue safely under this UID in localStorage so it syncs next time this user signs in!
+          console.warn('[LearnerAuth] Could not flush pending arcade sync before sign-out:', err);
+        }
+      }
+    }
     await signOut(auth);
     activeUidRef.current = null;
+    profileRef.current = null;
     setProfile(null);
+    setProfileConfirmedMissing(false);
+    setProfileLoadError(null);
     setAttempts([]);
     setRewards([]);
     setCloudArcadeProgress(null);
     setCloudArcadeLoaded(false);
+    setCloudArcadeLoadError(null);
     setPronunciationHistory([]);
+    setPendingArcadeSync(false);
     setSyncStatus('idle');
     setLastSyncedAtIso(null);
     setSyncError(null);
@@ -540,28 +764,81 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
   }, [loadAccountData]);
 
+  // Stable function reference (reads profile via profileRef) so realtime profile snapshots never cancel pending cloud writes!
   const syncArcadeProgressToCloud = useCallback(
     async (
       localPayload: Omit<CloudArcadeProgress, 'uid' | 'syncVersion' | 'updatedAtIso'>,
     ): Promise<CloudArcadeProgress | null> => {
       const user = auth.currentUser;
-      if (!user || !user.emailVerified || !profile) return null;
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setSyncStatus('offline');
+      if (!user || !user.emailVerified) return null;
+
+      // Always queue the latest payload durably under this UID BEFORE attempting network write
+      savePendingArcadeSync(user.uid, localPayload);
+      setPendingArcadeSync(true);
+
+      if (!profileRef.current) {
+        // Profile not created/loaded yet; pending queue stays safely stored and will auto-flush once profile exists
         return null;
       }
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setSyncStatus('offline');
+        setSyncError('Offline — your latest progress is saved on this device and will sync when internet returns.');
+        return null;
+      }
+
       setSyncStatus('syncing');
       try {
         const merged = await saveCloudArcadeProgressTransaction(user.uid, localPayload);
+        clearPendingArcadeSync(user.uid);
+        setPendingArcadeSync(false);
         setCloudArcadeProgress(merged);
+        setCloudArcadeLoaded(true);
+        setCloudArcadeLoadError(null);
         markSyncedNow();
         return merged;
       } catch (err) {
         console.error('[LearnerAuth] Cloud arcade sync failed:', err);
         setSyncStatus('error');
-        setSyncError('Could not save arcade progress to cloud — will retry.');
+        setSyncError(
+          'Your latest game/daily progress has NOT saved to the cloud yet. It is safely queued on this device — tap Retry Sync.',
+        );
         return null;
       }
+    },
+    [markSyncedNow],
+  );
+
+  const recordRecognizedWords = useCallback(
+    (wordIds: string | readonly string[]) => {
+      const uid = auth.currentUser?.uid ?? null;
+      const effectiveUid = uid || 'guest';
+      const next = recordShownWordsInHistory(wordRecogHistoryRef.current, effectiveUid, wordIds);
+      wordRecogHistoryRef.current = next;
+      saveLocalWordRecogHistory(uid, next);
+      setWordRecognitionHistory(next);
+
+      const user = auth.currentUser;
+      if (!user || !user.emailVerified || !profile) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+      if (wordRecogPushTimerRef.current !== null) {
+        window.clearTimeout(wordRecogPushTimerRef.current);
+      }
+      wordRecogPushTimerRef.current = window.setTimeout(() => {
+        wordRecogPushTimerRef.current = null;
+        void saveWordRecognitionHistoryTransaction(user.uid, wordRecogHistoryRef.current)
+          .then((saved) => {
+            if (activeUidRef.current === user.uid) {
+              saveLocalWordRecogHistory(user.uid, saved);
+              setWordRecognitionHistory(saved);
+              markSyncedNow();
+            }
+          })
+          .catch((err) => {
+            console.error('[LearnerAuth] Word recognition history sync failed:', err);
+          });
+      }, 350);
     },
     [profile, markSyncedNow],
   );
@@ -624,16 +901,21 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
       authReady,
       profile,
       profileLoading,
+      profileLoadError,
       attempts,
       rewards,
       cloudArcadeProgress,
       cloudArcadeLoaded,
+      cloudArcadeLoadError,
+      wordRecognitionHistory,
+      wordRecognitionLoaded,
       pronunciationHistory,
       continueTarget,
       syncStatus,
       lastSyncedAtIso,
       syncError,
       pendingSyncCount,
+      pendingArcadeSync,
       isAdmin,
       needsOnboarding,
       needsEmailVerification,
@@ -653,6 +935,7 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
       refreshLearnerData,
       setProfileDirect: setProfile,
       syncArcadeProgressToCloud,
+      recordRecognizedWords,
       recordPronunciationAttempt,
       saveResumeCheckpoint,
     }),
@@ -661,16 +944,21 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
       authReady,
       profile,
       profileLoading,
+      profileLoadError,
       attempts,
       rewards,
       cloudArcadeProgress,
       cloudArcadeLoaded,
+      cloudArcadeLoadError,
+      wordRecognitionHistory,
+      wordRecognitionLoaded,
       pronunciationHistory,
       continueTarget,
       syncStatus,
       lastSyncedAtIso,
       syncError,
       pendingSyncCount,
+      pendingArcadeSync,
       isAdmin,
       needsOnboarding,
       needsEmailVerification,
@@ -689,6 +977,7 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
       signOutLearner,
       refreshLearnerData,
       syncArcadeProgressToCloud,
+      recordRecognizedWords,
       recordPronunciationAttempt,
       saveResumeCheckpoint,
     ],

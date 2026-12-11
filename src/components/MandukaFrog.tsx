@@ -1,5 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import type { FrogFeedbackEmotion } from '../../shared/frogFeedbackEngine';
 
 export type FrogPose = 'idle' | 'jumping' | 'happy' | 'wrong' | 'splash';
 
@@ -7,6 +8,8 @@ interface MandukaFrogProps {
   pose?: FrogPose;
   /** 0..1 real-time mouth openness synchronized with speech narration */
   mouthOpen?: number;
+  /** Optional selected feedback emotion so head-nod, head-shake, and gesture match the spoken Sanskrit phrase */
+  emotion?: FrogFeedbackEmotion;
   /** Optional trigger key so head nod / head shake / sparkle animations replay crisply on each answer */
   reactionKey?: number | string;
   className?: string;
@@ -24,6 +27,7 @@ const CELEBRATION_SPARKLES = [
 export const MandukaFrog: React.FC<MandukaFrogProps> = ({
   pose = 'idle',
   mouthOpen = 0,
+  emotion,
   reactionKey = 0,
   className = 'w-16 h-14',
   flipX = false,
@@ -34,28 +38,62 @@ export const MandukaFrog: React.FC<MandukaFrogProps> = ({
   const isWrong = pose === 'wrong';
   const isSplash = pose === 'splash';
   const isSpeaking = mouthOpen > 0.08;
+  const isPlayfulWrong = isWrong && (emotion === 'playful-wrong' || !emotion);
+  const isShortWrong = isWrong && emotion === 'short-wrong';
+  const isExcitedHappy = isHappy && emotion === 'happy-excited';
 
-  // Head animation: YES nod up-and-down synced to "उत्तमम्!", rhythmic NO shake side-to-side synced to "Uh-un! Na-na-na-na!"
+  // Head animation synchronized with emotion & speaking state:
+  // - Happy: cheerful YES nod (extra joyful on अत्युत्तमम्!)
+  // - Wrong: playful rhythmic shake on न न न!, brisk quick shake on न!, gentle reassuring tilt on पुनः प्रयत्नं करोतु।
   const headAnimate = prefersReducedMotion
     ? { x: 0, y: 0, rotate: 0 }
     : isHappy
       ? {
-          y: [0, -5.5, 3, -5, 2.5, -3, 0],
+          y: isExcitedHappy ? [0, -7, 3.5, -6.5, 3, -4, 0] : [0, -5.5, 3, -5, 2.5, -3, 0],
           rotate: [0, -3.5, 2.5, -3, 2, -1.5, 0],
           x: 0,
         }
       : isWrong
-        ? {
-            x: [0, -5, 5, -4.5, 4.5, -4, 4, -2, 0],
-            rotate: [0, -7, 7, -6.5, 6.5, -5.5, 5.5, -2.5, 0],
-            y: 0,
-          }
+        ? isShortWrong
+          ? {
+              x: [0, -5, 5, -2.5, 0],
+              rotate: [0, -7, 7, -3, 0],
+              y: 0,
+            }
+          : isPlayfulWrong
+            ? {
+                x: [0, -5, 5, -4.5, 4.5, -4, 4, -2, 0],
+                rotate: [0, -7, 7, -6.5, 6.5, -5.5, 5.5, -2.5, 0],
+                y: 0,
+              }
+            : {
+                // Gentle encouraging head shake for पुनः प्रयत्नं करोतु!
+                x: [0, -3.5, 3.5, -3, 3, -1.5, 0],
+                rotate: [0, -4.5, 4.5, -4, 4, -2, 0],
+                y: 0,
+              }
         : { x: 0, y: 0, rotate: 0 };
 
   const headTransition = isHappy
-    ? { duration: 1.05, times: [0, 0.18, 0.36, 0.54, 0.72, 0.88, 1], ease: 'easeInOut' as const }
+    ? {
+        duration: isSpeaking ? 1.15 : 1.05,
+        times: [0, 0.18, 0.36, 0.54, 0.72, 0.88, 1],
+        ease: 'easeInOut' as const,
+      }
     : isWrong
-      ? { duration: 1.35, times: [0, 0.13, 0.26, 0.4, 0.54, 0.68, 0.82, 0.92, 1], ease: 'easeInOut' as const }
+      ? isShortWrong
+        ? { duration: 0.62, times: [0, 0.25, 0.55, 0.8, 1], ease: 'easeInOut' as const }
+        : isPlayfulWrong
+          ? {
+              duration: 1.35,
+              times: [0, 0.13, 0.26, 0.4, 0.54, 0.68, 0.82, 0.92, 1],
+              ease: 'easeInOut' as const,
+            }
+          : {
+              duration: 1.2,
+              times: [0, 0.18, 0.36, 0.54, 0.72, 0.88, 1],
+              ease: 'easeInOut' as const,
+            }
       : { duration: 0.22 };
 
   return (
@@ -223,17 +261,23 @@ export const MandukaFrog: React.FC<MandukaFrogProps> = ({
             />
           )}
 
-          {/* Right front paw — raised with playful wagging finger synced to "Uh-un! Na-na-na-na!" */}
-          {isWrong ? (
+          {/* Right front paw — raised with playful wagging finger on playful/short NO, relaxed encouraging posture on gentle retry */}
+          {isPlayfulWrong || isShortWrong ? (
             <motion.g
               key={`wag-hand-${reactionKey}`}
               style={{ transformOrigin: '78px 56px' }}
               animate={
                 prefersReducedMotion
                   ? { rotate: 0 }
-                  : { rotate: [0, -20, 20, -18, 18, -16, 16, -8, 0] }
+                  : isShortWrong
+                    ? { rotate: [0, -18, 18, -8, 0] }
+                    : { rotate: [0, -20, 20, -18, 18, -16, 16, -8, 0] }
               }
-              transition={{ duration: 1.35, times: [0, 0.13, 0.26, 0.4, 0.54, 0.68, 0.82, 0.92, 1], ease: 'easeInOut' }}
+              transition={
+                isShortWrong
+                  ? { duration: 0.62, times: [0, 0.25, 0.55, 0.8, 1], ease: 'easeInOut' }
+                  : { duration: 1.35, times: [0, 0.13, 0.26, 0.4, 0.54, 0.68, 0.82, 0.92, 1], ease: 'easeInOut' }
+              }
             >
               {/* Raised arm */}
               <path

@@ -48,7 +48,7 @@ export interface ContextualMediaOverride {
   video?: ContextualVideoAsset | null;
   /** Controls whether published learners see the uploaded image, uploaded video, or built-in default visual */
   activeVisualMode: 'default' | 'image' | 'video';
-  /** Custom developer microphone recording or uploaded audio; when null/undefined, approved AI Kore voice plays */
+  /** Custom developer microphone recording or uploaded audio; when null/undefined, approved VEXYL Aryan voice plays */
   audio?: ContextualAudioAsset | null;
   abhyasaBinding?: ContextualAbhyasaBinding;
   updatedAt: string;
