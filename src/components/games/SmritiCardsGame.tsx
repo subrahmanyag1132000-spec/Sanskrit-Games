@@ -227,12 +227,12 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
 
   if (phase === 'GAME_OVER') {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-8 max-w-2xl mx-auto text-center animate-pop">
-        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center mx-auto mb-3.5">
+      <div className="glass-panel rounded-2xl p-5 sm:p-8 max-w-2xl mx-auto text-center animate-pop">
+        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-sky-100/80 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 flex items-center justify-center mx-auto mb-3.5">
           <Trophy className="w-7 h-7 sm:w-8 sm:h-8" />
         </div>
-        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">All Pairs Matched!</h2>
-        <p className="text-sm sm:text-base text-slate-600 mt-1.5">
+        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">All Pairs Matched!</h2>
+        <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 mt-1.5">
           Super sharp memory! You matched every Sanskrit word in {moves} moves.
         </p>
 
@@ -244,14 +244,14 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 border-y border-slate-100 py-4 mb-5 sm:mb-7 max-w-sm mx-auto">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 border-y border-slate-200/60 dark:border-white/10 py-4 mb-5 sm:mb-7 max-w-sm mx-auto">
           <div>
-            <div className="text-xs font-medium text-slate-500">Score</div>
-            <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{finalScore}</div>
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Score</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">{finalScore}</div>
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-500">Moves</div>
-            <div className="font-display text-xl sm:text-2xl font-bold text-sky-700 tabular-nums mt-0.5">{moves}</div>
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Moves</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-sky-700 dark:text-sky-300 tabular-nums mt-0.5">{moves}</div>
           </div>
         </div>
 

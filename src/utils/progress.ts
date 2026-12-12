@@ -25,6 +25,7 @@ export interface PlayerProgress {
   bestScores: Partial<Record<GameId, number>>;
   bestStars?: Partial<Record<GameId, number>>;
   learnedWordIds: string[];
+  favoriteWordIds: string[];
   practicedPronunciationIds: string[];
   pronunciationAttempts: number;
   gamesPlayedIds: GameId[];
@@ -38,6 +39,7 @@ export interface PlayerProgress {
 const STORAGE_KEY = 'shabdafun_progress_v1';
 const UID_STORAGE_PREFIX = 'shabdafun_progress_uid_v1_';
 const GUEST_MIGRATED_BY_UID_KEY = 'shabdafun_guest_migrated_uid_v1';
+const GUEST_FAVS_MERGED_PREFIX = 'shabdafun_guest_favs_merged_v1_';
 
 export const DEFAULT_PROGRESS: PlayerProgress = {
   stars: 0,
@@ -48,6 +50,7 @@ export const DEFAULT_PROGRESS: PlayerProgress = {
   bestScores: {},
   bestStars: {},
   learnedWordIds: [],
+  favoriteWordIds: [],
   practicedPronunciationIds: [],
   pronunciationAttempts: 0,
   gamesPlayedIds: [],
@@ -77,6 +80,9 @@ function parseProgressJson(raw: string | null): PlayerProgress {
     const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
     const stars = typeof parsed.stars === 'number' ? parsed.stars : 0;
     const learnedWordIds = Array.isArray(parsed.learnedWordIds) ? parsed.learnedWordIds : [];
+    const favoriteWordIds = Array.isArray(parsed.favoriteWordIds)
+      ? Array.from(new Set(parsed.favoriteWordIds.filter((id): id is string => typeof id === 'string' && id.length > 0))).slice(0, 900)
+      : [];
     const practicedPronunciationIds = Array.isArray(parsed.practicedPronunciationIds)
       ? parsed.practicedPronunciationIds
       : [];
@@ -109,6 +115,7 @@ function parseProgressJson(raw: string | null): PlayerProgress {
       bestScores: parsed.bestScores ?? {},
       bestStars: parsed.bestStars ?? {},
       learnedWordIds,
+      favoriteWordIds,
       practicedPronunciationIds,
       pronunciationAttempts:
         typeof parsed.pronunciationAttempts === 'number' ? parsed.pronunciationAttempts : 0,
@@ -152,6 +159,7 @@ export function hasSubstantiveProgress(p: PlayerProgress): boolean {
     p.stars > 0 ||
     p.gamesCompleted > 0 ||
     p.learnedWordIds.length > 0 ||
+    p.favoriteWordIds.length > 0 ||
     p.practicedPronunciationIds.length > 0 ||
     p.completedDailyDates.length > 0 ||
     p.completedRealmIds.length > 0
@@ -185,6 +193,39 @@ export function markGuestProgressMigrated(uid: string): void {
   }
 }
 
+/**
+ * Returns guest favoriteWordIds that have NOT yet been merged into this signed-in account,
+ * allowing safe union-merging into existing Google accounts without overwriting progress
+ * or re-adding words the user later removed.
+ */
+export function getUnmergedGuestFavoriteIds(targetUid: string): string[] {
+  if (typeof window === 'undefined' || !targetUid) return [];
+  try {
+    const guest = parseProgressJson(window.localStorage.getItem(STORAGE_KEY));
+    if (guest.favoriteWordIds.length === 0) return [];
+    const mergedRaw = window.localStorage.getItem(`${GUEST_FAVS_MERGED_PREFIX}${targetUid}`);
+    const alreadyMerged = new Set<string>(
+      mergedRaw ? (JSON.parse(mergedRaw) as string[]) : [],
+    );
+    return guest.favoriteWordIds.filter((id) => !alreadyMerged.has(id));
+  } catch {
+    return [];
+  }
+}
+
+export function markGuestFavoriteIdsMerged(targetUid: string, mergedIds: readonly string[]): void {
+  if (typeof window === 'undefined' || !targetUid || mergedIds.length === 0) return;
+  try {
+    const key = `${GUEST_FAVS_MERGED_PREFIX}${targetUid}`;
+    const existingRaw = window.localStorage.getItem(key);
+    const existing: string[] = existingRaw ? (JSON.parse(existingRaw) as string[]) : [];
+    const next = Array.from(new Set([...existing, ...mergedIds])).slice(0, 900);
+    window.localStorage.setItem(key, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function playerProgressToCloudPayload(p: PlayerProgress) {
   const bestScores: Record<string, number> = {};
   for (const [k, v] of Object.entries(p.bestScores ?? {})) {
@@ -202,6 +243,7 @@ export function playerProgressToCloudPayload(p: PlayerProgress) {
     bestScores,
     bestStars,
     learnedWordIds: Array.from(new Set(p.learnedWordIds)).slice(0, 400),
+    favoriteWordIds: Array.from(new Set(p.favoriteWordIds ?? [])).slice(0, 900),
     practicedPronunciationIds: Array.from(new Set(p.practicedPronunciationIds)).slice(0, 400),
     pronunciationAttempts: Math.max(0, Math.round(p.pronunciationAttempts)),
     gamesPlayedIds: Array.from(new Set(p.gamesPlayedIds)).slice(0, 20),
@@ -230,6 +272,7 @@ export function cloudProgressToPlayerProgress(
     bestScores: Record<string, number>;
     bestStars: Record<string, number>;
     learnedWordIds: string[];
+    favoriteWordIds?: string[];
     practicedPronunciationIds: string[];
     pronunciationAttempts: number;
     gamesPlayedIds: string[];
@@ -258,6 +301,9 @@ export function cloudProgressToPlayerProgress(
     bestScores: cloud.bestScores as Partial<Record<GameId, number>>,
     bestStars: cloud.bestStars as Partial<Record<GameId, number>>,
     learnedWordIds: cloud.learnedWordIds,
+    favoriteWordIds: Array.isArray(cloud.favoriteWordIds)
+      ? Array.from(new Set(cloud.favoriteWordIds)).slice(0, 900)
+      : [],
     practicedPronunciationIds: cloud.practicedPronunciationIds,
     pronunciationAttempts: cloud.pronunciationAttempts,
     gamesPlayedIds: cloud.gamesPlayedIds as GameId[],

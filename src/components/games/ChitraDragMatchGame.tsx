@@ -612,7 +612,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -12 }}
-          transition={{ duration: 0.3, ease: SMOOTH_EASE }}
+          transition={{ duration: 0.42, ease: SMOOTH_EASE }}
           className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start"
         >
           {/* Left 7 Columns: 4 Answer Cards — 2 columns on mobile too! */}
@@ -665,17 +665,17 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                     }
                     whileHover={isMatched ? undefined : { y: -2 }}
                     whileTap={isMatched ? undefined : { scale: 0.985 }}
-                    transition={{ duration: 0.3, ease: SMOOTH_EASE }}
-                    className={`relative rounded-[18px] sm:rounded-[24px] border-2 p-2.5 sm:p-4 flex flex-col justify-between gap-2 sm:gap-3 min-h-[138px] sm:min-h-[172px] cursor-pointer touch-manipulation select-none outline-none focus-visible:ring-4 focus-visible:ring-orange-300 transition-[background-color,border-color,box-shadow] duration-300 ${
+                    transition={{ duration: 0.38, ease: SMOOTH_EASE }}
+                    className={`relative rounded-[18px] sm:rounded-[24px] border-2 p-2.5 sm:p-4 flex flex-col justify-between gap-2 sm:gap-3 min-h-[138px] sm:min-h-[172px] cursor-pointer touch-manipulation select-none outline-none focus-visible:ring-4 focus-visible:ring-orange-300 transition-[background-color,border-color,box-shadow] duration-300 backdrop-blur-md ${
                       isMatched
-                        ? 'bg-gradient-to-b from-emerald-50 via-white to-teal-50/70 border-emerald-400 shadow-[0_6px_18px_-6px_rgba(16,185,129,0.28),0_4px_0_#059669]'
+                        ? 'bg-gradient-to-b from-emerald-50/75 via-white/60 to-teal-50/65 border-emerald-400 shadow-[0_6px_18px_-6px_rgba(16,185,129,0.28),0_4px_0_#059669]'
                         : isWrong
-                          ? 'bg-rose-50/90 border-rose-300 shadow-[0_6px_16px_-6px_rgba(244,63,94,0.22),0_4px_0_#E11D48]'
+                          ? 'bg-rose-50/75 border-rose-300 shadow-[0_6px_16px_-6px_rgba(244,63,94,0.22),0_4px_0_#E11D48]'
                           : isSlotSelected
-                            ? 'bg-gradient-to-b from-orange-50 via-white to-amber-50/70 border-orange-400 shadow-[0_10px_24px_-6px_rgba(249,115,22,0.28),0_4px_0_#EA580C] ring-4 ring-orange-200/75'
+                            ? 'bg-gradient-to-b from-orange-50/75 via-white/62 to-amber-50/68 border-orange-400 shadow-[0_10px_24px_-6px_rgba(249,115,22,0.28),0_4px_0_#EA580C] ring-4 ring-orange-200/75'
                             : isReadyForMatch
-                              ? 'bg-gradient-to-b from-amber-50/50 via-white to-orange-50/40 border-orange-300 shadow-[0_6px_16px_-8px_rgba(234,88,12,0.2),0_4px_0_#F59E0B] hover:border-orange-400'
-                              : 'bg-white border-slate-200 shadow-[0_4px_0_#CBD5E1] hover:border-amber-300'
+                              ? 'bg-gradient-to-b from-amber-50/55 via-white/54 to-orange-50/48 border-orange-300 shadow-[0_6px_16px_-8px_rgba(234,88,12,0.2),0_4px_0_#F59E0B] hover:border-orange-400'
+                              : 'bg-white/54 border-white/75 shadow-[0_4px_0_#CBD5E1] hover:border-amber-300'
                     }`}
                   >
                     <div className="flex flex-col sm:flex-row items-center sm:items-start gap-2 sm:gap-3 text-center sm:text-left">
@@ -715,7 +715,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                           key={`matched-${item.id}`}
                           initial={{ opacity: 0, y: 10, scale: 0.94 }}
                           animate={{ opacity: 1, y: 0, scale: [0.94, 1.03, 1] }}
-                          transition={{ duration: 0.32, ease: SMOOTH_EASE }}
+                          transition={{ duration: 0.4, ease: SMOOTH_EASE }}
                           className="rounded-xl sm:rounded-2xl bg-emerald-100/85 border border-emerald-300 px-2 sm:px-3 py-2 flex items-center justify-between gap-1.5"
                         >
                           <div className="min-w-0">
@@ -744,7 +744,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           exit={{ opacity: 0, y: -6 }}
-                          transition={{ duration: 0.25, ease: SMOOTH_EASE }}
+                          transition={{ duration: 0.34, ease: SMOOTH_EASE }}
                           className={`rounded-xl sm:rounded-2xl border-2 px-2 py-2 sm:py-2.5 text-center text-[11px] sm:text-xs font-bold transition-all duration-300 ${
                             isWrong
                               ? 'bg-rose-100/75 border-rose-300 text-rose-800'
@@ -780,7 +780,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
               <span className="shrink-0">Tap speaker</span>
             </div>
 
-            <div className="bg-gradient-to-b from-amber-50/75 via-white to-orange-50/45 border-2 border-amber-200 rounded-[20px] sm:rounded-[24px] p-3 sm:p-4 space-y-2.5 sm:space-y-3 shadow-[0_5px_0_rgba(217,119,6,0.22)]">
+            <div className="bg-gradient-to-b from-amber-50/54 via-white/50 to-orange-50/46 backdrop-blur-md border-2 border-amber-200/80 rounded-[20px] sm:rounded-[24px] p-3 sm:p-4 space-y-2.5 sm:space-y-3 shadow-[0_5px_0_rgba(217,119,6,0.22)]">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
                 {currentRound.tiles.map((tile) => {
                   const isUsed = Boolean(matchedIds[tile.id]);
@@ -816,7 +816,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                       }
                       whileHover={isUsed ? undefined : { y: -2, scale: 1.01 }}
                       whileTap={isUsed ? undefined : { scale: 0.985 }}
-                      transition={{ duration: 0.28, ease: SMOOTH_EASE }}
+                      transition={{ duration: 0.36, ease: SMOOTH_EASE }}
                       className={`rounded-2xl sm:rounded-[20px] border-2 px-3 sm:px-4 py-2.5 sm:py-3.5 min-h-[58px] flex items-center justify-between gap-2.5 cursor-pointer touch-manipulation select-none outline-none focus-visible:ring-4 focus-visible:ring-orange-300 transition-[background-color,border-color,box-shadow,opacity] duration-300 ${
                         isUsed
                           ? 'bg-emerald-50/70 border-emerald-200 opacity-70 shadow-none'
@@ -897,7 +897,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                   key={lastTip}
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.28, ease: SMOOTH_EASE }}
+                  transition={{ duration: 0.36, ease: SMOOTH_EASE }}
                   className="pt-2.5 border-t border-amber-200/70 text-xs font-medium text-slate-600 leading-relaxed"
                 >
                   <strong className="text-amber-800">Grammar Note:</strong> {lastTip}
@@ -912,7 +912,7 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 whileHover={{ y: -2, scale: 1.015 }}
                 whileTap={{ y: 1, scale: 0.985 }}
-                transition={{ duration: 0.3, ease: SMOOTH_EASE }}
+                transition={{ duration: 0.38, ease: SMOOTH_EASE }}
                 onClick={handleNextRound}
                 className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 min-h-[48px] bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white text-sm sm:text-base font-extrabold rounded-2xl shadow-[0_5px_0_#047857] cursor-pointer transition-colors duration-250"
               >

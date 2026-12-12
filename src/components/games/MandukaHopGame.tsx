@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
+  MOTION_EASE_SMOOTH,
+  QUESTION_STAGE_TRANSITION,
+} from '../../utils/motionTokens';
+import {
   RotateCcw,
   Trophy,
   CheckCircle2,
@@ -980,7 +984,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
           key="frog-resting"
           className="pointer-events-none absolute top-0 left-0 z-30 -translate-x-1/2 -translate-y-1/2"
           animate={{ x: homePos.x, y: homePos.y, scaleX: 1, scaleY: 1, rotate: 0 }}
-          transition={{ duration: 0.2, ease: 'easeOut' }}
+          transition={{ duration: 0.36, ease: MOTION_EASE_SMOOTH }}
         >
           <div className="relative flex flex-col items-center">
             <MandukaFrog
@@ -1231,7 +1235,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
             key={`manduka-clue-${roundIdx}-${currentRound.target.id}`}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
+            transition={QUESTION_STAGE_TRANSITION}
             className="glass-panel rounded-2xl p-3.5 sm:p-5 text-center max-w-xl mx-auto mb-4 sm:mb-6"
           >
             <div className="text-[11px] sm:text-xs font-semibold text-sky-700">
@@ -1411,7 +1415,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                         ? { scale: [1, 0.94, 1.05, 1] }
                         : undefined
                     }
-                    transition={{ duration: 0.34, ease: 'easeOut' }}
+                    transition={{ duration: 0.4, ease: MOTION_EASE_SMOOTH }}
                     className={`group relative rounded-[20px] sm:rounded-[28px] px-2.5 sm:px-5 pt-6 sm:pt-7 pb-3.5 sm:pb-5 text-center border-2 transition-colors cursor-pointer min-h-[108px] sm:min-h-[136px] flex flex-col items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
                       wobbleId === option.id ? 'animate-wobble' : ''
                     } ${

@@ -33,6 +33,12 @@ import { AbhyasaMediaPlayer } from './AbhyasaMediaPlayer';
 import { AudioSpeakerButton } from '../AudioSpeakerButton';
 import { MandukaFrog } from '../MandukaFrog';
 import { useLearnerAuth } from '../../contexts/LearnerAuthContext';
+import {
+  CARD_MOTION_TRANSITION,
+  MOTION_EASE_SMOOTH,
+  PROGRESS_BAR_TRANSITION,
+  QUESTION_STAGE_TRANSITION,
+} from '../../utils/motionTokens';
 import { useDeveloperMode } from '../../contexts/DeveloperModeContext';
 import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
 import type { AbhyasaMediaRef } from '../../../shared/abhyasaTypes';
@@ -1356,7 +1362,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
           <motion.div
             initial={false}
             animate={{ width: `${progressPct}%` }}
-            transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+            transition={PROGRESS_BAR_TRANSITION}
             className="h-full rounded-full bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#10B981]"
           />
         </div>
@@ -1390,11 +1396,11 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -8 }}
-        transition={{ duration: 0.18, ease: 'easeOut' }}
+        transition={QUESTION_STAGE_TRANSITION}
         className="space-y-3.5 sm:space-y-5"
       >
       {/* Main Question Card: Appropriately Sized Visual Media + Sanskrit Question + Speaker */}
-      <div className="bevel-highlight bg-white dark:bg-[#182030] border border-slate-200/90 dark:border-white/10 rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_4px_0_rgba(15,23,42,0.06)] dark:shadow-[0_4px_0_rgba(0,0,0,0.35)]">
+      <div className="bevel-highlight glass-panel rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_4px_0_rgba(15,23,42,0.06)] dark:shadow-[0_4px_0_rgba(0,0,0,0.35)]">
         <div className="relative aspect-[16/9] max-h-[185px] sm:max-h-[255px] lg:max-h-[300px] w-full bg-slate-100 dark:bg-[#0E131D] overflow-hidden">
           <AbhyasaMediaPlayer
             media={currentQuestionMedia ?? currentQuestion.questionMedia}
@@ -1534,10 +1540,11 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6 }}
-            className={`rounded-2xl border p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            transition={{ duration: 0.36, ease: MOTION_EASE_SMOOTH }}
+            className={`rounded-2xl border backdrop-blur-md p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
               feedbackBanner.kind === 'correct'
-                ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-300 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-100'
-                : 'bg-amber-50 dark:bg-amber-500/15 border-amber-300 dark:border-amber-500/35 text-amber-950 dark:text-amber-100'
+                ? 'bg-emerald-50/58 dark:bg-emerald-500/18 border-emerald-300/80 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-100'
+                : 'bg-amber-50/58 dark:bg-amber-500/18 border-amber-300/80 dark:border-amber-500/35 text-amber-950 dark:text-amber-100'
             }`}
           >
             <div className="flex items-center gap-3 min-w-0">
@@ -1616,7 +1623,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 key={opt.id}
                 whileHover={!solvedCurrent ? { y: -3, scale: 1.01 } : undefined}
                 whileTap={!solvedCurrent ? { y: 2, scale: 0.98 } : undefined}
-                transition={{ duration: 0.14 }}
+                transition={CARD_MOTION_TRANSITION}
                 onClick={() => void handleSelectOption(idx)}
                 role="radio"
                 tabIndex={solvedCurrent ? -1 : 0}
@@ -1628,12 +1635,12 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                     void handleSelectOption(idx);
                   }
                 }}
-                className={`bevel-highlight group relative rounded-2xl sm:rounded-3xl border-2 overflow-hidden flex flex-col justify-between transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
+                className={`bevel-highlight group relative rounded-2xl sm:rounded-3xl border-2 overflow-hidden flex flex-col justify-between transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
                   showAsCorrect
-                    ? 'bg-emerald-50/95 dark:bg-emerald-500/18 border-[#15803D] ring-2 sm:ring-4 ring-emerald-400/35 shadow-[0_4px_0_#15803D]'
+                    ? 'bg-emerald-50/75 dark:bg-emerald-500/20 backdrop-blur-md border-[#15803D] ring-2 sm:ring-4 ring-emerald-400/35 shadow-[0_4px_0_#15803D]'
                     : isMarkedWrong
-                      ? 'bg-rose-50/75 dark:bg-rose-500/12 border-rose-300 dark:border-rose-500/40 opacity-85'
-                      : 'bg-white dark:bg-[#182030] border-slate-200/90 dark:border-white/12 hover:border-[#1D4ED8] dark:hover:border-[#60A5FA] shadow-[0_4px_0_rgba(15,23,42,0.07)] dark:shadow-[0_4px_0_rgba(0,0,0,0.38)] hover:shadow-md'
+                      ? 'bg-rose-50/60 dark:bg-rose-500/14 backdrop-blur-md border-rose-300 dark:border-rose-500/40 opacity-85'
+                      : 'bg-white/54 dark:bg-[#182030]/54 backdrop-blur-md border-white/70 dark:border-white/14 hover:border-[#1D4ED8] dark:hover:border-[#60A5FA] shadow-[0_4px_0_rgba(15,23,42,0.07)] dark:shadow-[0_4px_0_rgba(0,0,0,0.38)] hover:shadow-md'
                 }`}
               >
                 <div className="relative aspect-[16/10] w-full bg-slate-100 dark:bg-[#0E131D] overflow-hidden">

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="मत्स्यः — Fish"><style>@media(prefers-reduced-motion:reduce){*{animation:none!important}}.fsh{animation:swm 2.4s ease-in-out infinite} .tl{transform-origin:66px 50px;animation:ft .65s ease-in-out infinite} .b1{animation:bub 2.2s ease-in infinite} .b2{animation:bub 2.2s ease-in .7s infinite} @keyframes swm{0%,100%{transform:translate(0,0)}50%{transform:translate(-5px,-4px)}} @keyframes ft{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.72)}} @keyframes bub{0%{opacity:0;transform:translateY(0) scale(.5)}25%{opacity:.85}100%{opacity:0;transform:translateY(-24px) scale(1.15)}}</style><rect x="2" y="2" width="92" height="92" rx="22" fill="#E0F2FE"/><path d="M8 76 Q28 70 48 76 T88 76" stroke="#7DD3FC" stroke-width="3" fill="none" stroke-linecap="round"/>
+<circle class="b1" cx="22" cy="44" r="3.5" fill="#FFF" stroke="#38BDF8" stroke-width="1.5"/>
+<circle class="b2" cx="16" cy="52" r="2.4" fill="#FFF" stroke="#38BDF8" stroke-width="1.4"/>
+<g class="fsh">
+<polygon class="tl" points="65,50 82,36 79,50 82,64" fill="#F97316"/>
+<ellipse cx="46" cy="50" rx="22" ry="15" fill="#FB923C"/>
+<path d="M40 36 Q48 25 56 36 Z" fill="#EA580C"/>
+<path d="M43 37 Q48 50 43 63 M53 37 Q58 50 53 63" stroke="#FEF3C7" stroke-width="3" fill="none" opacity=".8"/>
+<circle cx="34" cy="47" r="3.5" fill="#FFF"/><circle cx="33" cy="47" r="2" fill="#0F172A"/>
+<path d="M27 54 Q31 57 35 55" stroke="#7C2D12" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+</g></svg>

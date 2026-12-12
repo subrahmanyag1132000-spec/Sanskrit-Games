@@ -388,3 +388,69 @@ export function evaluateHomepageBackPress(
     armedUntilMs: nowMs + windowMs,
   };
 }
+
+export type RouteTransitionMode = 'enter-game' | 'exit-game' | 'default';
+
+/**
+ * Returns true when a route represents an active interactive play/game screen.
+ */
+export function isGameLikeRoute(input: AppRouteState): boolean {
+  const r = normalizeRoute(input);
+  if (r.view === 'game' || r.view === 'daily' || r.view === 'speak') {
+    return true;
+  }
+  if (r.view === 'abhyasa' && Boolean(r.abhyasaExerciseId)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Classifies the visual transition direction between two routes so both in-app
+ * navigation and browser/Android Back button presses trigger matching
+ * zoom-out (entering games) and zoom-in (returning from games) transitions.
+ */
+export function classifyNavigationTransition(
+  from: AppRouteState,
+  to: AppRouteState,
+): RouteTransitionMode {
+  const normFrom = normalizeRoute(from);
+  const normTo = normalizeRoute(to);
+  if (getRouteKey(normFrom) === getRouteKey(normTo)) {
+    return 'default';
+  }
+
+  const fromIsGame = isGameLikeRoute(normFrom);
+  const toIsGame = isGameLikeRoute(normTo);
+
+  if (toIsGame) {
+    return 'enter-game';
+  }
+  if (fromIsGame && !toIsGame) {
+    return 'exit-game';
+  }
+  if (normFrom.view === 'home' && normTo.view === 'arcade') {
+    return 'enter-game';
+  }
+  if (normFrom.view === 'arcade' && normTo.view === 'home') {
+    return 'exit-game';
+  }
+
+  return 'default';
+}
+
+/**
+ * Stable animation stage key so entering/exiting games or exercises runs the
+ * cinematic transition without re-animating lightweight filter tab changes.
+ */
+export function getTransitionStageKey(input: AppRouteState): string {
+  const r = normalizeRoute(input);
+  if (r.view === 'game') {
+    return `game:${r.gameId ?? 'none'}`;
+  }
+  if (r.view === 'abhyasa' && r.abhyasaExerciseId) {
+    return `abhyasa-play:${r.abhyasaExerciseId}`;
+  }
+  return r.view;
+}
+

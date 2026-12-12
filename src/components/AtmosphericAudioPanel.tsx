@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Bird,
   Volume2,
@@ -43,6 +44,7 @@ import {
   type ThemePreference,
 } from '../utils/theme';
 import { useDeveloperMode } from '../contexts/DeveloperModeContext';
+import { MODAL_OVERLAY_VARIANTS, MODAL_PANEL_VARIANTS } from '../utils/motionTokens';
 
 const AMBIENT_TRACKS: {
   id: AmbientTrackId;
@@ -223,24 +225,35 @@ export const AtmosphericAudioPanel: React.FC = () => {
         )}
       </button>
 
-      {open && (
-        <>
-          {/* Mobile backdrop overlay */}
-          <div
-            aria-hidden="true"
-            onClick={() => setOpen(false)}
-            className="md:hidden fixed inset-0 bg-slate-950/45 backdrop-blur-[2px] z-50"
-          />
+      <AnimatePresence>
+        {open && (
+          <>
+            {/* Mobile backdrop overlay */}
+            <motion.div
+              key="audio-panel-backdrop"
+              aria-hidden="true"
+              variants={MODAL_OVERLAY_VARIANTS}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              onClick={() => setOpen(false)}
+              className="md:hidden fixed inset-0 bg-slate-950/45 backdrop-blur-[4px] z-50"
+            />
 
-          <div
-            role="dialog"
-            aria-label="Appearance and atmospheric audio mixer"
-            className="bevel-highlight fixed inset-x-0 bottom-0 md:inset-auto md:absolute md:right-0 md:mt-2.5 w-full md:w-[350px] max-h-[85vh] overflow-y-auto bg-white dark:bg-[#182030] border-t md:border border-slate-200/90 dark:border-slate-700/80 rounded-t-[28px] md:rounded-2xl shadow-2xl p-5 pb-safe md:pb-5 z-50 space-y-4"
-          >
-            {/* Mobile grab handle */}
-            <div className="md:hidden flex justify-center -mt-1.5 pb-1">
-              <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600" />
-            </div>
+            <motion.div
+              key="audio-panel-sheet"
+              role="dialog"
+              aria-label="Appearance and atmospheric audio mixer"
+              variants={MODAL_PANEL_VARIANTS}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="glass-modal fixed inset-x-0 bottom-0 md:inset-auto md:absolute md:right-0 md:mt-2.5 w-full md:w-[350px] max-h-[85vh] overflow-y-auto rounded-t-[28px] md:rounded-2xl p-5 pb-safe md:pb-5 z-50 space-y-4"
+            >
+              {/* Mobile grab handle */}
+              <div className="md:hidden flex justify-center -mt-1.5 pb-1">
+                <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600" />
+              </div>
 
             {/* Header */}
             <div className="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/10">
@@ -513,9 +526,10 @@ export const AtmosphericAudioPanel: React.FC = () => {
                 </span>
               </div>
             </div>
-          </div>
-        </>
-      )}
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

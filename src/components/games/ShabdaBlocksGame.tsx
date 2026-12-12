@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
+import { QUESTION_STAGE_TRANSITION } from '../../utils/motionTokens';
 import { RotateCcw, Lightbulb, Trophy, Shuffle, Undo2 } from 'lucide-react';
 import {
   CATEGORIES,
@@ -382,12 +383,12 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
 
   if (phase === 'GAME_OVER') {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-8 max-w-2xl mx-auto text-center animate-pop">
-        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto mb-3.5">
+      <div className="glass-panel rounded-2xl p-5 sm:p-8 max-w-2xl mx-auto text-center animate-pop">
+        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-100/80 dark:bg-amber-500/20 text-amber-600 dark:text-amber-300 flex items-center justify-center mx-auto mb-3.5">
           <Trophy className="w-7 h-7 sm:w-8 sm:h-8" />
         </div>
-        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">Master Block Builder!</h2>
-        <p className="text-sm sm:text-base text-slate-600 mt-1.5">
+        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Master Block Builder!</h2>
+        <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 mt-1.5">
           You assembled all {totalWords} Sanskrit words out of Devanagari syllables!
         </p>
 
@@ -399,14 +400,14 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 border-y border-slate-100 py-4 mb-5 sm:mb-7 max-w-sm mx-auto">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 border-y border-slate-200/60 dark:border-white/10 py-4 mb-5 sm:mb-7 max-w-sm mx-auto">
           <div>
-            <div className="text-xs font-medium text-slate-500">Total Score</div>
-            <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{score}</div>
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Score</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">{score}</div>
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-500">Hints Used</div>
-            <div className="font-display text-xl sm:text-2xl font-bold text-amber-700 tabular-nums mt-0.5">{hintsUsed}</div>
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Hints Used</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-0.5">{hintsUsed}</div>
           </div>
         </div>
 
@@ -434,14 +435,14 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
   return (
     <div className="max-w-3xl mx-auto space-y-3.5 sm:space-y-5">
       {/* HUD */}
-      <div className="bg-white border border-slate-200 rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
-        <div className="flex items-center gap-2.5 sm:gap-4 text-xs sm:text-sm font-semibold text-slate-700 tabular-nums">
+      <div className="glass-hud rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+        <div className="flex items-center gap-2.5 sm:gap-4 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
           <span>
-            Word <strong className="text-slate-900">{wordIdx + 1}</strong>/{totalWords}
+            Word <strong className="text-slate-900 dark:text-white">{wordIdx + 1}</strong>/{totalWords}
           </span>
-          <span aria-hidden="true" className="text-slate-300">·</span>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
           <span>
-            Score: <strong className="text-amber-700">{score}</strong>
+            Score: <strong className="text-amber-700 dark:text-amber-400">{score}</strong>
           </span>
         </div>
 
@@ -449,14 +450,14 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
           <button
             type="button"
             onClick={() => setShowPhonetics((s) => !s)}
-            className="px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="glass-control px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 dark:text-slate-100 rounded-lg cursor-pointer whitespace-nowrap"
           >
             {showPhonetics ? 'Hide Sounds' : 'Show Sounds'}
           </button>
           <button
             type="button"
             onClick={() => setPhase('TITLE_MENU')}
-            className="px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="glass-control px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 dark:text-slate-100 rounded-lg cursor-pointer whitespace-nowrap"
           >
             Options
           </button>
@@ -464,7 +465,7 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
             type="button"
             onClick={handleHint}
             disabled={solvedNow}
-            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-amber-800 bg-amber-100 hover:bg-amber-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-amber-800 dark:text-amber-200 bg-amber-100/75 hover:bg-amber-200/80 dark:bg-amber-500/20 dark:hover:bg-amber-500/30 rounded-lg transition-colors duration-250 cursor-pointer whitespace-nowrap disabled:opacity-50"
           >
             <Lightbulb className="w-3.5 h-3.5" />
             Hint
@@ -474,20 +475,20 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
 
       {/* Wooden Table Stage */}
       {currentWord && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-7 space-y-4 sm:space-y-6">
+        <div className="glass-panel rounded-2xl p-4 sm:p-7 space-y-4 sm:space-y-6">
           <motion.div
             key={`blocks-word-${wordIdx}-${currentWord.id}`}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
+            transition={QUESTION_STAGE_TRANSITION}
             className="text-center space-y-1.5"
           >
-            <div className="text-[11px] sm:text-xs font-semibold text-slate-500">
+            <div className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400">
               {getWordTopicLabel(currentWord)} <span aria-hidden="true">·</span> {currentWord.syllables.length} syllables
             </div>
             <div className="flex items-center justify-center gap-2.5 sm:gap-3">
               <WordVisual word={currentWord} size="lg" />
-              <h3 className="font-display text-2xl sm:text-4xl font-extrabold text-slate-900">
+              <h3 className="font-display text-2xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
                 {currentWord.english}
               </h3>
             </div>

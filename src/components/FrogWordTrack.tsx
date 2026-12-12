@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { MandukaFrog, type FrogPose } from './MandukaFrog';
+import { MOTION_EASE_SMOOTH } from '../utils/motionTokens';
 
 export interface FrogTrackWord {
   id: string;
@@ -80,10 +81,8 @@ export const FrogWordTrack: React.FC<FrogWordTrackProps> = ({
           prefersReducedMotion
             ? { duration: 0.15 }
             : {
-                type: 'spring',
-                stiffness: 260,
-                damping: 22,
-                mass: 0.75,
+                duration: 0.52,
+                ease: MOTION_EASE_SMOOTH,
               }
         }
       >
@@ -101,7 +100,7 @@ export const FrogWordTrack: React.FC<FrogWordTrackProps> = ({
                   rotate: [0, 10, -4, 0],
                 }
           }
-          transition={{ duration: 0.48, times: [0, 0.45, 0.82, 1], ease: 'easeOut' }}
+          transition={{ duration: 0.56, times: [0, 0.45, 0.82, 1], ease: MOTION_EASE_SMOOTH }}
         >
           <MandukaFrog pose={frogPose} className="w-10 h-9" />
         </motion.div>

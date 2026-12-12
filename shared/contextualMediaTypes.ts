@@ -1,4 +1,4 @@
-export type ContextualMediaKind = 'image' | 'video' | 'audio';
+export type ContextualMediaKind = 'image' | 'video' | 'animation' | 'audio';
 
 export interface ContextualAbhyasaBinding {
   exerciseId: string;
@@ -17,6 +17,16 @@ export interface ContextualImageAsset {
 }
 
 export interface ContextualVideoAsset {
+  url: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  altText?: string;
+  updatedAt: string;
+  updatedBy: string;
+}
+
+export interface ContextualAnimationAsset {
   url: string;
   filename: string;
   mimeType: string;
@@ -46,8 +56,10 @@ export interface ContextualMediaOverride {
   sanskritText?: string;
   image?: ContextualImageAsset | null;
   video?: ContextualVideoAsset | null;
-  /** Controls whether published learners see the uploaded image, uploaded video, or built-in default visual */
-  activeVisualMode: 'default' | 'image' | 'video';
+  /** Custom developer vocabulary animation (animated WebP, SVG, GIF, WebM, or short MP4) */
+  animation?: ContextualAnimationAsset | null;
+  /** Controls whether published learners see the uploaded image, video, custom animation, or built-in default visual */
+  activeVisualMode: 'default' | 'image' | 'video' | 'animation';
   /** Custom developer microphone recording or uploaded audio; when null/undefined, approved VEXYL Aryan voice plays */
   audio?: ContextualAudioAsset | null;
   abhyasaBinding?: ContextualAbhyasaBinding;

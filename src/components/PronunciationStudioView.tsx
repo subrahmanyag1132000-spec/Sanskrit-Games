@@ -28,11 +28,13 @@ import {
   type PronunciationAssessmentResult,
 } from '../../shared/sanskritPhonetics';
 import { AudioSpeakerButton } from './AudioSpeakerButton';
+import { QUESTION_STAGE_TRANSITION } from '../utils/motionTokens';
 import { FrogCompanionBanner, type CompanionMood } from './FrogCompanionBanner';
 import type { FrogFeedbackEmotion } from '../../shared/frogFeedbackEngine';
 import { WordVisual } from './WordVisual';
 import { MINI_TILE_SPRING } from './ArcadeTileElements';
 import { DeveloperEditTrigger } from './developer/DeveloperEditTrigger';
+import { InlineWordSuggestions } from './InlineWordSuggestions';
 
 interface PronunciationStudioViewProps {
   initialWordId?: string | null;
@@ -140,6 +142,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
 }) => {
   const [filter, setFilter] = useState<StudioFilter>(() => (initialWordId ? 'all' : 'starter'));
   const [selectedWordId, setSelectedWordId] = useState<string>(() => initialWordId || 'gaja');
+  const [wordSearchQuery, setWordSearchQuery] = useState('');
 
   const [isRecording, setIsRecording] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -597,8 +600,21 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
         </button>
       </div>
 
-      {/* Topic Filter Strip — Scrollable on Mobile */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap p-1.5 bg-[#EFECE4] dark:bg-[#141B29] border border-slate-200/70 dark:border-white/10 rounded-2xl">
+      {/* Inline Sanskrit Word Quick-Jump Search + Topic Filter Strip */}
+      <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+        <InlineWordSuggestions
+          value={wordSearchQuery}
+          onChange={setWordSearchQuery}
+          onSelectWord={(word) => {
+            setFilter('all');
+            setWordSearchQuery('');
+            selectWordWithHop(word, true);
+          }}
+          placeholder="Jump to any Sanskrit word to pronounce..."
+          ariaLabel="Search Sanskrit word to practice pronunciation"
+          className="w-full lg:w-80 shrink-0"
+        />
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap p-1.5 bg-[#EFECE4] dark:bg-[#141B29] border border-slate-200/70 dark:border-white/10 rounded-2xl flex-1">
         {filterTabs.map((tab) => (
           <button
             key={tab.id}
@@ -619,6 +635,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
             {tab.label}
           </button>
         ))}
+        </div>
       </div>
 
       {/* Manduka Frog Companion Feedback */}
@@ -633,14 +650,14 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
 
       {/* Main 3D Pronunciation Practice Stage */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
-        <div className="bevel-highlight lg:col-span-7 bg-gradient-to-b from-rose-50/75 via-white to-amber-50/35 dark:from-[#261620] dark:via-[#182030] dark:to-[#1E1A18] border-2 border-rose-200 dark:border-rose-500/35 rounded-2xl sm:rounded-[28px] p-4 sm:p-6 shadow-[0_5px_0_#E11D48,0_14px_24px_-10px_rgba(225,29,72,0.18)] space-y-4 sm:space-y-5">
+        <div className="bevel-highlight lg:col-span-7 bg-gradient-to-b from-rose-50/52 via-white/50 to-amber-50/46 dark:from-[#261620]/56 dark:via-[#182030]/52 dark:to-[#1E1A18]/50 backdrop-blur-md border-2 border-rose-200/80 dark:border-rose-500/35 rounded-2xl sm:rounded-[28px] p-4 sm:p-6 shadow-[0_5px_0_#E11D48,0_14px_24px_-10px_rgba(225,29,72,0.18)] space-y-4 sm:space-y-5">
           <AnimatePresence mode="wait">
             <motion.div
               key={currentWord.id}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.18 }}
+              transition={QUESTION_STAGE_TRANSITION}
               className="space-y-4"
             >
               {/* Word Metadata Row */}

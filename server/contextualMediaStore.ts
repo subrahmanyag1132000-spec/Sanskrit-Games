@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type {
   ContextualAbhyasaBinding,
+  ContextualAnimationAsset,
   ContextualAudioAsset,
   ContextualImageAsset,
   ContextualMediaKind,
@@ -15,6 +16,7 @@ import { detectRecordingMagicBytes } from './devVoiceRecordingStore.ts';
 
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024; // 12 MB
 const MAX_VIDEO_BYTES = 40 * 1024 * 1024; // 40 MB
+const MAX_ANIMATION_BYTES = 2 * 1024 * 1024; // 2 MB max for lightweight vocabulary animations
 const MAX_AUDIO_BYTES = 10 * 1024 * 1024; // 10 MB
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -78,6 +80,35 @@ export function detectVisualMagicBytes(buf: Buffer): DetectedVisual | null {
   return null;
 }
 
+/**
+ * Validates lightweight animation uploads (animated WebP, GIF, WebM, MP4, or safe static/CSS SVG).
+ * Strictly rejects SVGs containing scripts, event handlers, javascript: URLs, or embedded objects.
+ */
+export function detectSafeAnimationAsset(
+  buf: Buffer,
+): { ext: string; mimeType: string } | null {
+  if (buf.length < 16) return null;
+
+  const visual = detectVisualMagicBytes(buf);
+  if (visual && (visual.ext === 'webp' || visual.ext === 'gif' || visual.ext === 'webm' || visual.ext === 'mp4')) {
+    return { ext: visual.ext, mimeType: visual.mimeType };
+  }
+
+  // Check UTF-8 SVG payload safely
+  const head = buf.subarray(0, Math.min(buf.length, 512)).toString('utf8').trimStart();
+  if (head.startsWith('<svg') || (head.startsWith('<?xml') && head.includes('<svg'))) {
+    const fullText = buf.toString('utf8');
+    const unsafeSvgPattern =
+      /<\s*(script|foreignObject|iframe|object|embed|applet)\b|\bon[a-z]+\s*=|javascript\s*:|xlink:href\s*=\s*["']\s*javascript:/i;
+    if (unsafeSvgPattern.test(fullText)) {
+      return null;
+    }
+    return { ext: 'svg', mimeType: 'image/svg+xml' };
+  }
+
+  return null;
+}
+
 function sanitizeSlug(raw: string): string {
   return raw
     .toLowerCase()
@@ -111,6 +142,7 @@ export class ContextualMediaStore {
   public readonly publicBaseDir: string;
   public readonly publicImagesDir: string;
   public readonly publicVideosDir: string;
+  public readonly publicAnimationsDir: string;
   public readonly publicAudioDir: string;
 
   private state: PersistedContextualState;
@@ -122,12 +154,14 @@ export class ContextualMediaStore {
     this.publicBaseDir = path.resolve(rootDir, 'public', 'media', 'contextual');
     this.publicImagesDir = path.join(this.publicBaseDir, 'images');
     this.publicVideosDir = path.join(this.publicBaseDir, 'videos');
+    this.publicAnimationsDir = path.join(this.publicBaseDir, 'animations');
     this.publicAudioDir = path.join(this.publicBaseDir, 'audio');
 
     fs.mkdirSync(this.dataDir, { recursive: true });
     fs.mkdirSync(this.recycleDir, { recursive: true });
     fs.mkdirSync(this.publicImagesDir, { recursive: true });
     fs.mkdirSync(this.publicVideosDir, { recursive: true });
+    fs.mkdirSync(this.publicAnimationsDir, { recursive: true });
     fs.mkdirSync(this.publicAudioDir, { recursive: true });
 
     this.state = this.load();
@@ -168,11 +202,19 @@ export class ContextualMediaStore {
   private getPublicDirForKind(kind: ContextualMediaKind): string {
     if (kind === 'image') return this.publicImagesDir;
     if (kind === 'video') return this.publicVideosDir;
+    if (kind === 'animation') return this.publicAnimationsDir;
     return this.publicAudioDir;
   }
 
   private getPublicUrlForFile(kind: ContextualMediaKind, filename: string): string {
-    const folder = kind === 'image' ? 'images' : kind === 'video' ? 'videos' : 'audio';
+    const folder =
+      kind === 'image'
+        ? 'images'
+        : kind === 'video'
+          ? 'videos'
+          : kind === 'animation'
+            ? 'animations'
+            : 'audio';
     return `/media/contextual/${folder}/${filename}`;
   }
 
@@ -331,6 +373,24 @@ export class ContextualMediaStore {
       }
       ext = detected.ext;
       mimeType = detected.mimeType;
+    } else if (params.kind === 'animation') {
+      if (buf.length > MAX_ANIMATION_BYTES) {
+        return {
+          ok: false,
+          status: 413,
+          error: 'Animation exceeds the 2 MB lightweight budget. Please compress to WebP, SVG, or short WebM.',
+        };
+      }
+      const detected = detectSafeAnimationAsset(buf);
+      if (!detected) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'Unsupported or unsafe animation file. Supported: animated WebP, SVG (script-free), GIF, WebM, or MP4.',
+        };
+      }
+      ext = detected.ext;
+      mimeType = detected.mimeType;
     } else {
       if (buf.length < 128) {
         return { ok: false, status: 400, error: 'Audio recording is empty or too short.' };
@@ -369,7 +429,13 @@ export class ContextualMediaStore {
 
     // 2. Archive any previously attached custom file on this exact slot into the Recycle Bin
     const archivePrevious = (
-      prev: ContextualImageAsset | ContextualVideoAsset | ContextualAudioAsset | null | undefined,
+      prev:
+        | ContextualImageAsset
+        | ContextualVideoAsset
+        | ContextualAnimationAsset
+        | ContextualAudioAsset
+        | null
+        | undefined,
     ) => {
       if (!prev?.filename) return;
       this.moveFileToRecycleDir(params.kind, prev.filename);
@@ -405,6 +471,7 @@ export class ContextualMediaStore {
       sanskritText: params.sanskritText?.trim() || existing?.sanskritText,
       image: existing?.image ?? null,
       video: existing?.video ?? null,
+      animation: existing?.animation ?? null,
       activeVisualMode: existing?.activeVisualMode ?? 'default',
       audio: existing?.audio ?? null,
       abhyasaBinding: params.abhyasaBinding ?? existing?.abhyasaBinding,
@@ -437,6 +504,18 @@ export class ContextualMediaStore {
         updatedBy: params.actor,
       };
       nextOverride.activeVisualMode = 'video';
+    } else if (params.kind === 'animation') {
+      archivePrevious(existing?.animation);
+      nextOverride.animation = {
+        url: publicUrl,
+        filename,
+        mimeType,
+        sizeBytes: buf.length,
+        altText: params.altText?.trim() || nextOverride.itemLabel,
+        updatedAt: nowIso,
+        updatedBy: params.actor,
+      };
+      nextOverride.activeVisualMode = 'animation';
     } else {
       archivePrevious(existing?.audio);
       nextOverride.audio = {
@@ -462,11 +541,11 @@ export class ContextualMediaStore {
   }
 
   /**
-   * Switches which existing visual (image vs video vs default) is displayed for an item.
+   * Switches which existing visual (animation vs image vs video vs default) is displayed for an item.
    */
   public setActiveVisualMode(
     itemKey: string,
-    mode: 'default' | 'image' | 'video',
+    mode: 'default' | 'image' | 'video' | 'animation',
   ): { ok: true; override: ContextualMediaOverride } | { ok: false; status: number; error: string } {
     const ov = this.state.overrides[itemKey.trim()];
     if (!ov) {
@@ -478,10 +557,107 @@ export class ContextualMediaStore {
     if (mode === 'video' && !ov.video) {
       return { ok: false, status: 400, error: 'No custom video uploaded for this item.' };
     }
+    if (mode === 'animation' && !ov.animation) {
+      return { ok: false, status: 400, error: 'No custom animation uploaded for this item.' };
+    }
     ov.activeVisualMode = mode;
     ov.updatedAt = new Date().toISOString();
     this.save();
     return { ok: true, override: ov };
+  }
+
+  /**
+   * Reassigns a custom animation asset from one itemKey to another verified Sanskrit word itemKey.
+   * Any displaced custom animation on the destination word is safely archived in the Recycle Bin.
+   */
+  public reassignItemAnimation(params: {
+    fromItemKey: string;
+    toItemKey: string;
+    toSectionLabel: string;
+    toTopicLabel: string;
+    toItemLabel: string;
+    toSanskritText?: string;
+    actor: string;
+  }):
+    | {
+        ok: true;
+        fromOverride: ContextualMediaOverride | null;
+        toOverride: ContextualMediaOverride;
+      }
+    | { ok: false; status: number; error: string } {
+    const fromKey = params.fromItemKey.trim();
+    const toKey = params.toItemKey.trim();
+    if (!fromKey || !toKey || fromKey === toKey) {
+      return { ok: false, status: 400, error: 'Please choose a different target Sanskrit word.' };
+    }
+    const sourceOv = this.state.overrides[fromKey];
+    if (!sourceOv?.animation) {
+      return { ok: false, status: 404, error: 'Source item does not have a custom animation to reassign.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const animToMove = {
+      ...sourceOv.animation,
+      altText: params.toItemLabel.trim() || sourceOv.animation.altText,
+      updatedAt: nowIso,
+      updatedBy: params.actor,
+    };
+
+    const destExisting = this.state.overrides[toKey];
+    if (destExisting?.animation && destExisting.animation.filename !== animToMove.filename) {
+      this.moveFileToRecycleDir('animation', destExisting.animation.filename);
+      this.state.recycleBin = [
+        {
+          id: `bin_${crypto.randomBytes(6).toString('hex')}`,
+          kind: 'animation',
+          itemKey: toKey,
+          sectionLabel: destExisting.sectionLabel,
+          topicLabel: destExisting.topicLabel,
+          itemLabel: destExisting.itemLabel,
+          sanskritText: destExisting.sanskritText,
+          filename: destExisting.animation.filename,
+          mimeType: destExisting.animation.mimeType,
+          sizeBytes: destExisting.animation.sizeBytes,
+          altText: destExisting.animation.altText,
+          deletedAt: nowIso,
+          deletedBy: params.actor,
+          retainUntil: new Date(Date.now() + THIRTY_DAYS_MS).toISOString(),
+        },
+        ...this.state.recycleBin,
+      ];
+    }
+
+    const nextDest: ContextualMediaOverride = {
+      itemKey: toKey,
+      sectionLabel: params.toSectionLabel.trim() || destExisting?.sectionLabel || 'Words',
+      topicLabel: params.toTopicLabel.trim() || destExisting?.topicLabel || 'Vocabulary',
+      itemLabel: params.toItemLabel.trim() || destExisting?.itemLabel || toKey,
+      sanskritText: params.toSanskritText?.trim() || destExisting?.sanskritText,
+      image: destExisting?.image ?? null,
+      video: destExisting?.video ?? null,
+      animation: animToMove,
+      activeVisualMode: 'animation',
+      audio: destExisting?.audio ?? null,
+      abhyasaBinding: destExisting?.abhyasaBinding,
+      updatedAt: nowIso,
+    };
+
+    sourceOv.animation = null;
+    if (sourceOv.activeVisualMode === 'animation') {
+      sourceOv.activeVisualMode = sourceOv.video ? 'video' : sourceOv.image ? 'image' : 'default';
+    }
+    sourceOv.updatedAt = nowIso;
+
+    let remainingSource: ContextualMediaOverride | null = sourceOv;
+    if (!sourceOv.image && !sourceOv.video && !sourceOv.animation && !sourceOv.audio) {
+      delete this.state.overrides[fromKey];
+      remainingSource = null;
+    }
+
+    this.state.overrides[toKey] = nextDest;
+    this.save();
+
+    return { ok: true, fromOverride: remainingSource, toOverride: nextDest };
   }
 
   /**
@@ -504,7 +680,13 @@ export class ContextualMediaStore {
     }
 
     const targetAsset =
-      params.kind === 'image' ? ov.image : params.kind === 'video' ? ov.video : ov.audio;
+      params.kind === 'image'
+        ? ov.image
+        : params.kind === 'video'
+          ? ov.video
+          : params.kind === 'animation'
+            ? ov.animation
+            : ov.audio;
     if (!targetAsset) {
       return {
         ok: false,
@@ -540,12 +722,17 @@ export class ContextualMediaStore {
     if (params.kind === 'image') {
       ov.image = null;
       if (ov.activeVisualMode === 'image') {
-        ov.activeVisualMode = ov.video ? 'video' : 'default';
+        ov.activeVisualMode = ov.animation ? 'animation' : ov.video ? 'video' : 'default';
       }
     } else if (params.kind === 'video') {
       ov.video = null;
       if (ov.activeVisualMode === 'video') {
-        ov.activeVisualMode = ov.image ? 'image' : 'default';
+        ov.activeVisualMode = ov.animation ? 'animation' : ov.image ? 'image' : 'default';
+      }
+    } else if (params.kind === 'animation') {
+      ov.animation = null;
+      if (ov.activeVisualMode === 'animation') {
+        ov.activeVisualMode = ov.video ? 'video' : ov.image ? 'image' : 'default';
       }
     } else {
       ov.audio = null;
@@ -554,7 +741,7 @@ export class ContextualMediaStore {
     ov.updatedAt = nowIso;
 
     let remainingOverride: ContextualMediaOverride | null = ov;
-    if (!ov.image && !ov.video && !ov.audio) {
+    if (!ov.image && !ov.video && !ov.animation && !ov.audio) {
       delete this.state.overrides[key];
       remainingOverride = null;
     }
@@ -690,6 +877,37 @@ export class ContextualMediaStore {
         updatedBy: actor,
       };
       ov.activeVisualMode = 'video';
+    } else if (entry.kind === 'animation') {
+      if (ov.animation && ov.animation.filename !== entry.filename) {
+        this.moveFileToRecycleDir('animation', ov.animation.filename);
+        this.state.recycleBin.push({
+          id: `bin_${crypto.randomBytes(6).toString('hex')}`,
+          kind: 'animation',
+          itemKey: ov.itemKey,
+          sectionLabel: ov.sectionLabel,
+          topicLabel: ov.topicLabel,
+          itemLabel: ov.itemLabel,
+          sanskritText: ov.sanskritText,
+          filename: ov.animation.filename,
+          mimeType: ov.animation.mimeType,
+          sizeBytes: ov.animation.sizeBytes,
+          altText: ov.animation.altText,
+          abhyasaBinding: ov.abhyasaBinding,
+          deletedAt: nowIso,
+          deletedBy: actor,
+          retainUntil: new Date(Date.now() + THIRTY_DAYS_MS).toISOString(),
+        });
+      }
+      ov.animation = {
+        url: publicUrl,
+        filename: entry.filename,
+        mimeType: entry.mimeType,
+        sizeBytes: entry.sizeBytes,
+        altText: entry.altText || entry.itemLabel,
+        updatedAt: nowIso,
+        updatedBy: actor,
+      };
+      ov.activeVisualMode = 'animation';
     } else {
       if (ov.audio && ov.audio.filename !== entry.filename) {
         this.moveFileToRecycleDir('audio', ov.audio.filename);

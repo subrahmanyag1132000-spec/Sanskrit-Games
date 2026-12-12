@@ -115,6 +115,7 @@ export interface CloudArcadeProgress {
   bestScores: Record<string, number>;
   bestStars: Record<string, number>;
   learnedWordIds: string[];
+  favoriteWordIds?: string[];
   practicedPronunciationIds: string[];
   pronunciationAttempts: number;
   gamesPlayedIds: string[];
@@ -462,12 +463,14 @@ export function mergeExerciseSummaryWithAttempt(
  */
 export function mergeCloudArcadeProgress(
   remote: CloudArcadeProgress | null,
-  local: Omit<CloudArcadeProgress, 'uid' | 'syncVersion' | 'updatedAtIso'> & {
+  local: Omit<CloudArcadeProgress, 'uid' | 'syncVersion' | 'updatedAtIso' | 'favoriteWordIds'> & {
     uid: string;
+    favoriteWordIds?: string[];
     syncVersion?: number;
     updatedAtIso?: string;
   },
   nowIso = new Date().toISOString(),
+  options?: { unionFavorites?: boolean },
 ): CloudArcadeProgress {
   const uniqueUnion = (a: string[] = [], b: string[] = [], maxLen = 400): string[] => {
     const out: string[] = [];
@@ -492,6 +495,7 @@ export function mergeCloudArcadeProgress(
       bestScores: { ...local.bestScores },
       bestStars: { ...local.bestStars },
       learnedWordIds: uniqueUnion(local.learnedWordIds, [], 400),
+      favoriteWordIds: uniqueUnion(local.favoriteWordIds ?? [], [], 900),
       practicedPronunciationIds: uniqueUnion(local.practicedPronunciationIds, [], 400),
       pronunciationAttempts: Math.max(0, Math.round(local.pronunciationAttempts)),
       gamesPlayedIds: uniqueUnion(local.gamesPlayedIds, [], 20),
@@ -542,6 +546,14 @@ export function mergeCloudArcadeProgress(
     .sort((a, b) => b.timestamp - a.timestamp)
     .slice(0, 40);
 
+  // For favorites, respect explicit user removals on standard sync while allowing safe
+  // union-merge when migrating guest or offline favorites into an existing cloud account.
+  const mergedFavoriteWordIds = options?.unionFavorites
+    ? uniqueUnion(remote.favoriteWordIds ?? [], local.favoriteWordIds ?? [], 900)
+    : Array.isArray(local.favoriteWordIds)
+      ? uniqueUnion(local.favoriteWordIds, [], 900)
+      : uniqueUnion(remote.favoriteWordIds ?? [], [], 900);
+
   return {
     uid: remote.uid || local.uid,
     stars: Math.max(remote.stars, local.stars),
@@ -551,6 +563,7 @@ export function mergeCloudArcadeProgress(
     bestScores,
     bestStars,
     learnedWordIds: uniqueUnion(remote.learnedWordIds, local.learnedWordIds, 400),
+    favoriteWordIds: mergedFavoriteWordIds,
     practicedPronunciationIds: uniqueUnion(remote.practicedPronunciationIds, local.practicedPronunciationIds, 400),
     pronunciationAttempts: Math.max(remote.pronunciationAttempts, local.pronunciationAttempts),
     gamesPlayedIds: uniqueUnion(remote.gamesPlayedIds, local.gamesPlayedIds, 20),

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Peacock fanning jewel tail feathers">
+  <defs>
+    <linearGradient id="peacockBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38A8D8"/>
+      <stop offset="100%" stop-color="#1E66A8"/>
+    </linearGradient>
+    <linearGradient id="featherGreen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#45C486"/>
+      <stop offset="100%" stop-color="#1B8B6C"/>
+    </linearGradient>
+    <style>
+      .fan{transform-origin:100px 136px;animation:fanBreath 3.2s ease-in-out infinite}
+      .head{transform-origin:100px 116px;animation:headBob 3.2s ease-in-out infinite}
+      @keyframes fanBreath{0%,100%{transform:scale(0.92)}50%{transform:scale(1.04)}}
+      @keyframes headBob{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+      @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+    </style>
+  </defs>
+
+  <ellipse cx="100" cy="178" rx="44" ry="7" fill="#8C7B96" opacity="0.16"/>
+
+  <!-- Radiant fanning tail feathers -->
+  <g class="fan">
+    <g stroke="#1E2430" stroke-width="2.4" stroke-linejoin="round">
+      <!-- 7 feathers arranged in a fan -->
+      <ellipse cx="100" cy="76" rx="16" ry="52" fill="url(#featherGreen)"/>
+      <ellipse cx="74" cy="82" rx="15" ry="50" transform="rotate(-24 74 82)" fill="url(#featherGreen)"/>
+      <ellipse cx="126" cy="82" rx="15" ry="50" transform="rotate(24 126 82)" fill="url(#featherGreen)"/>
+      <ellipse cx="52" cy="96" rx="14" ry="46" transform="rotate(-48 52 96)" fill="url(#featherGreen)"/>
+      <ellipse cx="148" cy="96" rx="14" ry="46" transform="rotate(48 148 96)" fill="url(#featherGreen)"/>
+      <ellipse cx="38" cy="118" rx="13" ry="40" transform="rotate(-70 38 118)" fill="url(#featherGreen)"/>
+      <ellipse cx="162" cy="118" rx="13" ry="40" transform="rotate(70 162 118)" fill="url(#featherGreen)"/>
+    </g>
+    <!-- Jewel eye spots -->
+    <g stroke="#1E2430" stroke-width="1.6">
+      <circle cx="100" cy="44" r="9.5" fill="#FACC15"/><circle cx="100" cy="44" r="5" fill="#1D4ED8"/>
+      <circle cx="62" cy="54" r="8.5" fill="#FACC15"/><circle cx="62" cy="54" r="4.5" fill="#1D4ED8"/>
+      <circle cx="138" cy="54" r="8.5" fill="#FACC15"/><circle cx="138" cy="54" r="4.5" fill="#1D4ED8"/>
+      <circle cx="34" cy="78" r="8" fill="#FACC15"/><circle cx="34" cy="78" r="4.2" fill="#1D4ED8"/>
+      <circle cx="166" cy="78" r="8" fill="#FACC15"/><circle cx="166" cy="78" r="4.2" fill="#1D4ED8"/>
+      <circle cx="24" cy="110" r="7" fill="#FACC15"/><circle cx="24" cy="110" r="3.6" fill="#1D4ED8"/>
+      <circle cx="176" cy="110" r="7" fill="#FACC15"/><circle cx="176" cy="110" r="3.6" fill="#1D4ED8"/>
+    </g>
+  </g>
+
+  <!-- Feet -->
+  <path d="M90 156v18M84 174h12M110 156v18M104 174h12" stroke="#D97706" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M90 156v18M84 174h12M110 156v18M104 174h12" stroke="#1E2430" stroke-width="1.4" stroke-linecap="round"/>
+
+  <!-- Peacock body & neck -->
+  <g class="head">
+    <!-- Crown feathers -->
+    <path d="M95 76l-6-14M100 74v-16M105 76l6-14" stroke="#1E2430" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="89" cy="60" r="3.2" fill="#38BDF8" stroke="#1E2430" stroke-width="1.6"/>
+    <circle cx="100" cy="56" r="3.5" fill="#38BDF8" stroke="#1E2430" stroke-width="1.6"/>
+    <circle cx="111" cy="60" r="3.2" fill="#38BDF8" stroke="#1E2430" stroke-width="1.6"/>
+
+    <!-- Plump pear body -->
+    <path d="M100 76c14 0 18 14 14 28 11 10 16 24 12 38-4 14-14 20-26 20s-22-6-26-20c-4-14 1-28 12-38-4-14 0-28 14-28z" fill="url(#peacockBlue)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
+    <!-- Soft wings -->
+    <path d="M77 122c-6 12-4 26 8 30 6-9 6-22-8-30z" fill="#2A8CC4" stroke="#1E2430" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M123 122c6 12 4 26-8 30-6-9-6-22 8-30z" fill="#2A8CC4" stroke="#1E2430" stroke-width="2.2" stroke-linejoin="round"/>
+
+    <!-- Eyes & golden beak -->
+    <circle cx="92" cy="91" r="4.2" fill="#FFFFFF" stroke="#1E2430" stroke-width="1.8"/>
+    <circle cx="92.6" cy="91.2" r="2.2" fill="#1E2430"/>
+    <circle cx="108" cy="91" r="4.2" fill="#FFFFFF" stroke="#1E2430" stroke-width="1.8"/>
+    <circle cx="107.4" cy="91.2" r="2.2" fill="#1E2430"/>
+    <path d="M94 97h12l-6 10z" fill="#FBBF24" stroke="#1E2430" stroke-width="2.1" stroke-linejoin="round"/>
+  </g>
+</svg>

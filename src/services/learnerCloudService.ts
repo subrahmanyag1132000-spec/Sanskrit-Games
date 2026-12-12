@@ -154,6 +154,9 @@ function mapCloudArcadeDoc(data: DocumentData): CloudArcadeProgress {
         ? (data.bestStars as Record<string, number>)
         : {},
     learnedWordIds: Array.isArray(data.learnedWordIds) ? data.learnedWordIds.map(String) : [],
+    favoriteWordIds: Array.isArray(data.favoriteWordIds)
+      ? Array.from(new Set(data.favoriteWordIds.map(String))).slice(0, 900)
+      : [],
     practicedPronunciationIds: Array.isArray(data.practicedPronunciationIds)
       ? data.practicedPronunciationIds.map(String)
       : [],
@@ -1958,6 +1961,7 @@ export async function saveCloudArcadeProgressTransaction(
         bestScores: merged.bestScores,
         bestStars: merged.bestStars,
         learnedWordIds: merged.learnedWordIds.slice(0, 400),
+        favoriteWordIds: (merged.favoriteWordIds ?? []).slice(0, 900),
         practicedPronunciationIds: merged.practicedPronunciationIds.slice(0, 400),
         pronunciationAttempts: merged.pronunciationAttempts,
         gamesPlayedIds: merged.gamesPlayedIds.slice(0, 20),

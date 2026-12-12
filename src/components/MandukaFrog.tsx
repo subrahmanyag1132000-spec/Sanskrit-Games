@@ -148,8 +148,8 @@ export const MandukaFrog: React.FC<MandukaFrogProps> = ({
         }
         transition={
           !prefersReducedMotion && pose === 'idle'
-            ? { duration: 2.6, repeat: Infinity, ease: 'easeInOut' }
-            : { duration: 0.2 }
+            ? { duration: 3.4, repeat: Infinity, ease: 'easeInOut' }
+            : { duration: 0.3 }
         }
         style={{ transformOrigin: '50% 88%' }}
       >

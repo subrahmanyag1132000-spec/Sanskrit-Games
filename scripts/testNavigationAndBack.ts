@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import {
   buildHashUrl,
   buildIntermediateChain,
+  classifyNavigationTransition,
   evaluateHomepageBackPress,
   EXIT_CONFIRM_WINDOW_MS,
   getParentRoute,
   getRouteKey,
+  getTransitionStageKey,
   HOME_ROUTE,
   normalizeRoute,
   parseRouteFromHash,
@@ -298,4 +300,29 @@ runTest('Scenario 9: Hash URL round-trip preserves all 6 categories, subcategori
   }
 });
 
-console.log(`\nAll ${passed}/9 ShabdaFun navigation & Back-button tests passed!`);
+// 10. Smooth game transition classification (zoom-out entering games, zoom-in returning from games)
+runTest('Scenario 10: Entering games triggers zoom-out (enter-game) and returning triggers zoom-in (exit-game)', () => {
+  const arcadeAll: AppRouteState = { view: 'arcade', arcadeCategory: 'all' };
+  const arcadeVocab: AppRouteState = { view: 'arcade', arcadeCategory: 'vocabulary' };
+  const gameHop: AppRouteState = { view: 'game', gameId: 'manduka-hop', returnToView: 'arcade' };
+  const gameSandhi: AppRouteState = { view: 'game', gameId: 'sandhi-lab', returnToView: 'arcade' };
+  const abhyasaHub: AppRouteState = { view: 'abhyasa', abhyasaSection: 1, abhyasaExerciseId: null };
+  const abhyasaPlay: AppRouteState = { view: 'abhyasa', abhyasaSection: 1, abhyasaExerciseId: 'sah-kah' };
+
+  assert.equal(classifyNavigationTransition(HOME_ROUTE, arcadeAll), 'enter-game');
+  assert.equal(classifyNavigationTransition(arcadeAll, HOME_ROUTE), 'exit-game');
+  assert.equal(classifyNavigationTransition(arcadeVocab, gameHop), 'enter-game');
+  assert.equal(classifyNavigationTransition(gameHop, arcadeVocab), 'exit-game');
+  assert.equal(classifyNavigationTransition(gameHop, HOME_ROUTE), 'exit-game');
+  assert.equal(classifyNavigationTransition(gameHop, gameSandhi), 'enter-game');
+  assert.equal(classifyNavigationTransition(abhyasaHub, abhyasaPlay), 'enter-game');
+  assert.equal(classifyNavigationTransition(abhyasaPlay, abhyasaHub), 'exit-game');
+
+  // Lightweight category filter switches stay on the same transition stage key (zero flicker)
+  assert.equal(getTransitionStageKey(arcadeAll), getTransitionStageKey(arcadeVocab));
+  // Entering a game or switching games creates a distinct transition stage key
+  assert.notEqual(getTransitionStageKey(arcadeAll), getTransitionStageKey(gameHop));
+  assert.notEqual(getTransitionStageKey(gameHop), getTransitionStageKey(gameSandhi));
+});
+
+console.log(`\nAll ${passed}/10 ShabdaFun navigation, Back-button & transition tests passed!`);

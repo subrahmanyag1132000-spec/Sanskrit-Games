@@ -63,12 +63,30 @@ const AuthenticatedBinPreview: React.FC<AuthenticatedPreviewProps> = ({ entry, a
     );
   }
 
-  if (entry.kind === 'image') {
+  if (entry.kind === 'image' || entry.kind === 'animation') {
+    const isVideoAnim =
+      entry.kind === 'animation' &&
+      (entry.mimeType === 'video/webm' || entry.mimeType === 'video/mp4');
+    if (isVideoAnim) {
+      return (
+        <video
+          src={blobUrl}
+          autoPlay
+          loop
+          muted
+          playsInline
+          controls
+          className="w-full h-32 rounded-xl object-contain border border-slate-200 bg-slate-900"
+        />
+      );
+    }
     return (
       <img
         src={blobUrl}
         alt={entry.itemLabel}
-        className="w-full h-28 rounded-xl object-cover border border-slate-200 bg-slate-100"
+        className={`w-full h-28 rounded-xl border border-slate-200 bg-slate-100 ${
+          entry.kind === 'animation' ? 'object-contain p-2' : 'object-cover'
+        }`}
       />
     );
   }
@@ -244,7 +262,7 @@ export const RecycleBinModal: React.FC = () => {
                 Media Recycle Bin
               </h2>
               <p className="text-xs text-slate-600">
-                Deleted audio, images &amp; videos stay recoverable for at least 30 days
+                Deleted animations, audio, images &amp; videos stay recoverable for at least 30 days
               </p>
             </div>
           </div>
@@ -277,6 +295,10 @@ export const RecycleBinModal: React.FC = () => {
           {(
             [
               { id: 'all', label: `All (${items.length})` },
+              {
+                id: 'animation',
+                label: `Animations (${items.filter((i) => i.kind === 'animation').length})`,
+              },
               {
                 id: 'image',
                 label: `Images (${items.filter((i) => i.kind === 'image').length})`,

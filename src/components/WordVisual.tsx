@@ -1,5 +1,10 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useDeveloperMode } from '../contexts/DeveloperModeContext';
+import { getVocabAnimationForWord } from '../data/vocabAnimationManifest';
+import {
+  loadCachedVocabAnimation,
+  useVocabAnimationPlayback,
+} from '../utils/vocabAnimationCache';
 
 export interface WordVisualWord {
   id?: string;
@@ -10,40 +15,40 @@ export interface WordVisualWord {
 
 interface WordVisualProps {
   word: WordVisualWord;
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'card';
   className?: string;
+  /** Set false to force lightweight static fallback (e.g., dense dropdown badges if desired) */
+  animate?: boolean;
+  /** Set false to render edge-to-edge inside a custom picture frame */
+  rounded?: boolean;
 }
 
 const SIZE_CLASSES: Record<NonNullable<WordVisualProps['size']>, { box: string; text: string }> = {
   xs: { box: 'w-6 h-6', text: 'text-xl leading-none' },
-  sm: { box: 'w-7 h-7', text: 'text-2xl leading-none' },
-  md: { box: 'w-9 h-9', text: 'text-3xl leading-none' },
-  lg: { box: 'w-12 h-12', text: 'text-4xl sm:text-5xl leading-none' },
-  xl: { box: 'w-14 h-14', text: 'text-5xl leading-none' },
+  sm: { box: 'w-8 h-8', text: 'text-2xl leading-none' },
+  md: { box: 'w-11 h-11', text: 'text-3xl leading-none' },
+  lg: { box: 'w-14 h-14 sm:w-16 sm:h-16', text: 'text-4xl sm:text-5xl leading-none' },
+  xl: { box: 'w-16 h-16 sm:w-20 sm:h-20', text: 'text-5xl leading-none' },
+  card: { box: 'w-full h-full', text: 'text-[5.5rem] sm:text-[6.5rem] leading-none select-none' },
 };
 
 /**
- * Custom crisp SVG illustrations for everyday/classroom Sanskrit words where Unicode
- * has no accurate emoji (e.g., Chalk, Slate, Rolling board, Rolling pin, Blackboard,
- * Inkpot, Scale/Ruler, Slate pencil, Spinning wheel).
+ * Custom crisp static SVG illustrations for everyday/classroom Sanskrit words where Unicode
+ * has no accurate emoji (Chalk, Slate, Rolling board, Rolling pin, Blackboard, Inkpot, Ruler, Charkha).
  */
 function renderCustomIllustration(english: string): React.ReactNode | null {
   const lower = english.toLowerCase().trim();
 
-  // Chalk (सुधाखण्डः) — two crisp white & pastel chalk sticks on a subtle green board corner
   if (lower === 'chalk') {
     return (
       <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
         <rect x="6" y="10" width="52" height="44" rx="8" fill="#14532D" stroke="#92400E" strokeWidth="3.5" />
-        {/* Chalk scribble */}
         <path d="M15 24 C20 19, 25 26, 30 21" stroke="#ECFDF5" strokeWidth="2.4" strokeLinecap="round" opacity="0.85" />
-        {/* White chalk stick */}
         <g transform="rotate(-24 34 36)">
           <rect x="18" y="31" width="30" height="9" rx="3" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.6" />
           <rect x="23" y="31" width="12" height="9" fill="#38BDF8" opacity="0.35" />
           <ellipse cx="48" cy="35.5" rx="2.4" ry="4.5" fill="#E2E8F0" />
         </g>
-        {/* Soft chalk dust dots */}
         <circle cx="49" cy="44" r="1.6" fill="#FFFFFF" opacity="0.9" />
         <circle cx="52" cy="40" r="1.2" fill="#FFFFFF" opacity="0.7" />
         <circle cx="45" cy="46" r="1.1" fill="#FFFFFF" opacity="0.7" />
@@ -51,7 +56,6 @@ function renderCustomIllustration(english: string): React.ReactNode | null {
     );
   }
 
-  // Slate (लेखफलकम्) — wooden-framed dark writing slate with white Sanskrit letter
   if (lower === 'slate') {
     return (
       <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
@@ -63,7 +67,6 @@ function renderCustomIllustration(english: string): React.ReactNode | null {
     );
   }
 
-  // Slate pencil (कठिनी) — white stone slate stick
   if (lower === 'slate pencil') {
     return (
       <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
@@ -76,7 +79,6 @@ function renderCustomIllustration(english: string): React.ReactNode | null {
     );
   }
 
-  // Blackboard (कृष्णफलकम्)
   if (lower === 'blackboard') {
     return (
       <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
@@ -88,24 +90,19 @@ function renderCustomIllustration(english: string): React.ReactNode | null {
     );
   }
 
-  // Rolling board / Chakla (पीठम्)
   if (lower === 'rolling board') {
     return (
       <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
-        {/* Three little wooden legs */}
         <rect x="18" y="45" width="5" height="8" rx="2" fill="#92400E" />
         <rect x="41" y="45" width="5" height="8" rx="2" fill="#92400E" />
         <rect x="29.5" y="47" width="5" height="7" rx="2" fill="#78350F" />
-        {/* Wooden circular board */}
         <ellipse cx="32" cy="36" rx="24" ry="13" fill="#B45309" stroke="#78350F" strokeWidth="2.4" />
         <ellipse cx="32" cy="32" rx="24" ry="12" fill="#D97706" stroke="#78350F" strokeWidth="2.4" />
-        {/* Soft flatbread dough circle on top */}
         <ellipse cx="32" cy="32" rx="14" ry="7" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="1.6" />
       </svg>
     );
   }
 
-  // Rolling pin / Belan (वेल्लनी)
   if (lower === 'rolling pin') {
     return (
       <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
@@ -119,7 +116,6 @@ function renderCustomIllustration(english: string): React.ReactNode | null {
     );
   }
 
-  // Inkpot (मषीपात्रम्)
   if (lower === 'inkpot') {
     return (
       <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
@@ -137,7 +133,6 @@ function renderCustomIllustration(english: string): React.ReactNode | null {
     );
   }
 
-  // Scale / Ruler (मापिका)
   if (lower === 'scale/ruler' || lower === 'ruler' || lower === 'scale') {
     return (
       <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
@@ -160,7 +155,6 @@ function renderCustomIllustration(english: string): React.ReactNode | null {
     );
   }
 
-  // Nib / Pencil tip (अग्रम्)
   if (lower === 'nib/pencil tip') {
     return (
       <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
@@ -177,7 +171,6 @@ function renderCustomIllustration(english: string): React.ReactNode | null {
     );
   }
 
-  // Spinning wheel / Charkha (तन्तुवायनयन्त्रम् / चरखा)
   if (lower.includes('spinning wheel') || lower.includes('charkha')) {
     return (
       <svg viewBox="0 0 64 64" fill="none" className="w-full h-full" aria-hidden="true">
@@ -195,15 +188,137 @@ function renderCustomIllustration(english: string): React.ReactNode | null {
   return null;
 }
 
-export const WordVisual: React.FC<WordVisualProps> = ({ word, size = 'md', className = '' }) => {
+export const WordVisual: React.FC<WordVisualProps> = ({
+  word,
+  size = 'md',
+  className = '',
+  animate = true,
+  rounded = true,
+}) => {
   const { getItemOverride } = useDeveloperMode();
+  const { animationsAllowed } = useVocabAnimationPlayback();
   const styles = SIZE_CLASSES[size];
+  const radiusClass = rounded ? 'rounded-xl' : '';
   const override = word.id ? getItemOverride(`word:${word.id}`) : null;
 
+  const manifestAnim = getVocabAnimationForWord(word.id, word.devanagari);
+  const customAnimOverride =
+    override?.activeVisualMode === 'animation' && override.animation?.url
+      ? override.animation
+      : null;
+
+  const candidateAssetUrl =
+    animate && animationsAllowed
+      ? customAnimOverride?.url ??
+        (override?.activeVisualMode === 'image' || override?.activeVisualMode === 'video'
+          ? null
+          : manifestAnim?.assetPath ?? null)
+      : null;
+
+  const isVideoAnimation =
+    Boolean(customAnimOverride) &&
+    (customAnimOverride?.mimeType === 'video/webm' || customAnimOverride?.mimeType === 'video/mp4');
+
+  const containerRef = useRef<HTMLSpanElement | null>(null);
+  const [isVisible, setIsVisible] = useState(false);
+  const [resolvedAnimSrc, setResolvedAnimSrc] = useState<string | null>(null);
+
+  // Lazy-load ONLY when visible in viewport (never preloads library on Home)
+  useEffect(() => {
+    if (!candidateAssetUrl) {
+      setIsVisible(false);
+      setResolvedAnimSrc(null);
+      return;
+    }
+
+    const node = containerRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      setIsVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '80px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [candidateAssetUrl]);
+
+  useEffect(() => {
+    if (!candidateAssetUrl || !isVisible) {
+      setResolvedAnimSrc(null);
+      return;
+    }
+
+    if (isVideoAnimation) {
+      setResolvedAnimSrc(candidateAssetUrl);
+      return;
+    }
+
+    let cancelled = false;
+    void loadCachedVocabAnimation(candidateAssetUrl).then((cachedUrl) => {
+      if (!cancelled) {
+        setResolvedAnimSrc(cachedUrl);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [candidateAssetUrl, isVisible, isVideoAnimation]);
+
+  // 1. Developer custom animation override (WebM / MP4 / animated WebP / SVG / GIF)
+  if (customAnimOverride && animationsAllowed && animate) {
+    return (
+      <span
+        ref={containerRef}
+        className={`inline-flex items-center justify-center shrink-0 align-middle overflow-hidden ${radiusClass} ${styles.box} ${className}`}
+        title={customAnimOverride.altText || word.english}
+      >
+        {isVideoAnimation ? (
+          isVisible ? (
+            <video
+              src={customAnimOverride.url}
+              autoPlay
+              loop
+              muted
+              playsInline
+              preload="none"
+              className="w-full h-full object-contain"
+            />
+          ) : (
+            <span className={styles.text} role="img" aria-label={word.english}>
+              {word.emoji}
+            </span>
+          )
+        ) : resolvedAnimSrc ? (
+          <img
+            src={resolvedAnimSrc}
+            alt={customAnimOverride.altText || `${word.devanagari ?? ''} ${word.english}`.trim()}
+            loading="lazy"
+            decoding="async"
+            className="w-full h-full object-contain"
+          />
+        ) : (
+          <span className={styles.text} role="img" aria-label={word.english}>
+            {word.emoji}
+          </span>
+        )}
+      </span>
+    );
+  }
+
+  // 2. Developer custom video override
   if (override?.activeVisualMode === 'video' && override.video?.url) {
     return (
       <span
-        className={`inline-flex items-center justify-center shrink-0 align-middle overflow-hidden rounded-xl bg-black ${styles.box} ${className}`}
+        className={`inline-flex items-center justify-center shrink-0 align-middle overflow-hidden ${radiusClass} bg-black ${styles.box} ${className}`}
       >
         <video
           src={override.video.url}
@@ -211,26 +326,59 @@ export const WordVisual: React.FC<WordVisualProps> = ({ word, size = 'md', class
           loop
           muted
           playsInline
+          preload="metadata"
           className="w-full h-full object-cover"
         />
       </span>
     );
   }
 
+  // 3. Developer custom image override
   if (override?.activeVisualMode === 'image' && override.image?.url) {
     return (
       <span
-        className={`inline-flex items-center justify-center shrink-0 align-middle overflow-hidden rounded-xl ${styles.box} ${className}`}
+        className={`inline-flex items-center justify-center shrink-0 align-middle overflow-hidden ${radiusClass} ${styles.box} ${className}`}
       >
         <img
           src={override.image.url}
           alt={override.image.altText || word.english}
+          loading="lazy"
+          decoding="async"
           className="w-full h-full object-cover"
         />
       </span>
     );
   }
 
+  // 4. Built-in verified Vocabulary Animation (lazy-loaded + Cache API cached)
+  if (candidateAssetUrl && manifestAnim) {
+    const fallbackStatic = renderCustomIllustration(word.english);
+    return (
+      <span
+        ref={containerRef}
+        className={`inline-flex items-center justify-center shrink-0 align-middle overflow-hidden ${radiusClass} ${styles.box} ${className}`}
+        title={manifestAnim.motionSummary}
+      >
+        {resolvedAnimSrc ? (
+          <img
+            src={resolvedAnimSrc}
+            alt={`${word.devanagari ?? ''} — ${word.english}`.trim()}
+            loading="lazy"
+            decoding="async"
+            className="w-full h-full object-contain"
+          />
+        ) : fallbackStatic ? (
+          fallbackStatic
+        ) : (
+          <span className={styles.text} role="img" aria-label={word.english}>
+            {word.emoji}
+          </span>
+        )}
+      </span>
+    );
+  }
+
+  // 5. Lightweight static fallback (custom classroom SVG or emoji — never an unrelated animation!)
   const customSvg = renderCustomIllustration(word.english);
 
   if (customSvg) {

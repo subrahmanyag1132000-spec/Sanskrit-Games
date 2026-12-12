@@ -23,4 +23,4 @@
 9. **Opted-Out Learner Scraping (`leaderboardEntries` list)**: Listing entries without `where('isPublic', '==', true)` -> DENIED (`resource.data.isPublic == true` enforced).
 10. **Challenge Self-Farming (`challengeMatches/{id}` create)**: `{ "challengerUid": "learner1", "opponentUid": "learner1", ... }` -> DENIED (`opponentUid != request.auth.uid`).
 11. **Pronunciation History Tampering (`users/{uid}/pronunciationHistory/{id}` update/delete)**: Learner attempts to edit or delete a past pronunciation attempt -> DENIED (create-only immutability).
-12. **Resource Poisoning / ID Injection (`users/<1500-char-id>` create or oversized `learnedWordIds`)**: Oversized document ID, `nickname` > 32 chars, or `learnedWordIds.size() > 400` -> DENIED (`isValidId` + `.size()` guards).
+12. **Resource Poisoning / ID Injection (`users/<1500-char-id>` create or oversized `learnedWordIds`/`favoriteWordIds`)**: Oversized document ID, `nickname` > 32 chars, `learnedWordIds.size() > 400`, or `favoriteWordIds.size() > 900` -> DENIED (`isValidId` + `.size()` guards).

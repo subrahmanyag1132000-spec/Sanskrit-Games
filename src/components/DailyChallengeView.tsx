@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
+import { QUESTION_STAGE_TRANSITION } from '../utils/motionTokens';
 import {
   ArrowLeft,
   ArrowRight,
@@ -479,7 +480,7 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
             key={`daily-prompt-${questionIdx}-${currentQuestion.target.id}`}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18, ease: 'easeOut' }}
+            transition={QUESTION_STAGE_TRANSITION}
             className="py-2 sm:py-4 text-center space-y-2.5 sm:space-y-3"
           >
             <p className="text-xs sm:text-sm font-bold text-[#1D4ED8] dark:text-[#60A5FA]">{currentQuestion.promptLabel}</p>

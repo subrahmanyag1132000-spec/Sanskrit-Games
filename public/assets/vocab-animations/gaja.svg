@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Walking smiling elephant">
+  <defs>
+    <linearGradient id="gajaBody" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#C8D7E6"/>
+      <stop offset="55%" stop-color="#A8BDD2"/>
+      <stop offset="100%" stop-color="#8FA6BE"/>
+    </linearGradient>
+    <linearGradient id="gajaEar" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FAD0DA"/>
+      <stop offset="100%" stop-color="#F1A5B7"/>
+    </linearGradient>
+    <radialGradient id="gajaCheek" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#F6A2B5" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#F6A2B5" stop-opacity="0"/>
+    </radialGradient>
+    <style>
+      .body-bob{transform-origin:100px 128px;animation:gajaBob 2.2s ease-in-out infinite}
+      .ear-l{transform-origin:78px 82px;animation:earFlapL 2.2s ease-in-out infinite}
+      .ear-r{transform-origin:132px 76px;animation:earFlapR 2.2s ease-in-out infinite}
+      .trunk{transform-origin:136px 96px;animation:trunkWave 2.6s ease-in-out infinite}
+      .leg-fl{transform-origin:122px 134px;animation:stepF 2.2s ease-in-out infinite}
+      .leg-fr{transform-origin:94px 138px;animation:stepB 2.2s ease-in-out infinite}
+      .leg-bl{transform-origin:66px 134px;animation:stepB 2.2s ease-in-out infinite}
+      .tail{transform-origin:47px 118px;animation:tailWag 1.8s ease-in-out infinite}
+      .dust1{animation:dustDrift 2.2s ease-out infinite}
+      .dust2{animation:dustDrift 2.2s ease-out 0.9s infinite}
+      .arc-motion{animation:arcPulse 2.2s ease-in-out infinite}
+      @keyframes gajaBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3.5px)}}
+      @keyframes earFlapL{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-6deg)}}
+      @keyframes earFlapR{0%,100%{transform:rotate(0deg)}50%{transform:rotate(5deg)}}
+      @keyframes trunkWave{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-8deg)}}
+      @keyframes stepF{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(5deg)}}
+      @keyframes stepB{0%,100%{transform:rotate(5deg)}50%{transform:rotate(-7deg)}}
+      @keyframes tailWag{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(12deg)}}
+      @keyframes dustDrift{0%{opacity:0.85;transform:translate(0,0) scale(0.9)}100%{opacity:0;transform:translate(-10px,-6px) scale(1.18)}}
+      @keyframes arcPulse{0%,100%{opacity:0.25}50%{opacity:0.75}}
+      @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+    </style>
+  </defs>
+
+  <!-- Soft ground shadow -->
+  <ellipse cx="98" cy="176" rx="58" ry="8" fill="#8C7B96" opacity="0.16"/>
+
+  <!-- Soft storybook dust puffs -->
+  <g class="dust1" fill="#FFF8EE" stroke="#A6969C" stroke-width="1.3" stroke-linejoin="round">
+    <path d="M22 164c0-5 5-8 9-6 2-4 9-4 11 1 5-1 8 4 5 8-3 4-19 4-23 1-2-1-2-2-2-4z"/>
+  </g>
+  <g class="dust2" fill="#FFF8EE" stroke="#A6969C" stroke-width="1.2" stroke-linejoin="round">
+    <path d="M68 171c0-3.5 4-5.5 7-4 2-3 7-2.5 8 1 3 0 5 3 3 5.5-2 2.5-14 2.5-17 0.5-1-0.8-1-1.8-1-3z"/>
+    <path d="M124 166c0-3 3.5-5 6.5-3.5 1.8-2.6 6.2-2 7 1.2 2.5 0.2 4 2.8 2.2 4.8-1.8 2-12 2-14.5 0.2-0.8-0.6-1.2-1.5-1.2-2.7z"/>
+  </g>
+
+  <g class="body-bob">
+    <!-- Far ear peeking behind head -->
+    <g class="ear-r">
+      <path d="M128 60c13-11 26-2 24 15-1 11-9 21-18 22z" fill="url(#gajaBody)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M132 66c8-6 16-1 14 10-1 7-6 13-12 14z" fill="url(#gajaEar)" stroke="#1E2430" stroke-width="1.6" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Tail -->
+    <g class="tail">
+      <path d="M48 118c-9 8-15 6-20-2" fill="none" stroke="#1E2430" stroke-width="3" stroke-linecap="round"/>
+      <path d="M28 116c-5-4-8-10-4-14 5 2 9 7 9 13z" fill="#6F5B54" stroke="#1E2430" stroke-width="2" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Back far leg -->
+    <path d="M77 132l3 34c1 5 16 5 17 0l3-32z" fill="#8EA5BD" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
+
+    <!-- Back near leg (stepping) -->
+    <g class="leg-bl">
+      <path d="M51 118c-3 15-8 31-11 42-2 7 16 10 21 3 4-6 8-18 11-31z" fill="url(#gajaBody)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M43 160c2-3 6-3 7 1M52 162c2-3 6-3 7 1" fill="#F6C5CF" stroke="#1E2430" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+
+    <!-- Plump torso -->
+    <path d="M48 115c2-24 20-41 47-41 25 0 43 16 42 40-1 22-19 33-44 33-26 0-47-10-45-32z" fill="url(#gajaBody)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
+
+    <!-- Front raised stepping leg -->
+    <g class="leg-fl">
+      <path d="M114 118c13 9 25 22 33 34 4 6-10 15-17 10-8-6-17-16-24-26z" fill="url(#gajaBody)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
+      <ellipse cx="141" cy="157" rx="11" ry="6.5" transform="rotate(-26 141 157)" fill="#6D7A89" stroke="#1E2430" stroke-width="2.2"/>
+      <path d="M132 151c2-3 5-3 6 0M139 147c2-3 5-3 6 0" fill="#F6C5CF" stroke="#1E2430" stroke-width="1.7" stroke-linecap="round"/>
+    </g>
+
+    <!-- Front supporting leg -->
+    <g class="leg-fr">
+      <path d="M84 126c1 15 3 31 5 41 1 7 20 7 22 0 2-11 1-27 1-41z" fill="url(#gajaBody)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M91 169c2-4 6-4 7 0M100 169c2-4 6-4 7 0" fill="#F6C5CF" stroke="#1E2430" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+
+    <!-- Head -->
+    <path d="M84 74c2-23 23-35 44-31 19 4 30 20 28 39-2 22-17 34-37 33-20-1-37-17-35-41z" fill="url(#gajaBody)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
+    <!-- Cute top hair wisps -->
+    <path d="M111 43c2-5 6-7 9-6M116 44c4-4 8-5 11-3" fill="none" stroke="#1E2430" stroke-width="1.8" stroke-linecap="round"/>
+
+    <!-- Rosy cheek -->
+    <ellipse cx="107" cy="95" rx="10" ry="6" fill="url(#gajaCheek)"/>
+
+    <!-- Expressive eyes -->
+    <g>
+      <!-- Left (main) eye -->
+      <ellipse cx="111" cy="79" rx="7.5" ry="9" fill="#FFFFFF" stroke="#1E2430" stroke-width="2.1"/>
+      <ellipse cx="112.5" cy="80" rx="4.7" ry="5.8" fill="#1E2430"/>
+      <circle cx="110.8" cy="77.2" r="2.2" fill="#FFFFFF"/>
+      <circle cx="114.6" cy="82.4" r="1" fill="#FFFFFF"/>
+      <path d="M102 74c1-2 3-3 5-3M104 71c1-2 3-2.5 4.5-2" fill="none" stroke="#1E2430" stroke-width="1.7" stroke-linecap="round"/>
+      <path d="M104 66c4-3 10-3 13 0" fill="none" stroke="#1E2430" stroke-width="2" stroke-linecap="round"/>
+      <!-- Right eye -->
+      <ellipse cx="139" cy="75" rx="5.6" ry="7.8" fill="#FFFFFF" stroke="#1E2430" stroke-width="2"/>
+      <ellipse cx="140.2" cy="76" rx="3.4" ry="4.8" fill="#1E2430"/>
+      <circle cx="139" cy="73.6" r="1.7" fill="#FFFFFF"/>
+    </g>
+
+    <!-- Joyful smile -->
+    <path d="M116 99c6 8 15 11 21 6-2 10-12 13-18 6z" fill="#8E2938" stroke="#1E2430" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M123 106c4-1 8 1 9 4-4 3-9 2-11-1 0-1 1-2 2-3z" fill="#F26B7A"/>
+
+    <!-- Raised swinging trunk -->
+    <g class="trunk">
+      <path d="M124 89c14 6 28 3 32-11 3-11 0-24 2-36 1-6 8-12 13-9 4 2 4 9 0 13-2 2-2 12-1 22 1 17-9 35-28 37-11 1-21-3-24-8" fill="url(#gajaBody)" stroke="#1E2430" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- Trunk underside pink shading -->
+      <path d="M167 49c0 16-2 36-21 47-7 4-14 5-20 4" fill="none" stroke="#F4B4C2" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+      <!-- Trunk tip with cute nostrils -->
+      <ellipse cx="169" cy="39" rx="5.5" ry="7.5" transform="rotate(-14 169 39)" fill="#F7C2CE" stroke="#1E2430" stroke-width="2.2"/>
+      <ellipse cx="168" cy="37.5" rx="1.2" ry="2.2" fill="#4A2730"/>
+      <ellipse cx="171.2" cy="39.5" rx="1.2" ry="2.2" fill="#4A2730"/>
+      <!-- Trunk crease lines -->
+      <path d="M135 88c2 3 4 4 6 4M143 86c2 2.5 4 3.5 6 3" fill="none" stroke="#53687E" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+
+    <!-- Near big pink-lined flapping ear -->
+    <g class="ear-l">
+      <path d="M90 73c-16-18-38-14-44 6-4 14 2 22 13 24 8 2 12 17 22 18 11 1 14-14 12-30z" fill="url(#gajaBody)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M86 78c-13-13-29-10-33 5-3 10 2 15 10 17 6 2 10 13 17 13 7 0 9-12 7-25z" fill="url(#gajaEar)" stroke="#1E2430" stroke-width="1.6" stroke-linejoin="round"/>
+    </g>
+
+    <!-- Storybook motion arcs -->
+    <g class="arc-motion" fill="none" stroke="#475569" stroke-width="1.6" stroke-linecap="round">
+      <path d="M166 96c5-5 9-11 10-18"/>
+      <path d="M172 95c4-4 7-9 8-14"/>
+      <path d="M150 133c3 4 5 8 6 13"/>
+    </g>
+  </g>
+</svg>

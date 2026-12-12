@@ -286,7 +286,7 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
         <button
           type="button"
           onClick={() => openAuthModal('login')}
-          className="arcade-press w-full text-left rounded-2xl bg-[#EFF6FF] dark:bg-[#1E3A8A]/35 border border-[#BFDBFE] dark:border-[#3B82F6]/35 px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-xs sm:text-sm cursor-pointer hover:border-[#3B82F6] transition-colors"
+          className="arcade-press w-full text-left rounded-2xl bg-[#EFF6FF]/55 dark:bg-[#1E3A8A]/40 backdrop-blur-md border border-[#BFDBFE]/80 dark:border-[#3B82F6]/35 px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-xs sm:text-sm cursor-pointer hover:border-[#3B82F6] transition-colors duration-300"
         >
           <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
             Sign in with Google to save &amp; resume अभ्यासः across devices
@@ -464,7 +464,7 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
                             alt={`${ex.titleEnglish} visual illustration`}
                             fallbackTitle={ex.titleEnglish}
                             fallbackAccent="#007AFF"
-                            className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                            className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                           />
                         );
                       })()}

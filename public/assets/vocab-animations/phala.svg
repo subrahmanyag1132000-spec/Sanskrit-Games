@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Glossy storybook fruit gently rocking">
+  <defs>
+    <linearGradient id="appleRed" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF8378"/>
+      <stop offset="55%" stop-color="#EE4B4B"/>
+      <stop offset="100%" stop-color="#C82D3B"/>
+    </linearGradient>
+    <linearGradient id="fruitLeaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8CE288"/>
+      <stop offset="100%" stop-color="#3BA458"/>
+    </linearGradient>
+    <style>
+      .rock{transform-origin:100px 150px;animation:fruitRock 2.8s ease-in-out infinite}
+      .leaf{transform-origin:104px 62px;animation:leafFlutter 2.8s ease-in-out infinite}
+      .gleam{animation:shinePulse 2.8s ease-in-out infinite}
+      @keyframes fruitRock{0%,100%{transform:rotate(-5deg) translateY(0)}50%{transform:rotate(5deg) translateY(-4px)}}
+      @keyframes leafFlutter{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(8deg)}}
+      @keyframes shinePulse{0%,100%{opacity:0.55}50%{opacity:0.95}}
+      @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+    </style>
+  </defs>
+
+  <ellipse cx="100" cy="174" rx="46" ry="7.5" fill="#8C7B96" opacity="0.16"/>
+
+  <g class="rock">
+    <!-- Wooden stem -->
+    <path d="M100 66c0-15 5-25 12-30" fill="none" stroke="#1E2430" stroke-width="8" stroke-linecap="round"/>
+    <path d="M100 66c0-15 5-25 12-30" fill="none" stroke="#8A5431" stroke-width="3.6" stroke-linecap="round"/>
+
+    <!-- Swaying leaf -->
+    <g class="leaf">
+      <path d="M105 56c18-16 42-14 48 0-12 16-34 18-48 0z" fill="url(#fruitLeaf)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M109 56c12-4 24-4 35-1" fill="none" stroke="#1E2430" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+
+    <!-- Plump apple/fruit body -->
+    <path d="M100 66c-18-14-54-6-56 32-2 36 22 68 44 68 8 0 10-4 12-4s4 4 12 4c22 0 46-32 44-68-2-38-38-46-56-32z" fill="url(#appleRed)" stroke="#1E2430" stroke-width="2.8" stroke-linejoin="round"/>
+
+    <!-- Top dimple -->
+    <path d="M88 68c6 6 18 6 24 0" fill="none" stroke="#1E2430" stroke-width="2.2" stroke-linecap="round"/>
+
+    <!-- Glossy storybook highlight -->
+    <path class="gleam" d="M64 86c-6 12-6 26-1 37" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>
+    <circle class="gleam" cx="69" cy="76" r="3.5" fill="#FFFFFF"/>
+
+    <!-- Cute joyful smile -->
+    <circle cx="88" cy="112" r="3.2" fill="#1E2430"/>
+    <circle cx="112" cy="112" r="3.2" fill="#1E2430"/>
+    <circle cx="87" cy="110.8" r="1.2" fill="#FFFFFF"/>
+    <circle cx="111" cy="110.8" r="1.2" fill="#FFFFFF"/>
+    <ellipse cx="78" cy="120" rx="5" ry="3" fill="#FFA8B8" opacity="0.65"/>
+    <ellipse cx="122" cy="120" rx="5" ry="3" fill="#FFA8B8" opacity="0.65"/>
+    <path d="M93 121c4 5 10 5 14 0" fill="none" stroke="#1E2430" stroke-width="2.3" stroke-linecap="round"/>
+  </g>
+</svg>

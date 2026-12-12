@@ -40,12 +40,12 @@ export const FrogCompanionBanner: React.FC<FrogCompanionBannerProps> = ({
 
   const containerStyle =
     mood === 'correct'
-      ? 'bg-emerald-50/95 border-emerald-300/80 text-emerald-950 dark:bg-emerald-950/45 dark:border-emerald-500/40 dark:text-emerald-100'
+      ? 'bg-emerald-50/55 border-emerald-300/80 text-emerald-950 dark:bg-emerald-950/50 dark:border-emerald-500/40 dark:text-emerald-100'
       : mood === 'wrong'
-        ? 'bg-rose-50/90 border-rose-200/90 text-rose-950 dark:bg-rose-950/35 dark:border-rose-500/35 dark:text-rose-100'
+        ? 'bg-rose-50/55 border-rose-200/85 text-rose-950 dark:bg-rose-950/48 dark:border-rose-500/38 dark:text-rose-100'
         : mood === 'hopping'
-          ? 'bg-teal-50/95 border-teal-200/90 text-teal-950 dark:bg-teal-950/40 dark:border-teal-500/35 dark:text-teal-100'
-          : 'bg-[#EFF6FF]/95 border-[#BFDBFE] text-slate-900 dark:bg-[#172554]/45 dark:border-[#3B82F6]/35 dark:text-slate-100';
+          ? 'bg-teal-50/55 border-teal-200/85 text-teal-950 dark:bg-teal-950/50 dark:border-teal-500/38 dark:text-teal-100'
+          : 'bg-[#EFF6FF]/55 border-[#BFDBFE]/85 text-slate-900 dark:bg-[#172554]/50 dark:border-[#3B82F6]/38 dark:text-slate-100';
 
   const titleColor =
     mood === 'correct'
@@ -60,7 +60,7 @@ export const FrogCompanionBanner: React.FC<FrogCompanionBannerProps> = ({
     <div
       role="status"
       aria-live="polite"
-      className={`bevel-highlight rounded-2xl border px-4 py-3 flex items-center gap-3.5 transition-colors shadow-[0_4px_12px_-4px_rgba(15,23,42,0.08)] dark:shadow-[0_6px_14px_-4px_rgba(0,0,0,0.38)] ${containerStyle}`}
+      className={`bevel-highlight rounded-2xl border px-4 py-3 flex items-center gap-3.5 backdrop-blur-md transition-colors duration-300 shadow-[0_6px_18px_-8px_rgba(15,23,42,0.10)] dark:shadow-[0_8px_20px_-8px_rgba(0,0,0,0.44)] ${containerStyle}`}
     >
       {/* Animated Frog perched on a mini 3D pond lily pad */}
       <div className="relative flex flex-col items-center justify-end w-16 h-14 shrink-0">

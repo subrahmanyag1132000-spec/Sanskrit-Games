@@ -1,16 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, MotionConfig } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BookOpen,
   BookOpenCheck,
-  Cloud,
   Coins,
   Compass,
   Gamepad2,
-  GraduationCap,
   RefreshCw,
   Sparkles,
   Star,
@@ -57,7 +55,6 @@ import { useDeveloperMode } from './contexts/DeveloperModeContext';
 import { useStarEconomy } from './contexts/StarEconomyContext';
 import type { PublicSiteConfigResponse } from '../shared/developerTypes';
 import { StarConfettiOverlay, type CelebrationEvent } from './components/StarConfettiOverlay';
-import { DailyWordToast } from './components/DailyWordToast';
 import { WordVisual } from './components/WordVisual';
 import { AudioSpeakerButton } from './components/AudioSpeakerButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -84,8 +81,10 @@ import {
   getCurrentLearningLevelInfo,
   getEarnedStarsForGame,
   getMigratableGuestProgress,
+  getUnmergedGuestFavoriteIds,
   hasSubstantiveProgress,
   loadProgress,
+  markGuestFavoriteIdsMerged,
   markGuestProgressMigrated,
   playerProgressToCloudPayload,
   saveProgress,
@@ -95,14 +94,17 @@ import {
 import {
   buildHashUrl,
   buildIntermediateChain,
+  classifyNavigationTransition,
   evaluateHomepageBackPress,
   EXIT_CONFIRM_WINDOW_MS,
   getParentRoute,
   getRouteKey,
+  getTransitionStageKey,
   HOME_ROUTE,
   normalizeRoute,
   parseRouteFromHash,
   type AppRouteState,
+  type RouteTransitionMode,
   type ShabdaHistoryEntry,
 } from './utils/navigationHistory';
 import {
@@ -114,8 +116,93 @@ import {
   type StudioVoiceNotice,
 } from './utils/sound';
 
+import {
+  FLOATING_PANEL_VARIANTS,
+  MOTION_DURATIONS,
+  MOTION_EASE_SMOOTH,
+} from './utils/motionTokens';
+
 const HERO_IMAGE = '/src/assets/images/hero_sanskrit_playground_1795848750213.jpg';
 const SEED_EXERCISES = createSeedAbhyasaExercises();
+const GUEST_SESSION_STORAGE_KEY = 'shabdafun_guest_session_v1';
+const NAV_DOUBLE_CLICK_GUARD_MS = 220;
+
+interface StageVariantContext {
+  mode: RouteTransitionMode;
+  reduced: boolean;
+}
+
+const STAGE_VARIANTS = {
+  initial: ({ mode, reduced }: StageVariantContext) => {
+    if (reduced) {
+      return { opacity: 0, scale: 1, y: 0 };
+    }
+    if (mode === 'enter-game') {
+      return { opacity: 0, scale: 1.035, y: 6 };
+    }
+    if (mode === 'exit-game') {
+      return { opacity: 0, scale: 0.965, y: 6 };
+    }
+    return { opacity: 0, scale: 0.992, y: 10 };
+  },
+  animate: ({ mode, reduced }: StageVariantContext) => ({
+    opacity: 1,
+    scale: 1,
+    y: 0,
+    pointerEvents: 'auto' as const,
+    transition: reduced
+      ? { duration: 0.01 }
+      : mode === 'enter-game'
+        ? { duration: MOTION_DURATIONS.gameEnter, ease: MOTION_EASE_SMOOTH }
+        : mode === 'exit-game'
+          ? { duration: MOTION_DURATIONS.gameReturnEnter, ease: MOTION_EASE_SMOOTH }
+          : { duration: MOTION_DURATIONS.pageEnter, ease: MOTION_EASE_SMOOTH },
+  }),
+  exit: ({ mode, reduced }: StageVariantContext) => {
+    if (reduced) {
+      return { opacity: 0, scale: 1, y: 0, pointerEvents: 'none' as const, transition: { duration: 0.01 } };
+    }
+    if (mode === 'enter-game') {
+      return {
+        opacity: 0,
+        scale: 0.965,
+        y: -4,
+        pointerEvents: 'none' as const,
+        transition: { duration: MOTION_DURATIONS.gameExit, ease: MOTION_EASE_SMOOTH },
+      };
+    }
+    if (mode === 'exit-game') {
+      return {
+        opacity: 0,
+        scale: 1.03,
+        y: -4,
+        pointerEvents: 'none' as const,
+        transition: { duration: MOTION_DURATIONS.gameReturnExit, ease: MOTION_EASE_SMOOTH },
+      };
+    }
+    return {
+      opacity: 0,
+      scale: 0.995,
+      y: -6,
+      pointerEvents: 'none' as const,
+      transition: { duration: MOTION_DURATIONS.pageExit, ease: MOTION_EASE_SMOOTH },
+    };
+  },
+};
+
+function formatFrontPageGoogleError(err: unknown): string {
+  const raw = err instanceof Error ? err.message : String(err ?? '');
+  if (raw.includes('auth/popup-closed-by-user')) {
+    return 'Google sign-in window was closed. Tap Login with Google to try again, or Use as Guest right away.';
+  }
+  if (raw.includes('auth/popup-blocked')) {
+    return 'Pop-up was blocked by your browser. Allow pop-ups for ShabdaFun or use the Sign In menu.';
+  }
+  if (raw.includes('auth/network-request-failed')) {
+    return 'Unable to reach Google right now. Check your internet connection or play as Guest.';
+  }
+  return 'Could not sign in with Google right now. Try again or continue as Guest.';
+}
 
 function findExerciseSection(exerciseId: AbhyasaTopicId | null | undefined): 1 | 2 | 3 | 4 | null {
   if (!exerciseId) return null;
@@ -137,11 +224,13 @@ export default function App() {
     pendingSyncCount,
     pendingArcadeSync,
     openAuthModal,
+    signInWithGoogle,
     refreshLearnerData,
     syncArcadeProgressToCloud,
     recordPronunciationAttempt,
     saveResumeCheckpoint,
   } = useLearnerAuth();
+  const prefersReducedMotion = useReducedMotion();
   const {
     isDeveloperAuthenticated,
     isVerifyingDeveloper,
@@ -193,15 +282,20 @@ export default function App() {
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress(null));
   const [spotlightIndex, setSpotlightIndex] = useState(0);
-  const [dailyToastWord] = useState<SanskritWord | null>(() => {
-    if (SANSKRIT_WORDS.length === 0) return null;
-    return SANSKRIT_WORDS[Math.floor(Math.random() * SANSKRIT_WORDS.length)];
-  });
-  const [showDailyToast, setShowDailyToast] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState<StudioVoiceNotice | null>(null);
   const [showExitPrompt, setShowExitPrompt] = useState(false);
   const [siteConfig, setSiteConfig] = useState<PublicSiteConfigResponse | null>(null);
   const [dismissedAnnouncementKey, setDismissedAnnouncementKey] = useState<string | null>(null);
+  const [transitionMode, setTransitionMode] = useState<RouteTransitionMode>('default');
+  const [homeGoogleBusy, setHomeGoogleBusy] = useState(false);
+  const [homeGoogleError, setHomeGoogleError] = useState<string | null>(null);
+  const [guestSessionActive, setGuestSessionActive] = useState<boolean>(() => {
+    try {
+      return typeof window !== 'undefined' && window.sessionStorage.getItem(GUEST_SESSION_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   const refreshSiteConfig = useCallback(async () => {
     try {
@@ -218,11 +312,25 @@ export default function App() {
     void refreshSiteConfig();
   }, [refreshSiteConfig]);
 
+  useEffect(() => {
+    if (firebaseUser) {
+      setHomeGoogleError(null);
+      setGuestSessionActive(false);
+      try {
+        window.sessionStorage.removeItem(GUEST_SESSION_STORAGE_KEY);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [firebaseUser]);
+
   const routeRef = useRef<AppRouteState>(route);
   const exitArmedUntilRef = useRef<number | null>(null);
   const exitPromptTimerRef = useRef<number | null>(null);
   const historyInitializedRef = useRef<boolean>(false);
   const voiceNoticeTimerRef = useRef<number | null>(null);
+  const scrollPositionsRef = useRef<Map<string, number>>(new Map());
+  const navLockUntilRef = useRef<number>(0);
   const hydratedUidRef = useRef<string | null>(null);
   const previewUidRef = useRef<string | null>(null);
   const lastAppliedCloudVersionRef = useRef<number>(-1);
@@ -254,6 +362,14 @@ export default function App() {
     }
   }, []);
 
+  const restoreScrollForRoute = useCallback((target: AppRouteState) => {
+    if (typeof window === 'undefined') return;
+    const savedY = scrollPositionsRef.current.get(getRouteKey(target)) ?? 0;
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: savedY, behavior: 'auto' });
+    });
+  }, []);
+
   const navigateTo = useCallback(
     (nextInput: AppRouteState, opts?: { replace?: boolean; skipScroll?: boolean }) => {
       const normalized = normalizeRoute(
@@ -268,7 +384,23 @@ export default function App() {
         return;
       }
 
+      const currentStageKey = getTransitionStageKey(routeRef.current);
+      const nextStageKey = getTransitionStageKey(normalized);
+      const nowMs = Date.now();
+      if (currentStageKey !== nextStageKey && nowMs < navLockUntilRef.current) {
+        return;
+      }
+
       clearExitConfirmation();
+
+      if (typeof window !== 'undefined') {
+        scrollPositionsRef.current.set(currentKey, window.scrollY);
+      }
+
+      const nextTransition = classifyNavigationTransition(routeRef.current, normalized);
+      if (currentStageKey !== nextStageKey) {
+        navLockUntilRef.current = nowMs + NAV_DOUBLE_CLICK_GUARD_MS;
+      }
 
       if (typeof window !== 'undefined' && window.history) {
         if (opts?.replace) {
@@ -294,13 +426,18 @@ export default function App() {
       }
 
       routeRef.current = normalized;
+      setTransitionMode(nextTransition);
       setRoute(normalized);
 
-      if (!opts?.skipScroll) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (!opts?.skipScroll && typeof window !== 'undefined') {
+        if (nextTransition === 'exit-game') {
+          restoreScrollForRoute(normalized);
+        } else {
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        }
       }
     },
-    [clearExitConfirmation],
+    [clearExitConfirmation, restoreScrollForRoute],
   );
 
   const navigateBack = useCallback(() => {
@@ -308,6 +445,11 @@ export default function App() {
     if (!parent) {
       return;
     }
+    const nowMs = Date.now();
+    if (nowMs < navLockUntilRef.current) {
+      return;
+    }
+    navLockUntilRef.current = nowMs + NAV_DOUBLE_CLICK_GUARD_MS;
     clearExitConfirmation();
     if (typeof window !== 'undefined' && window.history && window.history.length > 1) {
       window.history.back();
@@ -356,10 +498,14 @@ export default function App() {
 
       if (state && state.__sf === 'route' && state.route) {
         clearExitConfirmation();
+        const prevRoute = routeRef.current;
         const restored = normalizeRoute(state.route);
+        const nextTransition = classifyNavigationTransition(prevRoute, restored);
+        scrollPositionsRef.current.set(getRouteKey(prevRoute), window.scrollY);
         routeRef.current = restored;
+        setTransitionMode(nextTransition);
         setRoute(restored);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        restoreScrollForRoute(restored);
         return;
       }
 
@@ -400,7 +546,9 @@ export default function App() {
       }
 
       // Safety fallback: if an unexpected external state fires while on an internal view, navigate to parent
-      const parent = getParentRoute(routeRef.current) ?? HOME_ROUTE;
+      const prevRoute = routeRef.current;
+      const parent = getParentRoute(prevRoute) ?? HOME_ROUTE;
+      const nextTransition = classifyNavigationTransition(prevRoute, parent);
       const parentEntry: ShabdaHistoryEntry = {
         __sf: 'route',
         key: getRouteKey(parent),
@@ -408,8 +556,9 @@ export default function App() {
       };
       window.history.pushState(parentEntry, '', buildHashUrl(parent));
       routeRef.current = parent;
+      setTransitionMode(nextTransition);
       setRoute(parent);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      restoreScrollForRoute(parent);
     };
 
     // Hybrid mobile wrapper (Cordova / Capacitor / Android WebView) hardware Back support
@@ -457,7 +606,33 @@ export default function App() {
         window.clearTimeout(exitPromptTimerRef.current);
       }
     };
-  }, [clearExitConfirmation, navigateBack]);
+  }, [clearExitConfirmation, navigateBack, restoreScrollForRoute]);
+
+  const handleFrontPageGoogleLogin = useCallback(async () => {
+    if (homeGoogleBusy) return;
+    playPop();
+    setHomeGoogleError(null);
+    setHomeGoogleBusy(true);
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      setHomeGoogleError(formatFrontPageGoogleError(err));
+    } finally {
+      setHomeGoogleBusy(false);
+    }
+  }, [homeGoogleBusy, signInWithGoogle]);
+
+  const handleUseAsGuest = useCallback(() => {
+    playPop();
+    setHomeGoogleError(null);
+    setGuestSessionActive(true);
+    try {
+      window.sessionStorage.setItem(GUEST_SESSION_STORAGE_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+    navigateTo({ view: 'arcade', arcadeCategory: 'all' });
+  }, [navigateTo]);
 
   useEffect(() => {
     void preloadCompanionVoices();
@@ -470,12 +645,8 @@ export default function App() {
         setVoiceNotice(null);
       }, 7500);
     });
-    const toastTimer = window.setTimeout(() => {
-      setShowDailyToast(true);
-    }, 550);
     return () => {
       unsubNotice();
-      window.clearTimeout(toastTimer);
       if (voiceNoticeTimerRef.current !== null) {
         window.clearTimeout(voiceNoticeTimerRef.current);
       }
@@ -564,19 +735,42 @@ export default function App() {
         const localUidCache = loadProgress(profile.uid);
         if (hasSubstantiveProgress(localUidCache)) {
           const localPayload = playerProgressToCloudPayload(localUidCache);
-          const merged = mergeCloudArcadeProgress(cloudArcadeProgress, {
-            ...localPayload,
-            uid: profile.uid,
-          });
+          const merged = mergeCloudArcadeProgress(
+            cloudArcadeProgress,
+            {
+              ...localPayload,
+              uid: profile.uid,
+            },
+            undefined,
+            { unionFavorites: true },
+          );
           const addedData =
             merged.stars > cloudArcadeProgress.stars ||
             merged.gamesCompleted > cloudArcadeProgress.gamesCompleted ||
             merged.learnedWordIds.length > cloudArcadeProgress.learnedWordIds.length ||
+            (merged.favoriteWordIds?.length ?? 0) > (cloudArcadeProgress.favoriteWordIds?.length ?? 0) ||
             merged.practicedPronunciationIds.length > cloudArcadeProgress.practicedPronunciationIds.length ||
             merged.completedDailyDates.length > cloudArcadeProgress.completedDailyDates.length ||
             merged.completedRealmIds.length > cloudArcadeProgress.completedRealmIds.length;
           if (addedData) {
             effectiveCloud = merged;
+            needsConflictPush = true;
+          }
+        }
+
+        // Safely union-merge any unclaimed guest favourite words into this signed-in account
+        // without overwriting existing cloud progress or re-adding words removed later.
+        const unmergedGuestFavs = getUnmergedGuestFavoriteIds(profile.uid);
+        if (unmergedGuestFavs.length > 0) {
+          const combinedFavs = Array.from(
+            new Set([...(effectiveCloud.favoriteWordIds ?? []), ...unmergedGuestFavs]),
+          ).slice(0, 900);
+          markGuestFavoriteIdsMerged(profile.uid, unmergedGuestFavs);
+          if (combinedFavs.length > (effectiveCloud.favoriteWordIds?.length ?? 0)) {
+            effectiveCloud = {
+              ...effectiveCloud,
+              favoriteWordIds: combinedFavs,
+            };
             needsConflictPush = true;
           }
         }
@@ -615,9 +809,20 @@ export default function App() {
         const migratableGuest = getMigratableGuestProgress(profile.uid);
         if (migratableGuest) {
           markGuestProgressMigrated(profile.uid);
+          if (migratableGuest.favoriteWordIds.length > 0) {
+            markGuestFavoriteIdsMerged(profile.uid, migratableGuest.favoriteWordIds);
+          }
           initialProgress = { ...migratableGuest, studentName: profile.nickname };
         } else {
-          initialProgress = { ...DEFAULT_PROGRESS, studentName: profile.nickname };
+          const unmergedGuestFavs = getUnmergedGuestFavoriteIds(profile.uid);
+          if (unmergedGuestFavs.length > 0) {
+            markGuestFavoriteIdsMerged(profile.uid, unmergedGuestFavs);
+          }
+          initialProgress = {
+            ...DEFAULT_PROGRESS,
+            favoriteWordIds: unmergedGuestFavs,
+            studentName: profile.nickname,
+          };
         }
       }
 
@@ -950,6 +1155,21 @@ export default function App() {
     [firebaseUser?.uid, recordEarnedStars],
   );
 
+  const handleToggleFavorite = useCallback((wordId: string) => {
+    if (!wordId) return;
+    setProgress((prev) => {
+      const current = Array.isArray(prev.favoriteWordIds) ? prev.favoriteWordIds : [];
+      const exists = current.includes(wordId);
+      const nextFavorites = exists
+        ? current.filter((id) => id !== wordId)
+        : [...current, wordId].slice(0, 900);
+      return {
+        ...prev,
+        favoriteWordIds: nextFavorites,
+      };
+    });
+  }, []);
+
   const handlePronunciationAttempt = useCallback(() => {
     setProgress((prev) => ({
       ...prev,
@@ -1196,47 +1416,53 @@ export default function App() {
         <ContextualMediaSheet />
         <RecycleBinModal />
         <StarConfettiOverlay event={celebration} onDone={() => setCelebration(null)} />
-        <DailyWordToast
-          word={dailyToastWord}
-          visible={showDailyToast}
-          onDismiss={() => setShowDailyToast(false)}
-          onOpenWordbook={() => {
-            navigateTo({ view: 'wordbook', wordCategory: null });
-          }}
-        />
-        {voiceNotice && activeView !== 'admin-audio' && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="fixed bottom-[74px] left-4 z-40 max-w-sm glass-hud rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 text-left"
-          >
-            <VolumeX className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
-            <p className="text-xs font-medium text-slate-600 dark:text-slate-300 flex-1 leading-snug">
-              {voiceNotice.code === 'AUDIO_PENDING'
-                ? 'Audio for this word is being prepared — keep playing!'
-                : 'Audio is resting right now — you can keep playing!'}
-            </p>
-            <button
-              type="button"
-              onClick={() => setVoiceNotice(null)}
-              aria-label="Dismiss audio notice"
-              className="text-xs font-bold text-slate-400 hover:text-slate-700 dark:hover:text-white px-1 py-0.5 cursor-pointer"
+        <AnimatePresence>
+          {voiceNotice && activeView !== 'admin-audio' && (
+            <motion.div
+              key="voice-notice-toast"
+              role="status"
+              aria-live="polite"
+              variants={FLOATING_PANEL_VARIANTS}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="fixed bottom-[74px] left-4 z-40 max-w-sm glass-hud rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 text-left"
             >
-              ✕
-            </button>
-          </div>
-        )}
+              <VolumeX className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+              <p className="text-xs font-medium text-slate-600 dark:text-slate-300 flex-1 leading-snug">
+                {voiceNotice.code === 'AUDIO_PENDING'
+                  ? 'Audio for this word is being prepared — keep playing!'
+                  : 'Audio is resting right now — you can keep playing!'}
+              </p>
+              <button
+                type="button"
+                onClick={() => setVoiceNotice(null)}
+                aria-label="Dismiss audio notice"
+                className="text-xs font-bold text-slate-400 hover:text-slate-700 dark:hover:text-white px-1 py-0.5 transition-colors duration-200 cursor-pointer"
+              >
+                ✕
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Two-Press Homepage Exit Confirmation Toast */}
-        {showExitPrompt && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="fixed bottom-[76px] left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900/95 dark:bg-slate-100 text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-lg whitespace-nowrap pointer-events-none"
-          >
-            Press Back again to exit ShabdaFun.
-          </div>
-        )}
+        <AnimatePresence>
+          {showExitPrompt && (
+            <motion.div
+              key="exit-prompt-toast"
+              role="status"
+              aria-live="polite"
+              variants={FLOATING_PANEL_VARIANTS}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="fixed bottom-[76px] left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900/75 dark:bg-slate-100/85 backdrop-blur-md border border-white/15 dark:border-slate-900/10 text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-lg whitespace-nowrap pointer-events-none"
+            >
+              Press Back again to exit ShabdaFun.
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <Header
           activeView={activeView}
@@ -1300,16 +1526,33 @@ export default function App() {
                 </button>
               </div>
             )}
-          <div key={activeView} className="view-enter">
+          <div
+            className="relative min-h-[60vh] overflow-x-clip"
+            data-transition-mode={transitionMode}
+          >
+            <AnimatePresence
+              mode="popLayout"
+              initial={false}
+              custom={{ mode: transitionMode, reduced: Boolean(prefersReducedMotion) }}
+            >
+              <motion.div
+                key={getTransitionStageKey(route)}
+                custom={{ mode: transitionMode, reduced: Boolean(prefersReducedMotion) }}
+                variants={STAGE_VARIANTS}
+                initial="initial"
+                animate="animate"
+                exit="exit"
+                className="w-full origin-[50%_26vh] will-change-transform"
+              >
           {activeView === 'home' && (() => {
             const siteSettings = siteConfig?.settings;
             const tileMap = new Map(
               (siteSettings?.categoryTiles ?? []).map((t) => [t.id, t]),
             );
-            const isTileVisible = (id: 'abhyasa' | 'arcade' | 'wordbook' | 'map' | 'stars' | 'leaderboard') =>
+            const isTileVisible = (id: 'abhyasa' | 'arcade' | 'wordbook' | 'map' | 'leaderboard') =>
               tileMap.get(id)?.visible ?? true;
             const visibleTileCount = (
-              ['abhyasa', 'arcade', 'wordbook', 'map', 'stars', 'leaderboard'] as const
+              ['arcade', 'abhyasa', 'wordbook', 'map', 'leaderboard'] as const
             ).filter(isTileVisible).length;
             const announcement = siteSettings?.announcement;
             const announcementKey = announcement
@@ -1405,28 +1648,127 @@ export default function App() {
                         <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                       </button>
                     ) : !firebaseUser ? (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                          <motion.button
+                            type="button"
+                            disabled={homeGoogleBusy}
+                            onClick={() => void handleFrontPageGoogleLogin()}
+                            whileHover={homeGoogleBusy ? undefined : { y: -2, scale: 1.01 }}
+                            whileTap={homeGoogleBusy ? undefined : { y: 2, scale: 0.98 }}
+                            transition={MINI_TILE_SPRING}
+                            aria-label="Login with Google to save progress across devices"
+                            className="w-full min-h-[60px] px-3.5 py-2.5 rounded-2xl bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] disabled:opacity-65 text-white border border-blue-400/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_4px_0_#1E3A8A,0_10px_20px_-10px_rgba(29,78,216,0.45)] active:shadow-[0_2px_0_#1E3A8A] flex items-center gap-3 text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+                          >
+                            <span
+                              className="w-9 h-9 rounded-xl bg-white shadow-xs flex items-center justify-center shrink-0"
+                              aria-hidden="true"
+                            >
+                              <svg className="w-4.5 h-4.5" viewBox="0 0 24 24">
+                                <path
+                                  fill="#4285F4"
+                                  d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                                />
+                                <path
+                                  fill="#34A853"
+                                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                                />
+                                <path
+                                  fill="#FBBC05"
+                                  d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                                />
+                                <path
+                                  fill="#EA4335"
+                                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                                />
+                              </svg>
+                            </span>
+                            <span className="min-w-0 flex-1 flex flex-col">
+                              <span className="font-display text-sm sm:text-[15px] font-extrabold leading-tight whitespace-nowrap truncate">
+                                {homeGoogleBusy ? 'Connecting…' : 'Login with Google'}
+                              </span>
+                              <span className="text-[11px] font-semibold text-blue-100 leading-tight truncate mt-0.5">
+                                Save progress across devices
+                              </span>
+                            </span>
+                          </motion.button>
+
+                          <motion.button
+                            type="button"
+                            onClick={handleUseAsGuest}
+                            whileHover={{ y: -2, scale: 1.01 }}
+                            whileTap={{ y: 2, scale: 0.98 }}
+                            transition={MINI_TILE_SPRING}
+                            aria-label="Use as Guest to start playing immediately without signing in"
+                            className="w-full min-h-[60px] px-3.5 py-2.5 rounded-2xl bg-gradient-to-b from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] text-white border border-orange-300/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_4px_0_#9A3412,0_10px_20px_-10px_rgba(234,88,12,0.42)] active:shadow-[0_2px_0_#9A3412] flex items-center gap-3 text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+                          >
+                            <span
+                              className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 flex items-center justify-center shrink-0"
+                              aria-hidden="true"
+                            >
+                              <Gamepad2 className="w-5 h-5 text-white" />
+                            </span>
+                            <span className="min-w-0 flex-1 flex flex-col">
+                              <span className="font-display text-sm sm:text-[15px] font-extrabold leading-tight whitespace-nowrap truncate">
+                                Use as Guest
+                              </span>
+                              <span className="text-[11px] font-semibold text-orange-100 leading-tight truncate mt-0.5">
+                                Start playing right away
+                              </span>
+                            </span>
+                          </motion.button>
+                        </div>
+
+                        {homeGoogleError && (
+                          <div
+                            role="alert"
+                            className="rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/35 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-rose-800 dark:text-rose-200"
+                          >
+                            <span>{homeGoogleError}</span>
+                            <button
+                              type="button"
+                              onClick={() => openAuthModal('login')}
+                              className="font-extrabold underline whitespace-nowrap cursor-pointer"
+                            >
+                              More sign-in options
+                            </button>
+                          </div>
+                        )}
+
+                        {guestSessionActive && !homeGoogleError && (
+                          <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                            Playing in Guest mode · Login with Google anytime to save your progress across devices.
+                          </p>
+                        )}
+                      </div>
+                    ) : (
                       <button
                         type="button"
                         onClick={() => {
                           playPop();
-                          openAuthModal('login');
+                          navigateTo({ view: 'arcade', arcadeCategory: 'all' });
                         }}
-                        className="arcade-press w-full flex items-center justify-between gap-2 min-h-[46px] px-3.5 py-2 rounded-xl sm:rounded-2xl bg-[#EFF6FF] dark:bg-[#1E3A8A]/35 border border-[#BFDBFE] dark:border-[#3B82F6]/35 hover:border-[#3B82F6] transition-all cursor-pointer text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-none"
+                        className="arcade-press w-full inline-flex items-center justify-between gap-2 min-h-[50px] px-4 py-2.5 bg-gradient-to-b from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] text-white rounded-xl sm:rounded-2xl transition-all cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_0_#9A3412] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] text-left"
                       >
-                        <span className="min-w-0 flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
-                          <Cloud className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
-                          <span className="truncate">Sign in with Google to save &amp; resume across devices</span>
+                        <span className="min-w-0 flex items-center gap-2.5">
+                          <Gamepad2 className="w-4 h-4 shrink-0" />
+                          <span className="min-w-0 flex flex-col">
+                            <span className="text-[13px] sm:text-sm font-extrabold leading-tight truncate">
+                              Play Sanskrit Arcade Games
+                            </span>
+                            <span className="text-[11px] font-medium text-orange-100 leading-tight truncate">
+                              {GAME_CATALOG.length} interactive games · Progress synced to your account
+                            </span>
+                          </span>
                         </span>
-                        <span className="text-xs font-extrabold text-[#1D4ED8] dark:text-[#60A5FA] shrink-0 whitespace-nowrap">
-                          Sign in →
-                        </span>
+                        <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                       </button>
-                    ) : null}
+                    )}
 
                     {/* Compact Clickable Progress Summary Row */}
                     <div
                       aria-label="Learner progress summary"
-                      className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-100 dark:border-white/10 tabular-nums"
+                      className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-200/60 dark:border-white/10 tabular-nums"
                     >
                       <button
                         type="button"
@@ -1434,7 +1776,7 @@ export default function App() {
                           playPop();
                           navigateTo({ view: 'stars', dashboardSubTab: 'study' });
                         }}
-                        className="arcade-press min-w-0 min-h-[42px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#EFF6FF] dark:bg-[#1E3A8A]/30 border border-[#BFDBFE] dark:border-[#3B82F6]/25 text-left hover:border-[#60A5FA] transition-all cursor-pointer"
+                        className="arcade-press min-w-0 min-h-[42px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#EFF6FF]/55 dark:bg-[#1E3A8A]/35 backdrop-blur-sm border border-[#BFDBFE]/80 dark:border-[#3B82F6]/30 text-left hover:bg-[#EFF6FF]/80 dark:hover:bg-[#1E3A8A]/50 hover:border-[#60A5FA] cursor-pointer"
                       >
                         <Sparkles className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
                         <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
@@ -1451,7 +1793,7 @@ export default function App() {
                           playPop();
                           navigateTo({ view: 'stars', dashboardSubTab: 'passport' });
                         }}
-                        className="arcade-press min-w-0 min-h-[42px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-500/25 text-left hover:border-amber-400 transition-all cursor-pointer"
+                        className="arcade-press min-w-0 min-h-[42px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/55 dark:bg-amber-950/38 backdrop-blur-sm border border-amber-200/80 dark:border-amber-500/30 text-left hover:bg-amber-50/80 dark:hover:bg-amber-950/55 hover:border-amber-400 cursor-pointer"
                       >
                         <Star className="w-3.5 h-3.5 text-[#D97706] fill-amber-400 shrink-0" />
                         <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
@@ -1465,7 +1807,7 @@ export default function App() {
                           playPop();
                           navigateTo({ view: 'map' });
                         }}
-                        className="arcade-press min-w-0 min-h-[42px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/90 dark:bg-orange-950/35 border border-orange-200/80 dark:border-orange-500/25 text-left hover:border-orange-400 transition-all cursor-pointer"
+                        className="arcade-press min-w-0 min-h-[42px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/55 dark:bg-orange-950/38 backdrop-blur-sm border border-orange-200/80 dark:border-orange-500/30 text-left hover:bg-orange-50/80 dark:hover:bg-orange-950/55 hover:border-orange-400 cursor-pointer"
                       >
                         <Coins className="w-3.5 h-3.5 text-[#EA580C] dark:text-orange-400 shrink-0" />
                         <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
@@ -1548,7 +1890,7 @@ export default function App() {
                       }
                     }}
                     aria-label={`Hear Word of the Moment: ${currentSpotlight.devanagari} (${currentSpotlight.english})`}
-                    className="p-3.5 bg-gradient-to-r from-[#EFF6FF]/85 via-white to-amber-50/75 dark:from-[#162238] dark:via-[#182030] dark:to-[#242018] border-t border-slate-200/70 dark:border-white/10 cursor-pointer hover:brightness-[0.99] transition-all"
+                    className="p-3.5 bg-gradient-to-r from-[#EFF6FF]/55 via-white/50 to-amber-50/50 dark:from-[#162238]/55 dark:via-[#182030]/50 dark:to-[#242018]/50 border-t border-white/60 dark:border-white/10 cursor-pointer hover:from-[#EFF6FF]/75 hover:via-white/68 hover:to-amber-50/70 transition-colors duration-300"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-[11px] font-bold text-[#0F766E] dark:text-teal-300 truncate">
@@ -1561,7 +1903,7 @@ export default function App() {
                           playPop();
                           setSpotlightIndex((i) => i + 1);
                         }}
-                        className="arcade-press min-h-[34px] px-2.5 py-1 bg-[#F2EDE2] dark:bg-white/10 hover:bg-[#E7E0D0] dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 text-[11px] font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0"
+                        className="glass-control arcade-press min-h-[34px] px-2.5 py-1 text-slate-700 dark:text-slate-200 text-[11px] font-bold rounded-lg cursor-pointer whitespace-nowrap shrink-0"
                       >
                         Next →
                       </button>
@@ -1611,7 +1953,7 @@ export default function App() {
                 </div>
               </section>
 
-              {/* 6 Primary Learning Categories — Purposefully Color-Coded, 100% Clickable 3D Tiles */}
+              {/* 5 Primary Learning Zones — Purposefully Color-Coded, Balanced Zero-Empty-Space Grid */}
               <section aria-label="Main Learning Categories" className="space-y-2.5 sm:space-y-3">
                 <div className="flex items-baseline justify-between gap-2">
                   <h2 className="font-display text-base sm:text-xl font-extrabold text-slate-900 dark:text-white">
@@ -1622,8 +1964,65 @@ export default function App() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-3.5 lg:gap-4">
-                  {/* 1. अभ्यासः – Practice (Deep Royal Blue: focus & foundational learning) */}
+                <div
+                  className={
+                    visibleTileCount === 5
+                      ? 'grid grid-cols-2 sm:grid-cols-6 gap-3 sm:gap-3.5 lg:gap-4'
+                      : 'grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-3.5 lg:gap-4'
+                  }
+                >
+                  {/* 1. Arcade – Games (Warm Orange: enthusiasm & exploration) */}
+                  {isTileVisible('arcade') && (
+                  <motion.button
+                    type="button"
+                    onClick={() => {
+                      playPop();
+                      navigateTo({ view: 'arcade', arcadeCategory: 'all' });
+                    }}
+                    whileHover={{ y: -3, scale: 1.01 }}
+                    whileTap={{ y: 2, scale: 0.975 }}
+                    transition={ARCADE_TILE_SPRING}
+                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
+                      visibleTileCount === 5 ? 'col-span-2 sm:col-span-3' : ''
+                    } ${PALETTE_STYLES.orange.surface} ${PALETTE_STYLES.orange.border} ${PALETTE_STYLES.orange.shadow3D}`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-orange-100 dark:bg-orange-950/80 border-2 border-orange-200 dark:border-orange-700/70 flex items-center justify-center text-[#EA580C] dark:text-orange-300 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-none">
+                          <Gamepad2 className="w-5 h-5" />
+                        </span>
+                        <span className="font-devanagari text-[11px] font-bold text-[#C2410C] dark:text-orange-300 truncate">
+                          {tileMap.get('arcade')?.sanskritLabel || 'क्रीडाङ्गणम्'}
+                        </span>
+                      </div>
+                      <div>
+                        <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
+                          {tileMap.get('arcade')?.title || 'Arcade – Games'}
+                        </h3>
+                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
+                          {tileMap.get('arcade')?.subtitle || `${GAME_CATALOG.length} Games · Speaking & Daily Quiz`}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <TileProgressBar
+                        current={progress.gamesPlayedIds.length}
+                        target={GAME_CATALOG.length}
+                        trackClass="bg-orange-100 dark:bg-orange-950/70"
+                        fillClass="bg-gradient-to-r from-[#EA580C] to-[#F59E0B]"
+                        statusText="Played"
+                        rightText={`${progress.gamesPlayedIds.length}/${GAME_CATALOG.length}`}
+                      />
+                      <div className="flex items-center justify-between text-xs font-extrabold text-[#C2410C] dark:text-orange-300">
+                        <span>{tileMap.get('arcade')?.ctaLabel || 'Play Games'}</span>
+                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+                      </div>
+                    </div>
+                  </motion.button>
+                  )}
+
+                  {/* 2. अभ्यासः – Practice (Deep Royal Blue: focus & foundational learning) */}
                   {isTileVisible('abhyasa') && (
                   <motion.button
                     type="button"
@@ -1634,7 +2033,9 @@ export default function App() {
                     whileHover={{ y: -3, scale: 1.01 }}
                     whileTap={{ y: 2, scale: 0.975 }}
                     transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${PALETTE_STYLES.sky.surface} ${PALETTE_STYLES.sky.border} ${PALETTE_STYLES.sky.shadow3D}`}
+                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
+                      visibleTileCount === 5 ? 'col-span-1 sm:col-span-3' : ''
+                    } ${PALETTE_STYLES.sky.surface} ${PALETTE_STYLES.sky.border} ${PALETTE_STYLES.sky.shadow3D}`}
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-1.5">
@@ -1676,55 +2077,6 @@ export default function App() {
                   </motion.button>
                   )}
 
-                  {/* 2. Arcade – Games (Warm Orange: enthusiasm & exploration) */}
-                  {isTileVisible('arcade') && (
-                  <motion.button
-                    type="button"
-                    onClick={() => {
-                      playPop();
-                      navigateTo({ view: 'arcade', arcadeCategory: 'all' });
-                    }}
-                    whileHover={{ y: -3, scale: 1.01 }}
-                    whileTap={{ y: 2, scale: 0.975 }}
-                    transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${PALETTE_STYLES.orange.surface} ${PALETTE_STYLES.orange.border} ${PALETTE_STYLES.orange.shadow3D}`}
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-orange-100 dark:bg-orange-950/80 border-2 border-orange-200 dark:border-orange-700/70 flex items-center justify-center text-[#EA580C] dark:text-orange-300 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-none">
-                          <Gamepad2 className="w-5 h-5" />
-                        </span>
-                        <span className="font-devanagari text-[11px] font-bold text-[#C2410C] dark:text-orange-300 truncate">
-                          {tileMap.get('arcade')?.sanskritLabel || 'क्रीडाङ्गणम्'}
-                        </span>
-                      </div>
-                      <div>
-                        <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
-                          {tileMap.get('arcade')?.title || 'Arcade – Games'}
-                        </h3>
-                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
-                          {tileMap.get('arcade')?.subtitle || `${GAME_CATALOG.length} Games · Speaking & Daily Quiz`}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <TileProgressBar
-                        current={progress.gamesPlayedIds.length}
-                        target={GAME_CATALOG.length}
-                        trackClass="bg-orange-100 dark:bg-orange-950/70"
-                        fillClass="bg-gradient-to-r from-[#EA580C] to-[#F59E0B]"
-                        statusText="Played"
-                        rightText={`${progress.gamesPlayedIds.length}/${GAME_CATALOG.length}`}
-                      />
-                      <div className="flex items-center justify-between text-xs font-extrabold text-[#C2410C] dark:text-orange-300">
-                        <span>{tileMap.get('arcade')?.ctaLabel || 'Play Games'}</span>
-                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                      </div>
-                    </div>
-                  </motion.button>
-                  )}
-
                   {/* 3. Words – Vocabulary (Calm Teal: clarity & comprehension) */}
                   {isTileVisible('wordbook') && (
                   <motion.button
@@ -1736,7 +2088,9 @@ export default function App() {
                     whileHover={{ y: -3, scale: 1.01 }}
                     whileTap={{ y: 2, scale: 0.975 }}
                     transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E] ${WORDBOOK_TILE_THEME.surface} ${WORDBOOK_TILE_THEME.border} ${WORDBOOK_TILE_THEME.shadow3D}`}
+                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E] ${
+                      visibleTileCount === 5 ? 'col-span-1 sm:col-span-2' : ''
+                    } ${WORDBOOK_TILE_THEME.surface} ${WORDBOOK_TILE_THEME.border} ${WORDBOOK_TILE_THEME.shadow3D}`}
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-1.5">
@@ -1785,7 +2139,9 @@ export default function App() {
                     whileHover={{ y: -3, scale: 1.01 }}
                     whileTap={{ y: 2, scale: 0.975 }}
                     transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] ${PALETTE_STYLES.emerald.surface} ${PALETTE_STYLES.emerald.border} ${PALETTE_STYLES.emerald.shadow3D}`}
+                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] ${
+                      visibleTileCount === 5 ? 'col-span-1 sm:col-span-2' : ''
+                    } ${PALETTE_STYLES.emerald.surface} ${PALETTE_STYLES.emerald.border} ${PALETTE_STYLES.emerald.shadow3D}`}
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-1.5">
@@ -1823,56 +2179,7 @@ export default function App() {
                   </motion.button>
                   )}
 
-                  {/* 5. Study – My Learning (Warm Gold: stars, curiosity & rewards) */}
-                  {isTileVisible('stars') && (
-                  <motion.button
-                    type="button"
-                    onClick={() => {
-                      playPop();
-                      navigateTo({ view: 'stars', dashboardSubTab: 'study' });
-                    }}
-                    whileHover={{ y: -3, scale: 1.01 }}
-                    whileTap={{ y: 2, scale: 0.975 }}
-                    transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D97706] ${PALETTE_STYLES.amber.surface} ${PALETTE_STYLES.amber.border} ${PALETTE_STYLES.amber.shadow3D}`}
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-100 dark:bg-amber-950/80 border-2 border-amber-200 dark:border-amber-700/70 flex items-center justify-center text-[#B45309] dark:text-amber-300 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-none">
-                          <GraduationCap className="w-5 h-5" />
-                        </span>
-                        <span className="font-devanagari text-[11px] font-bold text-[#B45309] dark:text-amber-300 truncate">
-                          {tileMap.get('stars')?.sanskritLabel || 'मम अध्ययनम्'}
-                        </span>
-                      </div>
-                      <div>
-                        <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
-                          {tileMap.get('stars')?.title || 'Study – My Learning'}
-                        </h3>
-                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
-                          {tileMap.get('stars')?.subtitle || 'Scores, Badges & Voice History'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <TileProgressBar
-                        current={Math.min(progress.stars, 30)}
-                        target={30}
-                        trackClass="bg-amber-100 dark:bg-amber-950/70"
-                        fillClass="bg-gradient-to-r from-[#D97706] to-[#FBBF24]"
-                        statusText="Stars"
-                        rightText={`${progress.stars} ⭐`}
-                      />
-                      <div className="flex items-center justify-between text-xs font-extrabold text-[#B45309] dark:text-amber-300">
-                        <span>{tileMap.get('stars')?.ctaLabel || 'My Progress'}</span>
-                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                      </div>
-                    </div>
-                  </motion.button>
-                  )}
-
-                  {/* 6. Ranks – Leaderboard and Challenges (Creative Violet: special challenges) */}
+                  {/* 5. Ranks – Leaderboard and Challenges (Creative Violet: special challenges) */}
                   {isTileVisible('leaderboard') && (
                   <motion.button
                     type="button"
@@ -1883,7 +2190,9 @@ export default function App() {
                     whileHover={{ y: -3, scale: 1.01 }}
                     whileTap={{ y: 2, scale: 0.975 }}
                     transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9] ${PALETTE_STYLES.violet.surface} ${PALETTE_STYLES.violet.border} ${PALETTE_STYLES.violet.shadow3D}`}
+                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9] ${
+                      visibleTileCount === 5 ? 'col-span-1 sm:col-span-2' : ''
+                    } ${PALETTE_STYLES.violet.surface} ${PALETTE_STYLES.violet.border} ${PALETTE_STYLES.violet.shadow3D}`}
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-1.5">
@@ -2200,7 +2509,7 @@ export default function App() {
             />
           )}
 
-          {/* Wordbook View (Home -> Words -> Vocabulary Category -> Words) */}
+          {/* Wordbook View (Home -> Words -> Swipeable Reference Flashcards) */}
           {activeView === 'wordbook' && (
             <WordbookView
               selectedCategory={activeWordCategory}
@@ -2216,8 +2525,10 @@ export default function App() {
               }}
               onBackHome={navigateBack}
               learnedWordIds={progress.learnedWordIds}
+              favoriteWordIds={progress.favoriteWordIds}
               practicedWordIds={progress.practicedPronunciationIds}
               onToggleLearned={handleToggleLearned}
+              onToggleFavorite={handleToggleFavorite}
               onPracticeWord={(wordId) => {
                 navigateTo({ view: 'speak', speakWordId: wordId, returnToView: 'wordbook' });
               }}
@@ -2382,10 +2693,12 @@ export default function App() {
               )}
             </section>
           )}
+              </motion.div>
+            </AnimatePresence>
           </div>
         </main>
 
-        <footer className="border-t border-slate-200/90 dark:border-white/10 bg-white/95 dark:bg-[#182030] mt-8">
+        <footer className="apple-chrome border-t border-white/60 dark:border-white/10 mt-8">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
             <div className="font-semibold text-slate-700 dark:text-slate-200 text-center sm:text-left">
               ShabdaFun{' '}

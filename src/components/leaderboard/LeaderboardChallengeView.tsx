@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { MODAL_OVERLAY_VARIANTS, MODAL_PANEL_VARIANTS, MOTION_EASE_SMOOTH } from '../../utils/motionTokens';
 import {
   Award,
   BookOpenCheck,
@@ -792,7 +793,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                         key={entry.uid}
                         initial={{ opacity: 0, y: 14 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: rank * 0.06 }}
+                        transition={{ duration: 0.42, delay: Math.min(rank, 8) * 0.055, ease: MOTION_EASE_SMOOTH }}
                         whileHover={{ y: -4 }}
                         className={`${orderClass} relative rounded-[28px] border-2 p-5 flex flex-col items-center justify-between text-center gap-3 ${styles.card} ${
                           isMe ? 'ring-4 ring-blue-400/50' : ''
@@ -1341,12 +1342,21 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
       {/* ===================================================================== */}
       <AnimatePresence>
         {challengeModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs">
+          <motion.div
+            variants={MODAL_OVERLAY_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            onClick={() => setChallengeModalOpen(false)}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[6px]"
+          >
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bevel-highlight w-full max-w-lg rounded-3xl bg-white dark:bg-[#182030] border border-slate-200 dark:border-slate-700 p-6 shadow-2xl space-y-5"
+              variants={MODAL_PANEL_VARIANTS}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              onClick={(e) => e.stopPropagation()}
+              className="glass-modal w-full max-w-lg rounded-3xl p-6 space-y-5"
             >
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -1361,7 +1371,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                   type="button"
                   onClick={() => setChallengeModalOpen(false)}
                   aria-label="Close challenge modal"
-                  className="p-2 rounded-xl bg-slate-100 dark:bg-[#212A3E] text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                  className="glass-control arcade-press p-2 rounded-xl text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1503,7 +1513,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                 </form>
               )}
             </motion.div>
-          </div>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

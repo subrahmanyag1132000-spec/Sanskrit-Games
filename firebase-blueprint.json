@@ -739,6 +739,7 @@
         "bestScores": { "type": "object" },
         "bestStars": { "type": "object" },
         "learnedWordIds": { "type": "array" },
+        "favoriteWordIds": { "type": "array" },
         "practicedPronunciationIds": { "type": "array" },
         "pronunciationAttempts": { "type": "number" },
         "gamesPlayedIds": { "type": "array" },

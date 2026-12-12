@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Award, Download, Printer, X, CheckCircle2 } from 'lucide-react';
 import type { LearningLevel, PlayerProgress } from '../utils/progress';
 import { MandukaFrog } from './MandukaFrog';
+import { MODAL_OVERLAY_VARIANTS, MODAL_PANEL_VARIANTS } from '../utils/motionTokens';
 
 interface CertificateModalProps {
   level: LearningLevel | null;
@@ -171,29 +172,31 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
     <AnimatePresence>
       {level && (
         <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+          variants={MODAL_OVERLAY_VARIANTS}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[6px] flex items-center justify-center p-4 overflow-y-auto"
           onClick={onClose}
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.94, y: 16 }}
+            variants={MODAL_PANEL_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl bg-white rounded-[28px] p-4 sm:p-6 shadow-2xl space-y-5 my-auto"
+            className="glass-modal w-full max-w-3xl rounded-[28px] p-4 sm:p-6 space-y-5 my-auto"
           >
             {/* Modal Toolbar */}
             <div className="flex items-center justify-between gap-3">
-              <div className="inline-flex items-center gap-2 text-sm font-extrabold text-amber-800">
-                <Award className="w-5 h-5 text-amber-600" />
+              <div className="inline-flex items-center gap-2 text-sm font-extrabold text-amber-800 dark:text-amber-300">
+                <Award className="w-5 h-5 text-amber-600 dark:text-amber-400" />
                 Official Level {level.level} Certificate
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer"
+                className="glass-control arcade-press w-9 h-9 rounded-xl text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
                 aria-label="Close certificate"
               >
                 <X className="w-5 h-5" />

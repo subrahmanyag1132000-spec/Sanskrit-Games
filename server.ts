@@ -430,7 +430,32 @@ async function startServer() {
     });
   });
 
-  // Public read-only manifest of published per-item contextual images, videos, and audio (never exposes Recycle Bin)
+  // Serve lightweight vocabulary animations with strong browser caching and nosniff protection
+  app.use(
+    '/assets/vocab-animations',
+    express.static(path.resolve(__dirname, 'public', 'assets', 'vocab-animations'), {
+      maxAge: '7d',
+      etag: true,
+      setHeaders: (res) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cache-Control', 'public, max-age=604800');
+      },
+    }),
+  );
+
+  app.use(
+    '/media/contextual/animations',
+    express.static(contextualMediaStore.publicAnimationsDir, {
+      maxAge: '7d',
+      etag: true,
+      setHeaders: (res) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cache-Control', 'public, max-age=604800');
+      },
+    }),
+  );
+
+  // Public read-only manifest of published per-item contextual images, videos, animations, and audio (never exposes Recycle Bin)
   app.get('/api/contextual-media/manifest', (_req, res) => {
     res.setHeader('Cache-Control', 'no-cache');
     res.json(contextualMediaStore.getPublicManifest());
@@ -2349,7 +2374,9 @@ async function startServer() {
       const itemKey = typeof req.body?.itemKey === 'string' ? req.body.itemKey.trim() : '';
       const rawKind = req.body?.kind;
       const kind: ContextualMediaKind | null =
-        rawKind === 'image' || rawKind === 'video' || rawKind === 'audio' ? rawKind : null;
+        rawKind === 'image' || rawKind === 'video' || rawKind === 'animation' || rawKind === 'audio'
+          ? rawKind
+          : null;
       const base64Data = typeof req.body?.base64Data === 'string' ? req.body.base64Data : '';
       const sectionLabel = typeof req.body?.sectionLabel === 'string' ? req.body.sectionLabel : 'General';
       const topicLabel = typeof req.body?.topicLabel === 'string' ? req.body.topicLabel : 'Content';
@@ -2415,7 +2442,10 @@ async function startServer() {
     (req, res) => {
       const itemKey = typeof req.body?.itemKey === 'string' ? req.body.itemKey.trim() : '';
       const mode = req.body?.mode;
-      if (!itemKey || (mode !== 'default' && mode !== 'image' && mode !== 'video')) {
+      if (
+        !itemKey ||
+        (mode !== 'default' && mode !== 'image' && mode !== 'video' && mode !== 'animation')
+      ) {
         res.status(400).json({ error: 'Invalid itemKey or visual display mode.' });
         return;
       }
@@ -2430,6 +2460,56 @@ async function startServer() {
   );
 
   app.post(
+    '/api/dev/contextual-media/reassign',
+    requireAdminAuth,
+    express.json({ limit: '16kb' }),
+    (req, res) => {
+      const fromItemKey = typeof req.body?.fromItemKey === 'string' ? req.body.fromItemKey.trim() : '';
+      const toItemKey = typeof req.body?.toItemKey === 'string' ? req.body.toItemKey.trim() : '';
+      const toSectionLabel = typeof req.body?.toSectionLabel === 'string' ? req.body.toSectionLabel : 'Words';
+      const toTopicLabel = typeof req.body?.toTopicLabel === 'string' ? req.body.toTopicLabel : 'Vocabulary';
+      const toItemLabel = typeof req.body?.toItemLabel === 'string' ? req.body.toItemLabel : toItemKey;
+      const toSanskritText =
+        typeof req.body?.toSanskritText === 'string' ? req.body.toSanskritText : undefined;
+
+      if (!fromItemKey || !toItemKey) {
+        res.status(400).json({ error: 'Missing source or destination Sanskrit item key.' });
+        return;
+      }
+
+      const result = contextualMediaStore.reassignItemAnimation({
+        fromItemKey,
+        toItemKey,
+        toSectionLabel,
+        toTopicLabel,
+        toItemLabel,
+        toSanskritText,
+        actor: devActor(req),
+      });
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
+        return;
+      }
+
+      devCmsStore.appendAudit({
+        actor: devActor(req),
+        module: 'media',
+        action: 'contextual_animation_reassign',
+        targetId: toItemKey,
+        summary: `Reassigned animation from "${fromItemKey}" to "${toItemLabel}" (${toItemKey}).`,
+      });
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        ok: true,
+        fromOverride: result.fromOverride,
+        toOverride: result.toOverride,
+        recycleBinCount: contextualMediaStore.listRecycleBin().length,
+      });
+    },
+  );
+
+  app.post(
     '/api/dev/contextual-media/delete',
     requireAdminAuth,
     express.json({ limit: '16kb' }),
@@ -2437,7 +2517,9 @@ async function startServer() {
       const itemKey = typeof req.body?.itemKey === 'string' ? req.body.itemKey.trim() : '';
       const rawKind = req.body?.kind;
       const kind: ContextualMediaKind | null =
-        rawKind === 'image' || rawKind === 'video' || rawKind === 'audio' ? rawKind : null;
+        rawKind === 'image' || rawKind === 'video' || rawKind === 'animation' || rawKind === 'audio'
+          ? rawKind
+          : null;
 
       if (!itemKey || !kind) {
         res.status(400).json({ error: 'Missing itemKey or media kind.' });
@@ -2987,16 +3069,46 @@ async function startServer() {
             res.status(200).send(devPwaClient);
             return;
           }
+          if (
+            req.path === '/sw.js' ||
+            req.path === '/dev-sw.js' ||
+            req.path === '/registerSW.js' ||
+            req.path === '/manifest.webmanifest'
+          ) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            res.setHeader('Pragma', 'no-cache');
+          }
           vite.middlewares(req, res, next);
         })
         .catch(next);
     });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        setHeaders(res, filePath) {
+          const normalized = filePath.replace(/\\/g, '/');
+          const fileName = path.basename(normalized);
+          if (
+            fileName === 'index.html' ||
+            fileName === 'sw.js' ||
+            fileName === 'registerSW.js' ||
+            fileName === 'manifest.webmanifest' ||
+            fileName.startsWith('workbox-')
+          ) {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            res.setHeader('Pragma', 'no-cache');
+          } else if (normalized.includes('/assets/') && !normalized.includes('/assets/vocab-animations/')) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          }
+        },
+      }),
+    );
     app.get('*', (_req, res) => {
       const indexHtml = path.join(distDir, 'index.html');
       if (fs.existsSync(indexHtml)) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
         res.sendFile(indexHtml);
       } else {
         res.status(404).send('Build output not found.');

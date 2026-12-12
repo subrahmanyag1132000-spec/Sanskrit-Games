@@ -162,7 +162,7 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
       {/* Fully Clickable 3D Game Tiles Grid (2 cols Mobile, 3 cols Tablet & Desktop) */}
       <section aria-label="Sanskrit Games">
         <div className="grid grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3.5 lg:gap-4">
-          {visibleGames.map((game) => {
+          {visibleGames.map((game, idx) => {
             const theme = GAME_TILE_THEMES[game.id];
             const bestScore = progress.bestScores[game.id];
             const isCompleted =
@@ -183,10 +183,15 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
                     onLaunchGame(game.id);
                   }
                 }}
-                whileHover={{ y: -3, scale: 1.01 }}
-                whileTap={{ y: 2, scale: 0.975 }}
-                transition={ARCADE_TILE_SPRING}
-                className={`group relative text-left h-full rounded-[18px] sm:rounded-[22px] border-2 p-2 sm:p-3 flex flex-col cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 will-change-transform transition-shadow ${theme.surface} ${theme.border} ${theme.shadow3D} ${
+                initial={{ opacity: 0, y: 12, scale: 0.985 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                whileHover={{ y: -3, scale: 1.012 }}
+                whileTap={{ y: 2, scale: 0.98 }}
+                transition={{
+                  ...ARCADE_TILE_SPRING,
+                  opacity: { duration: 0.42, delay: Math.min(idx, 6) * 0.045, ease: [0.22, 1, 0.36, 1] },
+                }}
+                className={`group relative text-left h-full rounded-[18px] sm:rounded-[22px] border-2 p-2 sm:p-3 flex flex-col cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 will-change-transform ${theme.surface} ${theme.border} ${theme.shadow3D} ${
                   isCurrentQuest ? theme.activeGlow : ''
                 }`}
               >
@@ -212,7 +217,7 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
                       alt={`${game.title} game artwork`}
                       fallbackTitle={game.title}
                       fallbackAccent={game.accentColor}
-                      className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                      className="w-full h-full object-cover group-hover:scale-[1.035] transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                     />
                   )}
                   <div
@@ -252,7 +257,7 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
                   </div>
 
                   {isCompleted && (
-                    <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 px-1.5 py-0.5 rounded-lg bg-white/95 dark:bg-[#182030]/95 backdrop-blur-sm border border-amber-200 dark:border-amber-500/30 shadow-xs flex items-center gap-0.5">
+                    <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 px-1.5 py-0.5 rounded-lg bg-white/65 dark:bg-[#182030]/65 backdrop-blur-md border border-white/70 dark:border-amber-500/30 shadow-xs flex items-center gap-0.5">
                       <EarnedStarsRow earned={earnedStars} size="sm" />
                     </div>
                   )}

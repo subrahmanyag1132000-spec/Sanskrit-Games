@@ -175,7 +175,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'uid', 'stars', 'coins', 'xp', 'gamesCompleted',
-          'bestScores', 'bestStars', 'learnedWordIds',
+          'bestScores', 'bestStars', 'learnedWordIds', 'favoriteWordIds',
           'practicedPronunciationIds', 'pronunciationAttempts',
           'gamesPlayedIds', 'completedDailyDates', 'dailyResults',
           'unlockedRealmIds', 'completedRealmIds', 'activityHistory',
@@ -189,6 +189,7 @@ service cloud.firestore {
         && data.bestScores is map && data.bestScores.size() <= 20
         && data.bestStars is map && data.bestStars.size() <= 20
         && data.learnedWordIds is list && data.learnedWordIds.size() <= 400
+        && (!('favoriteWordIds' in data) || (data.favoriteWordIds is list && data.favoriteWordIds.size() <= 900))
         && data.practicedPronunciationIds is list && data.practicedPronunciationIds.size() <= 400
         && isNonNegInt(data.pronunciationAttempts, 100000)
         && data.gamesPlayedIds is list && data.gamesPlayedIds.size() <= 20
@@ -579,7 +580,7 @@ service cloud.firestore {
                   docId == 'arcade'
                   && incoming().diff(existing()).affectedKeys().hasOnly([
                     'stars', 'coins', 'xp', 'gamesCompleted',
-                    'bestScores', 'bestStars', 'learnedWordIds',
+                    'bestScores', 'bestStars', 'learnedWordIds', 'favoriteWordIds',
                     'practicedPronunciationIds', 'pronunciationAttempts',
                     'gamesPlayedIds', 'completedDailyDates', 'dailyResults',
                     'unlockedRealmIds', 'completedRealmIds', 'activityHistory',

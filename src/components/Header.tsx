@@ -6,7 +6,6 @@ import {
   Cloud,
   CloudOff,
   Gamepad2,
-  GraduationCap,
   LogIn,
   RefreshCw,
   Trophy,
@@ -39,7 +38,7 @@ interface HeaderProps {
 const AVATAR_EMBLEMS = ['🐸', '🪷', '☀️', '🦚', '🐘', '🌙', '⭐', '📚'];
 
 const PRIMARY_NAV_TABS: {
-  id: 'arcade' | 'abhyasa' | 'leaderboard' | 'wordbook' | 'stars';
+  id: 'arcade' | 'abhyasa' | 'leaderboard' | 'wordbook';
   label: string;
   ariaLabel: string;
   Icon: React.FC<{ className?: string; strokeWidth?: number }>;
@@ -48,7 +47,6 @@ const PRIMARY_NAV_TABS: {
   { id: 'abhyasa', label: 'अभ्यासः', ariaLabel: 'अभ्यासः Exercises', Icon: BookOpenCheck },
   { id: 'leaderboard', label: 'Ranks', ariaLabel: 'Leaderboard and Ranks', Icon: Trophy },
   { id: 'wordbook', label: 'Words', ariaLabel: 'Picture Wordbook', Icon: BookOpen },
-  { id: 'stars', label: 'Study', ariaLabel: 'Study Progress and Passport', Icon: GraduationCap },
 ];
 
 export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabels }) => {
@@ -106,14 +104,14 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
                 onClick={() => void refreshLearnerData()}
                 aria-label={syncTitle}
                 title={syncTitle}
-                className={`arcade-press inline-flex items-center justify-center gap-1 min-w-[34px] min-h-[38px] px-2 py-1.5 rounded-xl border text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                className={`arcade-press inline-flex items-center justify-center gap-1 min-w-[34px] min-h-[38px] px-2 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer whitespace-nowrap backdrop-blur-sm ${
                   hasSyncError
-                    ? 'bg-rose-50 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/35 text-rose-700 dark:text-rose-300'
+                    ? 'bg-rose-50/55 dark:bg-rose-500/20 border-rose-200/80 dark:border-rose-500/35 text-rose-700 dark:text-rose-300'
                     : syncStatus === 'offline'
-                      ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-200 dark:border-amber-500/35 text-amber-700 dark:text-amber-300'
+                      ? 'bg-amber-50/55 dark:bg-amber-500/20 border-amber-200/80 dark:border-amber-500/35 text-amber-700 dark:text-amber-300'
                       : syncStatus === 'syncing'
-                        ? 'bg-[#EFF6FF] dark:bg-[#1E3A8A]/40 border-[#BFDBFE] dark:border-[#3B82F6]/35 text-[#1D4ED8] dark:text-[#60A5FA]'
-                        : 'bg-emerald-50/85 dark:bg-emerald-500/12 border-emerald-200/80 dark:border-emerald-500/25 text-[#15803D] dark:text-emerald-300'
+                        ? 'bg-[#EFF6FF]/55 dark:bg-[#1E3A8A]/40 border-[#BFDBFE]/80 dark:border-[#3B82F6]/35 text-[#1D4ED8] dark:text-[#60A5FA]'
+                        : 'bg-emerald-50/55 dark:bg-emerald-500/15 border-emerald-200/80 dark:border-emerald-500/28 text-[#15803D] dark:text-emerald-300'
                 }`}
               >
                 {syncStatus === 'syncing' ? (
@@ -182,7 +180,7 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
               aria-current={activeView === 'daily' ? 'page' : undefined}
               aria-label="Open Daily Sanskrit Challenge"
               title="Daily Sanskrit Challenge"
-              className={`arcade-press min-h-[38px] px-3 py-1.5 text-xs font-extrabold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
+              className={`arcade-press min-h-[38px] px-3 py-1.5 text-xs font-extrabold rounded-xl whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
                 activeView === 'daily'
                   ? 'bg-[#D97706] dark:bg-[#F59E0B] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_2px_0_#92400E] ring-2 ring-amber-300/60'
                   : 'bg-[#EA580C] hover:bg-[#C2410C] dark:bg-[#F97316] dark:hover:bg-[#EA580C] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_2px_0_#9A3412]'
@@ -197,9 +195,9 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
       {/* Unified Fixed Bottom Navigation Bar — Sole Primary Navigation Across Mobile, Tablet & Desktop */}
       <nav
         aria-label="Primary navigation"
-        className="fixed bottom-0 inset-x-0 z-40 apple-chrome border-t border-slate-900/[0.08] dark:border-white/[0.11] pb-safe shadow-[0_-4px_16px_-6px_rgba(15,23,42,0.08)] dark:shadow-[0_-4px_18px_-6px_rgba(0,0,0,0.45)]"
+        className="fixed bottom-0 inset-x-0 z-40 apple-chrome border-t border-white/60 dark:border-white/[0.13] pb-safe shadow-[0_-6px_22px_-10px_rgba(15,23,42,0.12)] dark:shadow-[0_-6px_24px_-10px_rgba(0,0,0,0.5)]"
       >
-        <div className="max-w-2xl mx-auto grid grid-cols-5 items-center h-[58px] md:h-[60px] px-1.5 sm:px-3 gap-1">
+        <div className="max-w-xl mx-auto grid grid-cols-4 items-center h-[58px] md:h-[60px] px-2 sm:px-3 gap-1.5">
           {PRIMARY_NAV_TABS.map(({ id, label, ariaLabel, Icon }) => {
             const active = id === 'arcade' ? isArcadeActive : activeView === id;
             return (
@@ -209,10 +207,10 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
                 aria-label={ariaLabel}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => onNavigate(id)}
-                className={`arcade-press relative min-h-[44px] flex flex-col md:flex-row items-center justify-center gap-0.5 md:gap-2 px-1 md:px-3 py-1 rounded-xl transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
+                className={`arcade-press relative min-h-[44px] flex flex-col md:flex-row items-center justify-center gap-0.5 md:gap-2 px-1 md:px-3 py-1 rounded-xl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
                   active
-                    ? 'bg-blue-50/85 dark:bg-[#1E3A8A]/45 border border-blue-200/75 dark:border-blue-400/25 text-[#1D4ED8] dark:text-[#60A5FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_8px_-4px_rgba(29,78,216,0.22)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/[0.06]'
+                    ? 'bg-blue-50/55 dark:bg-[#1E3A8A]/45 border border-blue-200/75 dark:border-blue-400/28 text-[#1D4ED8] dark:text-[#60A5FA] shadow-[inset_0_1px_0_rgba(255,255,255,0.88),0_2px_10px_-4px_rgba(29,78,216,0.22)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/[0.08]'
                 }`}
               >
                 {active && (
@@ -222,7 +220,7 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
                   />
                 )}
                 <Icon
-                  className="w-[20px] h-[20px] md:w-[18px] md:h-[18px] shrink-0"
+                  className="w-[20px] h-[20px] md:w-[18px] md:h-[18px] shrink-0 transition-transform duration-300"
                   strokeWidth={active ? 2.4 : 1.9}
                 />
                 <span

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
+import { QUESTION_STAGE_TRANSITION } from '../../utils/motionTokens';
 import {
   RotateCcw,
   Trophy,
@@ -507,12 +508,12 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
   // ==================== GAME OVER ====================
   if (phase === 'GAME_OVER') {
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-8 max-w-2xl mx-auto text-center animate-pop">
-        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-violet-100 text-violet-700 flex items-center justify-center mx-auto mb-3.5">
+      <div className="glass-panel rounded-2xl p-5 sm:p-8 max-w-2xl mx-auto text-center animate-pop">
+        <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-violet-100/80 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 flex items-center justify-center mx-auto mb-3.5">
           <Trophy className="w-7 h-7 sm:w-8 sm:h-8" />
         </div>
-        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900">Pāṇini Sandhi Master!</h2>
-        <p className="text-sm sm:text-base text-slate-600 mt-1.5">
+        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">Pāṇini Sandhi Master!</h2>
+        <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 mt-1.5">
           You completed {totalRounds} Sanskrit Sandhi challenges!
         </p>
 
@@ -524,14 +525,14 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 border-y border-slate-100 py-4 mb-5 sm:mb-7 max-w-sm mx-auto">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 border-y border-slate-200/60 dark:border-white/10 py-4 mb-5 sm:mb-7 max-w-sm mx-auto">
           <div>
-            <div className="text-xs font-medium text-slate-500">Lab Score</div>
-            <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-0.5">{score}</div>
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Lab Score</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">{score}</div>
           </div>
           <div>
-            <div className="text-xs font-medium text-slate-500">First-Try Sparks</div>
-            <div className="font-display text-xl sm:text-2xl font-bold text-violet-700 tabular-nums mt-0.5">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">First-Try Sparks</div>
+            <div className="font-display text-xl sm:text-2xl font-bold text-violet-700 dark:text-violet-300 tabular-nums mt-0.5">
               {firstTryCount}/{totalRounds}
             </div>
           </div>
@@ -569,14 +570,14 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
   return (
     <div className="max-w-4xl mx-auto space-y-3.5 sm:space-y-5">
       {/* HUD */}
-      <div className="bg-white border border-slate-200 rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
-        <div className="flex items-center gap-2.5 sm:gap-4 text-xs sm:text-sm font-semibold text-slate-700 tabular-nums">
+      <div className="glass-hud rounded-2xl px-3.5 sm:px-5 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4">
+        <div className="flex items-center gap-2.5 sm:gap-4 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
           <span>
-            Q <strong className="text-slate-900">{roundIdx + 1}</strong>/{totalRounds}
+            Q <strong className="text-slate-900 dark:text-white">{roundIdx + 1}</strong>/{totalRounds}
           </span>
-          <span aria-hidden="true" className="text-slate-300">·</span>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
           <span>
-            Score: <strong className="text-violet-700">{score}</strong>
+            Score: <strong className="text-violet-700 dark:text-violet-300">{score}</strong>
           </span>
         </div>
 
@@ -585,7 +586,7 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
             <button
               type="button"
               onClick={() => setShowSutraClue((v) => !v)}
-              className="px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-violet-800 bg-violet-50 hover:bg-violet-100 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              className="px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-violet-800 dark:text-violet-200 bg-violet-50/75 hover:bg-violet-100/85 dark:bg-violet-500/20 dark:hover:bg-violet-500/30 rounded-lg transition-colors duration-250 cursor-pointer whitespace-nowrap"
             >
               {showSutraClue ? 'Hide Sūtra' : 'Show Sūtra'}
             </button>
@@ -593,21 +594,21 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
           <button
             type="button"
             onClick={() => setPhase('SUTRA_GUIDE')}
-            className="px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="glass-control px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 dark:text-slate-100 rounded-lg cursor-pointer whitespace-nowrap"
           >
             Sūtra Guide
           </button>
           <button
             type="button"
             onClick={() => setPhase('TITLE_MENU')}
-            className="px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+            className="glass-control px-2.5 sm:px-3 py-1.5 min-h-[36px] text-xs font-semibold text-slate-700 dark:text-slate-100 rounded-lg cursor-pointer whitespace-nowrap"
           >
             Options
           </button>
           <button
             type="button"
             onClick={() => startGame(labMode, fusionCount, sandhiFilter)}
-            className="p-2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+            className="glass-control p-2 min-w-[36px] min-h-[36px] flex items-center justify-center text-slate-600 dark:text-slate-200 rounded-lg cursor-pointer"
             aria-label="Restart Sandhi Lab"
           >
             <RotateCcw className="w-4 h-4" />
@@ -617,11 +618,11 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
 
       {/* Fusion Machine Stage */}
       {currentPuzzle && currentSutra && (
-        <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-6 space-y-4 sm:space-y-6">
+        <div className="glass-panel rounded-2xl p-3.5 sm:p-6 space-y-4 sm:space-y-6">
           {/* Sandhi Name & Pāṇini Sūtra Header Banner */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 pb-3 sm:pb-4 border-b border-slate-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 pb-3 sm:pb-4 border-b border-slate-200/60 dark:border-white/10">
             <div>
-              <p className="text-[11px] sm:text-xs font-semibold text-violet-700">
+              <p className="text-[11px] sm:text-xs font-semibold text-violet-700 dark:text-violet-300">
                 {labMode === 'fuse'
                   ? 'Fuse both words using Pāṇini’s Sandhi rule'
                   : labMode === 'missing'
@@ -631,15 +632,15 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
 
               {(labMode !== 'identify-sutra' && showSutraClue) || solved ? (
                 <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                  <span className="font-display text-base sm:text-lg font-extrabold text-slate-900">
+                  <span className="font-display text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
                     {currentSutra.sandhiEnglish}
                   </span>
-                  <span className="font-devanagari text-sm sm:text-base font-bold text-violet-700">
+                  <span className="font-devanagari text-sm sm:text-base font-bold text-violet-700 dark:text-violet-300">
                     ({currentSutra.sandhiDevanagari})
                   </span>
                 </div>
               ) : (
-                <div className="mt-1 font-display text-base sm:text-lg font-bold text-slate-800">
+                <div className="mt-1 font-display text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100">
                   Mystery Sandhi & Pāṇini Sūtra
                 </div>
               )}
@@ -692,7 +693,7 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
             key={`sandhi-eq-${roundIdx}-${currentPuzzle.id}`}
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
+            transition={QUESTION_STAGE_TRANSITION}
             className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:flex md:flex-row items-center justify-center gap-2 sm:gap-4"
           >
             {/* Part A */}

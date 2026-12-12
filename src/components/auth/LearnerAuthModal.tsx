@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   CheckCircle2,
   Cloud,
@@ -16,6 +17,7 @@ import {
 import { useLearnerAuth, type AuthModalTab } from '../../contexts/LearnerAuthContext';
 import { AGE_GROUP_LABELS, sanitizeNickname, type LearnerAgeGroup } from '../../../shared/learnerTypes';
 import { MandukaFrog } from '../MandukaFrog';
+import { MODAL_OVERLAY_VARIANTS, MODAL_PANEL_VARIANTS } from '../../utils/motionTokens';
 
 const SANSKRIT_NICKNAME_PRESETS = [
   'सूर्यकिरणः',
@@ -109,7 +111,7 @@ export const LearnerAuthModal: React.FC = () => {
     }
   }, [authModalTab, authModalOpen, profile, firebaseUser]);
 
-  if (!authModalOpen) return null;
+  // Rendered inside AnimatePresence below for smooth 460ms open/close transitions
 
   const handleGoogleSignIn = async () => {
     setError(null);
@@ -229,17 +231,33 @@ export const LearnerAuthModal: React.FC = () => {
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Learner Account & Privacy"
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
-    >
-      <div className="bevel-highlight relative w-full max-w-lg bg-white dark:bg-[#182030] border-2 border-slate-200/90 dark:border-slate-700/80 rounded-3xl shadow-2xl overflow-hidden my-auto">
-        {/* Top Modal Header */}
-        <div className="px-6 pt-6 pb-4 border-b border-slate-100 dark:border-white/10 flex items-start justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 flex items-center justify-center shrink-0">
+    <AnimatePresence>
+      {authModalOpen && (
+        <motion.div
+          key="learner-auth-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Learner Account & Privacy"
+          variants={MODAL_OVERLAY_VARIANTS}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          onClick={closeAuthModal}
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-[6px] flex items-center justify-center p-4 overflow-y-auto"
+        >
+          <motion.div
+            key="learner-auth-panel"
+            variants={MODAL_PANEL_VARIANTS}
+            initial="initial"
+            animate="animate"
+            exit="exit"
+            onClick={(e) => e.stopPropagation()}
+            className="glass-modal relative w-full max-w-lg rounded-3xl overflow-hidden my-auto"
+          >
+            {/* Top Modal Header */}
+            <div className="px-6 pt-6 pb-4 border-b border-slate-900/[0.08] dark:border-white/10 flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-12 h-12 rounded-2xl bg-blue-50/75 dark:bg-blue-500/15 border border-blue-200/80 dark:border-blue-500/30 flex items-center justify-center shrink-0">
               <MandukaFrog pose="happy" className="w-10 h-9" />
             </div>
             <div>
@@ -264,7 +282,7 @@ export const LearnerAuthModal: React.FC = () => {
             type="button"
             onClick={closeAuthModal}
             aria-label="Close account modal"
-            className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-[#212A3E] hover:bg-slate-200 dark:hover:bg-[#29344D] text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
+            className="glass-control arcade-press w-9 h-9 rounded-xl text-slate-600 dark:text-slate-300 flex items-center justify-center cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -813,7 +831,9 @@ export const LearnerAuthModal: React.FC = () => {
             </form>
           )}
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

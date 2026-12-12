@@ -28,6 +28,7 @@ import {
 import { useLearnerAuth } from '../../contexts/LearnerAuthContext';
 import { fetchLearnerAttempts, flushOfflineAttemptQueue } from '../../services/learnerCloudService';
 import { MandukaFrog } from '../MandukaFrog';
+import { CARD_MOTION_TRANSITION } from '../../utils/motionTokens';
 import { playPop } from '../../utils/sound';
 
 const AVATAR_EMBLEMS = ['🐸', '🪷', '☀️', '🦚', '🐘', '🌙', '⭐', '📚'];
@@ -518,8 +519,8 @@ export const MamaAdhyayanamDashboard: React.FC<MamaAdhyayanamDashboardProps> = (
                 <motion.div
                   key={ex.id}
                   whileHover={{ y: -2 }}
-                  transition={{ type: 'spring', stiffness: 360, damping: 26 }}
-                  className="bevel-highlight bg-white dark:bg-[#182030] border-2 border-slate-200/90 dark:border-slate-700/80 rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-[0_4px_0_rgba(148,163,184,0.22)] dark:shadow-[0_4px_0_rgba(0,0,0,0.4)] flex flex-col justify-between gap-2.5 sm:gap-3"
+                  transition={CARD_MOTION_TRANSITION}
+                  className="bevel-highlight bg-white/52 dark:bg-[#182030]/52 backdrop-blur-md border-2 border-white/70 dark:border-slate-700/75 rounded-2xl sm:rounded-3xl p-3 sm:p-4 shadow-[0_4px_0_rgba(148,163,184,0.22)] dark:shadow-[0_4px_0_rgba(0,0,0,0.4)] flex flex-col justify-between gap-2.5 sm:gap-3"
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-1">
