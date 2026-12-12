@@ -3069,14 +3069,21 @@ async function startServer() {
             res.status(200).send(devPwaClient);
             return;
           }
+          if (req.path === '/manifest.json') {
+            req.url = '/manifest.webmanifest';
+          }
           if (
             req.path === '/sw.js' ||
             req.path === '/dev-sw.js' ||
             req.path === '/registerSW.js' ||
-            req.path === '/manifest.webmanifest'
+            req.path === '/manifest.webmanifest' ||
+            req.path === '/manifest.json'
           ) {
             res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
             res.setHeader('Pragma', 'no-cache');
+            if (req.path === '/sw.js' || req.path === '/dev-sw.js') {
+              res.setHeader('Service-Worker-Allowed', '/');
+            }
           }
           vite.middlewares(req, res, next);
         })
@@ -3084,21 +3091,43 @@ async function startServer() {
     });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
+    // Alias /manifest.json -> dist/manifest.webmanifest with strict manifest MIME type
+    app.get('/manifest.json', (_req, res) => {
+      const manifestPath = path.join(distDir, 'manifest.webmanifest');
+      if (fs.existsSync(manifestPath)) {
+        res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.setHeader('Pragma', 'no-cache');
+        res.sendFile(manifestPath);
+      } else {
+        res.status(404).send('Manifest not found.');
+      }
+    });
     app.use(
       express.static(distDir, {
         setHeaders(res, filePath) {
           const normalized = filePath.replace(/\\/g, '/');
           const fileName = path.basename(normalized);
-          if (
-            fileName === 'index.html' ||
-            fileName === 'sw.js' ||
-            fileName === 'registerSW.js' ||
-            fileName === 'manifest.webmanifest' ||
-            fileName.startsWith('workbox-')
-          ) {
+          if (fileName === 'manifest.webmanifest' || fileName === 'manifest.json') {
+            res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
             res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
             res.setHeader('Pragma', 'no-cache');
-          } else if (normalized.includes('/assets/') && !normalized.includes('/assets/vocab-animations/')) {
+          } else if (
+            fileName === 'sw.js' ||
+            fileName === 'registerSW.js' ||
+            fileName.startsWith('workbox-')
+          ) {
+            res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+            res.setHeader('Service-Worker-Allowed', '/');
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            res.setHeader('Pragma', 'no-cache');
+          } else if (fileName === 'index.html') {
+            res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+            res.setHeader('Pragma', 'no-cache');
+          } else if (
+            normalized.includes('/assets/') &&
+            !normalized.includes('/assets/vocab-animations/')
+          ) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
           }
         },

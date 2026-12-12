@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useDeveloperMode } from '../contexts/DeveloperModeContext';
 import { getVocabAnimationForWord } from '../data/vocabAnimationManifest';
 import {
+  getCachedVocabAnimationSync,
   loadCachedVocabAnimation,
   useVocabAnimationPlayback,
 } from '../utils/vocabAnimationCache';
@@ -21,6 +22,8 @@ interface WordVisualProps {
   animate?: boolean;
   /** Set false to render edge-to-edge inside a custom picture frame */
   rounded?: boolean;
+  /** Set true on active & immediate prev/next swipe cards so animations are ready before entering viewport */
+  eager?: boolean;
 }
 
 const SIZE_CLASSES: Record<NonNullable<WordVisualProps['size']>, { box: string; text: string }> = {
@@ -194,6 +197,7 @@ export const WordVisual: React.FC<WordVisualProps> = ({
   className = '',
   animate = true,
   rounded = true,
+  eager = false,
 }) => {
   const { getItemOverride } = useDeveloperMode();
   const { animationsAllowed } = useVocabAnimationPlayback();
@@ -219,15 +223,26 @@ export const WordVisual: React.FC<WordVisualProps> = ({
     Boolean(customAnimOverride) &&
     (customAnimOverride?.mimeType === 'video/webm' || customAnimOverride?.mimeType === 'video/mp4');
 
-  const containerRef = useRef<HTMLSpanElement | null>(null);
-  const [isVisible, setIsVisible] = useState(false);
-  const [resolvedAnimSrc, setResolvedAnimSrc] = useState<string | null>(null);
+  const syncCachedSrc = isVideoAnimation
+    ? candidateAssetUrl
+    : getCachedVocabAnimationSync(candidateAssetUrl);
 
-  // Lazy-load ONLY when visible in viewport (never preloads library on Home)
+  const containerRef = useRef<HTMLSpanElement | null>(null);
+  const [isVisible, setIsVisible] = useState<boolean>(() => eager || Boolean(syncCachedSrc));
+  const [resolvedAnim, setResolvedAnim] = useState<{
+    assetUrl: string;
+    src: string;
+  } | null>(() => (candidateAssetUrl && syncCachedSrc ? { assetUrl: candidateAssetUrl, src: syncCachedSrc } : null));
+
+  // Lazy-load ONLY when visible in viewport (or immediately when eager for the 3 active deck cards)
   useEffect(() => {
     if (!candidateAssetUrl) {
       setIsVisible(false);
-      setResolvedAnimSrc(null);
+      return;
+    }
+
+    if (eager || getCachedVocabAnimationSync(candidateAssetUrl)) {
+      setIsVisible(true);
       return;
     }
 
@@ -248,23 +263,28 @@ export const WordVisual: React.FC<WordVisualProps> = ({
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [candidateAssetUrl]);
+  }, [candidateAssetUrl, eager]);
 
   useEffect(() => {
     if (!candidateAssetUrl || !isVisible) {
-      setResolvedAnimSrc(null);
       return;
     }
 
     if (isVideoAnimation) {
-      setResolvedAnimSrc(candidateAssetUrl);
+      setResolvedAnim({ assetUrl: candidateAssetUrl, src: candidateAssetUrl });
+      return;
+    }
+
+    const immediate = getCachedVocabAnimationSync(candidateAssetUrl);
+    if (immediate) {
+      setResolvedAnim({ assetUrl: candidateAssetUrl, src: immediate });
       return;
     }
 
     let cancelled = false;
     void loadCachedVocabAnimation(candidateAssetUrl).then((cachedUrl) => {
-      if (!cancelled) {
-        setResolvedAnimSrc(cachedUrl);
+      if (!cancelled && cachedUrl) {
+        setResolvedAnim({ assetUrl: candidateAssetUrl, src: cachedUrl });
       }
     });
 
@@ -273,12 +293,15 @@ export const WordVisual: React.FC<WordVisualProps> = ({
     };
   }, [candidateAssetUrl, isVisible, isVideoAnimation]);
 
+  const resolvedAnimSrc =
+    syncCachedSrc ?? (resolvedAnim?.assetUrl === candidateAssetUrl ? resolvedAnim.src : null);
+
   // 1. Developer custom animation override (WebM / MP4 / animated WebP / SVG / GIF)
   if (customAnimOverride && animationsAllowed && animate) {
     return (
       <span
         ref={containerRef}
-        className={`inline-flex items-center justify-center shrink-0 align-middle overflow-hidden ${radiusClass} ${styles.box} ${className}`}
+        className={`relative inline-flex items-center justify-center shrink-0 align-middle overflow-hidden ${radiusClass} ${styles.box} ${className}`}
         title={customAnimOverride.altText || word.english}
       >
         {isVideoAnimation ? (
@@ -289,7 +312,7 @@ export const WordVisual: React.FC<WordVisualProps> = ({
               loop
               muted
               playsInline
-              preload="none"
+              preload={eager ? 'auto' : 'none'}
               className="w-full h-full object-contain"
             />
           ) : (
@@ -301,14 +324,18 @@ export const WordVisual: React.FC<WordVisualProps> = ({
           <img
             src={resolvedAnimSrc}
             alt={customAnimOverride.altText || `${word.devanagari ?? ''} ${word.english}`.trim()}
-            loading="lazy"
+            loading={eager ? 'eager' : 'lazy'}
             decoding="async"
+            referrerPolicy="no-referrer"
             className="w-full h-full object-contain"
           />
         ) : (
-          <span className={styles.text} role="img" aria-label={word.english}>
-            {word.emoji}
-          </span>
+          <>
+            <span aria-hidden="true" className="words-plate-shimmer absolute inset-0 pointer-events-none" />
+            <span className={`${styles.text} opacity-75`} role="img" aria-label={word.english}>
+              {word.emoji}
+            </span>
+          </>
         )}
       </span>
     );
@@ -342,8 +369,9 @@ export const WordVisual: React.FC<WordVisualProps> = ({
         <img
           src={override.image.url}
           alt={override.image.altText || word.english}
-          loading="lazy"
+          loading={eager ? 'eager' : 'lazy'}
           decoding="async"
+          referrerPolicy="no-referrer"
           className="w-full h-full object-cover"
         />
       </span>
@@ -356,23 +384,30 @@ export const WordVisual: React.FC<WordVisualProps> = ({
     return (
       <span
         ref={containerRef}
-        className={`inline-flex items-center justify-center shrink-0 align-middle overflow-hidden ${radiusClass} ${styles.box} ${className}`}
+        className={`relative inline-flex items-center justify-center shrink-0 align-middle overflow-hidden ${radiusClass} ${styles.box} ${className}`}
         title={manifestAnim.motionSummary}
       >
         {resolvedAnimSrc ? (
           <img
             src={resolvedAnimSrc}
             alt={`${word.devanagari ?? ''} — ${word.english}`.trim()}
-            loading="lazy"
+            loading={eager ? 'eager' : 'lazy'}
             decoding="async"
+            referrerPolicy="no-referrer"
             className="w-full h-full object-contain"
           />
         ) : fallbackStatic ? (
-          fallbackStatic
+          <>
+            <span aria-hidden="true" className="words-plate-shimmer absolute inset-0 pointer-events-none" />
+            {fallbackStatic}
+          </>
         ) : (
-          <span className={styles.text} role="img" aria-label={word.english}>
-            {word.emoji}
-          </span>
+          <>
+            <span aria-hidden="true" className="words-plate-shimmer absolute inset-0 pointer-events-none" />
+            <span className={`${styles.text} opacity-75`} role="img" aria-label={word.english}>
+              {word.emoji}
+            </span>
+          </>
         )}
       </span>
     );

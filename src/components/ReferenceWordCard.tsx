@@ -1,154 +1,251 @@
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import type { SanskritWord } from '../data/sanskritData';
 import { WordVisual } from './WordVisual';
 import { DeveloperEditTrigger } from './developer/DeveloperEditTrigger';
-import {
-  AnimatedHeartButton,
-  AnimatedSpeakerButton,
-} from './WordCardActionButtons';
 
 export interface ReferenceWordCardProps {
   word: SanskritWord;
-  isFavorite: boolean;
-  onToggleFavorite: (wordId: string) => void;
-  onToggleMeaning?: () => void;
-  meaningVisible?: boolean;
-  /** Optional callback fired when audio is missing/pending so parent can show a calm hint */
-  onAudioNotice?: (message: string | null) => void;
+  /** Quietly indicates whether this card is the active top card or a stacked card behind */
+  stackLayer?: 'top' | 'behind' | 'third' | 'exiting';
   isDeveloperAuthenticated?: boolean;
+  /** True on non-interactive stacked preview/exiting cards */
+  isPreview?: boolean;
+  /** Optional click handler (e.g., tap artwork to hear the Sanskrit word) */
+  onVisualTap?: () => void;
+}
+
+const MIN_DEVANAGARI_FONT_PX = 16;
+const DEFAULT_MAX_DEVANAGARI_FONT_PX = 44;
+
+/**
+ * Counts approximate visual syllable/glyph clusters in a Devanagari word so
+ * combining matras and halants don't over-shrink short words while long
+ * compound words start near their ideal readable size.
+ */
+export function countDevanagariVisualUnits(text: string): number {
+  const trimmed = text.trim();
+  if (!trimmed) return 1;
+  let units = 0;
+  for (const ch of Array.from(trimmed)) {
+    const code = ch.codePointAt(0) ?? 0;
+    const isCombining =
+      (code >= 0x0900 && code <= 0x0902) ||
+      code === 0x093c ||
+      (code >= 0x093e && code <= 0x094d) ||
+      (code >= 0x0951 && code <= 0x0957) ||
+      (code >= 0x0962 && code <= 0x0963);
+    if (code === 0x094d) {
+      units -= 0.22;
+    } else if (
+      code === 0x093e ||
+      code === 0x093f ||
+      code === 0x0940 ||
+      code === 0x0949 ||
+      code === 0x094b ||
+      code === 0x094c
+    ) {
+      units += 0.32;
+    } else if (code === 0x0903) {
+      units += 0.45;
+    } else if (!isCombining) {
+      units += 1;
+    }
+  }
+  return Math.max(1, units);
 }
 
 /**
- * Balanced responsive Devanagari sizing so short words (गजः) look bold and joyful
- * while longer compound Sanskrit words fit cleanly on one row without squeezing buttons.
+ * Computes an ideal starting font size (px) before exact DOM scrollWidth fitting.
  */
-function getDevanagariSizeClass(text: string): string {
-  const len = Array.from(text.trim()).length;
-  if (len <= 5) return 'text-[clamp(1.7rem,7.4vw,2.6rem)]';
-  if (len <= 8) return 'text-[clamp(1.45rem,6.2vw,2.25rem)]';
-  if (len <= 11) return 'text-[clamp(1.2rem,4.9vw,1.85rem)]';
-  return 'text-[clamp(1.02rem,4.1vw,1.48rem)]';
+export function computeIdealDevanagariFontPx(
+  text: string,
+  availableWidthPx: number,
+  maxFontPx = DEFAULT_MAX_DEVANAGARI_FONT_PX,
+): number {
+  const units = countDevanagariVisualUnits(text);
+  const safeWidth = Math.max(140, availableWidthPx);
+
+  let target: number;
+  if (units <= 3.2) {
+    target = Math.min(maxFontPx, safeWidth * 0.17);
+  } else if (units <= 5.2) {
+    target = Math.min(Math.min(maxFontPx, 40), safeWidth * 0.145);
+  } else if (units <= 7.5) {
+    target = Math.min(Math.min(maxFontPx, 34), safeWidth * 0.118);
+  } else {
+    target = Math.min(Math.min(maxFontPx, 28), safeWidth * 0.098);
+  }
+
+  return Math.max(
+    MIN_DEVANAGARI_FONT_PX,
+    Math.min(maxFontPx, Math.round(target * 2) / 2),
+  );
+}
+
+export interface AutoFitDevanagariWordProps {
+  text: string;
+  maxFontPx?: number;
+  align?: 'left' | 'center';
+  className?: string;
 }
 
 /**
- * Memoized upper illustration picture frame.
- * Completely isolated from Heart & Speaker state updates so tapping either button
- * NEVER re-renders the vocabulary artwork or resets its animation.
+ * Self-measuring editorial Devanagari word display guaranteeing 100% visibility of
+ * every glyph, matra, anusvāra, visarga, and conjunct on every screen width:
+ * - Zero truncation, zero clipping, zero overlap
+ * - Runs synchronously in useLayoutEffect before paint + re-fits on resize & font load
  */
-const WordCardIllustrationFrame = React.memo<{ word: SanskritWord }>(({ word }) => (
-  <div className="px-3 sm:px-5 pt-3.5 sm:pt-6 pb-1.5 sm:pb-3">
-    <div className="word-card-frame-aspect relative w-full aspect-[1/1.02] sm:aspect-[1/1.05] flex items-center justify-center">
-      {/* Back Straight Picture Frame */}
-      <div
-        aria-hidden="true"
-        className="absolute inset-x-[3.5%] inset-y-[2.5%] rounded-[3px] border-[2.5px] sm:border-[3px] border-[#1E2430] bg-gradient-to-br from-[#FCE2E8] via-[#F7EEF8] to-[#D6ECFA]"
-      />
+export const AutoFitDevanagariWord = React.memo<AutoFitDevanagariWordProps>(
+  ({ text, maxFontPx = DEFAULT_MAX_DEVANAGARI_FONT_PX, align = 'left', className = '' }) => {
+    const boxRef = useRef<HTMLSpanElement | null>(null);
+    const textRef = useRef<HTMLSpanElement | null>(null);
 
-      {/* Front Slightly Tilted White-Mat Polaroid Picture Frame */}
-      <div className="relative z-10 w-[93%] h-[93%] -rotate-[4.2deg] bg-white p-[7px] sm:p-[11px] rounded-[3px] border-[2.5px] sm:border-[3px] border-[#1E2430] shadow-[0_12px_26px_-14px_rgba(15,23,42,0.28)]">
-        <div className="relative w-full h-full overflow-hidden border-[2.5px] sm:border-[3px] border-[#1E2430] bg-gradient-to-br from-[#FCE3E9] via-[#F7EFF8] to-[#D5ECFA] flex items-center justify-center p-2 sm:p-3">
-          <WordVisual
-            word={word}
-            size="card"
-            rounded={false}
-            className="w-full h-full pointer-events-none"
-          />
-        </div>
-      </div>
-    </div>
-  </div>
-));
-WordCardIllustrationFrame.displayName = 'WordCardIllustrationFrame';
+    useLayoutEffect(() => {
+      const box = boxRef.current;
+      const label = textRef.current;
+      if (!box || !label) return;
+
+      const fitText = () => {
+        const boxWidth = box.clientWidth;
+        if (boxWidth <= 0) return;
+
+        const maxUsableWidth = Math.max(96, boxWidth - 4);
+        let sizePx = computeIdealDevanagariFontPx(text, maxUsableWidth, maxFontPx);
+        label.style.fontSize = `${sizePx}px`;
+
+        const measured = label.scrollWidth;
+        if (measured > maxUsableWidth && measured > 0) {
+          const ratio = maxUsableWidth / measured;
+          sizePx = Math.max(
+            MIN_DEVANAGARI_FONT_PX,
+            Math.floor(sizePx * ratio * 2) / 2,
+          );
+          label.style.fontSize = `${sizePx}px`;
+
+          let guard = 0;
+          while (
+            label.scrollWidth > maxUsableWidth &&
+            sizePx > MIN_DEVANAGARI_FONT_PX &&
+            guard < 10
+          ) {
+            sizePx = Math.max(MIN_DEVANAGARI_FONT_PX, sizePx - 0.5);
+            label.style.fontSize = `${sizePx}px`;
+            guard += 1;
+          }
+        }
+      };
+
+      fitText();
+
+      let resizeObserver: ResizeObserver | null = null;
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver(() => {
+          fitText();
+        });
+        resizeObserver.observe(box);
+      }
+
+      let cancelled = false;
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        void document.fonts.ready.then(() => {
+          if (!cancelled) {
+            fitText();
+          }
+        });
+      }
+
+      return () => {
+        cancelled = true;
+        resizeObserver?.disconnect();
+      };
+    }, [text, maxFontPx]);
+
+    const initialPx = computeIdealDevanagariFontPx(text, 260, maxFontPx);
+
+    return (
+      <span
+        ref={boxRef}
+        className={`w-full min-w-0 flex items-center overflow-visible ${
+          align === 'center' ? 'justify-center' : 'justify-start'
+        }`}
+      >
+        <span
+          ref={textRef}
+          lang="sa"
+          style={{ fontSize: `${initialPx}px` }}
+          className={`word-card-sanskrit break-keep ${
+            align === 'center' ? 'text-center' : 'text-left -ml-[0.14em]'
+          } ${className}`}
+        >
+          {text}
+        </span>
+      </span>
+    );
+  },
+);
+AutoFitDevanagariWord.displayName = 'AutoFitDevanagariWord';
 
 /**
- * Exact reference-matched Vocabulary Flashcard (sole shared card across mobile, tablet & desktop):
- * - Clean, large rounded rectangular pure white card filling available mobile width cleanly
- * - Upper area (~78%) featuring slightly overlapping double picture frames
- * - Single clean bottom horizontal row:
- *   [ Animated Heart Button ] — [ Prominent Devanagari Word ] — [ Animated Speaker Button ]
- *
- * Notice: No `overflow-hidden` on <article> so the brief cute animal micro-animations
- * above the Heart & Speaker buttons rise cleanly without clipping while staying inside
- * the card's horizontal width.
+ * Refined ~50% translucent glass editorial visual plate for the stacked Words deck.
+ * Memoized strictly on word & developer auth so interactions outside the plate never
+ * re-render the illustration or interrupt CSS/SVG artwork animations.
  */
 export const ReferenceWordCard: React.FC<ReferenceWordCardProps> = React.memo(
   ({
     word,
-    isFavorite,
-    onToggleFavorite,
-    onToggleMeaning,
-    meaningVisible = false,
-    onAudioNotice,
+    stackLayer = 'top',
     isDeveloperAuthenticated = false,
+    isPreview = false,
+    onVisualTap,
   }) => {
+    const isTop = stackLayer === 'top';
+
     return (
       <article
-        aria-label={`${word.devanagari} vocabulary card`}
-        className="word-card-shell relative w-full max-w-[min(416px,100%)] mx-auto bg-white rounded-[26px] sm:rounded-[32px] border border-slate-200/80 shadow-[0_22px_50px_-20px_rgba(15,23,42,0.18),0_6px_18px_-6px_rgba(15,23,42,0.08)] select-none"
+        aria-hidden={isPreview || !isTop || undefined}
+        aria-label={isTop && !isPreview ? `${word.devanagari} — ${word.english}` : undefined}
+        onClick={isTop && !isPreview ? onVisualTap : undefined}
+        className="words-glass-plate relative w-full h-full rounded-[24px] sm:rounded-[28px] p-3 sm:p-4 flex flex-col select-none"
       >
-        {/* Developer inline edit button (visible strictly to authenticated developer only) */}
-        {isDeveloperAuthenticated && (
-          <div data-no-swipe="true" className="absolute top-3 right-3 z-20">
-            <DeveloperEditTrigger
-              size="xs"
-              target={{
-                itemKey: `word:${word.id}`,
-                sectionLabel: 'Vocabulary',
-                topicLabel: word.category,
-                itemLabel: `${word.devanagari} (${word.english})`,
-                sanskritText: word.devanagari,
-                phoneticHint: word.phonetic,
-                defaultEmoji: word.emoji,
-              }}
-            />
-          </div>
-        )}
+        {/* Subtle top metadata bar inside the visual plate */}
+        <div className="flex items-center justify-between gap-2 px-1 pb-2 sm:pb-2.5 min-h-[26px]">
+          <span className="text-[11px] font-medium tracking-[0.04em] text-slate-500 dark:text-slate-400 truncate">
+            {word.category}
+          </span>
 
-        {/* Memoized Upper Illustration Area (Zero re-renders on Heart / Speaker taps) */}
-        <WordCardIllustrationFrame word={word} />
-
-        {/* Bottom Horizontal Row: Heart (Left) — Sanskrit Word (Centre) — Speaker (Right) */}
-        <div
-          data-no-swipe="true"
-          className="relative z-20 px-2.5 sm:px-6 pt-1 sm:pt-2 pb-3.5 sm:pb-6 flex items-center justify-between gap-1 sm:gap-2"
-        >
-          {/* Left: Animated Heart Favourite Toggle */}
-          <AnimatedHeartButton
-            wordId={word.id}
-            wordLabel={word.devanagari}
-            isFavorite={isFavorite}
-            onToggleFavorite={onToggleFavorite}
-          />
-
-          {/* Centre: Prominent Sanskrit Vocabulary Word in Devanagari */}
-          <button
-            type="button"
-            data-no-swipe="true"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleMeaning?.();
-            }}
-            aria-expanded={meaningVisible}
-            aria-label={`${word.devanagari}. ${meaningVisible ? 'Hide' : 'Show'} English meaning`}
-            title="Tap word to toggle meaning"
-            className="flex-1 min-w-0 min-h-[48px] px-1 flex items-center justify-center rounded-xl cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-          >
+          {isDeveloperAuthenticated && isTop && !isPreview ? (
+            <div data-no-swipe="true" className="shrink-0">
+              <DeveloperEditTrigger
+                size="xs"
+                target={{
+                  itemKey: `word:${word.id}`,
+                  sectionLabel: 'Vocabulary',
+                  topicLabel: word.category,
+                  itemLabel: `${word.devanagari} (${word.english})`,
+                  sanskritText: word.devanagari,
+                  phoneticHint: word.phonetic,
+                  defaultEmoji: word.emoji,
+                }}
+              />
+            </div>
+          ) : (
             <span
               lang="sa"
-              className={`word-card-sanskrit tracking-tight text-center leading-tight break-keep truncate max-w-full ${getDevanagariSizeClass(
-                word.devanagari,
-              )}`}
+              className="font-devanagari text-[11px] font-medium text-slate-400 dark:text-slate-500 shrink-0"
             >
-              {word.devanagari}
+              {word.vachana === 'bahuvachana' ? 'बहुवचनम्' : 'एकवचनम्'}
             </span>
-          </button>
+          )}
+        </div>
 
-          {/* Right: Animated Working Speaker Button */}
-          <AnimatedSpeakerButton
-            wordId={word.id}
-            devanagari={word.devanagari}
-            phonetic={word.phonetic}
-            onAudioNotice={onAudioNotice}
+        {/* Refined glass artwork mat holding the vocabulary illustration */}
+        <div className="words-artwork-mat relative flex-1 min-h-0 w-full rounded-[17px] sm:rounded-[20px] overflow-hidden flex items-center justify-center p-4 sm:p-6">
+          <WordVisual
+            word={word}
+            size="card"
+            rounded={false}
+            eager
+            className="w-full h-full pointer-events-none"
           />
         </div>
       </article>

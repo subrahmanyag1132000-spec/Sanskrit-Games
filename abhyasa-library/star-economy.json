@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "pricing": {
+    "defaultCost": 3,
+    "perClueCosts": {},
+    "updatedAt": "2026-12-12T10:15:34.664Z",
+    "updatedBy": "system-default"
+  },
+  "wallets": {
+    "GMlTewbPuqRLsFhtmuTgP8UQ5kl1": {
+      "uid": "GMlTewbPuqRLsFhtmuTgP8UQ5kl1",
+      "email": "subrahmanyag2000@gmail.com",
+      "displayName": "सूर्यकिरणः",
+      "balance": 1,
+      "lifetimeEarned": 1,
+      "lifetimeSpent": 0,
+      "legacyMigrated": true,
+      "unlockedClues": {},
+      "processedEarnEventIds": [],
+      "updatedAt": "2026-12-12T10:15:42.770Z"
+    }
+  },
+  "transactions": [
+    {
+      "id": "stx_mxk9eh82_b6b156b9",
+      "createdAt": "2026-12-12T10:15:42.771Z",
+      "uid": "GMlTewbPuqRLsFhtmuTgP8UQ5kl1",
+      "type": "legacy_sync",
+      "amount": 1,
+      "balanceAfter": 1,
+      "reason": "Imported existing earned stars into cloud star wallet",
+      "activity": "legacy-sync",
+      "actor": "GMlTewbPuqRLsFhtmuTgP8UQ5kl1"
+    }
+  ]
+}

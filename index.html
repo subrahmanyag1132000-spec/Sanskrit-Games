@@ -29,6 +29,22 @@
     <script>
       (function () {
         try {
+          window.__sfDeferredInstallPrompt = null;
+          window.__sfAppInstalled = false;
+          window.addEventListener('beforeinstallprompt', function (e) {
+            e.preventDefault();
+            window.__sfDeferredInstallPrompt = e;
+            window.dispatchEvent(new CustomEvent('shabdafun:pwa-prompt-ready'));
+          });
+          window.addEventListener('appinstalled', function () {
+            window.__sfDeferredInstallPrompt = null;
+            window.__sfAppInstalled = true;
+            window.dispatchEvent(new CustomEvent('shabdafun:pwa-installed'));
+          });
+        } catch (e) {}
+      })();
+      (function () {
+        try {
           var pref = localStorage.getItem('shabdafun_theme_v1') || 'light';
           var isDark =
             pref === 'dark' ||

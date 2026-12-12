@@ -405,68 +405,133 @@
   animation: pop-in var(--dur-card) var(--ease-smooth) both;
 }
 
-/* Reference-matched playful storybook Devanagari word styling (never breaks matra/ligature shaping) */
+/* Refined editorial Devanagari typography (guarantees zero clipping of matras, conjuncts, or visarga) */
 .word-card-sanskrit {
   font-family: var(--font-devanagari);
-  font-weight: 800;
-  line-height: 1.32;
-  color: #2563EB;
+  font-weight: 700;
+  line-height: 1.46;
+  letter-spacing: 0;
+  font-feature-settings: "kern" 1, "liga" 1;
+  display: inline-block;
+  white-space: nowrap;
+  padding: 0.12em 0.14em;
+  color: var(--text-primary);
+}
+
+/* Subtle ~50% translucent glass card plate for the stacked Words deck */
+.words-glass-plate {
+  background-color: rgba(255, 255, 255, 0.56);
   background-image: linear-gradient(
-    90deg,
-    #38BDF8 0%,
-    #F472B6 24%,
-    #FBBF24 48%,
-    #FB7185 72%,
-    #34D399 100%
+    165deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.24) 44%,
+    rgba(248, 250, 252, 0.12) 100%
   );
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  -webkit-text-stroke: 2.2px #1E2430;
-  paint-order: stroke fill;
-  filter: drop-shadow(0 1.5px 0 rgba(30, 36, 48, 0.16));
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.92) inset,
+    0 18px 42px -18px rgba(15, 23, 42, 0.18),
+    0 4px 14px -6px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(15, 23, 42, 0.065);
+  backdrop-filter: saturate(140%) blur(10px);
+  -webkit-backdrop-filter: saturate(140%) blur(10px);
+}
+.dark .words-glass-plate {
+  background-color: rgba(24, 34, 54, 0.54);
+  background-image: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.10) 0%,
+    rgba(255, 255, 255, 0.03) 44%,
+    rgba(15, 23, 42, 0.10) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.14) inset,
+    0 22px 48px -18px rgba(0, 0, 0, 0.56),
+    0 6px 16px -8px rgba(0, 0, 0, 0.36),
+    0 0 0 1px rgba(0, 0, 0, 0.34);
+}
+
+/* Soft artwork mat inside each stacked visual card */
+.words-artwork-mat {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(248, 246, 240, 0.62) 100%
+  );
+  border: 1px solid rgba(15, 23, 42, 0.065);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.035);
+}
+.dark .words-artwork-mat {
+  background: linear-gradient(
+    180deg,
+    rgba(30, 41, 64, 0.62) 0%,
+    rgba(17, 25, 42, 0.54) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+/* Subtle static shimmer while a vocabulary visual loads */
+@keyframes words-plate-shimmer-kf {
+  0% {
+    background-position: -180% 0;
+  }
+  100% {
+    background-position: 180% 0;
+  }
+}
+.words-plate-shimmer {
+  background-image: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.45) 50%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  animation: words-plate-shimmer-kf 1.6s ease-in-out infinite;
+}
+.dark .words-plate-shimmer {
+  background-image: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgba(255, 255, 255, 0.08) 50%,
+    transparent 70%
+  );
 }
 
 @keyframes speaker-wave-pulse {
   0%, 100% {
-    opacity: 0.3;
-    transform: translate3d(0, 0, 0) scale(0.96);
+    opacity: 0.35;
+    transform: translate3d(0, 0, 0);
   }
   50% {
     opacity: 1;
-    transform: translate3d(1.6px, 0, 0) scale(1.04);
+    transform: translate3d(1.2px, 0, 0);
   }
 }
 
 .speaker-wave-1 {
   transform-box: fill-box;
   transform-origin: left center;
-  animation: speaker-wave-pulse 960ms var(--ease-smooth) infinite;
+  animation: speaker-wave-pulse 900ms var(--ease-smooth) infinite;
 }
 .speaker-wave-2 {
   transform-box: fill-box;
   transform-origin: left center;
-  animation: speaker-wave-pulse 960ms var(--ease-smooth) 190ms infinite;
-}
-.speaker-wave-3 {
-  transform-box: fill-box;
-  transform-origin: left center;
-  animation: speaker-wave-pulse 960ms var(--ease-smooth) 380ms infinite;
+  animation: speaker-wave-pulse 900ms var(--ease-smooth) 180ms infinite;
 }
 
-/* Smooth spring heart like (~560ms) & gentle unlike return (~380ms) */
+/* Subtle tactile spring on favourite heart toggle (~380ms) */
 @keyframes heart-like-spring-kf {
   0% {
     transform: scale3d(1, 1, 1);
   }
-  28% {
-    transform: scale3d(1.24, 1.24, 1);
+  32% {
+    transform: scale3d(1.2, 1.2, 1);
   }
-  58% {
+  65% {
     transform: scale3d(0.95, 0.95, 1);
-  }
-  82% {
-    transform: scale3d(1.04, 1.04, 1);
   }
   100% {
     transform: scale3d(1, 1, 1);
@@ -477,8 +542,8 @@
   0% {
     transform: scale3d(1, 1, 1);
   }
-  42% {
-    transform: scale3d(0.88, 0.88, 1);
+  45% {
+    transform: scale3d(0.9, 0.9, 1);
   }
   100% {
     transform: scale3d(1, 1, 1);
@@ -486,145 +551,38 @@
 }
 
 .heart-like-spring {
-  animation: heart-like-spring-kf 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: heart-like-spring-kf 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .heart-unlike-ease {
-  animation: heart-unlike-ease-kf 380ms cubic-bezier(0.25, 0.8, 0.25, 1) both;
+  animation: heart-unlike-ease-kf 280ms cubic-bezier(0.25, 0.8, 0.25, 1) both;
 }
 
-/* Floating mini heart particles (~780ms GPU-only) */
-@keyframes heart-burst-kf {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 6px, 0) scale(0.35);
-  }
-  22% {
-    opacity: 0.98;
-    transform: translate3d(calc(var(--hx) * 0.45), calc(var(--hy) * 0.45), 0) scale(var(--hs));
-  }
-  72% {
-    opacity: 0.78;
-    transform: translate3d(var(--hx), var(--hy), 0) scale(calc(var(--hs) * 0.95));
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(calc(var(--hx) * 1.12), calc(var(--hy) * 1.18), 0) scale(0.5);
-  }
-}
-
-.heart-burst-particle {
-  will-change: transform, opacity;
-  animation: heart-burst-kf 780ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-/* Cute transient storybook animal pop-out from Heart (~960ms) */
-@keyframes animal-popout-like-kf {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.45) rotate(-8deg);
-  }
-  24% {
-    opacity: 1;
-    transform: translate3d(0, -10px, 0) scale(1.05) rotate(4deg);
-  }
-  46% {
-    opacity: 1;
-    transform: translate3d(0, -14px, 0) scale(1) rotate(-3deg);
-  }
-  68% {
-    opacity: 1;
-    transform: translate3d(0, -11px, 0) scale(1.02) rotate(2deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, 6px, 0) scale(0.62) rotate(0deg);
-  }
-}
-
-.animal-popout-like {
-  will-change: transform, opacity;
-  transform-origin: center bottom;
-  animation: animal-popout-like-kf 960ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-/* Cute transient storybook animal pop-out from Speaker (~980ms) */
-@keyframes animal-popout-speak-kf {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 18px, 0) scale(0.45) rotate(7deg);
-  }
-  22% {
-    opacity: 1;
-    transform: translate3d(0, -10px, 0) scale(1.04) rotate(-4deg);
-  }
-  48% {
-    opacity: 1;
-    transform: translate3d(0, -14px, 0) scale(1.01) rotate(3deg);
-  }
-  72% {
-    opacity: 1;
-    transform: translate3d(0, -11px, 0) scale(1) rotate(-2deg);
-  }
-  100% {
-    opacity: 0;
-    transform: translate3d(0, 6px, 0) scale(0.62) rotate(0deg);
-  }
-}
-
-.animal-popout-speak {
-  will-change: transform, opacity;
-  transform-origin: center bottom;
-  animation: animal-popout-speak-kf 980ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-/* Gentle speaker expand & return (~520ms) + active playback ring */
-@keyframes speaker-tap-spring-kf {
-  0% {
-    transform: scale3d(1, 1, 1);
-  }
-  30% {
-    transform: scale3d(1.18, 1.18, 1);
-  }
-  64% {
-    transform: scale3d(0.96, 0.96, 1);
-  }
-  100% {
-    transform: scale3d(1, 1, 1);
-  }
-}
-
-.speaker-tap-spring {
-  animation: speaker-tap-spring-kf 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
+/* Refined audio playback ripple ring */
 @keyframes speaker-playing-ring-kf {
   0% {
-    opacity: 0.65;
-    transform: scale3d(0.94, 0.94, 1);
+    opacity: 0.55;
+    transform: scale3d(0.96, 0.96, 1);
   }
-  70% {
-    opacity: 0.14;
-    transform: scale3d(1.14, 1.14, 1);
+  75% {
+    opacity: 0.12;
+    transform: scale3d(1.16, 1.16, 1);
   }
   100% {
     opacity: 0;
-    transform: scale3d(1.18, 1.18, 1);
+    transform: scale3d(1.2, 1.2, 1);
   }
 }
 
 .speaker-playing-ring {
   will-change: transform, opacity;
-  animation: speaker-playing-ring-kf 1350ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation: speaker-playing-ring-kf 1400ms cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
-/* Compact mobile landscape adaptation for vocabulary flashcard */
+/* Compact mobile landscape adaptation for vocabulary deck */
 @media (max-height: 520px) and (orientation: landscape) {
-  .word-card-shell {
-    max-width: 268px;
-  }
-  .word-card-frame-aspect {
-    aspect-ratio: 1 / 0.94;
+  .words-deck-stage {
+    max-width: 248px;
   }
 }
 
@@ -648,14 +606,10 @@
   .animate-sound-bar-3,
   .speaker-wave-1,
   .speaker-wave-2,
-  .speaker-wave-3,
   .heart-like-spring,
   .heart-unlike-ease,
-  .heart-burst-particle,
-  .animal-popout-like,
-  .animal-popout-speak,
-  .speaker-tap-spring,
   .speaker-playing-ring,
+  .words-plate-shimmer,
   .view-enter {
     animation: none;
   }

@@ -11,8 +11,9 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         injectRegister: false,
+        useCredentials: true,
         includeAssets: [
           'icon.svg',
           'apple-touch-icon.png',
@@ -22,16 +23,18 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'ShabdaFun — Sanskrit Word Playground',
+          name: 'ShabdaFun',
           short_name: 'ShabdaFun',
           description:
-            'A playful kids learning arcade for exploring and playing with Sanskrit words through interactive games, Sandhi puzzles, and an audio picture wordbook.',
-          theme_color: '#007AFF',
-          background_color: '#F2F2F7',
+            'A playful Sanskrit learning app with interactive games, visual exercises, and animated picture flashcards.',
+          theme_color: '#1D4ED8',
+          background_color: '#FAF7F0',
           display: 'standalone',
+          display_override: ['standalone', 'minimal-ui'],
           orientation: 'any',
           start_url: '/',
           scope: '/',
+          categories: ['education', 'kids', 'games'],
           icons: [
             {
               src: '/pwa-192x192.png',
@@ -54,7 +57,6 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          skipWaiting: true,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
@@ -64,10 +66,37 @@ export default defineConfig(() => {
             '**/shabdafun-audio/**',
           ],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          navigateFallbackDenylist: [/^\/api\//, /^\/shabdafun-audio\//, /^\/audio\//, /^\/media\//, /^\/__\//],
+          navigateFallbackDenylist: [
+            /^\/api\//,
+            /^\/shabdafun-audio\//,
+            /^\/audio\//,
+            /^\/media\//,
+            /^\/__\//,
+          ],
           runtimeCaching: [
+            // Never cache Firebase Auth, Firestore, Google sign-in, or private learner data
             {
-              urlPattern: /^https:\/\/(firestore|identitytoolkit|securetoken|firebaseinstallations)\.googleapis\.com\/.*/i,
+              urlPattern:
+                /^https:\/\/(firestore|identitytoolkit|securetoken|firebaseinstallations|firebasestorage|apis|accounts)\.(googleapis|google)\.com\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /^https:\/\/.*\.firebaseapp\.com\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern: /^\/__\/.*/i,
+              handler: 'NetworkOnly',
+            },
+            // Never cache private/authenticated/mutating backend API endpoints
+            {
+              urlPattern:
+                /\/api\/(auth|learner|developer|admin|progress|stars|leaderboard|site-config|contextual-media)\b/i,
+              handler: 'NetworkOnly',
+            },
+            {
+              urlPattern:
+                /\/api\/audio\/(generate|upload|delete|publish|batch|job|dev-manifest|studio|status|rebuild)\b/i,
               handler: 'NetworkOnly',
             },
             {
@@ -105,6 +134,20 @@ export default defineConfig(() => {
                 cacheName: 'shabdafun-sw-vocab-anim-v1',
                 expiration: {
                   maxEntries: 250,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/assets\/.*\.(png|jpg|jpeg|webp|svg|ico)$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'shabdafun-sw-static-images-v1',
+                expiration: {
+                  maxEntries: 120,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: {

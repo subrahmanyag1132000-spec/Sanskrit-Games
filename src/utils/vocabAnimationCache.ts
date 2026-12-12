@@ -115,6 +115,15 @@ export function useVocabAnimationPlayback(): {
 }
 
 /**
+ * Synchronous in-memory lookup so already-warmed animations (e.g. adjacent swipe cards)
+ * render on frame 0 without a 1-frame fallback flash when a card settles into center.
+ */
+export function getCachedVocabAnimationSync(assetUrl: string | null | undefined): string | null {
+  if (!assetUrl || !isSafeLocalAssetUrl(assetUrl)) return null;
+  return memoryBlobUrls.get(assetUrl) ?? null;
+}
+
+/**
  * Lazy-loads a single vocabulary animation asset and caches it persistently via
  * the browser Cache API + in-memory Object URL map so repeat views use 0 network bytes.
  */

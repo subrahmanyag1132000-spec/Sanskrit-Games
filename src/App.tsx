@@ -58,6 +58,8 @@ import { StarConfettiOverlay, type CelebrationEvent } from './components/StarCon
 import { WordVisual } from './components/WordVisual';
 import { AudioSpeakerButton } from './components/AudioSpeakerButton';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { PWAUpdateBanner } from './components/PWAUpdateBanner';
 import {
   ARCADE_TILE_SPRING,
   EarnedStarsRow,
@@ -2231,6 +2233,9 @@ export default function App() {
                   )}
                 </div>
               </section>
+
+              {/* Visible Install ShabdaFun Mobile App Option (auto-hides once installed) */}
+              <PWAInstallButton variant="card" />
             </div>
             );
           })()}
@@ -2731,6 +2736,7 @@ export default function App() {
             ) : null}
           </div>
         </footer>
+        <PWAUpdateBanner />
         <OfflineIndicator />
       </div>
     </MotionConfig>

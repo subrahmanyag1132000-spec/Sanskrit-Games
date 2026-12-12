@@ -67,14 +67,14 @@ if (!self.define) {
     });
   };
 }
-define(['./workbox-846e8ea6'], (function (workbox) { 'use strict';
+define(['./workbox-ce825c4d'], (function (workbox) { 'use strict';
 
   self.addEventListener('message', event => {
     if (event.data && event.data.type === 'SKIP_WAITING') {
       self.skipWaiting();
     }
   });
-
+  workbox.clientsClaim();
   /**
    * The precacheAndRoute() method efficiently caches and responds to
    * requests for URLs in the manifest.
@@ -82,14 +82,18 @@ define(['./workbox-846e8ea6'], (function (workbox) { 'use strict';
    */
   workbox.precacheAndRoute([{
     "url": "index.html",
-    "revision": "0.h0o1lkoaat"
+    "revision": "0.94abto2b2"
   }], {});
   workbox.cleanupOutdatedCaches();
   workbox.registerRoute(new workbox.NavigationRoute(workbox.createHandlerBoundToURL("index.html"), {
     allowlist: [/^\/$/],
     denylist: [/^\/api\//, /^\/shabdafun-audio\//, /^\/audio\//, /^\/media\//, /^\/__\//]
   }));
-  workbox.registerRoute(/^https:\/\/(firestore|identitytoolkit|securetoken|firebaseinstallations)\.googleapis\.com\/.*/i, new workbox.NetworkOnly(), 'GET');
+  workbox.registerRoute(/^https:\/\/(firestore|identitytoolkit|securetoken|firebaseinstallations|firebasestorage|apis|accounts)\.(googleapis|google)\.com\/.*/i, new workbox.NetworkOnly(), 'GET');
+  workbox.registerRoute(/^https:\/\/.*\.firebaseapp\.com\/.*/i, new workbox.NetworkOnly(), 'GET');
+  workbox.registerRoute(/^\/__\/.*/i, new workbox.NetworkOnly(), 'GET');
+  workbox.registerRoute(/\/api\/(auth|learner|developer|admin|progress|stars|leaderboard|site-config|contextual-media)\b/i, new workbox.NetworkOnly(), 'GET');
+  workbox.registerRoute(/\/api\/audio\/(generate|upload|delete|publish|batch|job|dev-manifest|studio|status|rebuild)\b/i, new workbox.NetworkOnly(), 'GET');
   workbox.registerRoute(/^https:\/\/fonts\.googleapis\.com\/.*/i, new workbox.CacheFirst({
     "cacheName": "google-fonts-cache",
     plugins: [new workbox.ExpirationPlugin({
@@ -104,6 +108,24 @@ define(['./workbox-846e8ea6'], (function (workbox) { 'use strict';
     plugins: [new workbox.ExpirationPlugin({
       maxEntries: 20,
       maxAgeSeconds: 31536000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
+  workbox.registerRoute(/\/assets\/vocab-animations\/.*\.svg$/i, new workbox.StaleWhileRevalidate({
+    "cacheName": "shabdafun-sw-vocab-anim-v1",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 250,
+      maxAgeSeconds: 2592000
+    }), new workbox.CacheableResponsePlugin({
+      statuses: [0, 200]
+    })]
+  }), 'GET');
+  workbox.registerRoute(/\/assets\/.*\.(png|jpg|jpeg|webp|svg|ico)$/i, new workbox.StaleWhileRevalidate({
+    "cacheName": "shabdafun-sw-static-images-v1",
+    plugins: [new workbox.ExpirationPlugin({
+      maxEntries: 120,
+      maxAgeSeconds: 2592000
     }), new workbox.CacheableResponsePlugin({
       statuses: [0, 200]
     })]

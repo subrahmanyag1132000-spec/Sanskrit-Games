@@ -17,6 +17,7 @@ import {
 import { useLearnerAuth, type AuthModalTab } from '../../contexts/LearnerAuthContext';
 import { AGE_GROUP_LABELS, sanitizeNickname, type LearnerAgeGroup } from '../../../shared/learnerTypes';
 import { MandukaFrog } from '../MandukaFrog';
+import { PWAInstallButton } from '../PWAInstallButton';
 import { MODAL_OVERLAY_VARIANTS, MODAL_PANEL_VARIANTS } from '../../utils/motionTokens';
 
 const SANSKRIT_NICKNAME_PRESETS = [
@@ -761,6 +762,8 @@ export const LearnerAuthModal: React.FC = () => {
                   </span>
                 </label>
               </div>
+
+              {tab === 'settings' && <PWAInstallButton variant="settings" />}
 
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 <button
