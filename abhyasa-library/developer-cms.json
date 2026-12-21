@@ -1,0 +1,716 @@
+{
+  "sections": [
+    {
+      "section": 1,
+      "titleSanskrit": "विभागः १ · परिचयः सर्वनामानि च",
+      "titleEnglish": "Section 1: Introductions & Pronouns",
+      "description": "Names, सः/सा/तत्, एषः/एषा/एतत् with visual 3D scenes",
+      "order": 1,
+      "enabled": true,
+      "status": "published",
+      "updatedAt": "2026-12-21T06:54:36.039Z"
+    },
+    {
+      "section": 2,
+      "titleSanskrit": "विभागः २ · संभाषणम्",
+      "titleEnglish": "Section 2: Conversation Essentials",
+      "description": "अहम्/भवान्/भवती and आम्/न/वा dialogues",
+      "order": 2,
+      "enabled": true,
+      "status": "published",
+      "updatedAt": "2026-12-21T06:54:36.039Z"
+    },
+    {
+      "section": 3,
+      "titleSanskrit": "विभागः ३ · स्थानं सम्बन्धश्च",
+      "titleEnglish": "Section 3: Objects, Location & Possession",
+      "description": "अस्ति/नास्ति, अत्र/तत्र/कुत्र, तस्य/तस्याः, षष्ठी विभक्तिः",
+      "order": 3,
+      "enabled": true,
+      "status": "published",
+      "updatedAt": "2026-12-21T06:54:36.039Z"
+    },
+    {
+      "section": 4,
+      "titleSanskrit": "विभागः ४ · क्रियापदानि बहुवचनं च",
+      "titleEnglish": "Section 4: Verbs, Gender & Bahuvacanam",
+      "description": "Present/Imperative/Self verbs, gender & एकवचनम्–बहुवचनम्",
+      "order": 4,
+      "enabled": true,
+      "status": "published",
+      "updatedAt": "2026-12-21T06:54:36.039Z"
+    }
+  ],
+  "sanskritContent": [
+    {
+      "id": "letter-a",
+      "category": "letter",
+      "section": 1,
+      "title": "Vowel अ (a)",
+      "sanskritText": "अ",
+      "iast": "a",
+      "englishMeaning": "Short vowel a as in Amba",
+      "status": "published",
+      "order": 1,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "letter-aa",
+      "category": "letter",
+      "section": 1,
+      "title": "Vowel आ (ā)",
+      "sanskritText": "आ",
+      "iast": "ā",
+      "englishMeaning": "Long vowel ā as in Āmram",
+      "status": "published",
+      "order": 2,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "letter-ka",
+      "category": "letter",
+      "section": 1,
+      "title": "Consonant क (ka)",
+      "sanskritText": "क",
+      "iast": "ka",
+      "englishMeaning": "Velar stop ka as in Kamalam",
+      "status": "published",
+      "order": 3,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "letter-ga",
+      "category": "letter",
+      "section": 1,
+      "title": "Consonant ग (ga)",
+      "sanskritText": "ग",
+      "iast": "ga",
+      "englishMeaning": "Voiced velar ga as in Gajaḥ",
+      "status": "published",
+      "order": 4,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "vocab-gaja",
+      "category": "vocabulary",
+      "section": 1,
+      "title": "Elephant (गजः)",
+      "sanskritText": "गजः",
+      "iast": "gajaḥ",
+      "englishMeaning": "Elephant",
+      "singularForm": "गजः",
+      "pluralForm": "गजाः",
+      "status": "published",
+      "order": 5,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "vocab-manduka",
+      "category": "vocabulary",
+      "section": 1,
+      "title": "Frog (मण्डूकः)",
+      "sanskritText": "मण्डूकः",
+      "iast": "maṇḍūkaḥ",
+      "englishMeaning": "Frog",
+      "singularForm": "मण्डूकः",
+      "pluralForm": "मण्डूकाः",
+      "status": "published",
+      "order": 6,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "vocab-kamala",
+      "category": "vocabulary",
+      "section": 1,
+      "title": "Lotus (कमलम्)",
+      "sanskritText": "कमलम्",
+      "iast": "kamalam",
+      "englishMeaning": "Lotus",
+      "singularForm": "कमलम्",
+      "pluralForm": "कमलानि",
+      "status": "published",
+      "order": 7,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "vocab-mayura",
+      "category": "vocabulary",
+      "section": 1,
+      "title": "Peacock (मयूरः)",
+      "sanskritText": "मयूरः",
+      "iast": "mayūraḥ",
+      "englishMeaning": "Peacock",
+      "singularForm": "मयूरः",
+      "pluralForm": "मयूराः",
+      "status": "published",
+      "order": 8,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "sent-namaste",
+      "category": "sentence",
+      "section": 1,
+      "title": "Self Introduction",
+      "sanskritText": "मम नाम आरवः। भवतः नाम किम्?",
+      "iast": "mama nāma āravaḥ. bhavataḥ nāma kim?",
+      "englishMeaning": "My name is Aarav. What is your name?",
+      "status": "published",
+      "order": 9,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "sent-samskritam",
+      "category": "sentence",
+      "section": 3,
+      "title": "Sanskrit Language Sentence",
+      "sanskritText": "संस्कृतं भारतस्य प्राचीनतमा भाषा अस्ति।",
+      "iast": "saṃskṛtaṃ bhāratasya prācīnatamā bhāṣā asti.",
+      "englishMeaning": "Sanskrit is the most ancient language of India.",
+      "status": "published",
+      "order": 10,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "gram-shashthi-m",
+      "category": "grammar",
+      "section": 3,
+      "title": "Masculine Genitive (-स्य)",
+      "sanskritText": "रामः — रामस्य पुस्तकम्।",
+      "iast": "rāmaḥ — rāmasya pustakam.",
+      "englishMeaning": "Rama — Rama’s book.",
+      "grammarNote": "Use -स्य to show possession for masculine/neuter nouns.",
+      "status": "published",
+      "order": 11,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "gram-shashthi-f",
+      "category": "grammar",
+      "section": 3,
+      "title": "Feminine Genitive (-याः)",
+      "sanskritText": "सीता — सीतायाः लेखनी।",
+      "iast": "sītā — sītāyāḥ lekhanī.",
+      "englishMeaning": "Sita — Sita’s pen.",
+      "grammarNote": "Use -याः for ā-ending feminine nouns.",
+      "status": "published",
+      "order": 12,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "verb-pathati",
+      "category": "verb_form",
+      "section": 4,
+      "title": "Present Tense (पठति)",
+      "sanskritText": "बालकः पुस्तकं पठति।",
+      "iast": "bālakaḥ pustakaṃ paṭhati.",
+      "englishMeaning": "The boy reads a book.",
+      "singularForm": "पठति",
+      "pluralForm": "पठन्ति",
+      "status": "published",
+      "order": 13,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "verb-gacchatu",
+      "category": "verb_form",
+      "section": 4,
+      "title": "Imperative (गच्छतु)",
+      "sanskritText": "भवान् विद्यालयं गच्छतु।",
+      "iast": "bhavān vidyālayaṃ gacchatu.",
+      "englishMeaning": "Please go to school.",
+      "status": "published",
+      "order": 14,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "verb-gacchami",
+      "category": "verb_form",
+      "section": 4,
+      "title": "First Person (गच्छामि)",
+      "sanskritText": "अहं विद्यालयं गच्छामि।",
+      "iast": "ahaṃ vidyālayaṃ gacchāmi.",
+      "englishMeaning": "I go to school.",
+      "status": "published",
+      "order": 15,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "vachana-balakah",
+      "category": "vachana",
+      "section": 4,
+      "title": "Masculine एकवचनम् → बहुवचनम्",
+      "sanskritText": "सः बालकः। ते बालकाः।",
+      "iast": "saḥ bālakaḥ. te bālakāḥ.",
+      "englishMeaning": "He is a boy. They are boys.",
+      "singularForm": "बालकः",
+      "pluralForm": "बालकाः",
+      "status": "published",
+      "order": 16,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "vachana-phalam",
+      "category": "vachana",
+      "section": 4,
+      "title": "Neuter एकवचनम् → बहुवचनम्",
+      "sanskritText": "तत् फलम्। तानि फलानि।",
+      "iast": "tat phalam. tāni phalāni.",
+      "englishMeaning": "That is a fruit. Those are fruits.",
+      "singularForm": "फलम्",
+      "pluralForm": "फलानि",
+      "status": "published",
+      "order": 17,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "vachana-mala",
+      "category": "vachana",
+      "section": 4,
+      "title": "Feminine एकवचनम् → बहुवचनम्",
+      "sanskritText": "सा माला। ताः मालाः।",
+      "iast": "sā mālā. tāḥ mālāḥ.",
+      "englishMeaning": "That is a garland. Those are garlands.",
+      "singularForm": "माला",
+      "pluralForm": "मालाः",
+      "status": "published",
+      "order": 18,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "instr-listen",
+      "category": "instruction",
+      "section": 1,
+      "title": "Listen & Match Prompt",
+      "sanskritText": "शृणुत, सम्यक् उत्तरं चिनुत।",
+      "iast": "śṛṇuta, samyak uttaraṃ cinuta.",
+      "englishMeaning": "Listen and choose the correct answer.",
+      "status": "published",
+      "order": 19,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "expl-vachana",
+      "category": "explanation",
+      "section": 4,
+      "title": "Singular & Plural Explanation",
+      "sanskritText": "एकवचनम् एकस्य कृते, बहुवचनम् अनेकेषां कृते।",
+      "iast": "ekavacanam ekasya kṛte, bahuvacanam anekeṣāṃ kṛte.",
+      "englishMeaning": "Ekavacanam is for one; Bahuvacanam is for many.",
+      "status": "published",
+      "order": 20,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "story-manduka-1",
+      "category": "story",
+      "section": 2,
+      "title": "Manduka at the Lotus Pond",
+      "sanskritText": "एकस्मिन् सरोवरे मण्डूकः वसति। सः प्रतिदिनं संस्कृतं पठति।",
+      "iast": "ekasmin sarovare maṇḍūkaḥ vasati. saḥ pratidinaṃ saṃskṛtaṃ paṭhati.",
+      "englishMeaning": "A frog lives in a lotus pond. He reads Sanskrit every day.",
+      "status": "published",
+      "order": 21,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "subhashita-vidya",
+      "category": "subhashita",
+      "section": 3,
+      "title": "Vidyā Dadāti Vinayam",
+      "sanskritText": "विद्या ददाति विनयं विनयाद्याति पात्रताम्। पात्रत्वाद्धनमाप्नोति धनाद्धर्मं ततः सुखम्॥",
+      "iast": "vidyā dadāti vinayaṃ vinayādyāti pātratām.",
+      "englishMeaning": "Knowledge gives humility; humility brings worthiness, wealth, righteousness, and happiness.",
+      "status": "published",
+      "order": 22,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "shloka-gita-1",
+      "category": "shloka",
+      "section": 4,
+      "title": "Bhagavad Gītā 1.1",
+      "sanskritText": "धर्मक्षेत्रे कुरुक्षेत्रे समवेता युयुत्सवः। मामकाः पाण्डवाश्चैव किमकुर्वत सञ्जय॥",
+      "iast": "dharmakṣetre kurukṣetre samavetā yuyutsavaḥ.",
+      "englishMeaning": "Assembled on the sacred field of Kurukshetra, what did they do, O Sanjaya?",
+      "status": "published",
+      "order": 23,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    },
+    {
+      "id": "game-instr-manduka",
+      "category": "game_instruction",
+      "section": null,
+      "title": "Manduka Hop Spoken Cue",
+      "sanskritText": "समीचीनं पदं चिनुत!",
+      "iast": "samīcīnaṃ padaṃ cinuta!",
+      "englishMeaning": "Choose the right word!",
+      "status": "published",
+      "order": 24,
+      "updatedAt": "2026-12-21T06:54:36.039Z",
+      "previousVersion": null
+    }
+  ],
+  "games": [
+    {
+      "id": "manduka-hop",
+      "title": "Manduka Hop",
+      "sanskritTitle": "मण्डूक-कूर्दनम्",
+      "description": "Guide Manduka the frog across lotus pads by picking matching Sanskrit words.",
+      "instructions": "Listen to the Sanskrit word and tap the matching lotus pad to help Manduka hop!",
+      "enabled": true,
+      "order": 1,
+      "questionCount": 8,
+      "difficulty": "easy",
+      "ageGroups": [
+        "5-7",
+        "8-10",
+        "11-14"
+      ],
+      "status": "published",
+      "updatedAt": "2026-12-21T06:54:36.039Z"
+    },
+    {
+      "id": "chitra-match",
+      "title": "Chitra Match",
+      "sanskritTitle": "चित्र-मेलनम्",
+      "description": "Match vivid 3D pictures, singular & plural pairs with Devanagari vocabulary.",
+      "instructions": "Drag or tap each picture to match it with its Sanskrit word.",
+      "enabled": true,
+      "order": 2,
+      "questionCount": 8,
+      "difficulty": "easy",
+      "ageGroups": [
+        "5-7",
+        "8-10",
+        "11-14"
+      ],
+      "status": "published",
+      "updatedAt": "2026-12-21T06:54:36.039Z"
+    },
+    {
+      "id": "shabda-blocks",
+      "title": "Shabda Blocks",
+      "sanskritTitle": "शब्द-रचना",
+      "description": "Build Sanskrit words syllable by syllable using Akshara tiles.",
+      "instructions": "Tap the Devanagari syllable tiles in the right order to build the target word.",
+      "enabled": true,
+      "order": 3,
+      "questionCount": 6,
+      "difficulty": "medium",
+      "ageGroups": [
+        "8-10",
+        "11-14"
+      ],
+      "status": "published",
+      "updatedAt": "2026-12-21T06:54:36.039Z"
+    },
+    {
+      "id": "smriti-cards",
+      "title": "Smriti Cards",
+      "sanskritTitle": "स्मृति-पत्राणि",
+      "description": "Flip cards to pair Sanskrit Devanagari words with their meanings and visuals.",
+      "instructions": "Flip two cards at a time to match every Sanskrit word with its picture.",
+      "enabled": true,
+      "order": 4,
+      "questionCount": 6,
+      "difficulty": "easy",
+      "ageGroups": [
+        "5-7",
+        "8-10",
+        "11-14"
+      ],
+      "status": "published",
+      "updatedAt": "2026-12-21T06:54:36.039Z"
+    },
+    {
+      "id": "sandhi-lab",
+      "title": "Sandhi Lab",
+      "sanskritTitle": "सन्धि-प्रयोगशाला",
+      "description": "Explore Pāṇini sūtras by combining Sanskrit words into smooth Sandhi forms.",
+      "instructions": "Combine the two Sanskrit words using the highlighted Sandhi rule.",
+      "enabled": true,
+      "order": 5,
+      "questionCount": 8,
+      "difficulty": "challenge",
+      "ageGroups": [
+        "8-10",
+        "11-14"
+      ],
+      "status": "published",
+      "updatedAt": "2026-12-21T06:54:36.039Z"
+    },
+    {
+      "id": "word-seek",
+      "title": "Word Seek",
+      "sanskritTitle": "शब्द-अन्वेषणम्",
+      "description": "Spot hidden Sanskrit vocabulary words inside a colorful Devanagari grid.",
+      "instructions": "Find and tap the Sanskrit syllables of each word in the grid.",
+      "enabled": true,
+      "order": 6,
+      "questionCount": 6,
+      "difficulty": "medium",
+      "ageGroups": [
+        "8-10",
+        "11-14"
+      ],
+      "status": "published",
+      "updatedAt": "2026-12-21T06:54:36.039Z"
+    },
+    {
+      "id": "pronunciation-studio",
+      "title": "Pronunciation Studio",
+      "sanskritTitle": "उच्चारण-अभ्यासः",
+      "description": "Speak Sanskrit words clearly with acoustic vowel-length and visarga feedback.",
+      "instructions": "Listen to the voice model, then press the microphone and pronounce the Sanskrit word clearly.",
+      "enabled": true,
+      "order": 7,
+      "questionCount": 10,
+      "difficulty": "medium",
+      "ageGroups": [
+        "5-7",
+        "8-10",
+        "11-14"
+      ],
+      "status": "published",
+      "updatedAt": "2026-12-21T06:54:36.039Z"
+    },
+    {
+      "id": "daily-challenge",
+      "title": "Daily Sanskrit Quiz",
+      "sanskritTitle": "दैनिक-प्रश्नोत्तरी",
+      "description": "Quick 5-question daily mix to build your Sanskrit learning streak.",
+      "instructions": "Complete today’s 5-question mix to earn bonus stars and keep your streak alive.",
+      "enabled": true,
+      "order": 8,
+      "questionCount": 5,
+      "difficulty": "easy",
+      "ageGroups": [
+        "5-7",
+        "8-10",
+        "11-14"
+      ],
+      "status": "published",
+      "updatedAt": "2026-12-21T06:54:36.039Z"
+    }
+  ],
+  "siteSettingsDraft": {
+    "homepageKicker": "Sanskrit Learning Arcade · Ages 5–14 · एकवचनम् & बहुवचनम्",
+    "homepageHeadline": "Play, speak, and practise Sanskrit with Manduka.",
+    "navLabels": {
+      "arcade": "Arcade",
+      "abhyasa": "अभ्यासः",
+      "leaderboard": "Ranks",
+      "wordbook": "Words",
+      "stars": "Study"
+    },
+    "categoryTiles": [
+      {
+        "id": "abhyasa",
+        "title": "अभ्यासः – Practice",
+        "sanskritLabel": "अभ्यासः",
+        "subtitle": "4 Sections · 24 Visual Topics",
+        "ctaLabel": "Open Lessons",
+        "visible": true,
+        "order": 1
+      },
+      {
+        "id": "arcade",
+        "title": "Arcade – Games",
+        "sanskritLabel": "क्रीडाङ्गणम्",
+        "subtitle": "6 Games · Speaking & Daily Quiz",
+        "ctaLabel": "Play Games",
+        "visible": true,
+        "order": 2
+      },
+      {
+        "id": "wordbook",
+        "title": "Words – Vocabulary",
+        "sanskritLabel": "चित्रपदकोशः",
+        "subtitle": "15 Topics · Picture Dictionary",
+        "ctaLabel": "Explore Words",
+        "visible": true,
+        "order": 3
+      },
+      {
+        "id": "map",
+        "title": "Adventure Map",
+        "sanskritLabel": "साहस-मानचित्रम्",
+        "subtitle": "Unlock Sanskrit Realms",
+        "ctaLabel": "Open Map",
+        "visible": true,
+        "order": 4
+      },
+      {
+        "id": "stars",
+        "title": "Study – My Learning",
+        "sanskritLabel": "मम अध्ययनम्",
+        "subtitle": "Scores, Badges & Voice History",
+        "ctaLabel": "My Progress",
+        "visible": true,
+        "order": 5
+      },
+      {
+        "id": "leaderboard",
+        "title": "Ranks – Challenges",
+        "sanskritLabel": "अग्रणीसूची",
+        "subtitle": "Leaderboards & 1v1 Matches",
+        "ctaLabel": "View Ranks",
+        "visible": true,
+        "order": 6
+      }
+    ],
+    "themeDefault": "system",
+    "ageGroupConfig": {
+      "enabledGroups": [
+        "5-7",
+        "8-10",
+        "11-14"
+      ],
+      "defaultGroup": "8-10"
+    },
+    "audioPreferences": {
+      "preferDeveloperRecordingsWhenPublished": true,
+      "autoPlayQuestionAudio": true,
+      "duckAmbientDuringSpeech": true
+    },
+    "announcement": {
+      "enabled": false,
+      "title": "",
+      "message": "",
+      "tone": "info"
+    },
+    "status": "published",
+    "updatedAt": "2026-12-21T06:54:36.039Z"
+  },
+  "siteSettingsPublished": {
+    "homepageKicker": "Sanskrit Learning Arcade · Ages 5–14 · एकवचनम् & बहुवचनम्",
+    "homepageHeadline": "Play, speak, and practise Sanskrit with Manduka.",
+    "navLabels": {
+      "arcade": "Arcade",
+      "abhyasa": "अभ्यासः",
+      "leaderboard": "Ranks",
+      "wordbook": "Words",
+      "stars": "Study"
+    },
+    "categoryTiles": [
+      {
+        "id": "abhyasa",
+        "title": "अभ्यासः – Practice",
+        "sanskritLabel": "अभ्यासः",
+        "subtitle": "4 Sections · 24 Visual Topics",
+        "ctaLabel": "Open Lessons",
+        "visible": true,
+        "order": 1
+      },
+      {
+        "id": "arcade",
+        "title": "Arcade – Games",
+        "sanskritLabel": "क्रीडाङ्गणम्",
+        "subtitle": "6 Games · Speaking & Daily Quiz",
+        "ctaLabel": "Play Games",
+        "visible": true,
+        "order": 2
+      },
+      {
+        "id": "wordbook",
+        "title": "Words – Vocabulary",
+        "sanskritLabel": "चित्रपदकोशः",
+        "subtitle": "15 Topics · Picture Dictionary",
+        "ctaLabel": "Explore Words",
+        "visible": true,
+        "order": 3
+      },
+      {
+        "id": "map",
+        "title": "Adventure Map",
+        "sanskritLabel": "साहस-मानचित्रम्",
+        "subtitle": "Unlock Sanskrit Realms",
+        "ctaLabel": "Open Map",
+        "visible": true,
+        "order": 4
+      },
+      {
+        "id": "stars",
+        "title": "Study – My Learning",
+        "sanskritLabel": "मम अध्ययनम्",
+        "subtitle": "Scores, Badges & Voice History",
+        "ctaLabel": "My Progress",
+        "visible": true,
+        "order": 5
+      },
+      {
+        "id": "leaderboard",
+        "title": "Ranks – Challenges",
+        "sanskritLabel": "अग्रणीसूची",
+        "subtitle": "Leaderboards & 1v1 Matches",
+        "ctaLabel": "View Ranks",
+        "visible": true,
+        "order": 6
+      }
+    ],
+    "themeDefault": "system",
+    "ageGroupConfig": {
+      "enabledGroups": [
+        "5-7",
+        "8-10",
+        "11-14"
+      ],
+      "defaultGroup": "8-10"
+    },
+    "audioPreferences": {
+      "preferDeveloperRecordingsWhenPublished": true,
+      "autoPlayQuestionAudio": true,
+      "duckAmbientDuringSpeech": true
+    },
+    "announcement": {
+      "enabled": false,
+      "title": "",
+      "message": "",
+      "tone": "info"
+    },
+    "status": "published",
+    "updatedAt": "2026-12-21T06:54:36.039Z"
+  },
+  "siteSettingsPrevious": null,
+  "globalAudioSettings": {
+    "ambient": {
+      "tracks": {
+        "birds": false,
+        "pond": false,
+        "breeze": false,
+        "chimes": false
+      },
+      "volume": 0.55,
+      "muted": false
+    },
+    "voiceVolume": 0.96,
+    "voiceMuted": false,
+    "sfxVolume": 0.82,
+    "sfxMuted": false,
+    "updatedAt": "2026-12-21T06:54:36.039Z"
+  },
+  "auditLog": []
+}
