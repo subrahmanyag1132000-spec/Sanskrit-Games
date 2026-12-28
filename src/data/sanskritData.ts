@@ -1,4 +1,7 @@
 import { CHITRA_PADA_KOSHA_RAW } from './chitraPadaKoshaData.ts';
+import { SANSKRIT_NUMBER_WORDS } from './sanskritNumbersData.ts';
+import { KRIYAPADA_WORDS, KRIYAPADA_WORD_IDS } from './kriyapadaWordsData.ts';
+import type { KriyapadaAnimClass } from './kriyapadaLoaderData.ts';
 import {
   devanagariToPhonetic,
   devanagariToRomanSearch,
@@ -25,6 +28,7 @@ export type WordCategory =
   | 'Numbers & Fractions'
   | 'Colors & Adjectives'
   | 'Plural Words'
+  | 'Kriyapadani'
   | 'Actions & Magic';
 
 export interface SyllableTile {
@@ -47,6 +51,14 @@ export interface SanskritWord {
   funFact: string;
   accentHex: string;
   bookRef?: string;
+  /** Exact integer value for Numbers entries (1..100, 200, 300, 1000) */
+  numericValue?: number;
+  /** Devanagari numeral representation (e.g. "१", "४२", "१००", "१०००") */
+  devanagariNumeral?: string;
+  /** Verified Sanskrit धातुः for क्रियापदानि verb entries (e.g. "पठ्", "आ + गम्") */
+  dhatu?: string;
+  /** Meaningful CSS animation key for क्रियापदानि verb entries */
+  actionAnim?: KriyapadaAnimClass;
 }
 
 export interface VachanaPair {
@@ -229,7 +241,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
   {
     id: 'manduka-hop',
     title: 'Manduka Hop',
-    sanskritTitle: 'मण्डूक प्लवन',
+    sanskritTitle: 'मण्डूकप्लवनम्',
     tagline: 'Leap across lily pads by matching Sanskrit words to their meanings and audio clues.',
     ageRange: 'Ages 8–12',
     skillFocus: 'Word Matching',
@@ -253,7 +265,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
   {
     id: 'shabda-blocks',
     title: 'Shabda Blocks',
-    sanskritTitle: 'शब्द निर्माण',
+    sanskritTitle: 'शब्दनिर्माणम्',
     tagline: 'Snap Devanagari syllable tiles together in order to assemble authentic Sanskrit words.',
     ageRange: 'Ages 8–13',
     skillFocus: 'Syllables & Script',
@@ -265,7 +277,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
   {
     id: 'smriti-cards',
     title: 'Smriti Cards',
-    sanskritTitle: 'स्मृति क्रीडा',
+    sanskritTitle: 'स्मृतिक्रीडा',
     tagline: 'Flip illustrated cards on the tabletop to pair each Sanskrit word with its English meaning.',
     ageRange: 'Ages 8–12',
     skillFocus: 'Memory & Recall',
@@ -277,7 +289,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
   {
     id: 'sandhi-lab',
     title: 'Sandhi Sparks',
-    sanskritTitle: 'सन्धि क्रीडा',
+    sanskritTitle: 'सन्धिक्रीडा',
     tagline: 'Fuse Sanskrit words using real Pāṇini Sūtras — master Dīrgha, Guṇa, Vṛddhi, Yaṇ, Ayādi & Consonant Sandhis!',
     ageRange: 'Ages 8–14',
     skillFocus: 'Sandhi & Pāṇini Sūtras',
@@ -289,7 +301,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
   {
     id: 'word-seek',
     title: 'Shabda Khoj',
-    sanskritTitle: 'शब्द खोज',
+    sanskritTitle: 'शब्दान्वेषणम्',
     tagline: 'Hunt down hidden Sanskrit treasures across phonetic or Devanagari grids with owl hints.',
     ageRange: 'Ages 8–14',
     skillFocus: 'Word Search',
@@ -1720,6 +1732,7 @@ const CATEGORY_ACCENT: Record<WordCategory, string> = {
   'Numbers & Fractions': '#0369A1',
   'Colors & Adjectives': '#9333EA',
   'Plural Words': '#0D9488',
+  'Kriyapadani': '#0284C7',
   'Actions & Magic': '#0284C7',
 };
 
@@ -1751,6 +1764,11 @@ function buildCompleteVocabulary(): SanskritWord[] {
   const result: SanskritWord[] = [];
 
   for (const word of CURATED_SANSKRIT_WORDS) {
+    // Skip legacy jumbled Numbers entries — replaced below by the complete verified ascending sequence
+    if (word.category === 'Numbers & Fractions') continue;
+    // Existing curated verb IDs (pathati, dhavati, gayati, nrityati, hasati) are emitted inside
+    // KRIYAPADA_WORDS with the exact same IDs plus verified धातुः and action animation metadata.
+    if (KRIYAPADA_WORD_IDS.has(word.id)) continue;
     const key = word.devanagari.trim();
     const copy: SanskritWord = {
       ...word,
@@ -1760,8 +1778,35 @@ function buildCompleteVocabulary(): SanskritWord[] {
     result.push(copy);
   }
 
+  // Insert the complete, strictly ordered Sanskrit Numbers collection (1–100 + preserved 100, 200, 300, 1000)
+  for (const numWord of SANSKRIT_NUMBER_WORDS) {
+    const key = numWord.devanagari.trim();
+    const copy: SanskritWord = {
+      ...numWord,
+      vachana: numWord.vachana ?? 'ekavachana',
+    };
+    byDev.set(key, copy);
+    result.push(copy);
+  }
+
+  // Insert all 51 verified Sanskrit क्रियापदानि (50 धातवः + उपविशति)
+  for (const verbWord of KRIYAPADA_WORDS) {
+    const key = verbWord.devanagari.trim();
+    const copy: SanskritWord = {
+      ...verbWord,
+      vachana: verbWord.vachana ?? 'ekavachana',
+    };
+    byDev.set(key, copy);
+    result.push(copy);
+  }
+
   for (const [entryNum, devanagari, english, rawCategory, subtopic, emoji, altDev] of CHITRA_PADA_KOSHA_RAW) {
     const key = devanagari.trim();
+
+    // Skip legacy jumbled/incomplete Chitra Pada Kosha Numbers entries (rebuilt cleanly in SANSKRIT_NUMBER_WORDS)
+    if (rawCategory === 'Numbers & Fractions') {
+      continue;
+    }
 
     // Completely exclude all द्विवचनम् (Dual) forms
     if (isExcludedDvivachanaEntry(entryNum, key, english, rawCategory)) {
@@ -2893,5 +2938,6 @@ export const CATEGORIES: WordCategory[] = [
   'Numbers & Fractions',
   'Colors & Adjectives',
   'Plural Words',
+  'Kriyapadani',
   'Actions & Magic',
 ];

@@ -214,14 +214,17 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
               />
 
               <div className="relative space-y-4">
-                <div className="text-xs sm:text-sm font-extrabold tracking-widest text-amber-700 uppercase">
-                  <span className="font-devanagari text-base mr-2">प्रशस्ति-पत्रम्</span>
+                <div className="text-xs sm:text-sm font-extrabold tracking-widest text-amber-700 uppercase leading-relaxed">
+                  <span lang="sa" className="sf-sanskrit-title-sm text-base tracking-normal normal-case mr-2">प्रशस्ति-पत्रम्</span>
                   <span aria-hidden="true">·</span> ShabdaFun Sanskrit Learning Arcade
                 </div>
 
-                <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-slate-900">
-                  Certificate of Sanskrit Achievement
+                <h2 className="text-2xl sm:text-4xl font-extrabold leading-relaxed">
+                  <span lang="sa" className="sf-sanskrit-title">संस्कृतसाफल्यप्रशस्तिपत्रम्</span>
                 </h2>
+                <p className="text-xs sm:text-sm font-semibold text-slate-500">
+                  Certificate of Sanskrit Achievement
+                </p>
 
                 <p className="text-sm text-slate-600 font-medium">
                   This certificate is proudly presented to

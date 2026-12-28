@@ -307,8 +307,8 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
             <p className="text-xs sm:text-sm font-medium text-violet-700">
               Aṣṭādhyāyī Quick Reference <span aria-hidden="true">·</span> Ages 8–14
             </p>
-            <h2 className="font-display text-xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-              Pāṇini’s Sandhi Sūtras
+            <h2 className="text-xl sm:text-3xl font-extrabold mt-1 leading-relaxed">
+              <span lang="sa" className="sf-sanskrit-title">पाणिनीयानि सन्धिसूत्राणि</span>
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 mt-1">
               Over 2,400 years ago, the Sanskrit scholar Pāṇini wrote super-short formulas called Sūtras that explain how sounds join together.
@@ -407,8 +407,9 @@ export const SandhiLabGame: React.FC<SandhiLabGameProps> = ({ onComplete }) => {
               <p className="text-xs sm:text-sm font-medium text-violet-700">
                 Ages 8–14 <span aria-hidden="true">·</span> {SANDHI_PUZZLES.length} Sandhi Puzzles <span aria-hidden="true">·</span> 8 Pāṇini Sūtras
               </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-                Sandhi Sparks <span className="font-devanagari font-semibold text-violet-700 text-xl sm:text-2xl ml-1">सन्धि क्रीडा</span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold mt-1 leading-relaxed flex flex-wrap items-baseline gap-2">
+                <span lang="sa" className="sf-sanskrit-title">सन्धिक्रीडा</span>
+                <span className="font-display text-sm sm:text-base font-semibold text-slate-500">Sandhi Sparks</span>
               </h2>
               <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
                 Combine Sanskrit words using real Pāṇini Aṣṭādhyāyī sūtras — from Savarṇa-Dīrgha and Guṇa to Vṛddhi, Yaṇ, Ayādi, Consonant, and Visarga Sandhis!

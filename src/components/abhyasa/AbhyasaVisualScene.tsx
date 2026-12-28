@@ -520,8 +520,18 @@ function renderCharacterProp(prop: CharacterStyle['prop'], accent: string) {
   }
 }
 
-function renderCharacterSprite(style: CharacterStyle, scale = 1, x = 0, y = 0) {
+function renderCharacterSprite(
+  style: CharacterStyle,
+  scale = 1,
+  x = 0,
+  y = 0,
+  facing: 'left' | 'right' | 'center' = 'center',
+) {
   const headR = style.isChild ? 18 : 20;
+  const eyeShift = facing === 'right' ? 3.2 : facing === 'left' ? -3.2 : 0;
+  const cheekShift = facing === 'right' ? 2.4 : facing === 'left' ? -2.4 : 0;
+  const mouthShift = facing === 'right' ? 2.6 : facing === 'left' ? -2.6 : 0;
+
   return (
     <g transform={`translate(${x}, ${y}) scale(${scale})`}>
       {/* Soft shadow */}
@@ -559,18 +569,24 @@ function renderCharacterSprite(style: CharacterStyle, scale = 1, x = 0, y = 0) {
         fill={style.hair}
       />
 
-      {/* Friendly face */}
-      <circle cx="-7" cy="-13" r="2.6" fill="#0F172A" />
-      <circle cx="7" cy="-13" r="2.6" fill="#0F172A" />
-      <circle cx="-6.2" cy="-13.9" r="0.9" fill="#FFFFFF" />
-      <circle cx="7.8" cy="-13.9" r="0.9" fill="#FFFFFF" />
+      {/* Friendly face with directional gaze for conversation context */}
+      <circle cx={-7 + eyeShift} cy="-13" r="2.6" fill="#0F172A" />
+      <circle cx={7 + eyeShift} cy="-13" r="2.6" fill="#0F172A" />
+      <circle cx={-6.2 + eyeShift} cy="-13.9" r="0.9" fill="#FFFFFF" />
+      <circle cx={7.8 + eyeShift} cy="-13.9" r="0.9" fill="#FFFFFF" />
       {/* Rosy cheeks */}
-      <circle cx="-12" cy="-8" r="3" fill="#FB7185" opacity="0.32" />
-      <circle cx="12" cy="-8" r="3" fill="#FB7185" opacity="0.32" />
+      <circle cx={-12 + cheekShift} cy="-8" r="3" fill="#FB7185" opacity="0.32" />
+      <circle cx={12 + cheekShift} cy="-8" r="3" fill="#FB7185" opacity="0.32" />
       {/* Bindi for adult female */}
-      {style.isFemale && !style.isChild && <circle cx="0" cy="-19" r="2.2" fill="#E11D48" />}
+      {style.isFemale && !style.isChild && <circle cx={mouthShift * 0.5} cy="-19" r="2.2" fill="#E11D48" />}
       {/* Happy smile */}
-      <path d="M-6 -6 Q0 -1 6 -6" fill="none" stroke="#7C2D12" strokeWidth="2.2" strokeLinecap="round" />
+      <path
+        d={`M${-6 + mouthShift} -6 Q${mouthShift} -1 ${6 + mouthShift} -6`}
+        fill="none"
+        stroke="#7C2D12"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
 
       {/* Role-defining visual prop */}
       {renderCharacterProp(style.prop, style.accent)}
@@ -1041,62 +1057,161 @@ function renderNeuterObjectSprite(subjectId: string, scale = 1, x = 0, y = 0) {
   );
 }
 
-function renderSubject(subjectId: string | undefined, scale: number, x: number, y: number) {
+function renderSubject(
+  subjectId: string | undefined,
+  scale: number,
+  x: number,
+  y: number,
+  facing: 'left' | 'right' | 'center' = 'center',
+) {
   if (!subjectId) return null;
   if (subjectId.startsWith('obj-')) {
     return renderNeuterObjectSprite(subjectId, scale, x, y);
   }
   const style = CHARACTER_STYLES[subjectId] ?? CHARACTER_STYLES['male-balakah'];
-  return renderCharacterSprite(style, scale, x, y);
+  return renderCharacterSprite(style, scale, x, y, facing);
 }
 
 /**
- * Foreground pointing child silhouette/character used in DISTANT scenes (सः / सा / तत्)
- * pointing distinctly with outstretched arm(s) toward the distant subject.
+ * Clean universal speech bubble (zero written text!) identifying WHO is speaking/asking/answering.
  */
-function renderForegroundPointer(isNearby: boolean) {
+function renderSpeechBubble(
+  x: number,
+  y: number,
+  kind: 'ask' | 'yes' | 'no' | 'reply' | 'command',
+  strokeColor = '#0284C7',
+  tailDir: 'down-left' | 'down-right' = 'down-left',
+  scale = 1,
+  delayClass = '',
+) {
+  const fill =
+    kind === 'yes'
+      ? '#ECFDF5'
+      : kind === 'no'
+        ? '#FFF1F2'
+        : kind === 'reply'
+          ? '#FEF9C3'
+          : '#FFFFFF';
+  const accent =
+    kind === 'yes'
+      ? '#10B981'
+      : kind === 'no'
+        ? '#EF4444'
+        : kind === 'reply'
+          ? '#D97706'
+          : strokeColor;
+
+  return (
+    <g transform={`translate(${x}, ${y}) scale(${scale})`}>
+      <g className={`sf-ab-bubble-pop ${delayClass}`}>
+        <rect x="-24" y="-20" width="48" height="36" rx="16" fill={fill} stroke={accent} strokeWidth="3.2" />
+        {tailDir === 'down-left' ? (
+          <polygon points="-12,14 -18,26 -3,14" fill={fill} stroke={accent} strokeWidth="3" strokeLinejoin="round" />
+        ) : (
+          <polygon points="12,14 18,26 3,14" fill={fill} stroke={accent} strokeWidth="3" strokeLinejoin="round" />
+        )}
+        {/* Cover inner tail stroke seamlessly */}
+        {tailDir === 'down-left' ? (
+          <line x1="-11" y1="14" x2="-4" y2="14" stroke={fill} strokeWidth="4.2" />
+        ) : (
+          <line x1="4" y1="14" x2="11" y2="14" stroke={fill} strokeWidth="4.2" />
+        )}
+
+        {kind === 'ask' && (
+          <g>
+            <path
+              d="M-6 -7 C-6 -14 7 -14 7 -6 C7 -1 0 1 0 5"
+              fill="none"
+              stroke={accent}
+              strokeWidth="4"
+              strokeLinecap="round"
+            />
+            <circle cx="0" cy="10.5" r="2.5" fill={accent} />
+          </g>
+        )}
+        {kind === 'yes' && (
+          <path d="M-10 -1 L-3 6 L11 -8" fill="none" stroke={accent} strokeWidth="4.8" strokeLinecap="round" strokeLinejoin="round" />
+        )}
+        {kind === 'no' && (
+          <path d="M-8 -8 L8 8 M8 -8 L-8 8" stroke={accent} strokeWidth="4.8" strokeLinecap="round" />
+        )}
+        {kind === 'reply' && (
+          <g fill={accent}>
+            <circle cx="-9" cy="-2" r="3.4" />
+            <circle cx="0" cy="-2" r="3.4" />
+            <circle cx="9" cy="-2" r="3.4" />
+          </g>
+        )}
+        {kind === 'command' && (
+          <g>
+            <path d="M-10 -2 L8 -2 M2 -8 L9 -2 L2 4" fill="none" stroke={accent} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
+        )}
+      </g>
+    </g>
+  );
+}
+
+/**
+ * Foreground pointing child/questioner used in DISTANT & NEARBY scenes (सः/सा/तत्/एषः/एषा/एतत्)
+ * visibly looking and pointing toward the discussed subject with an animated '?' speech bubble.
+ */
+function renderForegroundPointer(
+  isNearby: boolean,
+  bubbleKind: 'ask' | 'yes' | 'no' | 'reply' | 'none' = 'ask',
+) {
   if (isNearby) {
-    // Close-up presenter standing right next to subject on the left with open welcoming hand
+    // Close-up speaker standing right next to subject on the left, looking right & gesturing
     return (
-      <g transform="translate(106, 148) scale(1.25)">
+      <g transform="translate(104, 148) scale(1.2)">
         <ellipse cx="0" cy="52" rx="32" ry="8" fill="#0F172A" opacity="0.16" />
         {/* Torso */}
         <path d="M-24 50 L-18 10 Q0 4 18 10 L24 50 Z" fill="#0EA5E9" />
-        {/* Open presenting arm reaching right beside nearby subject */}
-        <path d="M16 18 L52 12" stroke="#E6A87C" strokeWidth="10" strokeLinecap="round" />
-        <circle cx="55" cy="11" r="6" fill="#E6A87C" />
-        {/* Head */}
+        {/* Animated open presenting arm reaching right beside nearby subject */}
+        <g className="sf-ab-point-nudge">
+          <path d="M16 18 L54 12" stroke="#E6A87C" strokeWidth="10" strokeLinecap="round" />
+          <circle cx="57" cy="11" r="6" fill="#E6A87C" />
+        </g>
+        {/* Head clearly turned RIGHT toward the nearby subject */}
         <circle cx="0" cy="-14" r="20" fill="#E6A87C" />
         <path d="M-20 -16 Q-18 -38 0 -36 Q18 -38 20 -16 Q8 -24 -8 -24 Z" fill="#1E293B" />
-        <circle cx="-6" cy="-13" r="2.4" fill="#0F172A" />
-        <circle cx="7" cy="-13" r="2.4" fill="#0F172A" />
-        <path d="M-5 -6 Q1 -1 7 -6" fill="none" stroke="#7C2D12" strokeWidth="2.2" strokeLinecap="round" />
+        <circle cx="-1" cy="-13" r="2.4" fill="#0F172A" />
+        <circle cx="10" cy="-13" r="2.4" fill="#0F172A" />
+        <path d="M0 -6 Q6 -1 11 -6" fill="none" stroke="#7C2D12" strokeWidth="2.2" strokeLinecap="round" />
+        {bubbleKind !== 'none' && renderSpeechBubble(20, -54, bubbleKind, '#0284C7', 'down-left', 0.72)}
       </g>
     );
   }
 
-  // Distant pointer in foreground bottom-left leaning and pointing far toward upper-right
+  // Distant questioner in foreground bottom-left looking up-right & pointing far toward subject
   return (
     <g transform="translate(76, 178) scale(1.12)">
       <ellipse cx="0" cy="48" rx="34" ry="8" fill="#0F172A" opacity="0.2" />
       {/* Outstretched pointing arms aimed clearly at the distant subject */}
-      <path d="M12 10 L66 -22" stroke="#E6A87C" strokeWidth="9" strokeLinecap="round" />
-      <path d="M18 22 L62 -10" stroke="#DDA074" strokeWidth="8" strokeLinecap="round" />
-      {/* Subtle dotted sightline arrow reinforcing distance (zero text!) */}
+      <g className="sf-ab-point-nudge">
+        <path d="M12 10 L66 -22" stroke="#E6A87C" strokeWidth="9" strokeLinecap="round" />
+        <path d="M18 22 L62 -10" stroke="#DDA074" strokeWidth="8" strokeLinecap="round" />
+      </g>
+      {/* Animated dotted sightline arrow reinforcing distance (zero text!) */}
       <path
         d="M78 -28 L165 -68"
         stroke="#FFFFFF"
-        strokeOpacity="0.82"
-        strokeWidth="3"
+        strokeOpacity="0.92"
+        strokeWidth="3.2"
         strokeDasharray="6 7"
         strokeLinecap="round"
+        className="sf-ab-dash-flow"
       />
-      <polygon points="172,-71 159,-72 165,-60" fill="#FFFFFF" opacity="0.9" />
+      <polygon points="172,-71 159,-72 165,-60" fill="#FFFFFF" opacity="0.96" className="sf-ab-badge-pop" />
       {/* Back/side torso of pointing child */}
       <path d="M-24 48 L-18 6 Q0 0 18 8 L24 48 Z" fill="#F97316" />
       <circle cx="0" cy="-16" r="19" fill="#E6A87C" />
       <path d="M-20 -18 Q-18 -38 0 -36 Q18 -38 20 -14 Q4 -12 -14 -12 Z" fill="#1E293B" />
-      <circle cx="9" cy="-16" r="2.3" fill="#0F172A" />
+      {/* Gaze clearly directed toward upper-right target */}
+      <circle cx="5" cy="-17" r="2.1" fill="#0F172A" />
+      <circle cx="13" cy="-17" r="2.1" fill="#0F172A" />
+      <path d="M4 -10 Q9 -7 13 -10" fill="none" stroke="#7C2D12" strokeWidth="1.9" strokeLinecap="round" />
+      {bubbleKind !== 'none' && renderSpeechBubble(18, -56, bubbleKind, '#EA580C', 'down-left', 0.74)}
     </g>
   );
 }
@@ -1126,101 +1241,130 @@ function renderDialogueScene(media: AbhyasaMediaRef) {
   };
 
   if (pose === 'self-role') {
+    // Full TWO-PERSON conversation for भवान् कः? -> अहम् (I) reply!
+    // Left: matching-gender questioner asking '?' -> Right: highlighted listener answering "I am..."
     const roleStyle =
       (media.subjectId && CHARACTER_STYLES[media.subjectId]) || speakerStyle;
+    const isFemaleTarget = roleStyle.isFemale;
+    const questionerStyle: CharacterStyle = {
+      shirt: isFemaleTarget ? '#EC4899' : '#2563EB',
+      accent: '#FDE047',
+      hair: '#1E293B',
+      skin: '#E6A87C',
+      prop: 'none',
+      isFemale: isFemaleTarget,
+      isChild: true,
+    };
+    const accentColor = isFemaleTarget ? '#DB2777' : '#0284C7';
     return (
       <g>
         {renderBackdrop(setting, true)}
-        {/* Warm golden "I / अहम्" self-focus spotlight */}
-        <circle cx="200" cy="126" r="82" fill="#FEF08A" opacity="0.52" />
-        <circle cx="200" cy="126" r="64" fill="#FFFFFF" opacity="0.55" />
-        {/* Self-pointing hand curve from chest inward + cheerful speech ripples */}
+        {/* Warm golden "I / अहम्" reply spotlight on the RIGHT listener who answers */}
+        <circle cx="282" cy="132" r="76" fill="#FEF08A" opacity="0.6" className="sf-ab-near-pulse" />
+        <circle cx="282" cy="132" r="58" fill="#FFFFFF" opacity="0.58" />
+        {/* Subtle golden inward arrows identifying the answering "अहम् (I)" speaker */}
+        <g className="sf-ab-arrow-right">
+          <path d="M196 132 L212 132 M205 124 L213 132 L205 140" fill="none" stroke="#D97706" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+        <g className="sf-ab-arrow-left">
+          <path d="M368 132 L352 132 M359 124 L351 132 L359 140" fill="none" stroke="#D97706" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+        {/* Left: Questioner facing RIGHT, gesturing politely with animated '?' speech bubble */}
+        <g className="sf-ab-speaker-bob">
+          {renderCharacterSprite(questionerStyle, 1.12, 102, 152, 'right')}
+          <g className="sf-ab-point-nudge">
+            <path d="M126 156 L170 142" stroke={questionerStyle.skin} strokeWidth="9" strokeLinecap="round" />
+            <circle cx="174" cy="141" r="6" fill={questionerStyle.skin} />
+          </g>
+        </g>
+        {renderSpeechBubble(130, 56, 'ask', accentColor, 'down-left', 0.92)}
+        {/* Communication flow arc from questioner toward listener */}
         <path
-          d="M156 154 Q174 166 190 156"
+          d="M158 88 Q202 68 236 88"
           fill="none"
-          stroke={roleStyle.skin}
-          strokeWidth="10"
+          stroke={accentColor}
+          strokeWidth="3.8"
           strokeLinecap="round"
+          strokeDasharray="6 6"
+          className="sf-ab-dash-flow"
         />
-        <circle cx="192" cy="154" r="6.5" fill={roleStyle.skin} />
-        {/* Inward self-focus chevron arcs (pure visual cue for अहम्) */}
-        <path
-          d="M124 126 L142 126 M135 118 L143 126 L135 134"
-          fill="none"
-          stroke="#D97706"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M276 126 L258 126 M265 118 L257 126 L265 134"
-          fill="none"
-          stroke="#D97706"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path d="M244 74 Q260 84 244 96" fill="none" stroke="#0284C7" strokeWidth="3.5" strokeLinecap="round" />
-        <path d="M256 66 Q276 84 256 104" fill="none" stroke="#38BDF8" strokeWidth="3" strokeLinecap="round" />
-        {renderCharacterSprite(roleStyle, 1.42, 200, 146)}
+        <polygon points="242,91 230,92 237,81" fill={accentColor} />
+        {/* Right: Addressed role character facing LEFT, replying about self ("अहम्") */}
+        {renderCharacterSprite(roleStyle, 1.26, 282, 146, 'left')}
+        <path d="M250 158 Q266 168 280 158" fill="none" stroke={roleStyle.skin} strokeWidth="8.5" strokeLinecap="round" />
+        <circle cx="282" cy="157" r="5.5" fill={roleStyle.skin} />
+        {renderSpeechBubble(318, 56, 'reply', '#D97706', 'down-right', 0.86, 'sf-ab-delay-2')}
       </g>
     );
   }
 
   if (pose === 'address-male' || pose === 'address-female') {
+    // Two clearly matching-gender characters facing each other:
+    // भवान् कः? = two males facing each other; भवती का? = two females facing each other!
     const isFemaleTarget = pose === 'address-female';
     const fallbackId = isFemaleTarget ? 'female-shikshika' : 'male-shikshakah';
     const targetStyle =
       (media.subjectId && CHARACTER_STYLES[media.subjectId]) || CHARACTER_STYLES[fallbackId];
+    const askerStyle: CharacterStyle = {
+      shirt: isFemaleTarget ? '#EC4899' : '#1D4ED8',
+      accent: '#FDE047',
+      hair: '#1E293B',
+      skin: '#E6A87C',
+      prop: 'none',
+      isFemale: isFemaleTarget,
+      isChild: true,
+    };
+    const accentColor = isFemaleTarget ? '#DB2777' : '#0284C7';
     return (
       <g>
         {renderBackdrop(setting, true)}
         {/* Respectful highlight halo behind the addressed person (भवान् / भवती) */}
         <circle
-          cx="282"
-          cy="128"
+          cx="284"
+          cy="130"
           r="70"
           fill={isFemaleTarget ? '#FBCFE8' : '#BAE6FD'}
-          opacity="0.62"
+          opacity="0.65"
+          className="sf-ab-near-pulse"
         />
-        <circle cx="282" cy="128" r="54" fill="#FFFFFF" opacity="0.48" />
-        {/* Left speaker child politely gesturing open-palm toward addressee */}
-        {renderCharacterSprite(speakerStyle, 1.15, 102, 152)}
-        <path d="M128 158 L178 142" stroke="#E6A87C" strokeWidth="9" strokeLinecap="round" />
-        <circle cx="182" cy="141" r="6" fill="#E6A87C" />
-        {/* Respectful golden-blue/rose addressing arc toward target */}
+        <circle cx="284" cy="130" r="54" fill="#FFFFFF" opacity="0.5" />
+        {/* Left speaker facing RIGHT, gesturing open-palm toward addressee */}
+        <g className="sf-ab-speaker-bob">
+          {renderCharacterSprite(askerStyle, 1.16, 102, 152, 'right')}
+          <g className="sf-ab-point-nudge">
+            <path d="M128 158 L178 142" stroke={askerStyle.skin} strokeWidth="9" strokeLinecap="round" />
+            <circle cx="182" cy="141" r="6" fill={askerStyle.skin} />
+          </g>
+        </g>
+        {/* Crisp universal '?' speech bubble unmistakably marking WHO is asking */}
+        {renderSpeechBubble(132, 54, 'ask', accentColor, 'down-left', 0.96)}
+        {/* Animated respectful addressing arc toward listener */}
         <path
-          d="M148 96 Q202 68 238 96"
+          d="M158 92 Q204 68 238 94"
           fill="none"
-          stroke={isFemaleTarget ? '#DB2777' : '#0284C7'}
+          stroke={accentColor}
           strokeWidth="4.2"
           strokeLinecap="round"
           strokeDasharray="7 6"
+          className="sf-ab-dash-flow"
         />
-        <polygon
-          points="246,100 233,101 240,89"
-          fill={isFemaleTarget ? '#DB2777' : '#0284C7'}
-        />
-        {/* Right addressed person in full role costume */}
-        {renderCharacterSprite(targetStyle, 1.32, 282, 146)}
+        <polygon points="246,98 233,99 240,87" fill={accentColor} />
+        {/* Right addressed person facing LEFT in full role costume */}
+        {renderCharacterSprite(targetStyle, 1.3, 284, 146, 'left')}
       </g>
     );
   }
 
-  if (pose === 'self-intro' || !addresseeRole) {
+  if (pose === 'self-intro' && !addresseeRole) {
     return (
       <g>
         {renderBackdrop(setting, true)}
-        {/* Golden spotlight halo around the self-introducing child */}
-        <circle cx="200" cy="126" r="76" fill="#FEF08A" opacity="0.45" />
+        <circle cx="200" cy="126" r="76" fill="#FEF08A" opacity="0.48" className="sf-ab-near-pulse" />
         <circle cx="200" cy="126" r="62" fill="#FFFFFF" opacity="0.5" />
-        {/* Waving hand */}
         <path d="M232 142 L262 108" stroke="#E6A87C" strokeWidth="10" strokeLinecap="round" />
         <circle cx="265" cy="104" r="7" fill="#E6A87C" />
-        {/* Speech sound-wave arcs (no text) */}
-        <path d="M242 74 Q256 84 242 96" fill="none" stroke="#0284C7" strokeWidth="3.5" strokeLinecap="round" />
-        <path d="M254 66 Q274 84 254 104" fill="none" stroke="#38BDF8" strokeWidth="3" strokeLinecap="round" />
-        {renderCharacterSprite(speakerStyle, 1.48, 200, 146)}
+        {renderSpeechBubble(268, 58, 'reply', '#D97706', 'down-left', 0.9)}
+        {renderCharacterSprite(speakerStyle, 1.46, 200, 146, 'center')}
       </g>
     );
   }
@@ -1231,54 +1375,71 @@ function renderDialogueScene(media: AbhyasaMediaRef) {
     hair: '#1E293B',
     skin: '#DDA074',
     prop: 'none',
-    isFemale: addresseeRole === 'girl',
+    isFemale: (addresseeRole ?? (speakerRole === 'boy' ? 'girl' : 'boy')) === 'girl',
     isChild: true,
   };
 
   const isAsking = pose === 'ask-male' || pose === 'ask-female';
+  const accentColor = addresseeStyle.isFemale ? '#DB2777' : '#0284C7';
 
   return (
     <g>
       {renderBackdrop(setting, true)}
-      {/* Focus halo: highlights the addressee when asking (भवतः/भवत्याः), or highlights the replying speaker */}
+      {/* Focus halo: highlights addressee when asking (भवतः/भवत्याः), or highlights replying speaker (मम नाम) */}
       <circle
-        cx={isAsking ? 286 : 116}
+        cx={isAsking ? 286 : 114}
         cy="128"
-        r="66"
-        fill={isAsking ? (addresseeRole === 'girl' ? '#FBCFE8' : '#BAE6FD') : '#FEF08A'}
-        opacity="0.55"
+        r="68"
+        fill={isAsking ? (addresseeStyle.isFemale ? '#FBCFE8' : '#BAE6FD') : '#FEF08A'}
+        opacity="0.58"
+        className="sf-ab-near-pulse"
       />
 
-      {/* Left character (Speaker) */}
-      {renderCharacterSprite(speakerStyle, 1.24, 114, 148)}
+      {/* Left character (Speaker) facing RIGHT */}
+      <g className={isAsking ? 'sf-ab-speaker-bob' : ''}>
+        {renderCharacterSprite(speakerStyle, 1.24, 114, 148, 'right')}
+      </g>
 
-      {/* Right character (Addressee) */}
-      {renderCharacterSprite(addresseeStyle, 1.24, 286, 148)}
+      {/* Right character (Listener / Addressee) facing LEFT */}
+      <g className={!isAsking ? 'sf-ab-speaker-bob' : ''}>
+        {renderCharacterSprite(addresseeStyle, 1.24, 286, 148, 'left')}
+      </g>
 
-      {/* Visual gesture & conversation arc between them (zero text!) */}
+      {/* Visual gesture, speech bubble & conversation arc between them (zero text!) */}
       {isAsking ? (
         <g>
-          {/* Left child gesturing politely toward Right child */}
-          <path d="M142 156 L186 144" stroke="#E6A87C" strokeWidth="8" strokeLinecap="round" />
-          {/* Curved conversation arrow with question-spark dot */}
+          <g className="sf-ab-point-nudge">
+            <path d="M142 156 L186 144" stroke={speakerStyle.skin} strokeWidth="8" strokeLinecap="round" />
+            <circle cx="189" cy="143" r="5.5" fill={speakerStyle.skin} />
+          </g>
+          {renderSpeechBubble(136, 52, 'ask', accentColor, 'down-left', 0.94)}
           <path
-            d="M156 98 Q200 72 242 98"
+            d="M164 92 Q204 70 242 96"
             fill="none"
-            stroke={addresseeRole === 'girl' ? '#DB2777' : '#0284C7'}
+            stroke={accentColor}
             strokeWidth="4"
             strokeLinecap="round"
             strokeDasharray="6 6"
+            className="sf-ab-dash-flow"
           />
-          <polygon
-            points="248,101 236,102 243,91"
-            fill={addresseeRole === 'girl' ? '#DB2777' : '#0284C7'}
-          />
+          <polygon points="248,100 236,101 243,89" fill={accentColor} />
         </g>
       ) : (
         <g>
-          {/* Replying speech waves from left speaker back to friend */}
-          <path d="M154 92 Q170 104 154 116" fill="none" stroke="#10B981" strokeWidth="3.8" strokeLinecap="round" />
-          <path d="M166 84 Q188 104 166 124" fill="none" stroke="#34D399" strokeWidth="3.2" strokeLinecap="round" />
+          {/* Replying speaker waving & answering with friendly speech bubble while friend listens */}
+          <path d="M140 156 Q162 162 178 148" stroke={speakerStyle.skin} strokeWidth="8" strokeLinecap="round" fill="none" />
+          <circle cx="181" cy="146" r="5.5" fill={speakerStyle.skin} />
+          {renderSpeechBubble(142, 52, 'reply', '#D97706', 'down-left', 0.92)}
+          <path
+            d="M166 94 Q202 74 238 94"
+            fill="none"
+            stroke="#10B981"
+            strokeWidth="3.8"
+            strokeLinecap="round"
+            strokeDasharray="6 6"
+            className="sf-ab-dash-flow"
+          />
+          <polygon points="244,97 232,98 238,87" fill="#10B981" />
         </g>
       )}
     </g>
@@ -1301,20 +1462,24 @@ function renderConfirmScene(
       <g>
         {renderBackdrop(setting, true)}
         {/* Bright emerald confirmation glow */}
-        <circle cx="200" cy="128" r="82" fill="#BBF7D0" opacity="0.68" />
-        <circle cx="200" cy="128" r="64" fill="#FFFFFF" opacity="0.65" />
-        {renderSubject(media.subjectId, 1.48, 186, 138)}
+        <circle cx="272" cy="132" r="76" fill="#BBF7D0" opacity="0.68" className="sf-ab-near-pulse" />
+        <circle cx="272" cy="132" r="58" fill="#FFFFFF" opacity="0.65" />
+        {/* Speaker confirming YES (आम्) while pointing right at the subject */}
+        {renderForegroundPointer(true, 'yes')}
+        {renderSubject(media.subjectId, 1.32, 272, 138, 'left')}
         {/* Bold unmistakable emerald checkmark medal (आम्) */}
-        <g transform="translate(310, 74)">
-          <circle cx="0" cy="0" r="34" fill="#10B981" stroke="#FFFFFF" strokeWidth="5" />
-          <path
-            d="M-15 1 L-4 12 L17 -11"
-            fill="none"
-            stroke="#FFFFFF"
-            strokeWidth="7"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+        <g transform="translate(342, 54)">
+          <g className="sf-ab-badge-pop">
+            <circle cx="0" cy="0" r="28" fill="#10B981" stroke="#FFFFFF" strokeWidth="4.5" />
+            <path
+              d="M-12 1 L-3 10 L13 -9"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </g>
         </g>
       </g>
     );
@@ -1343,46 +1508,53 @@ function renderConfirmScene(
               {renderSubject(claimedId, 0.98, 98, 128)}
               {/* Red X badge */}
               <g transform="translate(148, 56)">
-                <circle cx="0" cy="0" r="22" fill="#EF4444" stroke="#FFFFFF" strokeWidth="3.5" />
-                <path
-                  d="M-9 -9 L9 9 M9 -9 L-9 9"
-                  stroke="#FFFFFF"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                />
+                <g className="sf-ab-badge-pop">
+                  <circle cx="0" cy="0" r="22" fill="#EF4444" stroke="#FFFFFF" strokeWidth="3.5" />
+                  <path
+                    d="M-9 -9 L9 9 M9 -9 L-9 9"
+                    stroke="#FFFFFF"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                  />
+                </g>
               </g>
             </g>
-            {/* Center arrow showing correction to actual subject */}
-            <path
-              d="M180 120 L214 120 M205 110 L216 120 L205 130"
-              fill="none"
-              stroke="#0F172A"
-              strokeOpacity="0.45"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
+            {/* Center animated arrow showing correction to actual subject */}
+            <g className="sf-ab-arrow-right">
+              <path
+                d="M180 120 L214 120 M205 110 L216 120 L205 130"
+                fill="none"
+                stroke="#0F172A"
+                strokeOpacity="0.55"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </g>
             {/* Right: Actual real subject highlighted clearly */}
             <g>
-              <circle cx="302" cy="126" r="72" fill="#DCFCE7" opacity="0.72" />
+              <circle cx="302" cy="126" r="72" fill="#DCFCE7" opacity="0.72" className="sf-ab-near-pulse" />
               <circle cx="302" cy="126" r="56" fill="#FFFFFF" opacity="0.7" />
               {renderSubject(media.subjectId, 1.24, 302, 134)}
             </g>
           </>
         ) : (
           <>
-            <circle cx="190" cy="128" r="78" fill="#FFE4E6" opacity="0.65" />
-            <circle cx="190" cy="128" r="62" fill="#FFFFFF" opacity="0.68" />
-            {renderSubject(media.subjectId, 1.44, 186, 138)}
+            <circle cx="272" cy="132" r="74" fill="#FFE4E6" opacity="0.65" />
+            <circle cx="272" cy="132" r="58" fill="#FFFFFF" opacity="0.68" />
+            {renderForegroundPointer(true, 'no')}
+            {renderSubject(media.subjectId, 1.32, 272, 138, 'left')}
             {/* Unmistakable red X medal (न) */}
-            <g transform="translate(310, 74)">
-              <circle cx="0" cy="0" r="34" fill="#EF4444" stroke="#FFFFFF" strokeWidth="5" />
-              <path
-                d="M-13 -13 L13 13 M13 -13 L-13 13"
-                stroke="#FFFFFF"
-                strokeWidth="7"
-                strokeLinecap="round"
-              />
+            <g transform="translate(342, 54)">
+              <g className="sf-ab-badge-pop">
+                <circle cx="0" cy="0" r="28" fill="#EF4444" stroke="#FFFFFF" strokeWidth="4.5" />
+                <path
+                  d="M-11 -11 L11 11 M11 -11 L-11 11"
+                  stroke="#FFFFFF"
+                  strokeWidth="6"
+                  strokeLinecap="round"
+                />
+              </g>
             </g>
           </>
         )}
@@ -1390,25 +1562,27 @@ function renderConfirmScene(
     );
   }
 
-  // confirm-ask (वा?): Curious child gesturing toward subject with a clear glowing '?' icon badge
+  // confirm-ask (वा?): Curious speaker gesturing toward subject with animated '?' speech bubble
   return (
     <g>
       {renderBackdrop(setting, true)}
-      <circle cx="268" cy="132" r="72" fill="#FEF3C7" opacity="0.65" />
+      <circle cx="268" cy="132" r="72" fill="#FEF3C7" opacity="0.65" className="sf-ab-near-pulse" />
       <circle cx="268" cy="132" r="56" fill="#FFFFFF" opacity="0.65" />
-      {renderForegroundPointer(true)}
-      {renderSubject(media.subjectId, 1.32, 272, 138)}
+      {renderForegroundPointer(true, 'ask')}
+      {renderSubject(media.subjectId, 1.32, 272, 138, 'left')}
       {/* Glowing amber-blue question bubble emblem (वा?) */}
-      <g transform="translate(336, 56)">
-        <circle cx="0" cy="0" r="30" fill="#F59E0B" stroke="#FFFFFF" strokeWidth="4.5" />
-        <path
-          d="M-8 -8 C-8 -16 9 -16 9 -7 C9 -1 0 1 0 7"
-          fill="none"
-          stroke="#FFFFFF"
-          strokeWidth="5.5"
-          strokeLinecap="round"
-        />
-        <circle cx="0" cy="16" r="3.4" fill="#FFFFFF" />
+      <g transform="translate(342, 54)">
+        <g className="sf-ab-far-bob">
+          <circle cx="0" cy="0" r="28" fill="#F59E0B" stroke="#FFFFFF" strokeWidth="4.5" />
+          <path
+            d="M-7 -7 C-7 -15 8 -15 8 -6 C8 -1 0 1 0 6"
+            fill="none"
+            stroke="#FFFFFF"
+            strokeWidth="5"
+            strokeLinecap="round"
+          />
+          <circle cx="0" cy="14" r="3" fill="#FFFFFF" />
+        </g>
       </g>
     </g>
   );
@@ -1493,21 +1667,25 @@ function renderPresenceScene(media: AbhyasaMediaRef, isPresent: boolean) {
       {renderContainer()}
       {isPresent ? (
         <g>
-          <circle cx="200" cy="112" r="56" fill="#DCFCE7" opacity="0.72" />
+          <circle cx="200" cy="112" r="56" fill="#DCFCE7" opacity="0.72" className="sf-ab-near-pulse" />
           {renderSubject(media.subjectId, 1.18, 200, 114)}
           <g transform="translate(332, 54)">
-            <circle cx="0" cy="0" r="28" fill="#10B981" stroke="#FFFFFF" strokeWidth="4.5" />
-            <path d="M-12 1 L-3 10 L13 -9" fill="none" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+            <g className="sf-ab-badge-pop">
+              <circle cx="0" cy="0" r="28" fill="#10B981" stroke="#FFFFFF" strokeWidth="4.5" />
+              <path d="M-12 1 L-3 10 L13 -9" fill="none" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+            </g>
           </g>
         </g>
       ) : (
         <g>
-          {/* Dashed ghost ring showing clearly nothing is there (नास्ति) */}
-          <circle cx="200" cy="112" r="46" fill="#FFF1F2" fillOpacity="0.65" stroke="#FB7185" strokeWidth="3.5" strokeDasharray="8 6" />
-          <g opacity="0.22">{renderSubject(media.subjectId, 0.96, 200, 114)}</g>
+          {/* Dashed empty silhouette showing unmistakably nothing is there (नास्ति) */}
+          <circle cx="200" cy="112" r="48" fill="#FFF1F2" fillOpacity="0.72" stroke="#FB7185" strokeWidth="3.5" strokeDasharray="8 6" className="sf-ab-empty-shimmer" />
+          <g opacity="0.08">{renderSubject(media.subjectId, 0.96, 200, 114)}</g>
           <g transform="translate(332, 54)">
-            <circle cx="0" cy="0" r="28" fill="#EF4444" stroke="#FFFFFF" strokeWidth="4.5" />
-            <path d="M-11 -11 L11 11 M11 -11 L-11 11" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" />
+            <g className="sf-ab-badge-pop">
+              <circle cx="0" cy="0" r="28" fill="#EF4444" stroke="#FFFFFF" strokeWidth="4.5" />
+              <path d="M-11 -11 L11 11 M11 -11 L-11 11" stroke="#FFFFFF" strokeWidth="6" strokeLinecap="round" />
+            </g>
           </g>
         </g>
       )}
@@ -1533,15 +1711,17 @@ function renderLocationScene(
     return (
       <g>
         {renderBackdrop(setting, true)}
-        {/* Green pinpoint rings directly under nearby subject (अत्र) */}
-        <ellipse cx="268" cy="192" rx="68" ry="18" fill="#22C55E" opacity="0.28" />
-        <ellipse cx="268" cy="192" rx="44" ry="11" fill="#16A34A" opacity="0.45" />
-        {renderForegroundPointer(true)}
-        {renderSubject(media.subjectId, 1.28, 268, 134)}
-        {/* Downward location pin directly above subject */}
+        {/* Pulsing green pinpoint rings directly under nearby subject (अत्र) */}
+        <ellipse cx="268" cy="192" rx="68" ry="18" fill="#22C55E" opacity="0.28" className="sf-ab-pin-ring" />
+        <ellipse cx="268" cy="192" rx="44" ry="11" fill="#16A34A" opacity="0.48" />
+        {renderForegroundPointer(true, 'reply')}
+        {renderSubject(media.subjectId, 1.28, 268, 134, 'left')}
+        {/* Downward location pin gently bouncing directly above subject */}
         <g transform="translate(268, 42)">
-          <path d="M0 24 C-14 8 -18 -4 -18 -10 A18 18 0 1 1 18 -10 C18 -4 14 8 0 24 Z" fill="#10B981" stroke="#FFFFFF" strokeWidth="3" />
-          <circle cx="0" cy="-10" r="6" fill="#FFFFFF" />
+          <g className="sf-ab-arrow-down">
+            <path d="M0 24 C-14 8 -18 -4 -18 -10 A18 18 0 1 1 18 -10 C18 -4 14 8 0 24 Z" fill="#10B981" stroke="#FFFFFF" strokeWidth="3" />
+            <circle cx="0" cy="-10" r="6" fill="#FFFFFF" />
+          </g>
         </g>
       </g>
     );
@@ -1551,13 +1731,15 @@ function renderLocationScene(
     return (
       <g>
         {renderBackdrop(setting, false)}
-        <circle cx="298" cy="108" r="46" fill="#FFFFFF" opacity="0.55" />
+        <circle cx="298" cy="108" r="46" fill="#FFFFFF" opacity="0.58" className="sf-ab-near-pulse" />
         {renderSubject(media.subjectId, 0.72, 298, 108)}
         <g transform="translate(298, 44) scale(0.75)">
-          <path d="M0 24 C-14 8 -18 -4 -18 -10 A18 18 0 1 1 18 -10 C18 -4 14 8 0 24 Z" fill="#0284C7" stroke="#FFFFFF" strokeWidth="3" />
-          <circle cx="0" cy="-10" r="6" fill="#FFFFFF" />
+          <g className="sf-ab-far-bob">
+            <path d="M0 24 C-14 8 -18 -4 -18 -10 A18 18 0 1 1 18 -10 C18 -4 14 8 0 24 Z" fill="#0284C7" stroke="#FFFFFF" strokeWidth="3" />
+            <circle cx="0" cy="-10" r="6" fill="#FFFFFF" />
+          </g>
         </g>
-        {renderForegroundPointer(false)}
+        {renderForegroundPointer(false, 'reply')}
       </g>
     );
   }
@@ -1566,15 +1748,17 @@ function renderLocationScene(
     return (
       <g>
         {renderBackdrop(setting, true)}
-        {/* Searching scene with ghosted target & golden '?' compass (कुत्र?) */}
-        <g opacity="0.32">{renderSubject(media.subjectId, 1.05, 118, 132)}</g>
-        <circle cx="118" cy="132" r="52" fill="none" stroke="#F59E0B" strokeWidth="4" strokeDasharray="8 6" />
+        {/* Searching scene with ghosted target & scanning golden '?' magnifying glass (कुत्र?) */}
+        <g opacity="0.22">{renderSubject(media.subjectId, 1.05, 118, 132)}</g>
+        <circle cx="118" cy="132" r="52" fill="none" stroke="#F59E0B" strokeWidth="4" strokeDasharray="8 6" className="sf-ab-dash-flow" />
         {/* Large magnifying glass + question mark */}
         <g transform="translate(274, 114)">
-          <circle cx="0" cy="0" r="46" fill="#FEF3C7" stroke="#D97706" strokeWidth="6" />
-          <line x1="34" y1="34" x2="64" y2="64" stroke="#92400E" strokeWidth="10" strokeLinecap="round" />
-          <path d="M-11 -12 C-11 -24 13 -24 13 -10 C13 -1 0 2 0 11" fill="none" stroke="#B45309" strokeWidth="7" strokeLinecap="round" />
-          <circle cx="0" cy="23" r="4.5" fill="#B45309" />
+          <g className="sf-ab-mag-scan">
+            <circle cx="0" cy="0" r="46" fill="#FEF3C7" stroke="#D97706" strokeWidth="6" />
+            <line x1="34" y1="34" x2="64" y2="64" stroke="#92400E" strokeWidth="10" strokeLinecap="round" />
+            <path d="M-11 -12 C-11 -24 13 -24 13 -10 C13 -1 0 2 0 11" fill="none" stroke="#B45309" strokeWidth="7" strokeLinecap="round" />
+            <circle cx="0" cy="23" r="4.5" fill="#B45309" />
+          </g>
         </g>
       </g>
     );
@@ -1585,15 +1769,17 @@ function renderLocationScene(
       <g>
         {renderBackdrop(setting, true)}
         {/* Left box: NOT here (empty dashed spot) */}
-        <rect x="28" y="48" width="136" height="148" rx="20" fill="#FFF1F2" stroke="#FB7185" strokeWidth="3.5" strokeDasharray="7 5" />
-        <g opacity="0.18">{renderSubject(media.subjectId, 0.85, 96, 124)}</g>
+        <rect x="28" y="48" width="136" height="148" rx="20" fill="#FFF1F2" stroke="#FB7185" strokeWidth="3.5" strokeDasharray="7 5" className="sf-ab-empty-shimmer" />
+        <g opacity="0.09">{renderSubject(media.subjectId, 0.85, 96, 124)}</g>
         <g transform="translate(142, 68)">
           <circle cx="0" cy="0" r="18" fill="#EF4444" stroke="#FFFFFF" strokeWidth="3" />
           <path d="M-7 -7 L7 7 M7 -7 L-7 7" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" />
         </g>
-        {/* Curved transfer arrow to ANOTHER place (अन्यत्र) */}
-        <path d="M170 118 Q200 84 228 118" fill="none" stroke="#7C3AED" strokeWidth="5" strokeLinecap="round" />
-        <polygon points="234,122 221,123 228,110" fill="#7C3AED" />
+        {/* Curved animated transfer arrow to ANOTHER place (अन्यत्र) */}
+        <g className="sf-ab-arrow-right">
+          <path d="M170 118 Q200 84 228 118" fill="none" stroke="#7C3AED" strokeWidth="5" strokeLinecap="round" />
+          <polygon points="234,122 221,123 228,110" fill="#7C3AED" />
+        </g>
         {/* Right separate box: Subject is ELSEWHERE */}
         <rect x="236" y="48" width="136" height="148" rx="20" fill="#EDE9FE" stroke="#7C3AED" strokeWidth="4" />
         {renderSubject(media.subjectId, 1.05, 304, 124)}
@@ -1601,16 +1787,16 @@ function renderLocationScene(
     );
   }
 
-  // location-everywhere (सर्वत्र): Harmonious spread across all corners & center
+  // location-everywhere (सर्वत्र): Staggered gentle glow spread across all corners & center
   return (
     <g>
       {renderBackdrop(setting, false)}
-      <circle cx="200" cy="120" r="98" fill="#FEF08A" opacity="0.22" />
-      {renderSubject(media.subjectId, 0.72, 86, 82)}
-      {renderSubject(media.subjectId, 0.72, 314, 82)}
-      {renderSubject(media.subjectId, 0.78, 92, 174)}
-      {renderSubject(media.subjectId, 0.78, 308, 174)}
-      {renderSubject(media.subjectId, 0.92, 200, 126)}
+      <circle cx="200" cy="120" r="98" fill="#FEF08A" opacity="0.22" className="sf-ab-near-pulse" />
+      <g className="sf-ab-every-pop">{renderSubject(media.subjectId, 0.72, 86, 82)}</g>
+      <g className="sf-ab-every-pop sf-ab-delay-1">{renderSubject(media.subjectId, 0.72, 314, 82)}</g>
+      <g className="sf-ab-every-pop sf-ab-delay-2">{renderSubject(media.subjectId, 0.78, 92, 174)}</g>
+      <g className="sf-ab-every-pop sf-ab-delay-3">{renderSubject(media.subjectId, 0.78, 308, 174)}</g>
+      <g className="sf-ab-every-pop sf-ab-delay-4">{renderSubject(media.subjectId, 0.92, 200, 126)}</g>
     </g>
   );
 }
@@ -1624,18 +1810,23 @@ function renderPossessionScene(media: AbhyasaMediaRef, isAsk: boolean) {
 
   if (isAsk) {
     const isFemaleAsk = media.speakerRole === 'girl';
+    const accentColor = isFemaleAsk ? '#DB2777' : '#0284C7';
     return (
       <g>
         {renderBackdrop(setting, true)}
-        {/* Mystery owner silhouette with ? on left */}
-        <circle cx="110" cy="126" r="60" fill={isFemaleAsk ? '#FCE7F3' : '#E0F2FE'} stroke={isFemaleAsk ? '#DB2777' : '#0284C7'} strokeWidth="4" strokeDasharray="8 6" />
-        <path d="M98 112 C98 96 124 96 124 112 C124 124 110 128 110 138" fill="none" stroke={isFemaleAsk ? '#BE185D' : '#0369A1'} strokeWidth="7" strokeLinecap="round" />
-        <circle cx="110" cy="152" r="5" fill={isFemaleAsk ? '#BE185D' : '#0369A1'} />
+        {/* Mystery owner silhouette with ? in center-left */}
+        <circle cx="144" cy="118" r="52" fill={isFemaleAsk ? '#FCE7F3' : '#E0F2FE'} stroke={accentColor} strokeWidth="4" strokeDasharray="8 6" className="sf-ab-empty-shimmer" />
+        <path d="M134 106 C134 91 157 91 157 106 C157 117 144 121 144 130" fill="none" stroke={isFemaleAsk ? '#BE185D' : '#0369A1'} strokeWidth="6.5" strokeLinecap="round" />
+        <circle cx="144" cy="143" r="4.6" fill={isFemaleAsk ? '#BE185D' : '#0369A1'} />
         {/* Golden linking dashed line */}
-        <line x1="172" y1="126" x2="226" y2="126" stroke="#F59E0B" strokeWidth="5" strokeDasharray="7 6" strokeLinecap="round" />
+        <line x1="198" y1="118" x2="242" y2="118" stroke="#F59E0B" strokeWidth="5" strokeDasharray="7 6" strokeLinecap="round" className="sf-ab-dash-flow" />
         {/* Owned object on right */}
-        <circle cx="294" cy="126" r="64" fill="#FFFFFF" opacity="0.82" />
-        {renderSubject(media.subjectId, 1.32, 294, 126)}
+        <circle cx="304" cy="118" r="58" fill="#FFFFFF" opacity="0.86" />
+        {renderSubject(media.subjectId, 1.2, 304, 118)}
+        {/* Foreground questioner asking "Whose is this?" (कस्य / कस्याः?) */}
+        <g transform="translate(-8, 18) scale(0.76)">
+          {renderForegroundPointer(false, 'ask')}
+        </g>
       </g>
     );
   }
@@ -1683,107 +1874,225 @@ function renderPossessionScene(media: AbhyasaMediaRef, isAsk: boolean) {
 /**
  * Verb action overlay glyphs for Section 4 क्रियापदानि (all 10 verbs: go, come, read, write, eat, drink, stand, sit, play, run).
  */
-function renderVerbActionOverlay(verb: NonNullable<AbhyasaMediaRef['actionVerb']>, x: number, y: number) {
+function renderGoDestination(setting: AbhyasaBackdropId) {
+  switch (setting) {
+    case 'schoolyard':
+      return (
+        <g transform="translate(106, -4) scale(0.44)">
+          <rect x="-28" y="-4" width="56" height="38" rx="3" fill="#E0F2FE" stroke="#0284C7" strokeWidth="3" />
+          <polygon points="-36,-2 0,-28 36,-2" fill="#2563EB" />
+          <rect x="-8" y="14" width="16" height="20" fill="#1E40AF" />
+          <line x1="0" y1="-28" x2="0" y2="-46" stroke="#475569" strokeWidth="3" />
+          <polygon points="0,-46 18,-40 0,-34" fill="#F59E0B" />
+        </g>
+      );
+    case 'garden':
+      return (
+        <g transform="translate(106, -2) scale(0.44)">
+          <rect x="-6" y="8" width="12" height="28" rx="3" fill="#92400E" />
+          <circle cx="0" cy="-6" r="24" fill="#22C55E" stroke="#15803D" strokeWidth="3" />
+          <circle cx="-12" cy="-8" r="6" fill="#F472B6" />
+          <circle cx="10" cy="-2" r="5" fill="#FACC15" />
+          <circle cx="-2" cy="8" r="5" fill="#FB7185" />
+        </g>
+      );
+    case 'village':
+      return (
+        <g transform="translate(106, -2) scale(0.44)">
+          <rect x="-24" y="2" width="48" height="32" rx="3" fill="#FDE68A" stroke="#B45309" strokeWidth="3" />
+          <polygon points="-28,4 0,-32 28,4" fill="#F97316" stroke="#C2410C" strokeWidth="2.5" />
+          <line x1="0" y1="-32" x2="0" y2="-48" stroke="#92400E" strokeWidth="3" />
+          <polygon points="0,-48 18,-42 0,-36" fill="#EF4444" />
+          <path d="M-8 34 L-8 16 Q0 8 8 16 L8 34 Z" fill="#92400E" />
+        </g>
+      );
+    case 'riverside':
+      return (
+        <g transform="translate(106, 8) scale(0.46)">
+          <ellipse cx="0" cy="14" rx="36" ry="18" fill="#38BDF8" stroke="#0284C7" strokeWidth="3" />
+          <path d="M-24 10 Q-12 2 0 10 Q12 18 24 10" fill="none" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" />
+          <path d="M-18 22 Q-6 16 6 22 Q18 28 24 22" fill="none" stroke="#E0F2FE" strokeWidth="3" strokeLinecap="round" />
+        </g>
+      );
+    case 'market':
+      return (
+        <g transform="translate(106, -2) scale(0.44)">
+          <rect x="-26" y="4" width="52" height="30" rx="3" fill="#FEF3C7" stroke="#D97706" strokeWidth="3" />
+          <path d="M-32 6 L-26 -14 L26 -14 L32 6 Z" fill="#EF4444" stroke="#B91C1C" strokeWidth="2.5" />
+          <rect x="-12" y="-14" width="12" height="20" fill="#FFFFFF" opacity="0.8" />
+          <rect x="12" y="-14" width="12" height="20" fill="#FFFFFF" opacity="0.8" />
+        </g>
+      );
+    case 'park':
+      return (
+        <g transform="translate(106, 0) scale(0.44)">
+          <ellipse cx="0" cy="24" rx="34" ry="10" fill="#4ADE80" />
+          <circle cx="0" cy="2" r="16" fill="#FACC15" stroke="#CA8A04" strokeWidth="3" />
+          <path d="M-14 -4 Q0 8 14 -4" fill="none" stroke="#EF4444" strokeWidth="4" />
+        </g>
+      );
+    case 'classroom':
+      return (
+        <g transform="translate(106, -2) scale(0.44)">
+          <rect x="-28" y="-10" width="56" height="42" rx="4" fill="#1E293B" stroke="#92400E" strokeWidth="4" />
+          <rect x="-20" y="-2" width="12" height="26" rx="2" fill="#38BDF8" />
+          <rect x="-4" y="-2" width="12" height="26" rx="2" fill="#F59E0B" />
+          <rect x="12" y="-2" width="10" height="26" rx="2" fill="#22C55E" />
+        </g>
+      );
+    case 'courtyard':
+    default:
+      return (
+        <g transform="translate(106, -4) scale(0.44)">
+          <rect x="-24" y="-2" width="48" height="36" fill="#FEF3C7" stroke="#D97706" strokeWidth="3" />
+          <polygon points="-32,0 0,-26 32,0" fill="#EA580C" />
+          <rect x="-8" y="14" width="16" height="20" fill="#92400E" />
+        </g>
+      );
+  }
+}
+
+function getVerbActorAnimClass(verb: NonNullable<AbhyasaMediaRef['actionVerb']>): string {
+  switch (verb) {
+    case 'go': return 'sf-ab-act-walk-right';
+    case 'come': return 'sf-ab-act-walk-left';
+    case 'run': return 'sf-ab-act-run';
+    case 'stand': return 'sf-ab-act-stand';
+    case 'sit': return 'sf-ab-act-sit';
+    case 'play': return 'sf-ab-act-play';
+    case 'read':
+    case 'write': return 'sf-ab-act-nod';
+    case 'eat':
+    case 'drink': return 'sf-ab-act-eat';
+    default: return '';
+  }
+}
+
+function renderVerbActionOverlay(
+  verb: NonNullable<AbhyasaMediaRef['actionVerb']>,
+  x: number,
+  y: number,
+  setting: AbhyasaBackdropId = 'courtyard',
+) {
   switch (verb) {
     case 'go':
       return (
         <g transform={`translate(${x}, ${y})`}>
-          {/* Forward stepping trail + rightward departure arrows toward distant house/gate */}
-          <path d="M36 16 L84 16 M72 6 L86 16 L72 26" fill="none" stroke="#0284C7" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M44 30 L74 30" fill="none" stroke="#38BDF8" strokeWidth="4" strokeLinecap="round" strokeDasharray="5 5" />
-          <g transform="translate(106, -4) scale(0.42)">
-            <rect x="-24" y="-2" width="48" height="36" fill="#FEF3C7" stroke="#D97706" strokeWidth="3" />
-            <polygon points="-32,0 0,-26 32,0" fill="#EA580C" />
+          {/* Forward stepping trail + animated rightward departure arrows toward setting-matched destination */}
+          <g className="sf-ab-arrow-right">
+            <path d="M36 16 L82 16 M70 6 L84 16 L70 26" fill="none" stroke="#0284C7" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M44 30 L74 30" fill="none" stroke="#38BDF8" strokeWidth="4" strokeLinecap="round" strokeDasharray="5 5" />
           </g>
+          {renderGoDestination(setting)}
         </g>
       );
     case 'come':
       return (
         <g transform={`translate(${x}, ${y})`}>
-          {/* Welcoming inward arrows coming toward home/foreground */}
-          <path d="M90 16 L42 16 M54 6 L40 16 L54 26" fill="none" stroke="#10B981" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M84 30 L54 30" fill="none" stroke="#34D399" strokeWidth="4" strokeLinecap="round" strokeDasharray="5 5" />
-          <circle cx="96" cy="16" r="8" fill="#10B981" opacity="0.4" />
+          {/* Welcoming inward arrows moving toward home/foreground */}
+          <g className="sf-ab-arrow-left">
+            <path d="M90 16 L42 16 M54 6 L40 16 L54 26" fill="none" stroke="#10B981" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+            <path d="M84 30 L54 30" fill="none" stroke="#34D399" strokeWidth="4" strokeLinecap="round" strokeDasharray="5 5" />
+          </g>
+          <circle cx="96" cy="16" r="8" fill="#10B981" opacity="0.45" className="sf-ab-pin-ring" />
         </g>
       );
     case 'read':
       return (
         <g transform={`translate(${x}, ${y})`}>
-          {/* Open book held in front with sparkle focus lines */}
-          <path d="M-28 18 Q-14 8 0 18 Q14 8 28 18 L28 44 Q14 34 0 44 Q-14 34 -28 44 Z" fill="#FFFFFF" stroke="#2563EB" strokeWidth="3.5" />
-          <line x1="0" y1="18" x2="0" y2="44" stroke="#2563EB" strokeWidth="2.5" />
-          <line x1="-20" y1="28" x2="-6" y2="28" stroke="#94A3B8" strokeWidth="2.5" />
-          <line x1="6" y1="28" x2="20" y2="28" stroke="#94A3B8" strokeWidth="2.5" />
+          {/* Gently breathing open book held in front */}
+          <g className="sf-ab-read-book">
+            <path d="M-28 18 Q-14 8 0 18 Q14 8 28 18 L28 44 Q14 34 0 44 Q-14 34 -28 44 Z" fill="#FFFFFF" stroke="#2563EB" strokeWidth="3.5" />
+            <line x1="0" y1="18" x2="0" y2="44" stroke="#2563EB" strokeWidth="2.5" />
+            <line x1="-20" y1="28" x2="-6" y2="28" stroke="#94A3B8" strokeWidth="2.5" />
+            <line x1="6" y1="28" x2="20" y2="28" stroke="#94A3B8" strokeWidth="2.5" />
+          </g>
         </g>
       );
     case 'write':
       return (
         <g transform={`translate(${x}, ${y})`}>
-          {/* Notebook + active blue pen writing wavy lines */}
+          {/* Notebook + actively moving blue pen writing wavy lines */}
           <rect x="28" y="2" width="48" height="54" rx="6" fill="#FEF9C3" stroke="#CA8A04" strokeWidth="3" />
           <path d="M36 18 Q44 13 52 18 Q60 23 68 18" fill="none" stroke="#1D4ED8" strokeWidth="3" strokeLinecap="round" />
           <path d="M36 30 Q46 25 56 30" fill="none" stroke="#1D4ED8" strokeWidth="3" strokeLinecap="round" />
-          <line x1="56" y1="30" x2="86" y2="-4" stroke="#4F46E5" strokeWidth="7" strokeLinecap="round" />
-          <polygon points="54,32 61,27 57,23" fill="#1E293B" />
+          <g className="sf-ab-write-pen">
+            <line x1="56" y1="30" x2="86" y2="-4" stroke="#4F46E5" strokeWidth="7" strokeLinecap="round" />
+            <polygon points="54,32 61,27 57,23" fill="#1E293B" />
+          </g>
         </g>
       );
     case 'eat':
       return (
         <g transform={`translate(${x}, ${y})`}>
-          {/* Plate of food + golden mango/fruit */}
-          <ellipse cx="56" cy="36" rx="34" ry="14" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="3" />
-          <circle cx="44" cy="30" r="10" fill="#F59E0B" />
-          <circle cx="62" cy="28" r="9" fill="#EF4444" />
-          <circle cx="56" cy="38" r="8" fill="#22C55E" />
+          {/* Plate of fresh fruit gently bobbing */}
+          <g className="sf-ab-far-bob">
+            <ellipse cx="56" cy="36" rx="34" ry="14" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="3" />
+            <circle cx="44" cy="30" r="10" fill="#F59E0B" />
+            <circle cx="62" cy="28" r="9" fill="#EF4444" />
+            <circle cx="56" cy="38" r="8" fill="#22C55E" />
+          </g>
         </g>
       );
     case 'drink':
       return (
         <g transform={`translate(${x}, ${y})`}>
-          {/* Glass of fresh blue water + water droplet sparkle */}
-          <path d="M40 8 L70 8 L65 48 L45 48 Z" fill="#BAE6FD" stroke="#0284C7" strokeWidth="3.2" />
-          <path d="M43 22 L67 22 L64 46 L46 46 Z" fill="#38BDF8" />
-          <path d="M55 -8 C61 0 62 4 55 6 C48 4 49 0 55 -8 Z" fill="#0EA5E9" />
+          {/* Tilting glass of fresh blue water + falling droplet */}
+          <g className="sf-ab-drink-tilt">
+            <path d="M40 8 L70 8 L65 48 L45 48 Z" fill="#BAE6FD" stroke="#0284C7" strokeWidth="3.2" />
+            <path d="M43 22 L67 22 L64 46 L46 46 Z" fill="#38BDF8" />
+          </g>
+          <path d="M55 -8 C61 0 62 4 55 6 C48 4 49 0 55 -8 Z" fill="#0EA5E9" className="sf-ab-arrow-down" />
         </g>
       );
     case 'stand':
       return (
         <g transform={`translate(${x}, ${y})`}>
-          {/* Upward rising arrow beside empty chair showing standing up */}
+          {/* Animated upward rising arrow beside empty chair showing standing up */}
           <rect x="44" y="16" width="32" height="24" rx="4" fill="#D97706" stroke="#92400E" strokeWidth="2.5" />
           <rect x="40" y="36" width="40" height="8" rx="3" fill="#B45309" />
-          <path d="M-56 44 L-56 -16 M-68 -4 L-56 -18 L-44 -4" fill="none" stroke="#10B981" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
+          <g className="sf-ab-arrow-up">
+            <path d="M-56 44 L-56 -16 M-68 -4 L-56 -18 L-44 -4" fill="none" stroke="#10B981" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
         </g>
       );
     case 'sit':
       return (
         <g transform={`translate(${x}, ${y})`}>
-          {/* Cozy chair seat + downward settling arrow */}
+          {/* Cozy chair seat + animated downward settling arrow */}
           <rect x="-34" y="28" width="68" height="12" rx="4" fill="#B45309" />
           <rect x="-28" y="40" width="9" height="22" rx="2" fill="#78350F" />
           <rect x="19" y="40" width="9" height="22" rx="2" fill="#78350F" />
-          <path d="M58 -18 L58 34 M46 22 L58 36 L70 22" fill="none" stroke="#F59E0B" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
+          <g className="sf-ab-arrow-down">
+            <path d="M58 -18 L58 34 M46 22 L58 36 L70 22" fill="none" stroke="#F59E0B" strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
         </g>
       );
     case 'play':
       return (
         <g transform={`translate(${x}, ${y})`}>
           {/* Bouncing colorful ball + joyful bounce arc */}
-          <path d="M26 36 Q48 -14 74 20" fill="none" stroke="#EC4899" strokeWidth="3.5" strokeDasharray="6 5" strokeLinecap="round" />
-          <circle cx="74" cy="22" r="18" fill="#FACC15" stroke="#CA8A04" strokeWidth="2.5" />
-          <path d="M60 14 Q74 26 88 14" fill="none" stroke="#EF4444" strokeWidth="4" />
-          <path d="M60 30 Q74 18 88 30" fill="none" stroke="#3B82F6" strokeWidth="4" />
+          <path d="M26 36 Q48 -14 74 20" fill="none" stroke="#EC4899" strokeWidth="3.5" strokeDasharray="6 5" strokeLinecap="round" className="sf-ab-dash-flow" />
+          <g className="sf-ab-ball-bounce">
+            <circle cx="74" cy="22" r="18" fill="#FACC15" stroke="#CA8A04" strokeWidth="2.5" />
+            <path d="M60 14 Q74 26 88 14" fill="none" stroke="#EF4444" strokeWidth="4" />
+            <path d="M60 30 Q74 18 88 30" fill="none" stroke="#3B82F6" strokeWidth="4" />
+          </g>
         </g>
       );
     case 'run':
     default:
       return (
         <g transform={`translate(${x}, ${y})`}>
-          {/* Speed motion lines behind + forward sprint chevron */}
-          <line x1="-84" y1="-10" x2="-46" y2="-10" stroke="#F97316" strokeWidth="5" strokeLinecap="round" />
-          <line x1="-92" y1="8" x2="-48" y2="8" stroke="#FB923C" strokeWidth="5" strokeLinecap="round" />
-          <line x1="-80" y1="26" x2="-46" y2="26" stroke="#FDBA74" strokeWidth="4.5" strokeLinecap="round" />
-          <path d="M46 4 L64 16 L46 28 M62 4 L80 16 L62 28" fill="none" stroke="#EA580C" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+          {/* Animated speed motion lines behind + forward sprint chevron */}
+          <g className="sf-ab-run-stride">
+            <line x1="-84" y1="-10" x2="-46" y2="-10" stroke="#F97316" strokeWidth="5" strokeLinecap="round" />
+            <line x1="-92" y1="8" x2="-48" y2="8" stroke="#FB923C" strokeWidth="5" strokeLinecap="round" />
+            <line x1="-80" y1="26" x2="-46" y2="26" stroke="#FDBA74" strokeWidth="4.5" strokeLinecap="round" />
+          </g>
+          <g className="sf-ab-arrow-right">
+            <path d="M46 4 L64 16 L46 28 M62 4 L80 16 L62 28" fill="none" stroke="#EA580C" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+          </g>
         </g>
       );
   }
@@ -1799,50 +2108,86 @@ function renderVerbActionScene(
   const setting = media.settingId ?? 'schoolyard';
   const verb = media.actionVerb ?? 'go';
   const subjectId = media.subjectId ?? 'male-balakah';
+  const actorAnim = getVerbActorAnimClass(verb);
+  const vIdx = media.characterVariant ?? 0;
+  const selfHalos = ['#FEF08A', '#FDE68A', '#DCFCE7', '#FFE4E6', '#E0F2FE'];
+  const impHalos = ['#DBEAFE', '#E0E7FF', '#CCFBF1', '#FCE7F3', '#FEF3C7'];
 
   if (mode === 'action-self') {
-    // Golden inward self-focus halo (अहम् ... -मि)
+    // Full two-person conversation: matching-gender questioner asks, right actor answers in golden self halo (अहम् ... -मि)
+    const actorStyle = CHARACTER_STYLES[subjectId] ?? CHARACTER_STYLES['male-balakah'];
+    const questionerStyle: CharacterStyle = {
+      shirt: actorStyle.isFemale ? '#EC4899' : '#0EA5E9',
+      accent: DIALOGUE_PALETTES[vIdx % DIALOGUE_PALETTES.length].accent,
+      hair: '#1E293B',
+      skin: '#E6A87C',
+      prop: 'none',
+      isFemale: actorStyle.isFemale,
+      isChild: true,
+    };
+    const askColor = actorStyle.isFemale ? '#DB2777' : '#0284C7';
     return (
       <g>
         {renderBackdrop(setting, true)}
-        <circle cx="192" cy="126" r="82" fill="#FEF08A" opacity="0.58" />
-        <circle cx="192" cy="126" r="62" fill="#FFFFFF" opacity="0.6" />
-        {/* Self-pointing amber inward chevrons */}
-        <path d="M96 126 L116 126 M108 117 L117 126 L108 135" fill="none" stroke="#D97706" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
-        {renderSubject(subjectId, 1.32, 186, 140)}
-        {renderVerbActionOverlay(verb, 198, 128)}
+        {/* Left: Questioner facing right asking "What are you doing?" */}
+        <g className="sf-ab-speaker-bob">
+          {renderCharacterSprite(questionerStyle, 0.96, 62, 156, 'right')}
+        </g>
+        {renderSpeechBubble(82, 70, 'ask', askColor, 'down-left', 0.8)}
+        <path d="M108 104 Q142 84 176 100" fill="none" stroke={askColor} strokeWidth="3.5" strokeDasharray="6 6" className="sf-ab-dash-flow" />
+        <polygon points="183,103 171,105 177,94" fill={askColor} />
+        {/* Right: Highlighted self-actor in reply halo actually performing the animated action */}
+        <circle cx="246" cy="128" r="76" fill={selfHalos[vIdx % selfHalos.length]} opacity="0.64" className="sf-ab-near-pulse" />
+        <circle cx="246" cy="128" r="58" fill="#FFFFFF" opacity="0.64" />
+        <g className={actorAnim}>
+          {renderSubject(subjectId, 1.18, 232, 142, verb === 'go' || verb === 'run' ? 'right' : 'left')}
+        </g>
+        <g transform="translate(46, 0) scale(0.88)">
+          {renderVerbActionOverlay(verb, 230, 144, setting)}
+        </g>
+        {renderSpeechBubble(284, 48, 'reply', '#D97706', 'down-right', 0.78, 'sf-ab-delay-2')}
       </g>
     );
   }
 
   if (mode === 'action-imperative') {
-    // Teacher/guide on left politely directing actor on right with blue-gold wave (आदेशात्मक -तु)
+    // Teacher/guide on left politely directing actor on right with blue-gold wave + speech bubble (आदेशात्मक -तु)
     const guideStyle = CHARACTER_STYLES['female-shikshika'];
     return (
       <g>
         {renderBackdrop(setting, true)}
-        <circle cx="262" cy="130" r="68" fill="#DBEAFE" opacity="0.68" />
-        {/* Guide gesturing respectfully */}
-        {renderCharacterSprite(guideStyle, 1.04, 86, 150)}
-        <path d="M112 152 L152 138" stroke="#DDA074" strokeWidth="8" strokeLinecap="round" />
+        <circle cx="262" cy="130" r="68" fill={impHalos[vIdx % impHalos.length]} opacity="0.7" className="sf-ab-near-pulse" />
+        {/* Guide facing RIGHT gesturing respectfully */}
+        <g className="sf-ab-speaker-bob">
+          {renderCharacterSprite(guideStyle, 1.04, 86, 150, 'right')}
+          <g className="sf-ab-point-nudge">
+            <path d="M112 152 L152 138" stroke="#DDA074" strokeWidth="8" strokeLinecap="round" />
+          </g>
+        </g>
+        {renderSpeechBubble(118, 56, 'command', '#2563EB', 'down-left', 0.84)}
         {/* Polite request/command wave */}
-        <path d="M132 96 Q174 72 208 96" fill="none" stroke="#2563EB" strokeWidth="4.5" strokeLinecap="round" strokeDasharray="6 5" />
+        <path d="M138 98 Q174 74 208 96" fill="none" stroke="#2563EB" strokeWidth="4.5" strokeLinecap="round" strokeDasharray="6 5" className="sf-ab-dash-flow" />
         <polygon points="215,100 202,101 209,89" fill="#2563EB" />
-        {renderSubject(subjectId, 1.18, 252, 144)}
+        <g className={actorAnim}>
+          {renderSubject(subjectId, 1.18, 252, 144, verb === 'go' || verb === 'run' ? 'right' : 'left')}
+        </g>
         <g transform="scale(0.84) translate(54, 24)">
-          {renderVerbActionOverlay(verb, 260, 128)}
+          {renderVerbActionOverlay(verb, 260, 128, setting)}
         </g>
       </g>
     );
   }
 
-  // action-present (वर्तमानकालः -ति): clear storybook observation scene
+  // action-present (वर्तमानकालः -ति): clear animated storybook observation scene
   return (
     <g>
       {renderBackdrop(setting, true)}
-      <circle cx="188" cy="128" r="74" fill="#FFFFFF" opacity="0.62" />
-      {renderSubject(subjectId, 1.32, 184, 140)}
-      {renderVerbActionOverlay(verb, 198, 128)}
+      <circle cx="188" cy="128" r="76" fill={impHalos[vIdx % impHalos.length]} opacity="0.58" />
+      <circle cx="188" cy="128" r="58" fill="#FFFFFF" opacity="0.72" />
+      <g className={actorAnim}>
+        {renderSubject(subjectId, 1.32, 184, 140, verb === 'go' || verb === 'run' ? 'right' : verb === 'come' ? 'left' : 'center')}
+      </g>
+      {renderVerbActionOverlay(verb, 198, 128, setting)}
     </g>
   );
 }
@@ -1910,13 +2255,15 @@ function renderPluralScene(
         {/* Single item box */}
         <rect x="22" y="40" width="132" height="160" rx="22" fill="#FFFFFF" fillOpacity="0.88" stroke="#0284C7" strokeWidth="3.5" />
         {renderSubject(media.subjectId, 1.14, 88, 122)}
-        {/* Transformation arrow */}
-        <path d="M162 120 L196 120 M186 110 L198 120 L186 130" fill="none" stroke="#10B981" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+        {/* Animated transformation arrow */}
+        <g className="sf-ab-arrow-right">
+          <path d="M162 120 L196 120 M186 110 L198 120 L186 130" fill="none" stroke="#10B981" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
         {/* Three-item plural cluster box (3 items = unmistakable बहुवचनम्!) */}
         <rect x="206" y="40" width="172" height="160" rx="22" fill="#ECFDF5" fillOpacity="0.92" stroke="#10B981" strokeWidth="4" />
-        {renderSubject(media.subjectId, 0.72, 250, 92)}
-        {renderSubject(media.subjectId, 0.72, 334, 92)}
-        {renderSubject(media.subjectId, 0.76, 292, 152)}
+        <g className="sf-ab-every-pop">{renderSubject(media.subjectId, 0.72, 250, 92)}</g>
+        <g className="sf-ab-every-pop sf-ab-delay-1">{renderSubject(media.subjectId, 0.72, 334, 92)}</g>
+        <g className="sf-ab-every-pop sf-ab-delay-2">{renderSubject(media.subjectId, 0.76, 292, 152)}</g>
       </g>
     );
   }
@@ -2027,9 +2374,9 @@ export const AbhyasaVisualScene: React.FC<AbhyasaVisualSceneProps> = ({
         <g>
           {renderBackdrop(media.settingId ?? 'garden', false)}
           {/* Soft sunlit highlight behind the distant subject so it's unmistakable even on phones */}
-          <circle cx="294" cy="108" r="46" fill="#FFFFFF" opacity="0.48" />
+          <circle cx="294" cy="108" r="46" fill="#FFFFFF" opacity="0.52" className="sf-ab-near-pulse" />
           {/* Distant subject scaled smaller in the upper-right background */}
-          {renderSubject(media.subjectId, 0.72, 294, 108)}
+          <g className="sf-ab-far-bob">{renderSubject(media.subjectId, 0.72, 294, 108)}</g>
           {/* Foreground child in lower-left pointing clearly toward the distant subject */}
           {renderForegroundPointer(false)}
         </g>
@@ -2038,8 +2385,8 @@ export const AbhyasaVisualScene: React.FC<AbhyasaVisualSceneProps> = ({
       {mode === 'nearby' && (
         <g>
           {renderBackdrop(media.settingId ?? 'courtyard', true)}
-          {/* Warm close halo around nearby subject */}
-          <circle cx="272" cy="134" r="72" fill="#FFFFFF" opacity="0.58" />
+          {/* Warm close pulsing halo around nearby subject */}
+          <circle cx="272" cy="134" r="72" fill="#FFFFFF" opacity="0.62" className="sf-ab-near-pulse" />
           {/* Foreground child standing right next to subject presenting it */}
           {renderForegroundPointer(true)}
           {/* Large, close, immediate subject */}
@@ -2047,19 +2394,35 @@ export const AbhyasaVisualScene: React.FC<AbhyasaVisualSceneProps> = ({
         </g>
       )}
 
-      {mode === 'portrait' && (
-        <g>
-          <defs>
-            <radialGradient id={`port-bg-${media.subjectId || 'def'}`} cx="50%" cy="38%" r="68%">
-              <stop offset="0%" stopColor="#FFFFFF" />
-              <stop offset="100%" stopColor="#E0F2FE" />
-            </radialGradient>
-          </defs>
-          <rect width="400" height="240" fill={`url(#port-bg-${media.subjectId || 'def'})`} />
-          <circle cx="200" cy="122" r="88" fill="#FFFFFF" opacity="0.72" />
-          {renderSubject(media.subjectId, compact ? 1.82 : 1.72, 200, 132)}
-        </g>
-      )}
+      {mode === 'portrait' && (() => {
+        // Distinct neutral pastel pedestals per object (zero gender leak for Topic 4.3 किं लिङ्गम्?)
+        const key = media.subjectId || 'def';
+        let h = 0;
+        for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+        const neutralPedestals: [string, string][] = [
+          ['#F8FAFC', '#E2E8F0'],
+          ['#FFFBEB', '#FEF3C7'],
+          ['#ECFDF5', '#D1FAE5'],
+          ['#F5F3FF', '#EDE9FE'],
+          ['#FFF1F2', '#FFE4E6'],
+          ['#ECFEFF', '#CFFAFE'],
+          ['#F7FEE7', '#ECFCCB'],
+        ];
+        const [pInner, pOuter] = neutralPedestals[h % neutralPedestals.length];
+        return (
+          <g>
+            <defs>
+              <radialGradient id={`port-bg-${key}`} cx="50%" cy="38%" r="68%">
+                <stop offset="0%" stopColor={pInner} />
+                <stop offset="100%" stopColor={pOuter} />
+              </radialGradient>
+            </defs>
+            <rect width="400" height="240" fill={`url(#port-bg-${key})`} />
+            <circle cx="200" cy="122" r="88" fill="#FFFFFF" opacity="0.78" />
+            {renderSubject(media.subjectId, compact ? 1.82 : 1.72, 200, 132)}
+          </g>
+        );
+      })()}
     </svg>
   );
 };

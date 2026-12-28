@@ -164,8 +164,9 @@ export const SmritiCardsGame: React.FC<SmritiCardsGameProps> = ({ onComplete }) 
               <p className="text-xs sm:text-sm font-medium text-sky-700">
                 Memory & Recall <span aria-hidden="true">·</span> {SANSKRIT_WORDS.length} Words Pool <span aria-hidden="true">·</span> 3 Board Sizes
               </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-                Smriti Cards <span className="font-devanagari font-semibold text-sky-700 text-xl sm:text-2xl ml-1">स्मृति क्रीडा</span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold mt-1 leading-relaxed flex flex-wrap items-baseline gap-2">
+                <span lang="sa" className="sf-sanskrit-title">स्मृतिक्रीडा</span>
+                <span className="font-display text-sm sm:text-base font-semibold text-slate-500">Smriti Cards</span>
               </h2>
               <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
                 Flip two cards at a time to pair each Sanskrit word card with its matching picture and English meaning. Every Sanskrit card speaks out loud when flipped!

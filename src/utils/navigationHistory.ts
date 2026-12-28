@@ -3,11 +3,8 @@ import type { GameId, WordCategory } from '../data/sanskritData';
 import type { ChitraMatchMode } from '../components/games/ChitraDragMatchGame';
 import type { ActiveView } from '../components/Header';
 
-export type ArcadeCategoryId = 'all' | 'vocabulary' | 'memory-script' | 'sandhi-search';
-
 export interface AppRouteState {
   view: ActiveView;
-  arcadeCategory?: ArcadeCategoryId;
   gameId?: GameId | null;
   chitraMode?: ChitraMatchMode;
   realmId?: string | null;
@@ -43,7 +40,6 @@ export function normalizeRoute(input: AppRouteState): AppRouteState {
     case 'arcade':
       return {
         view: 'arcade',
-        arcadeCategory: input.arcadeCategory && input.arcadeCategory !== 'all' ? input.arcadeCategory : 'all',
       };
     case 'game':
       return {
@@ -51,7 +47,6 @@ export function normalizeRoute(input: AppRouteState): AppRouteState {
         gameId: input.gameId ?? null,
         chitraMode: input.gameId === 'chitra-match' ? (input.chitraMode ?? 'picture-match') : undefined,
         realmId: input.realmId ?? null,
-        arcadeCategory: input.arcadeCategory ?? 'all',
         returnToView: input.returnToView ?? (input.realmId ? 'map' : 'arcade'),
       };
     case 'abhyasa':
@@ -101,9 +96,7 @@ export function getRouteKey(input: AppRouteState): string {
     case 'home':
       return 'home';
     case 'arcade':
-      return r.arcadeCategory && r.arcadeCategory !== 'all'
-        ? `arcade/${r.arcadeCategory}`
-        : 'arcade';
+      return 'arcade';
     case 'game':
       return `game/${r.gameId ?? 'none'}/${r.chitraMode ?? ''}/${r.realmId ?? ''}`;
     case 'abhyasa':
@@ -143,13 +136,9 @@ export function getParentRoute(input: AppRouteState): AppRouteState | null {
       }
       return {
         view: 'arcade',
-        arcadeCategory: r.arcadeCategory ?? 'all',
       };
 
     case 'arcade':
-      if (r.arcadeCategory && r.arcadeCategory !== 'all') {
-        return { view: 'arcade', arcadeCategory: 'all' };
-      }
       return HOME_ROUTE;
 
     case 'abhyasa':
@@ -179,10 +168,10 @@ export function getParentRoute(input: AppRouteState): AppRouteState | null {
       if (r.returnToView === 'wordbook') return { view: 'wordbook', wordCategory: null };
       if (r.returnToView === 'map') return { view: 'map' };
       if (r.returnToView === 'stars') return { view: 'stars', dashboardSubTab: 'passport' };
-      return { view: 'arcade', arcadeCategory: 'all' };
+      return { view: 'arcade' };
 
     case 'daily':
-      if (r.returnToView === 'arcade') return { view: 'arcade', arcadeCategory: 'all' };
+      if (r.returnToView === 'arcade') return { view: 'arcade' };
       return HOME_ROUTE;
 
     case 'map':
@@ -238,9 +227,7 @@ export function buildHashUrl(input: AppRouteState): string {
     case 'home':
       return '#/';
     case 'arcade':
-      return r.arcadeCategory && r.arcadeCategory !== 'all'
-        ? `#/arcade/${encodeURIComponent(r.arcadeCategory)}`
-        : '#/arcade';
+      return '#/arcade';
     case 'game':
       return `#/arcade/game/${encodeURIComponent(r.gameId ?? '')}`;
     case 'abhyasa':
@@ -293,10 +280,7 @@ export function parseRouteFromHash(hash: string): AppRouteState {
     if (second === 'game' && third) {
       return normalizeRoute({ view: 'game', gameId: third as GameId, returnToView: 'arcade' });
     }
-    if (second === 'vocabulary' || second === 'memory-script' || second === 'sandhi-search') {
-      return normalizeRoute({ view: 'arcade', arcadeCategory: second });
-    }
-    return normalizeRoute({ view: 'arcade', arcadeCategory: 'all' });
+    return normalizeRoute({ view: 'arcade' });
   }
 
   if (root === 'abhyasa') {
@@ -389,7 +373,124 @@ export function evaluateHomepageBackPress(
   };
 }
 
+export type DeviceBackAction =
+  | { type: 'go-home' }
+  | { type: 'arm-exit'; armedUntilMs: number }
+  | { type: 'exit-app' };
+
+/**
+ * Deterministic Android / Mobile / PWA device Back-button decision engine:
+ * 1. From ANY internal screen (game, lesson, words, activity, etc.) -> go directly to Home Screen.
+ * 2. From Home Screen (1st press or expired timer) -> stay on Home, show "Press back again to exit".
+ * 3. From Home Screen (2nd consecutive press within window) -> initiate clean app/PWA exit.
+ */
+export function resolveDeviceBackAction(
+  currentRoute: AppRouteState,
+  nowMs: number,
+  armedUntilMs: number | null,
+  windowMs = EXIT_CONFIRM_WINDOW_MS,
+): DeviceBackAction {
+  if (normalizeRoute(currentRoute).view !== 'home') {
+    return { type: 'go-home' };
+  }
+  const decision = evaluateHomepageBackPress(nowMs, armedUntilMs, windowMs);
+  if (decision.shouldAllowExit) {
+    return { type: 'exit-app' };
+  }
+  return {
+    type: 'arm-exit',
+    armedUntilMs: decision.armedUntilMs ?? nowMs + windowMs,
+  };
+}
+
 export type RouteTransitionMode = 'enter-game' | 'exit-game' | 'default';
+
+/**
+ * Horizontal slide direction for screen transitions:
+ *  +1 = forward (incoming slides in from the right, outgoing slides out to the left)
+ *  -1 = backward (incoming slides in from the left, outgoing slides out to the right)
+ */
+export type SlideDirection = 1 | -1;
+
+export type SlideNavigationIntent = 'auto' | 'forward' | 'backward';
+
+/**
+ * Canonical left-to-right spatial order matching ShabdaFun's navigation hierarchy
+ * and bottom navigation bar (Home -> Arcade -> Abhyasa -> Ranks -> Words -> Secondary).
+ */
+const MAIN_SECTION_ORDER: Record<ActiveView, number> = {
+  home: 0,
+  arcade: 1,
+  abhyasa: 2,
+  leaderboard: 3,
+  wordbook: 4,
+  map: 5,
+  stars: 6,
+  daily: 7,
+  speak: 8,
+  game: 9,
+  'admin-audio': 10,
+};
+
+/**
+ * Hierarchy depth for determining drill-in (forward) vs return-to-parent (backward).
+ *   0 = Home root
+ *   1 = Main sections (Arcade, Abhyasa hub, Ranks, Words, Map, Stars, Daily, Admin)
+ *   2 = Focused interactive play/practice screens (Games, Abhyasa Exercise, Speak Studio)
+ */
+export function getRouteDepth(input: AppRouteState): 0 | 1 | 2 {
+  const r = normalizeRoute(input);
+  if (r.view === 'home') return 0;
+  if (r.view === 'game' || r.view === 'speak') return 2;
+  if (r.view === 'abhyasa' && Boolean(r.abhyasaExerciseId)) return 2;
+  return 1;
+}
+
+/**
+ * Resolves consistent horizontal slide direction (+1 forward / -1 backward)
+ * for transitions between any two ShabdaFun screens:
+ * - Explicit 'backward' (Android/browser Back, in-app Back) always returns -1.
+ * - Navigating to Home always returns -1; leaving Home always returns +1.
+ * - Drilling deeper (hub -> game/exercise/speak) returns +1; returning up returns -1.
+ * - Switching across main sections follows left-to-right visual tab order.
+ */
+export function resolveSlideDirection(
+  from: AppRouteState,
+  to: AppRouteState,
+  intent: SlideNavigationIntent = 'auto',
+): SlideDirection {
+  if (intent === 'backward') return -1;
+  if (intent === 'forward') return 1;
+
+  const normFrom = normalizeRoute(from);
+  const normTo = normalizeRoute(to);
+
+  if (getRouteKey(normFrom) === getRouteKey(normTo)) {
+    return 1;
+  }
+
+  if (normTo.view === 'home' && normFrom.view !== 'home') {
+    return -1;
+  }
+  if (normFrom.view === 'home' && normTo.view !== 'home') {
+    return 1;
+  }
+
+  const fromDepth = getRouteDepth(normFrom);
+  const toDepth = getRouteDepth(normTo);
+  if (toDepth !== fromDepth) {
+    return toDepth > fromDepth ? 1 : -1;
+  }
+
+  const fromOrder = MAIN_SECTION_ORDER[normFrom.view] ?? 0;
+  const toOrder = MAIN_SECTION_ORDER[normTo.view] ?? 0;
+  if (toOrder !== fromOrder) {
+    return toOrder > fromOrder ? 1 : -1;
+  }
+
+  // Same section & same depth (e.g. switching directly from Game A to Game B)
+  return 1;
+}
 
 /**
  * Returns true when a route represents an active interactive play/game screen.
@@ -407,8 +508,7 @@ export function isGameLikeRoute(input: AppRouteState): boolean {
 
 /**
  * Classifies the visual transition direction between two routes so both in-app
- * navigation and browser/Android Back button presses trigger matching
- * zoom-out (entering games) and zoom-in (returning from games) transitions.
+ * navigation and browser/Android Back button presses trigger consistent transitions.
  */
 export function classifyNavigationTransition(
   from: AppRouteState,
@@ -440,8 +540,8 @@ export function classifyNavigationTransition(
 }
 
 /**
- * Stable animation stage key so entering/exiting games or exercises runs the
- * cinematic transition without re-animating lightweight filter tab changes.
+ * Stable animation stage key so switching main sections, games, or exercises runs the
+ * horizontal slide transition without re-animating lightweight filter tab changes.
  */
 export function getTransitionStageKey(input: AppRouteState): string {
   const r = normalizeRoute(input);
@@ -453,4 +553,5 @@ export function getTransitionStageKey(input: AppRouteState): string {
   }
   return r.view;
 }
+
 

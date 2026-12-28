@@ -1,56 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Blooming pink lotus on gentle water ripples">
-  <defs>
-    <linearGradient id="lotusOuter" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFB4CA"/>
-      <stop offset="100%" stop-color="#EC5A8D"/>
-    </linearGradient>
-    <linearGradient id="lotusInner" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFD8E4"/>
-      <stop offset="100%" stop-color="#F57CA6"/>
-    </linearGradient>
-    <style>
-      .lotus{transform-origin:100px 144px;animation:lotusFloat 3.4s ease-in-out infinite}
-      .petal-l{transform-origin:100px 142px;animation:openL 3.4s ease-in-out infinite}
-      .petal-r{transform-origin:100px 142px;animation:openR 3.4s ease-in-out infinite}
-      .ripple{animation:waterGlide 3.4s ease-in-out infinite}
-      @keyframes lotusFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
-      @keyframes openL{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-5deg)}}
-      @keyframes openR{0%,100%{transform:rotate(0deg)}50%{transform:rotate(5deg)}}
-      @keyframes waterGlide{0%,100%{transform:scaleX(0.96);opacity:0.45}50%{transform:scaleX(1.04);opacity:0.85}}
-      @media(prefers-reduced-motion:reduce){*{animation:none!important}}
-    </style>
-  </defs>
-
-  <!-- Gentle water ripples -->
-  <g class="ripple" fill="none" stroke="#62B2E8" stroke-width="2.4" stroke-linecap="round">
-    <path d="M34 166c22-4 44-4 66 0s44 4 66 0"/>
-    <path d="M52 176c16-3 32-3 48 0s32 3 48 0" opacity="0.7"/>
-  </g>
-
-  <g class="lotus">
-    <!-- Floating lotus leaf pad -->
-    <path d="M28 150c0-13 32-22 72-22s72 9 72 22c0 12-32 20-72 20s-72-8-72-20z" fill="#52BA6E" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M62 152c14-3 28-4 38-4M138 152c-14-3-28-4-38-4" stroke="#1E2430" stroke-width="1.5" stroke-linecap="round" opacity="0.5"/>
-
-    <!-- Back outer petals -->
-    <path class="petal-l" d="M100 144c-36-2-64-16-62-44 26-4 50 12 62 44z" fill="url(#lotusOuter)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
-    <path class="petal-r" d="M100 144c36-2 64-16 62-44-26-4-50 12-62 44z" fill="url(#lotusOuter)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
-
-    <!-- Mid petals -->
-    <path class="petal-l" d="M100 144c-30-16-44-46-28-76 22 10 34 40 28 76z" fill="url(#lotusInner)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
-    <path class="petal-r" d="M100 144c30-16 44-46 28-76-22 10-34 40-28 76z" fill="url(#lotusInner)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
-
-    <!-- Center sacred petal -->
-    <path d="M100 46c22 24 26 68 0 98-26-30-22-74 0-98z" fill="url(#lotusInner)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
-
-    <!-- Golden pollen heart -->
-    <ellipse cx="100" cy="136" rx="18" ry="10" fill="#FCD34D" stroke="#1E2430" stroke-width="2.2"/>
-    <circle cx="94" cy="134" r="1.8" fill="#B45309"/>
-    <circle cx="100" cy="132" r="1.8" fill="#B45309"/>
-    <circle cx="106" cy="134" r="1.8" fill="#B45309"/>
-
-    <!-- Front cupping petals -->
-    <path d="M100 146c-22-2-38-12-40-28 18-2 32 8 40 28z" fill="url(#lotusOuter)" stroke="#1E2430" stroke-width="2.5" stroke-linejoin="round"/>
-    <path d="M100 146c22-2 38-12 40-28-18-2-32 8-40 28z" fill="url(#lotusOuter)" stroke="#1E2430" stroke-width="2.5" stroke-linejoin="round"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="कमलम् — Lotus"><style>@media(prefers-reduced-motion:reduce){*{animation:none!important}}.sw{transform-origin:48px 80px;animation:sway 3.2s ease-in-out infinite} .pt{transform-origin:48px 44px;animation:blm 3.2s ease-in-out infinite} @keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}} @keyframes blm{0%,100%{transform:scale(.9)}50%{transform:scale(1.08)}}</style><rect x="2" y="2" width="92" height="92" rx="22" fill="#E0F2FE"/><ellipse cx="48" cy="77" rx="34" ry="8" fill="#7DD3FC" opacity=".6"/><ellipse cx="48" cy="73" rx="26" ry="7" fill="#16A34A"/>
+<g class="">
+<g class="pt">
+<ellipse cx="48" cy="45" rx="8.5" ry="15" transform="rotate(0 48 56)" fill="#F472B6"/><ellipse cx="48" cy="45" rx="8.5" ry="15" transform="rotate(60 48 56)" fill="#EC4899"/><ellipse cx="48" cy="45" rx="8.5" ry="15" transform="rotate(120 48 56)" fill="#F472B6"/><ellipse cx="48" cy="45" rx="8.5" ry="15" transform="rotate(180 48 56)" fill="#EC4899"/><ellipse cx="48" cy="45" rx="8.5" ry="15" transform="rotate(240 48 56)" fill="#F472B6"/><ellipse cx="48" cy="45" rx="8.5" ry="15" transform="rotate(300 48 56)" fill="#EC4899"/>
+<circle cx="48" cy="56" r="9.5" fill="#FACC15"/>
+<circle cx="45" cy="54" r="1.5" fill="#CA8A04"/><circle cx="51" cy="55" r="1.5" fill="#CA8A04"/><circle cx="48" cy="59" r="1.5" fill="#CA8A04"/>
+</g>
+</g></svg>

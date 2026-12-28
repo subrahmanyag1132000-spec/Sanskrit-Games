@@ -3,10 +3,53 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+const ROOT_DIR = path.dirname(fileURLToPath(import.meta.url));
+
+function resolveBuildVersionMetadata(command: 'build' | 'serve') {
+  let pkgVersion = '1.0.0';
+  try {
+    const pkgRaw = fs.readFileSync(path.resolve(ROOT_DIR, 'package.json'), 'utf8');
+    const pkg = JSON.parse(pkgRaw) as { version?: string };
+    if (pkg.version && pkg.version !== '0.0.0') {
+      pkgVersion = pkg.version;
+    }
+  } catch {
+    // Fallback to default version string
+  }
+
+  const builtAt = new Date().toISOString();
+  if (command === 'serve') {
+    const devBuildId = process.env.SHABDAFUN_DEV_BUILD_ID?.trim() || 'dev-local';
+    return {
+      version: pkgVersion,
+      buildId: devBuildId,
+      builtAt,
+    };
+  }
+
+  const explicitBuild = process.env.SHABDAFUN_BUILD_ID?.trim();
+  const autoStamp = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const buildId = explicitBuild ? `${pkgVersion}-${explicitBuild}` : `${pkgVersion}-${autoStamp}`;
+
   return {
+    version: pkgVersion,
+    buildId,
+    builtAt,
+  };
+}
+
+export default defineConfig(({ command }) => {
+  const buildMeta = resolveBuildVersionMetadata(command);
+
+  return {
+    define: {
+      __SHABDAFUN_APP_VERSION__: JSON.stringify(buildMeta.version),
+      __SHABDAFUN_BUILD_ID__: JSON.stringify(buildMeta.buildId),
+      __SHABDAFUN_BUILT_AT__: JSON.stringify(buildMeta.builtAt),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -57,23 +100,59 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          // Prompt-driven activation: new SW waits cleanly until the learner taps Update Now (no mixed chunks or silent loops)
+          skipWaiting: false,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          // Precache ONLY the lightweight built JS/CSS app shell chunks (icons come from includeAssets with zero duplicates).
+          // Large images/audio/animations are cached on-demand via runtimeCaching so first-visit mobile install stays fast.
+          globPatterns: ['assets/*.{js,css}'],
           globIgnores: [
+            '**/version.json',
+            '**/manifest.webmanifest',
             '**/assets/vocab-animations/**',
+            '**/assets/aistudio/**',
+            '**/src/assets/**',
             '**/audio/**',
             '**/shabdafun-audio/**',
           ],
-          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          navigateFallbackDenylist: [
-            /^\/api\//,
-            /^\/shabdafun-audio\//,
-            /^\/audio\//,
-            /^\/media\//,
-            /^\/__\//,
-          ],
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+          // Disable Workbox CacheFirst NavigationRoute so top-level web navigations and /__cookie_check.html always reach the network first
+          navigateFallback: null,
           runtimeCaching: [
+            // Never cache live version manifest or update check endpoints
+            {
+              urlPattern: ({ url }) =>
+                url.pathname === '/version.json' || url.pathname === '/api/app-version',
+              handler: 'NetworkOnly',
+            },
+            // Always fetch fresh PWA manifest with fast fallback for offline reopen
+            {
+              urlPattern: ({ url }) =>
+                url.pathname === '/manifest.webmanifest' || url.pathname === '/manifest.json',
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'shabdafun-sw-manifest-v1',
+                networkTimeoutSeconds: 3,
+                expiration: {
+                  maxEntries: 4,
+                  maxAgeSeconds: 60 * 60 * 24,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
+            // Never intercept AI Studio / Cloud Run / Firebase auth handshakes or Vite dev module endpoints
+            {
+              urlPattern: ({ url }) =>
+                url.pathname.startsWith('/__') ||
+                url.pathname.startsWith('/_auth') ||
+                url.pathname.startsWith('/@') ||
+                (url.pathname.startsWith('/src/') && !url.pathname.startsWith('/src/assets/')) ||
+                url.pathname.startsWith('/node_modules/'),
+              handler: 'NetworkOnly',
+            },
             // Never cache Firebase Auth, Firestore, Google sign-in, or private learner data
             {
               urlPattern:
@@ -82,10 +161,6 @@ export default defineConfig(() => {
             },
             {
               urlPattern: /^https:\/\/.*\.firebaseapp\.com\/.*/i,
-              handler: 'NetworkOnly',
-            },
-            {
-              urlPattern: /^\/__\/.*/i,
               handler: 'NetworkOnly',
             },
             // Never cache private/authenticated/mutating backend API endpoints
@@ -98,6 +173,29 @@ export default defineConfig(() => {
               urlPattern:
                 /\/api\/audio\/(generate|upload|delete|publish|batch|job|dev-manifest|studio|status|rebuild)\b/i,
               handler: 'NetworkOnly',
+            },
+            // Top-level HTML web page navigations: always NetworkFirst so web usage & auth redirects never stall, with offline fallback
+            {
+              urlPattern: ({ request, url }) =>
+                request.mode === 'navigate' &&
+                !url.pathname.startsWith('/__') &&
+                !url.pathname.startsWith('/_auth') &&
+                !url.pathname.startsWith('/api/') &&
+                !url.pathname.startsWith('/shabdafun-audio/') &&
+                !url.pathname.startsWith('/audio/') &&
+                !url.pathname.startsWith('/media/'),
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'shabdafun-sw-pages-v3',
+                networkTimeoutSeconds: 4,
+                expiration: {
+                  maxEntries: 8,
+                  maxAgeSeconds: 60 * 60 * 24,
+                },
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
             },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -133,7 +231,7 @@ export default defineConfig(() => {
               options: {
                 cacheName: 'shabdafun-sw-vocab-anim-v1',
                 expiration: {
-                  maxEntries: 250,
+                  maxEntries: 180,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: {
@@ -142,7 +240,7 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/assets\/.*\.(png|jpg|jpeg|webp|svg|ico)$/i,
+              urlPattern: /\/(assets|src\/assets)\/.*\.(png|jpg|jpeg|webp|svg|ico)$/i,
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'shabdafun-sw-static-images-v1',
@@ -156,7 +254,7 @@ export default defineConfig(() => {
               },
             },
             {
-              urlPattern: /\/(audio|shabdafun-audio)\/.*\.(wav|mp3|ogg|m4a)$/i,
+              urlPattern: /\/(audio|shabdafun-audio|assets\/aistudio)\/.*\.(wav|mp3|ogg|m4a)$/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'shabdafun-sw-vexyl-audio-v2',
@@ -174,7 +272,7 @@ export default defineConfig(() => {
               handler: 'NetworkFirst',
               options: {
                 cacheName: 'shabdafun-sw-content-cache-v2',
-                networkTimeoutSeconds: 3,
+                networkTimeoutSeconds: 4,
                 expiration: {
                   maxEntries: 16,
                   maxAgeSeconds: 60 * 60 * 24,
@@ -191,6 +289,24 @@ export default defineConfig(() => {
           type: 'classic',
         },
       }),
+      // Automatically writes dist/version.json with the exact buildId embedded in the production JS bundle
+      {
+        name: 'shabdafun-version-manifest',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const distDir = path.resolve(ROOT_DIR, 'dist');
+          if (fs.existsSync(distDir)) {
+            fs.writeFileSync(
+              path.join(distDir, 'version.json'),
+              JSON.stringify(buildMeta, null, 2) + '\n',
+              'utf8',
+            );
+          }
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -201,8 +317,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(ROOT_DIR, 'dist');
+          const srcAssets = path.resolve(ROOT_DIR, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -211,8 +327,42 @@ export default defineConfig(() => {
       },
     ],
     resolve: {
+      dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(ROOT_DIR, '.'),
+      },
+    },
+    optimizeDeps: {
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        'motion/react',
+        'lucide-react',
+        'firebase/app',
+        'firebase/auth',
+        'firebase/firestore',
+        'workbox-window',
+      ],
+    },
+    build: {
+      target: 'es2020',
+      cssCodeSplit: true,
+      rollupOptions: {
+        output: {
+          manualChunks(id: string) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('/firebase/') || id.includes('/@firebase/')) return 'vendor-firebase';
+            if (id.includes('/motion/') || id.includes('/framer-motion/')) return 'vendor-motion';
+            if (id.includes('/lucide-react/')) return 'vendor-icons';
+            if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
+              return 'vendor-react';
+            }
+            return undefined;
+          },
+        },
       },
     },
     server: {

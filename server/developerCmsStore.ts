@@ -13,6 +13,7 @@ import type {
   SanskritContentCategory,
 } from '../shared/developerTypes.ts';
 import { isSafeMediaUrl } from '../shared/abhyasaTypes.ts';
+import { safeAtomicWriteText, safeMkdirSync, safeReadTextFile } from './safeFs.ts';
 
 const DVIVACHANA_GUARD_PATTERNS = [
   /द्विवचन/,
@@ -414,7 +415,7 @@ export class DeveloperCmsStore {
 
   constructor(rootDir: string) {
     const dir = path.resolve(rootDir, 'abhyasa-library');
-    fs.mkdirSync(dir, { recursive: true });
+    safeMkdirSync(dir);
     this.filePath = path.join(dir, 'developer-cms.json');
     this.state = this.loadOrSeed();
   }
@@ -422,8 +423,9 @@ export class DeveloperCmsStore {
   private loadOrSeed(): DeveloperCmsState {
     const nowIso = new Date().toISOString();
     try {
-      if (fs.existsSync(this.filePath)) {
-        const parsed = JSON.parse(fs.readFileSync(this.filePath, 'utf8')) as Partial<DeveloperCmsState>;
+      const rawText = safeReadTextFile(this.filePath);
+      if (rawText) {
+        const parsed = JSON.parse(rawText) as Partial<DeveloperCmsState>;
         if (parsed && Array.isArray(parsed.sections) && parsed.siteSettingsPublished) {
           return {
             sections: parsed.sections,
@@ -460,9 +462,7 @@ export class DeveloperCmsStore {
   }
 
   private save(): void {
-    const tmp = `${this.filePath}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
-    fs.renameSync(tmp, this.filePath);
+    safeAtomicWriteText(this.filePath, JSON.stringify(this.state, null, 2));
   }
 
   public recordAudit(entry: Omit<DevAuditEntry, 'id' | 'timestamp'>): void {

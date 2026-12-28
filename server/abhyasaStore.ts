@@ -12,6 +12,7 @@ import {
 } from '../shared/abhyasaTypes.ts';
 import { createSeedAbhyasaExercises } from '../shared/abhyasaSeedData.ts';
 import { containsDvivachana } from './developerCmsStore.ts';
+import { safeAtomicWriteText, safeMkdirSync } from './safeFs.ts';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_VIDEO_BYTES = 25 * 1024 * 1024; // 25 MB
@@ -82,7 +83,7 @@ export class AbhyasaStore {
     this.assetsFile = path.join(this.libraryDir, 'assets.json');
     this.snapshotsFile = path.join(this.libraryDir, 'exercise-snapshots.json');
 
-    fs.mkdirSync(this.filesDir, { recursive: true });
+    safeMkdirSync(this.filesDir);
     this.loadOrSeed();
   }
 
@@ -173,26 +174,16 @@ export class AbhyasaStore {
   }
 
   private saveExercises(): void {
-    const tmp = `${this.exercisesFile}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.exercises, null, 2), 'utf8');
-    fs.renameSync(tmp, this.exercisesFile);
+    safeAtomicWriteText(this.exercisesFile, JSON.stringify(this.exercises, null, 2));
   }
 
   private saveAssets(): void {
-    const tmp = `${this.assetsFile}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.assets, null, 2), 'utf8');
-    fs.renameSync(tmp, this.assetsFile);
+    safeAtomicWriteText(this.assetsFile, JSON.stringify(this.assets, null, 2));
   }
 
   private saveSnapshot(exercise: AbhyasaExercise): void {
     this.previousSnapshots[exercise.id] = JSON.parse(JSON.stringify(exercise)) as AbhyasaExercise;
-    try {
-      const tmp = `${this.snapshotsFile}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.previousSnapshots, null, 2), 'utf8');
-      fs.renameSync(tmp, this.snapshotsFile);
-    } catch {
-      // Non-fatal
-    }
+    safeAtomicWriteText(this.snapshotsFile, JSON.stringify(this.previousSnapshots, null, 2));
   }
 
   public listExercisesWithValidation(): {

@@ -199,18 +199,29 @@ export const ReferenceWordCard: React.FC<ReferenceWordCardProps> = React.memo(
     onVisualTap,
   }) => {
     const isTop = stackLayer === 'top';
+    const isNumberWord = typeof word.numericValue === 'number' && Boolean(word.devanagariNumeral);
+    const displayCategory =
+      word.category === 'Numbers & Fractions'
+        ? 'Numbers'
+        : word.category === 'Kriyapadani'
+          ? 'क्रियापदानि'
+          : word.category;
 
     return (
       <article
         aria-hidden={isPreview || !isTop || undefined}
-        aria-label={isTop && !isPreview ? `${word.devanagari} — ${word.english}` : undefined}
+        aria-label={
+          isTop && !isPreview
+            ? `${word.devanagariNumeral ? `${word.devanagariNumeral} ` : ''}${word.devanagari} — ${word.english}`
+            : undefined
+        }
         onClick={isTop && !isPreview ? onVisualTap : undefined}
         className="words-glass-plate relative w-full h-full rounded-[24px] sm:rounded-[28px] p-3 sm:p-4 flex flex-col select-none"
       >
         {/* Subtle top metadata bar inside the visual plate */}
         <div className="flex items-center justify-between gap-2 px-1 pb-2 sm:pb-2.5 min-h-[26px]">
           <span className="text-[11px] font-medium tracking-[0.04em] text-slate-500 dark:text-slate-400 truncate">
-            {word.category}
+            {displayCategory}
           </span>
 
           {isDeveloperAuthenticated && isTop && !isPreview ? (
@@ -228,6 +239,20 @@ export const ReferenceWordCard: React.FC<ReferenceWordCardProps> = React.memo(
                 }}
               />
             </div>
+          ) : isNumberWord ? (
+            <span
+              lang="sa"
+              className="font-devanagari text-[12px] font-bold text-[#0F766E] dark:text-teal-300 tabular-nums shrink-0"
+            >
+              {word.devanagariNumeral} · {word.numericValue?.toLocaleString('en-IN')}
+            </span>
+          ) : word.dhatu ? (
+            <span
+              lang="sa"
+              className="font-devanagari text-[11px] font-semibold text-[#0284C7] dark:text-sky-300 shrink-0"
+            >
+              धातुः · {word.dhatu}
+            </span>
           ) : (
             <span
               lang="sa"
@@ -239,7 +264,11 @@ export const ReferenceWordCard: React.FC<ReferenceWordCardProps> = React.memo(
         </div>
 
         {/* Refined glass artwork mat holding the vocabulary illustration */}
-        <div className="words-artwork-mat relative flex-1 min-h-0 w-full rounded-[17px] sm:rounded-[20px] overflow-hidden flex items-center justify-center p-4 sm:p-6">
+        <div
+          className={`words-artwork-mat relative flex-1 min-h-0 w-full rounded-[17px] sm:rounded-[20px] overflow-hidden flex items-center justify-center ${
+            isNumberWord ? 'p-2 sm:p-3' : 'p-4 sm:p-6'
+          }`}
+        >
           <WordVisual
             word={word}
             size="card"

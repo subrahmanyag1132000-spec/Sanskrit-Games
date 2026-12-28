@@ -200,6 +200,9 @@ function classifyWordSemanticTopic(word: SanskritWord): SemanticTopicId {
     }
 
     case 'Numbers & Fractions': {
+      if (typeof word.numericValue === 'number') {
+        return word.numericValue <= 20 ? 'numbers_small' : 'numbers_large';
+      }
       if (
         /\b(one|two|three|four|five|six|seven|eight|nine|ten)\b/.test(en) ||
         /^([1-9]|1[0-9]|20)$/.test(en.trim()) ||
@@ -362,6 +365,9 @@ function classifyWordSemanticTopic(word: SanskritWord): SemanticTopicId {
       }
       return 'plural_objects';
     }
+
+    case 'Kriyapadani':
+      return 'action_verbs';
 
     case 'Actions & Magic': {
       if (/\b(laughs|smiles|reads|runs|sings|dances)\b/.test(en)) {

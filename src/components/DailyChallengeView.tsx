@@ -314,12 +314,14 @@ export const DailyChallengeView: React.FC<DailyChallengeViewProps> = ({
             Games
           </button>
           <div className="min-w-0">
-            <h1 className="font-display text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white truncate">
-              Daily Challenge{' '}
-              <span className="font-devanagari text-sm sm:text-lg font-semibold text-orange-600 dark:text-orange-400 ml-1">
-                दैनिक आव्हानम्
+            <h1 className="text-lg sm:text-2xl font-extrabold leading-relaxed">
+              <span lang="sa" className="sf-sanskrit-title">
+                दैनिकम् आह्वानम्
               </span>
             </h1>
+            <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              Daily Challenge
+            </p>
           </div>
         </div>
 

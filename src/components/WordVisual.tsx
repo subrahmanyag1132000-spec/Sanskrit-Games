@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useDeveloperMode } from '../contexts/DeveloperModeContext';
-import { getVocabAnimationForWord } from '../data/vocabAnimationManifest';
+import { getVocabAnimationAssetPath } from '../data/vocabAnimationPaths';
 import {
   getCachedVocabAnimationSync,
   loadCachedVocabAnimation,
@@ -12,6 +12,7 @@ export interface WordVisualWord {
   english: string;
   emoji: string;
   devanagari?: string;
+  actionAnim?: string;
 }
 
 interface WordVisualProps {
@@ -200,23 +201,28 @@ export const WordVisual: React.FC<WordVisualProps> = ({
   eager = false,
 }) => {
   const { getItemOverride } = useDeveloperMode();
-  const { animationsAllowed } = useVocabAnimationPlayback();
+  const { animationsAllowed, reducedMotion, preference, browserDataSaver } = useVocabAnimationPlayback();
   const styles = SIZE_CLASSES[size];
   const radiusClass = rounded ? 'rounded-xl' : '';
   const override = word.id ? getItemOverride(`word:${word.id}`) : null;
 
-  const manifestAnim = getVocabAnimationForWord(word.id, word.devanagari);
+  const manifestAnimPath = getVocabAnimationAssetPath(word.id, word.devanagari);
   const customAnimOverride =
     override?.activeVisualMode === 'animation' && override.animation?.url
       ? override.animation
       : null;
 
+  // Generated vocabulary SVGs embed `@media(prefers-reduced-motion:reduce){*{animation:none!important}}`,
+  // so reduced-motion users still see the exact subject illustration cleanly paused rather than a generic emoji.
+  const canRenderVectorVisual =
+    animationsAllowed || (reducedMotion && preference !== 'saver' && !browserDataSaver);
+
   const candidateAssetUrl =
-    animate && animationsAllowed
+    animate && canRenderVectorVisual
       ? customAnimOverride?.url ??
         (override?.activeVisualMode === 'image' || override?.activeVisualMode === 'video'
           ? null
-          : manifestAnim?.assetPath ?? null)
+          : manifestAnimPath)
       : null;
 
   const isVideoAnimation =
@@ -379,17 +385,19 @@ export const WordVisual: React.FC<WordVisualProps> = ({
   }
 
   // 4. Built-in verified Vocabulary Animation (lazy-loaded + Cache API cached)
-  if (candidateAssetUrl && manifestAnim) {
+  if (candidateAssetUrl && manifestAnimPath) {
+    const imgSrc = resolvedAnimSrc ?? (eager ? candidateAssetUrl : null);
     const fallbackStatic = renderCustomIllustration(word.english);
     return (
       <span
         ref={containerRef}
         className={`relative inline-flex items-center justify-center shrink-0 align-middle overflow-hidden ${radiusClass} ${styles.box} ${className}`}
-        title={manifestAnim.motionSummary}
+        title={word.devanagari ? `${word.devanagari} — ${word.english}` : word.english}
       >
-        {resolvedAnimSrc ? (
+        {imgSrc ? (
           <img
-            src={resolvedAnimSrc}
+            key={candidateAssetUrl}
+            src={imgSrc}
             alt={`${word.devanagari ?? ''} — ${word.english}`.trim()}
             loading={eager ? 'eager' : 'lazy'}
             decoding="async"
@@ -428,9 +436,12 @@ export const WordVisual: React.FC<WordVisualProps> = ({
     );
   }
 
+  const actionAnimClass =
+    animate && word.actionAnim ? `sf-kp-anim-${word.actionAnim} will-change-transform origin-center` : '';
+
   return (
     <span
-      className={`inline-flex items-center justify-center shrink-0 ${styles.text} ${className}`}
+      className={`inline-flex items-center justify-center shrink-0 ${styles.text} ${actionAnimClass} ${className}`}
       role="img"
       aria-label={word.english}
     >

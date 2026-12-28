@@ -1,0 +1,307 @@
+/* Scoped micro-animation keyframes exclusively for Words page Like & Sound animal reactions.
+ * GPU-compositor properties only (transform, opacity). Respects prefers-reduced-motion. */
+
+.wra-stage {
+  pointer-events: none;
+  will-change: transform, opacity;
+  transform-origin: center bottom;
+}
+
+.wra-stage-like {
+  animation: wra-badge-pop-like 1160ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wra-stage-sound-enter {
+  animation: wra-badge-sound-in 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.wra-stage-sound-exit {
+  animation: wra-badge-sound-out 240ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes wra-badge-pop-like {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.82);
+  }
+  18% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.03);
+  }
+  28% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  78% {
+    opacity: 1;
+    transform: translate3d(0, -1px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -9px, 0) scale(0.92);
+  }
+}
+
+@keyframes wra-badge-sound-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes wra-badge-sound-out {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.9);
+  }
+}
+
+/* Shared SVG transform helpers */
+.wra-part {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.wra-origin-bottom {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+.wra-origin-left {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.wra-origin-right {
+  transform-box: fill-box;
+  transform-origin: right center;
+}
+.wra-origin-top {
+  transform-box: fill-box;
+  transform-origin: center top;
+}
+
+/* Subtle acoustic arcs for Sound mode */
+.wra-sound-arc-1 {
+  animation: wra-arc-pulse 1100ms ease-in-out infinite;
+}
+.wra-sound-arc-2 {
+  animation: wra-arc-pulse 1100ms ease-in-out 220ms infinite;
+}
+@keyframes wra-arc-pulse {
+  0%, 100% {
+    opacity: 0.25;
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 0.95;
+    transform: translate3d(1px, -0.6px, 0);
+  }
+}
+
+/* 1. Gentle head tilt & blink (Cat, Monkey, Deer) */
+.wra-like-tilt {
+  animation: wra-tilt-kf 760ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+@keyframes wra-tilt-kf {
+  0%, 100% { transform: rotate(0deg) translate3d(0, 0, 0); }
+  35% { transform: rotate(-7deg) translate3d(-0.6px, -1.2px, 0); }
+  70% { transform: rotate(4deg) translate3d(0.4px, -0.5px, 0); }
+}
+
+/* 2. Warm approving nod (Tiger, Lion, Panda, Deer) */
+.wra-like-nod {
+  animation: wra-nod-kf 720ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
+}
+@keyframes wra-nod-kf {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  30% { transform: translate3d(0, 2.2px, 0) scale(1.02, 0.97); }
+  62% { transform: translate3d(0, -1.8px, 0) scale(0.99, 1.02); }
+}
+
+/* 3. Small joyful hop (Frog, Rabbit, Bird, Squirrel) */
+.wra-like-hop {
+  animation: wra-hop-kf 700ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both;
+}
+@keyframes wra-hop-kf {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  20% { transform: translate3d(0, 1.5px, 0) scale(1.05, 0.94); }
+  48% { transform: translate3d(0, -4.5px, 0) scale(0.97, 1.04); }
+  78% { transform: translate3d(0, 0.6px, 0) scale(1.02, 0.98); }
+}
+
+/* 4. Gentle paw tap (Cat Paw, Panda paw) */
+.wra-like-paw {
+  animation: wra-paw-tap-kf 740ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both;
+}
+@keyframes wra-paw-tap-kf {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  26% { transform: translate3d(0, -3px, 0) rotate(-8deg); }
+  52% { transform: translate3d(0, 2.2px, 0) rotate(4deg); }
+  76% { transform: translate3d(0, -1.2px, 0) rotate(-3deg); }
+}
+.wra-sound-paw {
+  animation: wra-paw-rhythm-kf 1250ms ease-in-out infinite;
+}
+@keyframes wra-paw-rhythm-kf {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-3deg); }
+  50% { transform: translate3d(0, 2px, 0) rotate(4deg); }
+}
+
+/* 5. Ear perk (Sound listening: Cat, Tiger, Rabbit, Squirrel, Deer, Panda, Monkey, Lion) */
+.wra-ear-perk-l {
+  animation: wra-ear-l-kf 1300ms ease-in-out infinite;
+}
+.wra-ear-perk-r {
+  animation: wra-ear-r-kf 1300ms ease-in-out 140ms infinite;
+}
+@keyframes wra-ear-l-kf {
+  0%, 100% { transform: rotate(0deg) translate3d(0, 0, 0); }
+  35% { transform: rotate(-8deg) translate3d(0, -1.4px, 0); }
+  65% { transform: rotate(-4deg) translate3d(0, -0.8px, 0); }
+}
+@keyframes wra-ear-r-kf {
+  0%, 100% { transform: rotate(0deg) translate3d(0, 0, 0); }
+  35% { transform: rotate(8deg) translate3d(0, -1.4px, 0); }
+  65% { transform: rotate(4deg) translate3d(0, -0.8px, 0); }
+}
+
+/* 6. Elephant trunk curl (Like) & ear fan (Sound) */
+.wra-trunk-curl {
+  animation: wra-trunk-kf 760ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
+}
+@keyframes wra-trunk-kf {
+  0%, 100% { transform: rotate(0deg) translate3d(0, 0, 0); }
+  45% { transform: rotate(-16deg) translate3d(0.8px, -1.5px, 0); }
+  75% { transform: rotate(-6deg) translate3d(0.3px, -0.5px, 0); }
+}
+.wra-elephant-ear-l {
+  animation: wra-ele-ear-l-kf 1350ms ease-in-out infinite;
+}
+.wra-elephant-ear-r {
+  animation: wra-ele-ear-r-kf 1350ms ease-in-out infinite;
+}
+@keyframes wra-ele-ear-l-kf {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(9deg); }
+}
+@keyframes wra-ele-ear-r-kf {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-9deg); }
+}
+
+/* 7. Bird wing flap (Sound) & gentle lift (Like) */
+.wra-wing-sound {
+  animation: wra-wing-flap-kf 980ms ease-in-out infinite;
+}
+@keyframes wra-wing-flap-kf {
+  0%, 100% { transform: rotate(0deg); }
+  45% { transform: rotate(-16deg) translate3d(0, -1.2px, 0); }
+}
+.wra-wing-like {
+  animation: wra-wing-lift-kf 680ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+}
+@keyframes wra-wing-lift-kf {
+  0%, 100% { transform: rotate(0deg); }
+  45% { transform: rotate(-20deg) translate3d(0, -1px, 0); }
+}
+
+/* 8. Squirrel tail fluff */
+.wra-tail-fluff {
+  animation: wra-tail-kf 740ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both;
+}
+@keyframes wra-tail-kf {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  45% { transform: rotate(10deg) scale(1.06); }
+}
+
+/* 9. Frog vocal throat subtle pulse (Sound) & eye blink */
+.wra-frog-throat {
+  animation: wra-throat-kf 1150ms ease-in-out infinite;
+}
+@keyframes wra-throat-kf {
+  0%, 100% { transform: scale(1); opacity: 0.82; }
+  50% { transform: scale(1.16, 1.12); opacity: 1; }
+}
+
+/* 10. Calm sound listening sway */
+.wra-sound-listen {
+  animation: wra-listen-sway-kf 1500ms ease-in-out infinite;
+}
+@keyframes wra-listen-sway-kf {
+  0%, 100% { transform: rotate(-2deg) translate3d(0, 0, 0); }
+  50% { transform: rotate(2.5deg) translate3d(0, -1px, 0); }
+}
+
+/* 11. Subtle happy eye blink */
+.wra-blink {
+  animation: wra-blink-kf 780ms ease-in-out 180ms both;
+}
+@keyframes wra-blink-kf {
+  0%, 100% { transform: scaleY(1); }
+  42%, 56% { transform: scaleY(0.18); }
+}
+
+/* 12. Lion warm mane soft bloom */
+.wra-mane-bloom {
+  animation: wra-mane-kf 760ms cubic-bezier(0.22, 1, 0.36, 1) 100ms both;
+}
+@keyframes wra-mane-kf {
+  0%, 100% { transform: scale(1); }
+  42% { transform: scale(1.07); }
+}
+
+/* Reduced motion: calm opacity-only transitions, zero movement */
+@media (prefers-reduced-motion: reduce) {
+  .wra-stage-like {
+    animation: wra-reduced-like 900ms ease-out forwards !important;
+  }
+  .wra-stage-sound-enter {
+    animation: wra-reduced-in 180ms ease-out forwards !important;
+  }
+  .wra-stage-sound-exit {
+    animation: wra-reduced-out 180ms ease-out forwards !important;
+  }
+  .wra-like-tilt,
+  .wra-like-nod,
+  .wra-like-hop,
+  .wra-like-paw,
+  .wra-sound-paw,
+  .wra-ear-perk-l,
+  .wra-ear-perk-r,
+  .wra-trunk-curl,
+  .wra-elephant-ear-l,
+  .wra-elephant-ear-r,
+  .wra-wing-sound,
+  .wra-wing-like,
+  .wra-tail-fluff,
+  .wra-frog-throat,
+  .wra-sound-listen,
+  .wra-blink,
+  .wra-mane-bloom,
+  .wra-sound-arc-1,
+  .wra-sound-arc-2 {
+    animation: none !important;
+    transform: none !important;
+  }
+}
+
+@keyframes wra-reduced-like {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes wra-reduced-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes wra-reduced-out {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}

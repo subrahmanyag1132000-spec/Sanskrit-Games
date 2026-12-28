@@ -131,8 +131,13 @@ export const StarEconomyProvider: React.FC<{ children: React.ReactNode }> = ({ c
   );
 
   const refreshPricing = useCallback(async () => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), 10_000) : null;
     try {
-      const res = await fetch('/api/stars/config', { cache: 'no-store' });
+      const res = await fetch('/api/stars/config', {
+        cache: 'no-store',
+        signal: controller?.signal,
+      });
       if (!res.ok) return;
       const data = (await res.json()) as Partial<CluePricingConfig> & {
         pricing?: CluePricingConfig;
@@ -152,6 +157,8 @@ export const StarEconomyProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
     } catch {
       // Offline/transient failure: keep last known pricing
+    } finally {
+      if (timer !== null) window.clearTimeout(timer);
     }
   }, []);
 

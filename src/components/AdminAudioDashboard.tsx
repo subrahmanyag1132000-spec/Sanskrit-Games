@@ -36,6 +36,7 @@ import { MandukaFrog, type FrogPose } from './MandukaFrog';
 import type { FrogFeedbackEmotion } from '../../shared/frogFeedbackEngine';
 import { AdminAbhyasaManager } from './abhyasa/AdminAbhyasaManager';
 import { AdminLearnerAnalyticsPanel } from './admin/AdminLearnerAnalyticsPanel';
+import { AdminBulkAudioUploader } from './admin/AdminBulkAudioUploader';
 
 type TtsKind =
   | 'sanskrit'
@@ -389,8 +390,9 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
   const [genCategory, setGenCategory] = useState('Custom Sanskrit Audio');
   const [generatingNewText, setGeneratingNewText] = useState(false);
 
-  // Upload new entry panel
+  // Upload new entry panel & bulk uploader panel
   const [showNewUpload, setShowNewUpload] = useState(false);
+  const [showBulkUpload, setShowBulkUpload] = useState(false);
   const [newText, setNewText] = useState('');
   const [newLang, setNewLang] = useState<SpeechLanguage>('sa');
   const [newKind, setNewKind] = useState<TtsKind>('sanskrit');
@@ -1498,6 +1500,7 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
                 onClick={() => {
                   setShowGenerateText((v) => !v);
                   setShowNewUpload(false);
+                  setShowBulkUpload(false);
                 }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
               >
@@ -1507,8 +1510,21 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  setShowBulkUpload((v) => !v);
+                  setShowNewUpload(false);
+                  setShowGenerateText(false);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F766E] hover:bg-[#0D655E] text-white text-xs font-semibold cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+                Bulk Upload (WAV / ZIP)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   setShowNewUpload((v) => !v);
                   setShowGenerateText(false);
+                  setShowBulkUpload(false);
                 }}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#007AFF] hover:bg-[#0066D6] text-white text-xs font-semibold cursor-pointer"
               >
@@ -2427,6 +2443,16 @@ export const AdminAudioDashboard: React.FC<AdminAudioDashboardProps> = ({
             </div>
           </div>
         </form>
+      )}
+
+      {/* Bulk WAV / ZIP Audio Uploader Panel */}
+      {showBulkUpload && (
+        <AdminBulkAudioUploader
+          authHeaders={authHeaders}
+          onClose={() => setShowBulkUpload(false)}
+          onComplete={fetchDashboardData}
+          onToast={showToast}
+        />
       )}
 
       {/* Upload New Audio Panel */}

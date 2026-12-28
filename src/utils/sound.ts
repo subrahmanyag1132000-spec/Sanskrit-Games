@@ -133,7 +133,9 @@ const pendingAudioListeners = new Set<(pendingTexts: ReadonlySet<string>) => voi
 
 // L0 Decoded Web AudioBuffer LRU cache (keyed by static URL) for < 2ms instant repeat playback
 const decodedVoiceCache = new Map<string, AudioBuffer>();
-const MAX_DECODED_VOICE_ENTRIES = 120;
+const IS_MOBILE_AUDIO_DEVICE =
+  typeof navigator !== 'undefined' && /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
+const MAX_DECODED_VOICE_ENTRIES = IS_MOBILE_AUDIO_DEVICE ? 32 : 80;
 let preloadedFeedbackUrls: string[] = [];
 
 // Reusable persistent HTMLAudioElement for Range-streamed long uncached sentences (never reinitialized per click)

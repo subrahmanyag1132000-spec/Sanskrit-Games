@@ -111,7 +111,40 @@ const LEGACY_CACHE_NAMES = [
   'shabdafun-sw-content-cache',
 ] as const;
 const CACHE_NAME = APPROVED_CLIENT_VOICE_CONFIG.cacheName;
-const MAX_MEMORY_ENTRIES = 260;
+const IS_MOBILE_DEVICE =
+  typeof navigator !== 'undefined' && /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
+const MAX_MEMORY_ENTRIES = IS_MOBILE_DEVICE ? 48 : 140;
+const AUDIO_NETWORK_TIMEOUT_MS = 10_000;
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = AUDIO_NETWORK_TIMEOUT_MS,
+): Promise<Response> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const externalSignal = init.signal;
+  const onExternalAbort = () => controller?.abort();
+  if (externalSignal && controller) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
+  const timer =
+    controller && typeof window !== 'undefined'
+      ? window.setTimeout(() => controller.abort(), timeoutMs)
+      : null;
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller ? controller.signal : externalSignal,
+    });
+  } finally {
+    if (timer !== null && typeof window !== 'undefined') window.clearTimeout(timer);
+    if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
+  }
+}
 
 // Clear any stale legacy voice preference or pre-migration browser/SW caches so old Google audio or stale manifests never interfere
 if (typeof window !== 'undefined') {
@@ -363,14 +396,14 @@ function applyDevVoiceManifestData(devData: PublicDevVoiceManifestResponse): voi
  */
 export function ensureAudioManifestLoaded(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
-  if (manifestLoaded) return Promise.resolve();
+  if (manifestLoaded && manifestSucceeded) return Promise.resolve();
   if (manifestLoadPromise) return manifestLoadPromise;
 
   manifestLoadPromise = (async () => {
     try {
       const [aiRes, devRes] = await Promise.allSettled([
-        fetch('/api/audio/manifest', { cache: 'no-cache' }),
-        fetch('/api/audio/dev-manifest', { cache: 'no-cache' }),
+        fetchWithTimeout('/api/audio/manifest', { cache: 'no-cache' }),
+        fetchWithTimeout('/api/audio/dev-manifest', { cache: 'no-cache' }),
       ]);
 
       let indexed = false;
@@ -385,7 +418,7 @@ export function ensureAudioManifestLoaded(): Promise<void> {
       // Fallback directly to static manifest file if API manifest was unreachable
       if (!indexed) {
         try {
-          const staticRes = await fetch('/shabdafun-audio/manifest/audio-manifest.json', {
+          const staticRes = await fetchWithTimeout('/shabdafun-audio/manifest/audio-manifest.json', {
             cache: 'no-cache',
           });
           if (staticRes.ok) {
@@ -429,6 +462,13 @@ export function ensureAudioManifestLoaded(): Promise<void> {
 if (typeof window !== 'undefined') {
   void ensureAudioManifestLoaded();
   void openPersistentAudioCache();
+  // If the app booted offline, automatically reload the manifest when connectivity returns
+  window.addEventListener('online', () => {
+    if (!manifestSucceeded) {
+      manifestLoaded = false;
+      void ensureAudioManifestLoaded();
+    }
+  });
 }
 
 /**
@@ -529,7 +569,7 @@ export function listManifestPlayableEntries(): ManifestAssetEntry[] {
 export async function refreshDevVoiceManifest(): Promise<void> {
   if (typeof window === 'undefined') return;
   try {
-    const res = await fetch('/api/audio/dev-manifest', { cache: 'no-store' });
+    const res = await fetchWithTimeout('/api/audio/dev-manifest', { cache: 'no-store' });
     if (!res.ok) return;
     const devData = (await res.json()) as PublicDevVoiceManifestResponse;
     applyDevVoiceManifestData(devData);
@@ -602,10 +642,14 @@ export async function fetchPermanentStaticAudioWithTimings(
       if (signal?.aborted) return null;
       try {
         const tReq0 = nowMs();
-        const res = await fetch(url, {
-          cache: 'default',
-          signal,
-        });
+        const res = await fetchWithTimeout(
+          url,
+          {
+            cache: 'default',
+            signal,
+          },
+          12_000,
+        );
         const tHeaders = nowMs();
         if (!res.ok) continue;
         const buf = await res.arrayBuffer();

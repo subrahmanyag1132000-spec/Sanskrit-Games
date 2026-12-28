@@ -2,6 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { SANSKRIT_WORDS, type SanskritWord, type WordCategory } from '../src/data/sanskritData.ts';
+import { buildNumberVisual } from './numberVisualGenerator.ts';
+import { buildNatureOrFoodScene } from './vocabVisuals/natureAndFoodScenes.ts';
+import { buildAnimalOrBodyScene } from './vocabVisuals/animalsAndBodyScenes.ts';
+import { buildHouseOrClothesScene } from './vocabVisuals/houseAndClothesScenes.ts';
+import { buildPeopleOrCultureScene } from './vocabVisuals/peopleAndCultureScenes.ts';
+import { buildToolsEduTransportPluralScene } from './vocabVisuals/toolsEduTransportPluralScenes.ts';
 
 type AnimationTier = 'bespoke-hero' | 'concept-visual' | 'semantic-scene' | 'static-fallback';
 
@@ -675,16 +681,27 @@ function buildBespokeHero(word: SanskritWord): BespokeSpec | null {
     };
   }
 
-  // 23. वृक्षः / वनम् — Leafy tree sways in gentle breeze with drifting leaf
-  if (id === 'vriksha' || id === 'vana') {
+  // 23. वृक्षः — Leafy tree sways in gentle breeze with drifting leaf
+  if (id === 'vriksha') {
     return {
-      motionSummary: id === 'vana'
-        ? 'Lush woodland trees sway gently together in a soft forest breeze'
-        : 'Leafy green tree sways gently in the breeze as a leaf drifts down',
+      motionSummary: 'Leafy green tree sways gently in the breeze as a leaf drifts down',
       svg: wrapSvg(
         '#DCFCE7',
         `.cn{transform-origin:48px 66px;animation:sw 3.2s ease-in-out infinite}.lf{animation:dr 3.2s ease-in infinite}@keyframes sw{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}@keyframes dr{0%{opacity:0;transform:translate(0,0) rotate(0)}20%{opacity:1}100%{opacity:0;transform:translate(16px,26px) rotate(65deg)}}`,
         `<ellipse cx="48" cy="83" rx="28" ry="5" fill="#86EFAC"/><rect x="42" y="54" width="12" height="29" rx="4" fill="#92400E"/><g class="cn"><circle cx="48" cy="36" r="20" fill="#16A34A"/><circle cx="33" cy="46" r="14" fill="#22C55E"/><circle cx="63" cy="46" r="14" fill="#15803D"/><circle cx="48" cy="48" r="15" fill="#22C55E"/></g><ellipse class="lf" cx="62" cy="52" rx="4.5" ry="2.5" fill="#4ADE80"/>`,
+        `${word.devanagari} — ${word.english}`,
+      ),
+    };
+  }
+
+  // 23b. वनम् — Dense multi-tree forest with swaying canopies and sunlit woodland floor
+  if (id === 'vana') {
+    return {
+      motionSummary: 'Dense woodland forest of layered trees sways gently in a forest breeze',
+      svg: wrapSvg(
+        '#DCFCE7',
+        `.t1{transform-origin:24px 66px;animation:sw 3.1s ease-in-out infinite}.t2{transform-origin:48px 66px;animation:sw 3.5s ease-in-out .4s infinite}.t3{transform-origin:72px 66px;animation:sw 3s ease-in-out .8s infinite}@keyframes sw{0%,100%{transform:rotate(-3.5deg)}50%{transform:rotate(3.5deg)}}`,
+        `<path d="M6 74 Q32 64 52 72 T90 70 V90 H6 Z" fill="#86EFAC"/><rect x="21" y="56" width="6" height="22" rx="2" fill="#78350F"/><rect x="45" y="50" width="7" height="28" rx="2.5" fill="#92400E"/><rect x="69" y="56" width="6" height="22" rx="2" fill="#78350F"/><g class="t1"><circle cx="24" cy="46" r="14" fill="#15803D"/><circle cx="17" cy="53" r="9" fill="#16A34A"/></g><g class="t3"><circle cx="72" cy="46" r="14" fill="#15803D"/><circle cx="78" cy="53" r="9" fill="#22C55E"/></g><g class="t2"><circle cx="48" cy="34" r="17" fill="#16A34A"/><circle cx="37" cy="44" r="12" fill="#22C55E"/><circle cx="59" cy="44" r="12" fill="#15803D"/></g><circle cx="34" cy="76" r="4.5" fill="#16A34A"/><circle cx="62" cy="76" r="5" fill="#15803D"/>`,
         `${word.devanagari} — ${word.english}`,
       ),
     };
@@ -706,14 +723,40 @@ function buildBespokeHero(word: SanskritWord): BespokeSpec | null {
     };
   }
 
-  // 25. जलम् / नदी / सागरः — Flowing undulating waves & glistening droplets
-  if (id === 'jala' || id === 'nadi' || id === 'sagara') {
+  // 25a. जलम् — Pure clear water ripples with gentle splash droplets
+  if (id === 'jala') {
     return {
-      motionSummary: 'Clear blue water waves ripple and flow smoothly with glistening droplets',
+      motionSummary: 'Clear fresh water ripples gently with glistening water droplets',
       svg: wrapSvg(
         '#E0F2FE',
         `.w1{animation:wv 2.4s ease-in-out infinite}.w2{animation:wv 2.4s ease-in-out .6s infinite}.dp{animation:dp 2.4s ease-in-out infinite}@keyframes wv{0%,100%{transform:translateX(-5px)}50%{transform:translateX(5px)}}@keyframes dp{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}`,
         `<path class="dp" d="M48 18 C58 32 60 41 48 46 C36 41 38 32 48 18 Z" fill="#0EA5E9"/><path class="w1" d="M10 60 Q24 52 38 60 T66 60 T90 60" stroke="#0284C7" stroke-width="5" stroke-linecap="round" fill="none"/><path class="w2" d="M8 73 Q24 65 40 73 T72 73 T92 73" stroke="#38BDF8" stroke-width="5" stroke-linecap="round" fill="none"/>`,
+        `${word.devanagari} — ${word.english}`,
+      ),
+    };
+  }
+
+  // 25b. नदी — Winding flowing river curving between lush green riverbanks and hills
+  if (id === 'nadi') {
+    return {
+      motionSummary: 'Winding blue river flows smoothly between lush green riverbanks and hills',
+      svg: wrapSvg(
+        '#E0F2FE',
+        `.c1{animation:fl 2.2s linear infinite}.c2{animation:fl 2.2s linear .7s infinite}@keyframes fl{0%{stroke-dashoffset:24}100%{stroke-dashoffset:0}}`,
+        `<path d="M4 44 Q22 24 44 38 Q68 22 92 40 V90 H4 Z" fill="#86EFAC"/><path d="M4 52 Q28 44 46 52 Q70 42 92 50 V90 H4 Z" fill="#4ADE80"/><circle cx="76" cy="20" r="7" fill="#FDE047"/><path d="M54 38 C42 46 66 54 50 64 C34 74 56 80 40 90 H16 C30 78 16 70 32 60 C46 52 30 44 44 38 Z" fill="#0284C7"/><path d="M51 39 C40 47 62 54 46 64 C30 74 50 80 35 90 H24 C36 78 24 70 38 60 C50 52 36 45 47 39 Z" fill="#38BDF8"/><path class="c1" d="M46 43 C42 50 54 56 42 66 C32 74 42 80 31 87" stroke="#E0F2FE" stroke-width="2.2" stroke-dasharray="6 6" stroke-linecap="round" fill="none"/><path class="c2" d="M38 62 C31 68 35 76 26 85" stroke="#BAE6FD" stroke-width="1.8" stroke-dasharray="5 5" stroke-linecap="round" fill="none"/><circle cx="18" cy="48" r="6" fill="#16A34A"/><circle cx="78" cy="54" r="7" fill="#15803D"/>`,
+        `${word.devanagari} — ${word.english}`,
+      ),
+    };
+  }
+
+  // 25c. सागरः — Vast deep blue ocean with rolling waves, horizon sun, and gliding seagull
+  if (id === 'sagara') {
+    return {
+      motionSummary: 'Vast deep blue ocean rolls with rhythmic waves beneath a sunlit horizon and seagull',
+      svg: wrapSvg(
+        '#BAE6FD',
+        `.w1{animation:wv 2.6s ease-in-out infinite}.w2{animation:wv 2.6s ease-in-out .8s infinite}.bd{animation:gl 3s ease-in-out infinite}@keyframes wv{0%,100%{transform:translateX(-5px)}50%{transform:translateX(5px)}}@keyframes gl{0%,100%{transform:translate(-3px,1px)}50%{transform:translate(4px,-3px)}}`,
+        `<circle cx="72" cy="28" r="10" fill="#FDE047"/><path class="bd" d="M22 28 Q26 23 30 28 Q34 23 38 28" stroke="#0369A1" stroke-width="2.2" stroke-linecap="round" fill="none"/><rect x="4" y="44" width="88" height="46" fill="#0369A1"/><path class="w1" d="M2 54 Q16 45 30 54 T58 54 T86 54 T102 54 V92 H2 Z" fill="#0284C7"/><path class="w2" d="M-4 68 Q12 60 28 68 T60 68 T92 68 V92 H-4 Z" fill="#0EA5E9"/><path class="w1" d="M12 58 Q20 53 28 58 M52 60 Q60 55 68 60" stroke="#E0F2FE" stroke-width="2.2" stroke-linecap="round" fill="none"/>`,
         `${word.devanagari} — ${word.english}`,
       ),
     };
@@ -921,13 +964,24 @@ function buildBespokeHero(word: SanskritWord): BespokeSpec | null {
       ),
     };
   }
-  if (id === 'cpk-559' || id === 'cpk-560') {
+  if (id === 'cpk-559') {
     return {
-      motionSummary: 'Sailing vessel rocks peacefully across undulating ocean waves',
+      motionSummary: 'Wooden sailboat rocks peacefully across gentle water waves',
       svg: wrapSvg(
         '#E0F2FE',
         `.bt{transform-origin:48px 66px;animation:rk 2.8s ease-in-out infinite}@keyframes rk{0%,100%{transform:rotate(-6deg) translateY(0)}50%{transform:rotate(6deg) translateY(-3px)}}`,
         `<g class="bt"><rect x="46" y="22" width="3.5" height="36" fill="#78350F"/><polygon points="49,24 72,50 49,50" fill="#FFF" stroke="#CBD5E1" stroke-width="1.5"/><polygon points="46,28 28,50 46,50" fill="#FDE047"/><path d="M20 55 H76 L67 70 H29 Z" fill="#B45309"/></g><path d="M8 73 Q24 66 40 73 T72 73 T92 73" stroke="#0284C7" stroke-width="5" stroke-linecap="round" fill="none"/>`,
+        `${word.devanagari} — ${word.english}`,
+      ),
+    };
+  }
+  if (id === 'cpk-560') {
+    return {
+      motionSummary: 'Large ocean liner ship glides steadily across waves with rising chimney puffs',
+      svg: wrapSvg(
+        '#E0F2FE',
+        `.sh{transform-origin:48px 68px;animation:rk 3s ease-in-out infinite}.sm{animation:rs 2s ease-out infinite}@keyframes rk{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-2.5px)}}@keyframes rs{0%{opacity:0;transform:translate(0,4px) scale(.7)}45%{opacity:.85}100%{opacity:0;transform:translate(-10px,-12px) scale(1.25)}}`,
+        `<g class="sh"><circle class="sm" cx="44" cy="18" r="5" fill="#CBD5E1"/><rect x="42" y="24" width="12" height="14" rx="2" fill="#DC2626"/><rect x="42" y="24" width="12" height="4" fill="#1E293B"/><rect x="26" y="38" width="44" height="14" rx="3" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.5"/><circle cx="35" cy="45" r="2.8" fill="#38BDF8"/><circle cx="48" cy="45" r="2.8" fill="#38BDF8"/><circle cx="61" cy="45" r="2.8" fill="#38BDF8"/><path d="M14 52 H82 L73 70 H23 Z" fill="#1E3A8A"/><path d="M18 60 H78 L75 66 H21 Z" fill="#EF4444"/></g><path d="M6 73 Q22 67 38 73 T70 73 T92 73" stroke="#0284C7" stroke-width="5" stroke-linecap="round" fill="none"/>`,
         `${word.devanagari} — ${word.english}`,
       ),
     };
@@ -1026,8 +1080,26 @@ function buildBespokeHero(word: SanskritWord): BespokeSpec | null {
 
   // 34. Additional Family / People (Mother, Father, Brother, Sister, Friend, Teacher)
   if (id === 'mata' || id === 'pita_dad' || id === 'bhrata' || id === 'bhagini' || id === 'mitra' || id === 'guru') {
-    const bg = id === 'mata' ? '#FCE7F3' : id === 'pita_dad' ? '#DBEAFE' : id === 'guru' ? '#FEF3C7' : '#ECFDF5';
-    const shirt = id === 'mata' ? '#DB2777' : id === 'pita_dad' ? '#1D4ED8' : id === 'guru' ? '#D97706' : '#059669';
+    const bg =
+      id === 'mata'
+        ? '#FCE7F3'
+        : id === 'pita_dad'
+          ? '#DBEAFE'
+          : id === 'guru'
+            ? '#FEF3C7'
+            : id === 'bhagini'
+              ? '#F5F3FF'
+              : '#ECFDF5';
+    const shirt =
+      id === 'mata'
+        ? '#DB2777'
+        : id === 'pita_dad'
+          ? '#1D4ED8'
+          : id === 'guru'
+            ? '#D97706'
+            : id === 'bhagini'
+              ? '#7C3AED'
+              : '#059669';
     return {
       motionSummary: id === 'mitra'
         ? 'Two happy friends wave together warmly'
@@ -1037,7 +1109,7 @@ function buildBespokeHero(word: SanskritWord): BespokeSpec | null {
         `.hd{transform-origin:48px 50px;animation:nd 2.6s ease-in-out infinite}.wv{transform-origin:64px 64px;animation:wv 1.8s ease-in-out infinite}@keyframes nd{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}@keyframes wv{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(20deg)}}`,
         id === 'mitra'
           ? `<g class="hd"><circle cx="34" cy="40" r="12" fill="#FDBA74"/><circle cx="62" cy="40" r="12" fill="#FDBA74"/><rect x="22" y="54" width="24" height="26" rx="10" fill="#2563EB"/><rect x="50" y="54" width="24" height="26" rx="10" fill="#10B981"/><path d="M30 43 Q34 47 38 43 M58 43 Q62 47 66 43" stroke="#7C2D12" stroke-width="2" stroke-linecap="round" fill="none"/></g>`
-          : `<path d="M30 64 C30 55 66 55 66 64 L68 84 L28 84 Z" fill="${shirt}"/><path class="wv" d="M63 64 L76 49" stroke="#FDBA74" stroke-width="7" stroke-linecap="round"/><g class="hd"><circle cx="48" cy="40" r="16" fill="#FDBA74"/><path d="M32 37 C34 22 62 22 64 37 C58 30 38 30 32 37 Z" fill="#1E293B"/>${id === 'mata' ? '<circle cx="48" cy="37" r="2.2" fill="#EF4444"/>' : ''}<circle cx="42" cy="41" r="2.2" fill="#0F172A"/><circle cx="54" cy="41" r="2.2" fill="#0F172A"/><path d="M43 48 Q48 53 53 48" stroke="#7C2D12" stroke-width="2" stroke-linecap="round" fill="none"/></g>`,
+          : `<path d="M30 64 C30 55 66 55 66 64 L68 84 L28 84 Z" fill="${shirt}"/><path class="wv" d="M63 64 L76 49" stroke="#FDBA74" stroke-width="7" stroke-linecap="round"/><g class="hd">${id === 'bhagini' ? '<circle cx="30" cy="44" r="6" fill="#1E293B"/><circle cx="66" cy="44" r="6" fill="#1E293B"/><circle cx="30" cy="39" r="2.2" fill="#F43F5E"/><circle cx="66" cy="39" r="2.2" fill="#F43F5E"/>' : ''}<circle cx="48" cy="40" r="16" fill="#FDBA74"/><path d="M32 37 C34 22 62 22 64 37 C58 30 38 30 32 37 Z" fill="#1E293B"/>${id === 'mata' ? '<circle cx="48" cy="37" r="2.2" fill="#EF4444"/>' : ''}${id === 'bhagini' ? '<circle cx="48" cy="36" r="1.8" fill="#EC4899"/>' : ''}<circle cx="42" cy="41" r="2.2" fill="#0F172A"/><circle cx="54" cy="41" r="2.2" fill="#0F172A"/><path d="M43 48 Q48 53 53 48" stroke="#7C2D12" stroke-width="2" stroke-linecap="round" fill="none"/></g>`,
         `${word.devanagari} — ${word.english}`,
       ),
     };
@@ -1130,18 +1202,55 @@ function buildConceptVisual(word: SanskritWord): BespokeSpec | null {
     }
     // Non-color adjectives (e.g., Big, Small, Tall, Short, Hot, Cold, Round, etc.) -> clean visual explanation
     const lower = en.toLowerCase();
+    if (word.id === 'cpk-1045' || word.id === 'cpk-1047') {
+      const customAdj = buildToolsEduTransportPluralScene(word);
+      if (customAdj) return customAdj;
+    }
     if (/big|large|huge|tall|long|heavy|thick|wide/i.test(lower)) {
       return {
-        motionSummary: `Visual scale animation expanding smoothly to illustrate "${en}"`,
+        motionSummary: `Visual scale comparison expanding smoothly to illustrate "${en}"`,
         svg: wrapSvg(
           '#EEF2FF',
-          `.lg{transform-origin:48px 52px;animation:ex 2.4s ease-in-out infinite}@keyframes ex{0%,100%{transform:scale(.82)}50%{transform:scale(1.14)}}`,
-          `<circle class="lg" cx="48" cy="52" r="26" fill="#6366F1" opacity=".2"/><text class="lg" x="48" y="61" text-anchor="middle" font-size="38">${escapeXml(word.emoji)}</text>`,
+          `.lg{transform-origin:56px 50px;animation:ex 2.4s ease-in-out infinite}@keyframes ex{0%,100%{transform:scale(.9)}50%{transform:scale(1.08)}}`,
+          `<circle cx="22" cy="64" r="9" fill="#CBD5E1"/><circle class="lg" cx="56" cy="48" r="26" fill="#4F46E5"/><circle class="lg" cx="48" cy="40" r="8" fill="#818CF8" opacity=".65"/>`,
           `${word.devanagari} — ${word.english}`,
         ),
       };
     }
-    if (/small|tiny|short|thin|light|narrow/i.test(lower)) {
+    if (/thin|lean/i.test(lower)) {
+      return {
+        motionSummary: `Slender slim pillar highlights "${en}" beside a wide reference shape`,
+        svg: wrapSvg(
+          '#F0FDF4',
+          `.tn{transform-origin:62px 76px;animation:sw 2.4s ease-in-out infinite}@keyframes sw{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}`,
+          `<rect x="20" y="26" width="24" height="50" rx="8" fill="#CBD5E1" opacity=".55"/><rect class="tn" x="58" y="24" width="8" height="52" rx="4" fill="#10B981"/><line x1="14" y1="78" x2="82" y2="78" stroke="#94A3B8" stroke-width="2.5" stroke-linecap="round"/>`,
+          `${word.devanagari} — ${word.english}`,
+        ),
+      };
+    }
+    if (/short/i.test(lower)) {
+      return {
+        motionSummary: `Short bar contrasts clearly beside a taller reference bar for "${en}"`,
+        svg: wrapSvg(
+          '#ECFDF5',
+          `.sh{transform-origin:62px 76px;animation:pl 2.2s ease-in-out infinite}@keyframes pl{0%,100%{transform:scaleY(.92)}50%{transform:scaleY(1.06)}}`,
+          `<rect x="24" y="20" width="18" height="56" rx="5" fill="#CBD5E1" opacity=".6"/><rect class="sh" x="54" y="50" width="18" height="26" rx="5" fill="#059669"/><line x1="16" y1="78" x2="80" y2="78" stroke="#64748B" stroke-width="2.5" stroke-linecap="round"/>`,
+          `${word.devanagari} — ${word.english}`,
+        ),
+      };
+    }
+    if (/light/i.test(lower)) {
+      return {
+        motionSummary: `Airy feather floats effortlessly upward illustrating "${en}"`,
+        svg: wrapSvg(
+          '#F0F9FF',
+          `.ft{transform-origin:48px 50px;animation:fl 2.8s ease-in-out infinite}@keyframes fl{0%,100%{transform:translate(-5px,4px) rotate(-10deg)}50%{transform:translate(5px,-8px) rotate(8deg)}}`,
+          `<g class="ft"><path d="M26 70 C36 46 54 28 74 22 C66 44 52 58 26 70 Z" fill="#38BDF8" stroke="#0284C7" stroke-width="2"/><line x1="22" y1="74" x2="70" y2="26" stroke="#0369A1" stroke-width="2.2" stroke-linecap="round"/></g>`,
+          `${word.devanagari} — ${word.english}`,
+        ),
+      };
+    }
+    if (/small|tiny|narrow/i.test(lower)) {
       return {
         motionSummary: `Visual contrast animation comparing small scale for "${en}"`,
         svg: wrapSvg(
@@ -1152,10 +1261,69 @@ function buildConceptVisual(word: SanskritWord): BespokeSpec | null {
         ),
       };
     }
+    if (/straight/i.test(lower)) {
+      return {
+        motionSummary: `Clean straight horizontal arrow draws smoothly across the frame`,
+        svg: wrapSvg(
+          '#EFF6FF',
+          `.ar{animation:gl 2.2s ease-in-out infinite}@keyframes gl{0%,100%{transform:translateX(-4px)}50%{transform:translateX(4px)}}`,
+          `<g class="ar"><line x1="20" y1="48" x2="70" y2="48" stroke="#2563EB" stroke-width="5" stroke-linecap="round"/><polyline points="58,36 72,48 58,60" fill="none" stroke="#2563EB" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>`,
+          `${word.devanagari} — ${word.english}`,
+        ),
+      };
+    }
+    if (/curved|crooked/i.test(lower)) {
+      return {
+        motionSummary: `Curved S-shaped line flexes gently illustrating curvature`,
+        svg: wrapSvg(
+          '#F5F3FF',
+          `.cv{transform-origin:48px 48px;animation:fl 2.4s ease-in-out infinite}@keyframes fl{0%,100%{transform:scale(.95)}50%{transform:scale(1.06)}}`,
+          `<path class="cv" d="M22 68 C22 36 48 64 48 48 C48 32 74 60 74 28" fill="none" stroke="#7C3AED" stroke-width="5" stroke-linecap="round"/>`,
+          `${word.devanagari} — ${word.english}`,
+        ),
+      };
+    }
+    if (/square/i.test(lower)) {
+      return {
+        motionSummary: `Geometric equal-sided square highlights smoothly`,
+        svg: wrapSvg(
+          '#EEF2FF',
+          `.sq{transform-origin:48px 48px;animation:pl 2.4s ease-in-out infinite}@keyframes pl{0%,100%{transform:scale(.93)}50%{transform:scale(1.06)}}`,
+          `<rect class="sq" x="24" y="24" width="48" height="48" rx="6" fill="#C7D2FE" stroke="#4F46E5" stroke-width="4.5"/>`,
+          `${word.devanagari} — ${word.english}`,
+        ),
+      };
+    }
+    if (/old|ancient/i.test(lower)) {
+      return {
+        motionSummary: `Ancient parchment scroll gently floats illustrating antiquity`,
+        svg: wrapSvg(
+          '#FEF3C7',
+          `.sc{animation:fl 2.6s ease-in-out infinite}@keyframes fl{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}`,
+          `<g class="sc"><rect x="26" y="24" width="44" height="48" rx="6" fill="#FDE68A" stroke="#B45309" stroke-width="2.5"/><rect x="22" y="20" width="52" height="9" rx="4.5" fill="#D97706"/><rect x="22" y="67" width="52" height="9" rx="4.5" fill="#D97706"/><line x1="35" y1="40" x2="61" y2="40" stroke="#92400E" stroke-width="2.2" stroke-linecap="round"/><line x1="35" y1="50" x2="57" y2="50" stroke="#92400E" stroke-width="2.2" stroke-linecap="round"/></g>`,
+          `${word.devanagari} — ${word.english}`,
+        ),
+      };
+    }
+    if (/new/i.test(lower)) {
+      return {
+        motionSummary: `Bright sparkling starburst shines illustrating something brand new`,
+        svg: wrapSvg(
+          '#FEF9C3',
+          `.sp{transform-origin:48px 48px;animation:tw 2.2s ease-in-out infinite}@keyframes tw{0%,100%{transform:scale(.9) rotate(0deg)}50%{transform:scale(1.1) rotate(12deg)}}`,
+          `<polygon class="sp" points="48,16 55,38 78,42 58,56 64,78 48,65 32,78 38,56 18,42 41,38" fill="#F59E0B" stroke="#B45309" stroke-width="2"/>`,
+          `${word.devanagari} — ${word.english}`,
+        ),
+      };
+    }
   }
 
-  // 2. Numbers & Fractions
+  // 2. Numbers & Fractions — exact countable illustrated objects & structured place-value animations
   if (word.category === 'Numbers & Fractions') {
+    const bespokeNumber = buildNumberVisual(word);
+    if (bespokeNumber) {
+      return bespokeNumber;
+    }
     for (const [rx, val] of NUMBER_VALUE_MAP) {
       if (rx.test(en)) {
         // Fractions: animated pie wedge
@@ -1216,255 +1384,28 @@ function buildConceptVisual(word: SanskritWord): BespokeSpec | null {
     }
   }
 
-  // 3. Plural Words (बहुवचनम्): 3 synchronized items moving in harmony to visually teach plurality
+  // 3. Plural Words (बहुवचनम्): three synchronized hand-crafted vector objects (zero emoji text)
   if (word.category === 'Plural Words' || word.vachana === 'bahuvachana') {
-    const emoji = escapeXml(word.emoji || '✨');
-    return {
-      motionSummary: `Three ${word.english.toLowerCase()} animate together in harmony to show the Sanskrit plural (बहुवचनम्)`,
-      svg: wrapSvg(
-        '#F0FDFA',
-        `.i1{animation:b 2s ease-in-out infinite}.i2{animation:b 2s ease-in-out .25s infinite}.i3{animation:b 2s ease-in-out .5s infinite}@keyframes b{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}`,
-        `<circle cx="48" cy="52" r="32" fill="#CCFBF1" opacity=".65"/><text class="i1" x="28" y="52" text-anchor="middle" font-size="25">${emoji}</text><text class="i2" x="48" y="42" text-anchor="middle" font-size="27">${emoji}</text><text class="i3" x="68" y="54" text-anchor="middle" font-size="25">${emoji}</text><text x="48" y="81" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11" font-weight="800" fill="#0F766E">×3 बहुवचनम्</text>`,
-        `${word.devanagari} — ${word.english}`,
-      ),
-    };
+    return buildToolsEduTransportPluralScene(word);
   }
 
   return null;
 }
 
 /**
- * Words that are genuinely abstract, anatomical-obscure, architectural sub-parts,
- * or non-visual concepts where forcing a literal character animation would add clutter
- * rather than clarity — honestly marked as `static-fallback` so they show their crisp
- * static visual cleanly and appear transparently in the Developer Audit view.
- */
-const STATIC_PREFERRED_PATTERNS: RegExp[] = [
-  /\bcrack\b/i,
-  /\bstain\b/i,
-  /\bbald head\b/i,
-  /\bshaved head\b/i,
-  /\bparting of hair\b/i,
-  /\bunderwear\b/i,
-  /\btoilet\b|\blavatory\b/i,
-  /\bthreshold\b/i,
-  /\bbeam\/rafter\b/i,
-  /\bhinge\b/i,
-  /\bcorner\b/i,
-  /\bcorpse\b|\bdead\b/i,
-  /\bdate\b|\bmonth\b|\byear\b/i,
-  /\bname\b/i,
-  /\bgums\b|\bskin\b|\bflesh\b|\bvein\b|\bnerve\b|\bblood\b|\bbone\b|\brib\b|\bmarrow\b|\bjoint\b|\bwrist\b|\bwaist\b|\bhip\b|\bthigh\b|\bcalf\b|\bankle\b|\bheel\b|\bsole\b|\bnavel\b|\bback\b|\bchest\b|\bstomach\b|\bcheek\b|\bchin\b|\bforehead\b|\bneck\b|\bthroat\b|\bshoulder\b|\belbow\b|\bpalm\b|\bnail\b/i,
-  /\bwall\b|\bfloor\b|\broof tile\b|\bpillar\b|\bbolt\/latch\b|\bhandle\b|\bwindow bar\b|\bdoor leaf\b/i,
-  /\bpregnant\b|\bpatient\b/i,
-];
-
-/**
- * Tier 2B: Meaningful Semantic Scene Templates for all remaining suitable concrete vocabulary
- * (Animals/Birds/Insects, Plants/Fruits/Food, Transport, Music/Culture, Tools, Classroom, People, Clothes, House).
- * Every motion physics rule is matched to the actual meaning of the word (flying vs swimming vs walking vs swaying vs steaming vs ringing vs rolling vs sparkling).
+ * Tier 2B: Subject-Accurate 240x240 Animated Vector Scenes for every concrete vocabulary word
+ * across Nature, Food, Animals, Body Parts, House & Utensils, Clothes & Ornaments,
+ * People & Professions, Culture & Music, Tools & Crafts, Education & Science, Transport & Space,
+ * Plurals, and Adjectives — zero generic emoji-text templates.
  */
 function buildSemanticScene(word: SanskritWord): BespokeSpec | null {
-  const en = word.english;
-  const lower = en.toLowerCase();
-  const emoji = escapeXml(word.emoji || '✨');
-
-  // Check honest static-fallback exclusions (only for CPK non-curated abstract/sub-part words)
-  if (word.id.startsWith('cpk-') && STATIC_PREFERRED_PATTERNS.some((rx) => rx.test(lower))) {
-    return null;
-  }
-
-  // 1. Flying Birds & Insects (wings flapping / gliding flight path)
-  if (
-    word.category === 'Animals & Birds' &&
-    /bird|crow|sparrow|eagle|hawk|vulture|kite|crane|stork|heron|duck|goose|swan|owl|parrot|pigeon|dove|cock|rooster|hen|peacock|cuckoo|woodpecker|kingfisher|flamingo|bee|wasp|fly|mosquito|moth|butterfly|dragonfly|locust|bat|wing|feather/i.test(
-      lower,
-    )
-  ) {
-    return {
-      motionSummary: `Flies and flaps softly along a gentle airy arc (${en})`,
-      svg: wrapSvg(
-        '#E0F2FE',
-        `.fl{animation:fly 2.1s ease-in-out infinite}.tr{animation:tr 2.1s ease-in-out infinite}@keyframes fly{0%,100%{transform:translate(-4px,3px) rotate(-5deg)}50%{transform:translate(5px,-7px) rotate(6deg)}}@keyframes tr{0%,100%{opacity:.25}50%{opacity:.75}}`,
-        `<path class="tr" d="M16 68 Q34 56 50 62" stroke="#7DD3FC" stroke-width="3" stroke-dasharray="5 5" stroke-linecap="round" fill="none"/><text class="fl" x="48" y="56" text-anchor="middle" font-size="40">${emoji}</text>`,
-        `${word.devanagari} — ${word.english}`,
-      ),
-    };
-  }
-
-  // 2. Aquatic Animals (smooth swimming motion + rising bubbles)
-  if (
-    word.category === 'Animals & Birds' &&
-    /fish|whale|dolphin|shark|crab|octopus|crocodile|alligator|turtle|tortoise|frog|snail|oyster|shell|conch|leech|prawn|shrimp/i.test(
-      lower,
-    )
-  ) {
-    return {
-      motionSummary: `Glides smoothly through gentle ripples with rising water bubbles (${en})`,
-      svg: wrapSvg(
-        '#CFFAFE',
-        `.sw{animation:sw 2.5s ease-in-out infinite}.bb{animation:bp 2.2s ease-out infinite}@keyframes sw{0%,100%{transform:translate(-4px,1px)}50%{transform:translate(4px,-4px)}}@keyframes bp{0%{opacity:0;transform:translateY(4px)}40%{opacity:.85}100%{opacity:0;transform:translateY(-14px)}}`,
-        `<path d="M10 75 Q28 69 48 75 T86 75" stroke="#22D3EE" stroke-width="3.5" stroke-linecap="round" fill="none"/><circle class="bb" cx="26" cy="36" r="3" fill="#FFF" stroke="#06B6D4" stroke-width="1.4"/><circle class="bb" cx="72" cy="30" r="2.2" fill="#FFF" stroke="#06B6D4" stroke-width="1.4"/><text class="sw" x="48" y="59" text-anchor="middle" font-size="40">${emoji}</text>`,
-        `${word.devanagari} — ${word.english}`,
-      ),
-    };
-  }
-
-  // 3. Snakes / Crawlers (smooth lateral slither)
-  if (word.category === 'Animals & Birds' && /snake|cobra|python|worm|caterpillar|lizard|chameleon|ant|scorpion|spider|centipede/i.test(lower)) {
-    return {
-      motionSummary: `Moves along the ground with a smooth crawling wiggle (${en})`,
-      svg: wrapSvg(
-        '#ECFDF5',
-        `.cr{animation:sl 2.2s ease-in-out infinite}@keyframes sl{0%,100%{transform:translateX(-5px) rotate(-4deg)}50%{transform:translateX(5px) rotate(4deg)}}`,
-        `<ellipse cx="48" cy="76" rx="28" ry="5" fill="#BBF7D0"/><text class="cr" x="48" y="61" text-anchor="middle" font-size="40">${emoji}</text>`,
-        `${word.devanagari} — ${word.english}`,
-      ),
-    };
-  }
-
-  // 4. All Other Land Animals (lively hop / stride with soft shadow)
-  if (word.category === 'Animals & Birds') {
-    return {
-      motionSummary: `Moves naturally with a lively playful stride (${en})`,
-      svg: wrapSvg(
-        '#FEF3C7',
-        `.an{animation:st 1.9s ease-in-out infinite}.sh{transform-origin:48px 79px;animation:sd 1.9s ease-in-out infinite}@keyframes st{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-7px) rotate(3deg)}}@keyframes sd{0%,100%{transform:scaleX(1);opacity:.7}50%{transform:scaleX(.72);opacity:.35}}`,
-        `<ellipse class="sh" cx="48" cy="79" rx="22" ry="4.5" fill="#FDE68A"/><text class="an" x="48" y="61" text-anchor="middle" font-size="42">${emoji}</text>`,
-        `${word.devanagari} — ${word.english}`,
-      ),
-    };
-  }
-
-  // 5. Plants, Trees, Flowers & Nature (gentle botanical breeze sway + sparkle)
-  if (word.category === 'Plants & Nature') {
-    return {
-      motionSummary: `Sways softly in a gentle natural breeze (${en})`,
-      svg: wrapSvg(
-        '#ECFDF5',
-        `.pl{transform-origin:48px 74px;animation:sw 3.1s ease-in-out infinite}@keyframes sw{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}`,
-        `<ellipse cx="48" cy="80" rx="26" ry="5" fill="#BBF7D0"/><text class="pl" x="48" y="62" text-anchor="middle" font-size="42">${emoji}</text>`,
-        `${word.devanagari} — ${word.english}`,
-      ),
-    };
-  }
-
-  // 6. Food & Fruits (warm aroma steam for cooked/drinks, gentle fresh harvest rock for fruits/veg)
-  if (word.category === 'Food & Fruits') {
-    const isWarm = /soup|curry|rice|bread|roti|dosa|idli|tea|coffee|meal|porridge|sweet|laddu|payasam|ghee|oil|butter|milk|curd/i.test(lower);
-    return {
-      motionSummary: isWarm
-        ? `Radiates gentle warm aroma wisps (${en})`
-        : `Fresh ${en.toLowerCase()} rocks gently with a crisp highlight`,
-      svg: wrapSvg(
-        '#FFF7ED',
-        isWarm
-          ? `.st{animation:rs 2.4s ease-out infinite}@keyframes rs{0%{opacity:0;transform:translateY(4px)}40%{opacity:.85}100%{opacity:0;transform:translateY(-10px)}}`
-          : `.fr{transform-origin:48px 54px;animation:rk 2.8s ease-in-out infinite}@keyframes rk{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}`,
-        `${isWarm ? '<path class="st" d="M38 28 Q35 20 40 14 M58 28 Q55 20 60 14" stroke="#FB923C" stroke-width="2.5" stroke-linecap="round" fill="none"/>' : ''}<text class="${isWarm ? '' : 'fr'}" x="48" y="64" text-anchor="middle" font-size="42">${emoji}</text>`,
-        `${word.devanagari} — ${word.english}`,
-      ),
-    };
-  }
-
-  // 7. Transport & Space (smooth rolling / gliding motion)
-  if (word.category === 'Transport & Space') {
-    return {
-      motionSummary: `Glides smoothly forward along its path (${en})`,
-      svg: wrapSvg(
-        '#EFF6FF',
-        `.mv{animation:gl 2.1s ease-in-out infinite}@keyframes gl{0%,100%{transform:translateX(-6px)}50%{transform:translateX(6px)}}`,
-        `<rect x="14" y="76" width="68" height="4.5" rx="2.2" fill="#BFDBFE"/><text class="mv" x="48" y="60" text-anchor="middle" font-size="42">${emoji}</text>`,
-        `${word.devanagari} — ${word.english}`,
-      ),
-    };
-  }
-
-  // 8. Culture, Music & Play (vibrating musical notes / festive glow)
-  if (word.category === 'Culture, Music & Play') {
-    const isMusic = /drum|flute|veena|tambura|cymbal|bell|conch|violin|harmonium|tabla|mridanga|sitar|trumpet|whistle|song|music|gramophone/i.test(lower);
-    return {
-      motionSummary: isMusic
-        ? `Resonates rhythmically with floating musical notes (${en})`
-        : `Animates with gentle celebratory movement (${en})`,
-      svg: wrapSvg(
-        '#FDF2F8',
-        `.ob{transform-origin:48px 52px;animation:pl 1.8s ease-in-out infinite}.nt{animation:rs 1.8s ease-out infinite}@keyframes pl{0%,100%{transform:rotate(-5deg) scale(.97)}50%{transform:rotate(5deg) scale(1.05)}}@keyframes rs{0%{opacity:0;transform:translateY(6px)}40%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}`,
-        `${isMusic ? '<text class="nt" x="72" y="32" font-size="16" fill="#EC4899">♪</text><text class="nt" x="22" y="34" font-size="14" fill="#8B5CF6">♫</text>' : ''}<text class="ob" x="48" y="63" text-anchor="middle" font-size="42">${emoji}</text>`,
-        `${word.devanagari} — ${word.english}`,
-      ),
-    };
-  }
-
-  // 9. Tools & Crafts (purposeful working swing)
-  if (word.category === 'Tools & Crafts') {
-    return {
-      motionSummary: `Demonstrates gentle purposeful tool motion (${en})`,
-      svg: wrapSvg(
-        '#F1F5F9',
-        `.tl{transform-origin:48px 56px;animation:wk 1.9s ease-in-out infinite}@keyframes wk{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(12deg)}}`,
-        `<circle cx="48" cy="52" r="28" fill="#E2E8F0" opacity=".6"/><text class="tl" x="48" y="64" text-anchor="middle" font-size="40">${emoji}</text>`,
-        `${word.devanagari} — ${word.english}`,
-      ),
-    };
-  }
-
-  // 10. People & Professions (friendly warm bob & sparkle)
-  if (word.category === 'People & Professions') {
-    return {
-      motionSummary: `Friendly character nods and greets warmly (${en})`,
-      svg: wrapSvg(
-        '#EFF6FF',
-        `.pr{transform-origin:48px 66px;animation:nd 2.4s ease-in-out infinite}@keyframes nd{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-4px) rotate(3deg)}}`,
-        `<circle cx="48" cy="52" r="29" fill="#DBEAFE" opacity=".7"/><text class="pr" x="48" y="63" text-anchor="middle" font-size="42">${emoji}</text>`,
-        `${word.devanagari} — ${word.english}`,
-      ),
-    };
-  }
-
-  // 11. Clothes & Ornaments (sparkling glint for ornaments, soft breeze flutter for garments)
-  if (word.category === 'Clothes & Ornaments') {
-    const isJewel = /ring|necklace|bangle|earring|stud|chain|bead|garland|crown|ornament|jewel|amulet|anklet|bracelet/i.test(lower);
-    return {
-      motionSummary: isJewel
-        ? `Glistens with a delicate shimmering sparkle (${en})`
-        : `Flutters softly like light fabric in a gentle breeze (${en})`,
-      svg: wrapSvg(
-        isJewel ? '#FEF9C3' : '#FDF2F8',
-        `.cl{transform-origin:48px 34px;animation:sw 2.8s ease-in-out infinite}.sp{animation:tw 1.8s ease-in-out infinite}@keyframes sw{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}@keyframes tw{0%,100%{opacity:.2;transform:scale(.7)}50%{opacity:1;transform:scale(1.25)}}`,
-        `<text class="cl" x="48" y="63" text-anchor="middle" font-size="42">${emoji}</text>${isJewel ? '<circle class="sp" cx="26" cy="28" r="3" fill="#F59E0B"/><circle class="sp" cx="72" cy="34" r="2.5" fill="#F59E0B"/>' : ''}`,
-        `${word.devanagari} — ${word.english}`,
-      ),
-    };
-  }
-
-  // 12. Body Parts (expressive concrete sensory parts: Eye, Ear, Hand, Mouth, Tooth, Foot, Tongue, Nose, Hair)
-  if (word.category === 'Body Parts') {
-    return {
-      motionSummary: `Highlights "${en}" with gentle expressive movement`,
-      svg: wrapSvg(
-        '#FFF1F2',
-        `.bp{transform-origin:48px 52px;animation:pl 2.3s ease-in-out infinite}@keyframes pl{0%,100%{transform:scale(.94)}50%{transform:scale(1.07)}}`,
-        `<circle cx="48" cy="52" r="28" fill="#FFE4E6" opacity=".75"/><text class="bp" x="48" y="63" text-anchor="middle" font-size="40">${emoji}</text>`,
-        `${word.devanagari} — ${word.english}`,
-      ),
-    };
-  }
-
-  // 13. Education & Science + House & Utensils (clean subtle contextual object motion)
-  if (word.category === 'Education & Science' || word.category === 'House & Utensils') {
-    return {
-      motionSummary: `Subtle friendly motion highlighting "${en}"`,
-      svg: wrapSvg(
-        word.category === 'Education & Science' ? '#EEF2FF' : '#FFFBEB',
-        `.ob{transform-origin:48px 56px;animation:gt 2.8s ease-in-out infinite}@keyframes gt{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-4px) rotate(3deg)}}`,
-        `<ellipse cx="48" cy="80" rx="22" ry="4" fill="${word.category === 'Education & Science' ? '#C7D2FE' : '#FDE68A'}"/><text class="ob" x="48" y="62" text-anchor="middle" font-size="40">${emoji}</text>`,
-        `${word.devanagari} — ${word.english}`,
-      ),
-    };
-  }
-
-  return null;
+  return (
+    buildNatureOrFoodScene(word) ??
+    buildAnimalOrBodyScene(word) ??
+    buildHouseOrClothesScene(word) ??
+    buildPeopleOrCultureScene(word) ??
+    buildToolsEduTransportPluralScene(word)
+  );
 }
 
 function main() {

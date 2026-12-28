@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Copy,
   Download,
+  ExternalLink,
   Loader2,
   MoreVertical,
   PlusSquare,
@@ -24,6 +25,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
     isIOS,
     isAndroid,
     isEmbedded,
+    isInAppBrowser,
     installStatus,
     install,
   } = usePWAInstall();
@@ -36,6 +38,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
   }
 
   const isBusy = installStatus === 'prompting' || installStatus === 'accepted-pending';
+  const appOriginUrl = typeof window !== 'undefined' ? window.location.origin : '/';
 
   const handleInstallAction = async () => {
     if (isInstalled || isBusy) return;
@@ -52,12 +55,34 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
 
   const handleCopyUrl = async () => {
     if (typeof window === 'undefined') return;
+    const url = window.location.origin;
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(window.location.origin);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied && typeof document !== 'undefined') {
+      try {
+        const input = document.createElement('input');
+        input.value = url;
+        input.setAttribute('readonly', '');
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(input);
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
       setCopiedUrl(true);
       window.setTimeout(() => setCopiedUrl(false), 2200);
-    } catch {
-      // Ignore clipboard permission errors
     }
   };
 
@@ -72,7 +97,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
         onClick={() => setShowGuide(false)}
       >
         <div
-          className="bevel-highlight w-full max-w-sm rounded-3xl bg-white dark:bg-[#182030] border-2 border-slate-200/90 dark:border-slate-700/80 p-5 shadow-2xl space-y-4 text-left"
+          className="bevel-highlight w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-3xl bg-white dark:bg-[#182030] border-2 border-slate-200/90 dark:border-slate-700/80 p-5 shadow-2xl space-y-4 text-left"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-start justify-between gap-3">
@@ -104,19 +129,34 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
             </button>
           </div>
 
-          {isEmbedded && (
-            <div className="rounded-2xl bg-blue-50 dark:bg-blue-950/35 border border-blue-200/80 dark:border-blue-500/30 p-3 text-xs text-blue-900 dark:text-blue-200 space-y-2">
+          {(isEmbedded || isInAppBrowser) && (
+            <div className="rounded-2xl bg-blue-50 dark:bg-blue-950/35 border border-blue-200/80 dark:border-blue-500/30 p-3 text-xs text-blue-900 dark:text-blue-200 space-y-2.5">
               <p className="font-semibold leading-relaxed">
-                You are viewing ShabdaFun inside an embedded frame. Open the app directly in Chrome (Android) or Safari (iOS) to install it on your phone.
+                {isInAppBrowser
+                  ? 'You opened ShabdaFun inside an in-app browser (such as WhatsApp or Instagram). Tap ⋮ → Open in Chrome (Android) or Safari (iPhone), or copy the link below to install.'
+                  : 'Apps cannot be installed from inside a preview frame. Open ShabdaFun directly in Chrome (Android) or Safari (iPhone) first, then install it.'}
               </p>
-              <button
-                type="button"
-                onClick={() => void handleCopyUrl()}
-                className="arcade-press inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#212A3E] border border-blue-200 dark:border-white/15 text-[#1D4ED8] dark:text-[#60A5FA] font-bold text-xs hover:bg-blue-50 transition-colors cursor-pointer"
-              >
-                {copiedUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                {copiedUrl ? 'Link Copied!' : 'Copy App Link'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {isEmbedded && (
+                  <a
+                    href={appOriginUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="arcade-press inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white font-bold text-xs transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Open in Browser
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void handleCopyUrl()}
+                  className="arcade-press inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl bg-white dark:bg-[#212A3E] border border-blue-200 dark:border-white/15 text-[#1D4ED8] dark:text-[#60A5FA] font-bold text-xs hover:bg-blue-50 transition-colors cursor-pointer"
+                >
+                  {copiedUrl ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copiedUrl ? 'Link Copied!' : 'Copy App Link'}
+                </button>
+              </div>
             </div>
           )}
 
@@ -281,10 +321,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ variant = 'h
                 {isBusy
                   ? 'Confirm installation in your browser prompt to add ShabdaFun.'
                   : isInstallable
-                    ? 'Open full-screen from your home screen with offline words & audio.'
-                    : isIOS
-                      ? 'Add to your iPhone or iPad Home Screen via Safari Share.'
-                      : 'Add ShabdaFun to your home screen for a fast, full-screen app experience.'}
+                    ? 'Add to your home screen for quick full-screen launch and offline access to cached screens.'
+                    : isInAppBrowser
+                      ? 'Open in Chrome (Android) or Safari (iPhone) to install ShabdaFun on your home screen.'
+                      : isIOS
+                        ? 'Add to your iPhone or iPad Home Screen via Safari Share.'
+                        : 'Add ShabdaFun to your home screen for a fast, full-screen app experience.'}
               </p>
             </div>
           </div>

@@ -456,12 +456,12 @@ export const ChitraDragMatchGame: React.FC<ChitraDragMatchGameProps> = ({
         </div>
 
         <div className="space-y-1.5">
-          <p className="text-xs sm:text-sm font-bold text-orange-700">
-            चित्र-मिलनम् Complete <span aria-hidden="true">·</span>{' '}
+          <p className="text-xs sm:text-sm font-bold text-orange-700 leading-relaxed">
+            <span lang="sa" className="sf-sanskrit-title-sm mr-1">चित्र-मिलनम्</span> Complete <span aria-hidden="true">·</span>{' '}
             {mode === 'vachana-match' ? 'एकवचनम् → बहुवचनम्' : 'Picture Vocabulary'}
           </p>
-          <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-slate-900">
-            उत्तमम्! Puzzle Master!
+          <h2 className="text-2xl sm:text-4xl font-extrabold leading-relaxed">
+            <span lang="sa" className="sf-sanskrit-title">उत्तमम्!</span>
           </h2>
           <p className="text-slate-600 text-xs sm:text-base">
             You matched all {rounds.length * 4} Sanskrit cards with{' '}

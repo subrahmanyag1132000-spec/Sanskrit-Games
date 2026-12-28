@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
@@ -10,64 +10,126 @@ import {
   Compass,
   Gamepad2,
   RefreshCw,
-  Sparkles,
   Star,
   Trophy,
   VolumeX,
 } from 'lucide-react';
 import {
-  CATEGORIES,
   GAME_CATALOG,
   SANSKRIT_WORDS,
   type GameId,
   type SanskritWord,
 } from './data/sanskritData';
-import type { AbhyasaExercise, AbhyasaTopicId } from '../shared/abhyasaTypes';
-import { createSeedAbhyasaExercises } from '../shared/abhyasaSeedData';
+import {
+  ABHYASA_TOPIC_IDS,
+  ABHYASA_TOPIC_SECTION_MAP,
+  type AbhyasaExercise,
+  type AbhyasaTopicId,
+} from '../shared/abhyasaTypes';
 import { mergeCloudArcadeProgress } from '../shared/learnerTypes';
 import type { PronunciationAssessmentResult } from '../shared/sanskritPhonetics';
 import { useLearnerAuth } from './contexts/LearnerAuthContext';
+import { HomeHeroProgressDashboard } from './components/HomeHeroProgressDashboard';
+import { MandukaFrog } from './components/MandukaFrog';
 import { Header, type ActiveView } from './components/Header';
-import { SafeImage } from './components/SafeImage';
-import { ArcadeHubView } from './components/ArcadeHubView';
-import { AbhyasaHubView } from './components/abhyasa/AbhyasaHubView';
-import { LearnerAuthModal } from './components/auth/LearnerAuthModal';
-import { MamaAdhyayanamDashboard } from './components/dashboard/MamaAdhyayanamDashboard';
-import { LeaderboardChallengeView } from './components/leaderboard/LeaderboardChallengeView';
-import { MandukaHopGame } from './components/games/MandukaHopGame';
-import {
-  ChitraDragMatchGame,
-  type ChitraMatchMode,
-} from './components/games/ChitraDragMatchGame';
-import { ShabdaBlocksGame } from './components/games/ShabdaBlocksGame';
-import { SmritiCardsGame } from './components/games/SmritiCardsGame';
-import { SandhiLabGame } from './components/games/SandhiLabGame';
-import { WordSeekGame } from './components/games/WordSeekGame';
-import { WordbookView } from './components/WordbookView';
-import { StarsPassportView } from './components/StarsPassportView';
-import { AdventureMapView } from './components/AdventureMapView';
-import { PronunciationStudioView } from './components/PronunciationStudioView';
-import { DailyChallengeView } from './components/DailyChallengeView';
-import { ContextualMediaSheet } from './components/developer/ContextualMediaSheet';
-import { RecycleBinModal } from './components/developer/RecycleBinModal';
+import type { ChitraMatchMode } from './components/games/ChitraDragMatchGame';
 import { DeveloperEditTrigger } from './components/developer/DeveloperEditTrigger';
 import { useDeveloperMode } from './contexts/DeveloperModeContext';
 import { useStarEconomy } from './contexts/StarEconomyContext';
+import { lazyWithRetry } from './utils/lazyWithRetry';
+
+const ArcadeHubView = lazyWithRetry(() =>
+  import('./components/ArcadeHubView').then((m) => ({ default: m.ArcadeHubView })),
+);
+const AbhyasaHubView = lazyWithRetry(() =>
+  import('./components/abhyasa/AbhyasaHubView').then((m) => ({ default: m.AbhyasaHubView })),
+);
+const LearnerAuthModal = lazyWithRetry(() =>
+  import('./components/auth/LearnerAuthModal').then((m) => ({ default: m.LearnerAuthModal })),
+);
+const MamaAdhyayanamDashboard = lazyWithRetry(() =>
+  import('./components/dashboard/MamaAdhyayanamDashboard').then((m) => ({
+    default: m.MamaAdhyayanamDashboard,
+  })),
+);
+const LeaderboardChallengeView = lazyWithRetry(() =>
+  import('./components/leaderboard/LeaderboardChallengeView').then((m) => ({
+    default: m.LeaderboardChallengeView,
+  })),
+);
+const MandukaHopGame = lazyWithRetry(() =>
+  import('./components/games/MandukaHopGame').then((m) => ({ default: m.MandukaHopGame })),
+);
+const ChitraDragMatchGame = lazyWithRetry(() =>
+  import('./components/games/ChitraDragMatchGame').then((m) => ({
+    default: m.ChitraDragMatchGame,
+  })),
+);
+const ShabdaBlocksGame = lazyWithRetry(() =>
+  import('./components/games/ShabdaBlocksGame').then((m) => ({ default: m.ShabdaBlocksGame })),
+);
+const SmritiCardsGame = lazyWithRetry(() =>
+  import('./components/games/SmritiCardsGame').then((m) => ({ default: m.SmritiCardsGame })),
+);
+const SandhiLabGame = lazyWithRetry(() =>
+  import('./components/games/SandhiLabGame').then((m) => ({ default: m.SandhiLabGame })),
+);
+const WordSeekGame = lazyWithRetry(() =>
+  import('./components/games/WordSeekGame').then((m) => ({ default: m.WordSeekGame })),
+);
+const WordbookView = lazyWithRetry(() =>
+  import('./components/WordbookView').then((m) => ({ default: m.WordbookView })),
+);
+const StarsPassportView = lazyWithRetry(() =>
+  import('./components/StarsPassportView').then((m) => ({ default: m.StarsPassportView })),
+);
+const AdventureMapView = lazyWithRetry(() =>
+  import('./components/AdventureMapView').then((m) => ({ default: m.AdventureMapView })),
+);
+const PronunciationStudioView = lazyWithRetry(() =>
+  import('./components/PronunciationStudioView').then((m) => ({
+    default: m.PronunciationStudioView,
+  })),
+);
+const DailyChallengeView = lazyWithRetry(() =>
+  import('./components/DailyChallengeView').then((m) => ({ default: m.DailyChallengeView })),
+);
+const ContextualMediaSheet = lazyWithRetry(() =>
+  import('./components/developer/ContextualMediaSheet').then((m) => ({
+    default: m.ContextualMediaSheet,
+  })),
+);
+const RecycleBinModal = lazyWithRetry(() =>
+  import('./components/developer/RecycleBinModal').then((m) => ({ default: m.RecycleBinModal })),
+);
+const BulkAudioUploadModal = lazyWithRetry(() =>
+  import('./components/developer/BulkAudioUploadModal').then((m) => ({
+    default: m.BulkAudioUploadModal,
+  })),
+);
+const TemporaryDeveloperWorkspaceModal = lazyWithRetry(() =>
+  import('./components/developer/TemporaryDeveloperWorkspaceModal').then((m) => ({
+    default: m.TemporaryDeveloperWorkspaceModal,
+  })),
+);
+const OwnerApprovalDashboardModal = lazyWithRetry(() =>
+  import('./components/developer/OwnerApprovalDashboardModal').then((m) => ({
+    default: m.OwnerApprovalDashboardModal,
+  })),
+);
 import type { PublicSiteConfigResponse } from '../shared/developerTypes';
 import { StarConfettiOverlay, type CelebrationEvent } from './components/StarConfettiOverlay';
-import { WordVisual } from './components/WordVisual';
-import { AudioSpeakerButton } from './components/AudioSpeakerButton';
+import { HomeWordSpotlightCard } from './components/HomeWordSpotlightCard';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
+import { KriyapadaLoader } from './components/KriyapadaLoader';
 import { PWAUpdateBanner } from './components/PWAUpdateBanner';
+import { getPWASnapshot } from './utils/pwaManager';
 import {
   ARCADE_TILE_SPRING,
   EarnedStarsRow,
   GAME_TILE_THEMES,
   MINI_TILE_SPRING,
-  PALETTE_STYLES,
-  TileProgressBar,
-  WORDBOOK_TILE_THEME,
 } from './components/ArcadeTileElements';
 import {
   computeDailyStreak,
@@ -95,9 +157,7 @@ import {
 } from './utils/progress';
 import {
   buildHashUrl,
-  buildIntermediateChain,
   classifyNavigationTransition,
-  evaluateHomepageBackPress,
   EXIT_CONFIRM_WINDOW_MS,
   getParentRoute,
   getRouteKey,
@@ -105,100 +165,99 @@ import {
   HOME_ROUTE,
   normalizeRoute,
   parseRouteFromHash,
+  resolveDeviceBackAction,
+  resolveSlideDirection,
   type AppRouteState,
   type RouteTransitionMode,
   type ShabdaHistoryEntry,
+  type SlideDirection,
+  type SlideNavigationIntent,
 } from './utils/navigationHistory';
+import { pickNextHomeWord } from './utils/homeWordRotation';
 import {
   playPop,
   playVictory,
   preloadCompanionVoices,
-  speakSanskrit,
   subscribeStudioVoiceNotice,
   type StudioVoiceNotice,
 } from './utils/sound';
 
 import {
   FLOATING_PANEL_VARIANTS,
-  MOTION_DURATIONS,
-  MOTION_EASE_SMOOTH,
+  SCREEN_SLIDE_ENTER_TRANSITION,
+  SCREEN_SLIDE_EXIT_TRANSITION,
 } from './utils/motionTokens';
 
-const HERO_IMAGE = '/src/assets/images/hero_sanskrit_playground_1795848750213.jpg';
-const SEED_EXERCISES = createSeedAbhyasaExercises();
 const GUEST_SESSION_STORAGE_KEY = 'shabdafun_guest_session_v1';
-const NAV_DOUBLE_CLICK_GUARD_MS = 220;
+const NAV_DOUBLE_TAP_DEBOUNCE_MS = 85;
+
+function MobileViewLoader() {
+  return <KriyapadaLoader />;
+}
+
+function scrollInstantTo(top: number) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.scrollTo({ top, left: 0, behavior: 'instant' as ScrollBehavior });
+  } catch {
+    window.scrollTo(0, top);
+  }
+}
 
 interface StageVariantContext {
-  mode: RouteTransitionMode;
+  direction: SlideDirection;
   reduced: boolean;
 }
 
 const STAGE_VARIANTS = {
-  initial: ({ mode, reduced }: StageVariantContext) => {
+  initial: ({ direction, reduced }: StageVariantContext) => {
     if (reduced) {
-      return { opacity: 0, scale: 1, y: 0 };
+      return { x: 0, scale: 1, opacity: 0 };
     }
-    if (mode === 'enter-game') {
-      return { opacity: 0, scale: 1.035, y: 6 };
-    }
-    if (mode === 'exit-game') {
-      return { opacity: 0, scale: 0.965, y: 6 };
-    }
-    return { opacity: 0, scale: 0.992, y: 10 };
+    return {
+      x: direction > 0 ? '34%' : '-34%',
+      scale: 1,
+      opacity: 0.001,
+    };
   },
-  animate: ({ mode, reduced }: StageVariantContext) => ({
-    opacity: 1,
+  animate: ({ reduced }: StageVariantContext) => ({
+    x: 0,
     scale: 1,
-    y: 0,
+    opacity: 1,
     pointerEvents: 'auto' as const,
-    transition: reduced
-      ? { duration: 0.01 }
-      : mode === 'enter-game'
-        ? { duration: MOTION_DURATIONS.gameEnter, ease: MOTION_EASE_SMOOTH }
-        : mode === 'exit-game'
-          ? { duration: MOTION_DURATIONS.gameReturnEnter, ease: MOTION_EASE_SMOOTH }
-          : { duration: MOTION_DURATIONS.pageEnter, ease: MOTION_EASE_SMOOTH },
+    transition: reduced ? { duration: 0.01 } : SCREEN_SLIDE_ENTER_TRANSITION,
   }),
-  exit: ({ mode, reduced }: StageVariantContext) => {
+  exit: ({ direction, reduced }: StageVariantContext) => {
     if (reduced) {
-      return { opacity: 0, scale: 1, y: 0, pointerEvents: 'none' as const, transition: { duration: 0.01 } };
-    }
-    if (mode === 'enter-game') {
       return {
+        x: 0,
+        scale: 1,
         opacity: 0,
-        scale: 0.965,
-        y: -4,
         pointerEvents: 'none' as const,
-        transition: { duration: MOTION_DURATIONS.gameExit, ease: MOTION_EASE_SMOOTH },
-      };
-    }
-    if (mode === 'exit-game') {
-      return {
-        opacity: 0,
-        scale: 1.03,
-        y: -4,
-        pointerEvents: 'none' as const,
-        transition: { duration: MOTION_DURATIONS.gameReturnExit, ease: MOTION_EASE_SMOOTH },
+        transition: { duration: 0.01 },
       };
     }
     return {
+      x: direction > 0 ? '-20%' : '20%',
+      scale: 0.986,
       opacity: 0,
-      scale: 0.995,
-      y: -6,
+      zIndex: 0,
       pointerEvents: 'none' as const,
-      transition: { duration: MOTION_DURATIONS.pageExit, ease: MOTION_EASE_SMOOTH },
+      transition: SCREEN_SLIDE_EXIT_TRANSITION,
     };
   },
 };
 
 function formatFrontPageGoogleError(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err ?? '');
-  if (raw.includes('auth/popup-closed-by-user')) {
+  if (raw.includes('auth/popup-closed-by-user') || raw.includes('auth/cancelled-popup-request')) {
     return 'Google sign-in window was closed. Tap Login with Google to try again, or Use as Guest right away.';
   }
   if (raw.includes('auth/popup-blocked')) {
-    return 'Pop-up was blocked by your browser. Allow pop-ups for ShabdaFun or use the Sign In menu.';
+    return 'Pop-up was blocked by your browser. If you opened this inside WhatsApp or another app, open ShabdaFun in Chrome, or continue as Guest.';
+  }
+  if (raw.includes('auth/unauthorized-domain')) {
+    return 'Google sign-in is not enabled on this link yet. Please open the main ShabdaFun link in Chrome or continue as Guest.';
   }
   if (raw.includes('auth/network-request-failed')) {
     return 'Unable to reach Google right now. Check your internet connection or play as Guest.';
@@ -208,15 +267,16 @@ function formatFrontPageGoogleError(err: unknown): string {
 
 function findExerciseSection(exerciseId: AbhyasaTopicId | null | undefined): 1 | 2 | 3 | 4 | null {
   if (!exerciseId) return null;
-  const found = SEED_EXERCISES.find((e) => e.id === exerciseId);
-  return found ? found.section : null;
+  return ABHYASA_TOPIC_SECTION_MAP[exerciseId] ?? null;
 }
 
 export default function App() {
   const {
     firebaseUser,
     profile,
+    profileLoading,
     profileLoadError,
+    rewards,
     cloudArcadeProgress,
     cloudArcadeLoaded,
     cloudArcadeLoadError,
@@ -225,6 +285,7 @@ export default function App() {
     syncError,
     pendingSyncCount,
     pendingArcadeSync,
+    authModalOpen,
     openAuthModal,
     signInWithGoogle,
     refreshLearnerData,
@@ -235,10 +296,15 @@ export default function App() {
   const prefersReducedMotion = useReducedMotion();
   const {
     isDeveloperAuthenticated,
+    isTemporaryDeveloper,
     isVerifyingDeveloper,
     developerEmail,
     recycleBinCount,
+    pendingApprovalCount,
     openRecycleBin,
+    openBulkAudioUploader,
+    openStagingWorkspace,
+    openOwnerApprovalDashboard,
     logoutDeveloper,
     getItemOverride,
   } = useDeveloperMode();
@@ -270,7 +336,6 @@ export default function App() {
   });
 
   const activeView = route.view;
-  const activeArcadeCategory = route.arcadeCategory ?? 'all';
   const activeGameId = route.gameId ?? null;
   const chitraMode: ChitraMatchMode = route.chitraMode ?? 'picture-match';
   const activeRealmId = route.realmId ?? null;
@@ -283,12 +348,13 @@ export default function App() {
   const [, setLeaderboardVersion] = useState(0);
   const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress(null));
-  const [spotlightIndex, setSpotlightIndex] = useState(0);
+  const [currentSpotlight, setCurrentSpotlight] = useState<SanskritWord>(() => pickNextHomeWord());
   const [voiceNotice, setVoiceNotice] = useState<StudioVoiceNotice | null>(null);
   const [showExitPrompt, setShowExitPrompt] = useState(false);
   const [siteConfig, setSiteConfig] = useState<PublicSiteConfigResponse | null>(null);
   const [dismissedAnnouncementKey, setDismissedAnnouncementKey] = useState<string | null>(null);
   const [transitionMode, setTransitionMode] = useState<RouteTransitionMode>('default');
+  const [transitionDirection, setTransitionDirection] = useState<SlideDirection>(1);
   const [homeGoogleBusy, setHomeGoogleBusy] = useState(false);
   const [homeGoogleError, setHomeGoogleError] = useState<string | null>(null);
   const [guestSessionActive, setGuestSessionActive] = useState<boolean>(() => {
@@ -300,13 +366,20 @@ export default function App() {
   });
 
   const refreshSiteConfig = useCallback(async () => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), 10_000) : null;
     try {
-      const res = await fetch('/api/site-config', { cache: 'no-store' });
+      const res = await fetch('/api/site-config', {
+        cache: 'no-store',
+        signal: controller?.signal,
+      });
       if (!res.ok) return;
       const data = (await res.json()) as PublicSiteConfigResponse;
       setSiteConfig(data);
     } catch {
       // Non-blocking: default static ShabdaFun copy and layout continue seamlessly offline
+    } finally {
+      if (timer !== null) window.clearTimeout(timer);
     }
   }, []);
 
@@ -327,11 +400,18 @@ export default function App() {
   }, [firebaseUser]);
 
   const routeRef = useRef<AppRouteState>(route);
+  const prevActiveViewRef = useRef<ActiveView>(route.view);
   const exitArmedUntilRef = useRef<number | null>(null);
   const exitPromptTimerRef = useRef<number | null>(null);
   const historyInitializedRef = useRef<boolean>(false);
+  const stackDepthRef = useRef<1 | 2>(1);
+  const programmaticPopRef = useRef<boolean>(false);
+  const isExitingAppRef = useRef<boolean>(false);
   const voiceNoticeTimerRef = useRef<number | null>(null);
   const scrollPositionsRef = useRef<Map<string, number>>(new Map());
+  const pendingScrollYRef = useRef<number | null>(null);
+  const stageSurfaceRef = useRef<HTMLDivElement | null>(null);
+  const stageGpuTimerRef = useRef<number | null>(null);
   const navLockUntilRef = useRef<number>(0);
   const hydratedUidRef = useRef<string | null>(null);
   const previewUidRef = useRef<string | null>(null);
@@ -345,9 +425,64 @@ export default function App() {
   const pendingCloudFlushRef = useRef<boolean>(false);
   const lastMirroredWalletRef = useRef<{ uid: string; balance: number; lifetimeSpent: number } | null>(null);
 
+  const stageKey = getTransitionStageKey(route);
+
   useEffect(() => {
     routeRef.current = route;
   }, [route]);
+
+  // Synchronize scroll position before the browser paints Frame 1 of the incoming screen slide
+  useLayoutEffect(() => {
+    if (pendingScrollYRef.current === null) return;
+    const targetY = pendingScrollYRef.current;
+    pendingScrollYRef.current = null;
+    scrollInstantTo(targetY);
+  }, [stageKey]);
+
+  const promoteStageGpuLayer = useCallback(
+    (definition?: unknown) => {
+      if (prefersReducedMotion || definition !== 'animate') return;
+      const el = stageSurfaceRef.current;
+      if (!el) return;
+      el.style.willChange = 'transform, opacity';
+      el.style.backfaceVisibility = 'hidden';
+      el.style.zIndex = '2';
+      if (stageGpuTimerRef.current !== null) {
+        window.clearTimeout(stageGpuTimerRef.current);
+      }
+      stageGpuTimerRef.current = window.setTimeout(() => {
+        if (stageSurfaceRef.current) {
+          stageSurfaceRef.current.style.willChange = 'auto';
+          stageSurfaceRef.current.style.backfaceVisibility = '';
+          stageSurfaceRef.current.style.zIndex = '';
+        }
+        stageGpuTimerRef.current = null;
+      }, 560);
+    },
+    [prefersReducedMotion],
+  );
+
+  const releaseStageGpuLayer = useCallback((definition?: unknown) => {
+    if (definition !== 'animate') return;
+    if (stageGpuTimerRef.current !== null) {
+      window.clearTimeout(stageGpuTimerRef.current);
+      stageGpuTimerRef.current = null;
+    }
+    const el = stageSurfaceRef.current;
+    if (!el) return;
+    el.style.willChange = 'auto';
+    el.style.backfaceVisibility = '';
+    el.style.zIndex = '';
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (stageGpuTimerRef.current !== null) {
+        window.clearTimeout(stageGpuTimerRef.current);
+        stageGpuTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     latestProgressRef.current = progress;
@@ -364,16 +499,11 @@ export default function App() {
     }
   }, []);
 
-  const restoreScrollForRoute = useCallback((target: AppRouteState) => {
-    if (typeof window === 'undefined') return;
-    const savedY = scrollPositionsRef.current.get(getRouteKey(target)) ?? 0;
-    window.requestAnimationFrame(() => {
-      window.scrollTo({ top: savedY, behavior: 'auto' });
-    });
-  }, []);
-
   const navigateTo = useCallback(
-    (nextInput: AppRouteState, opts?: { replace?: boolean; skipScroll?: boolean }) => {
+    (
+      nextInput: AppRouteState,
+      opts?: { replace?: boolean; skipScroll?: boolean; intent?: SlideNavigationIntent },
+    ) => {
       const normalized = normalizeRoute(
         nextInput.view === 'abhyasa' && nextInput.abhyasaExerciseId && !nextInput.abhyasaSection
           ? { ...nextInput, abhyasaSection: findExerciseSection(nextInput.abhyasaExerciseId) }
@@ -400,193 +530,103 @@ export default function App() {
       }
 
       const nextTransition = classifyNavigationTransition(routeRef.current, normalized);
+      const nextDirection = resolveSlideDirection(
+        routeRef.current,
+        normalized,
+        opts?.intent ?? 'auto',
+      );
       if (currentStageKey !== nextStageKey) {
-        navLockUntilRef.current = nowMs + NAV_DOUBLE_CLICK_GUARD_MS;
+        navLockUntilRef.current = nowMs + NAV_DOUBLE_TAP_DEBOUNCE_MS;
       }
 
       if (typeof window !== 'undefined' && window.history) {
-        if (opts?.replace) {
-          const entry: ShabdaHistoryEntry = {
-            __sf: 'route',
-            key: nextKey,
-            route: normalized,
-          };
-          window.history.replaceState(entry, '', buildHashUrl(normalized));
-        } else {
-          // Push intermediate parents when deep-jumping (e.g. Home -> Exercise 3.4 pushes Section 3 first)
-          const chain = buildIntermediateChain(routeRef.current, normalized);
-          for (const step of chain) {
-            const stepKey = getRouteKey(step);
-            const entry: ShabdaHistoryEntry = {
-              __sf: 'route',
-              key: stepKey,
-              route: step,
-            };
-            window.history.pushState(entry, '', buildHashUrl(step));
+        const entry: ShabdaHistoryEntry = {
+          __sf: 'route',
+          key: nextKey,
+          route: normalized,
+        };
+
+        if (normalized.view === 'home') {
+          if (stackDepthRef.current === 2) {
+            // Pop cleanly from Slot 2 (internal) back to Slot 1 (Home) — zero duplicate entries
+            programmaticPopRef.current = true;
+            stackDepthRef.current = 1;
+            window.history.back();
+          } else {
+            stackDepthRef.current = 1;
+            window.history.replaceState(entry, '', '#/');
           }
+        } else if (stackDepthRef.current === 1 && !opts?.replace) {
+          // Leaving Home -> push Slot 2 so a single Device/Browser Back always lands directly on Home
+          window.history.pushState(entry, '', buildHashUrl(normalized));
+          stackDepthRef.current = 2;
+        } else {
+          // Moving between internal screens -> replace Slot 2 so stack stays [sentinel, home, current]
+          window.history.replaceState(entry, '', buildHashUrl(normalized));
+          stackDepthRef.current = 2;
+        }
+      }
+
+      if (!opts?.skipScroll && typeof window !== 'undefined' && currentStageKey !== nextStageKey) {
+        if (nextDirection < 0 || nextTransition === 'exit-game') {
+          pendingScrollYRef.current = scrollPositionsRef.current.get(nextKey) ?? 0;
+        } else {
+          pendingScrollYRef.current = 0;
         }
       }
 
       routeRef.current = normalized;
+      setTransitionDirection(nextDirection);
       setTransitionMode(nextTransition);
       setRoute(normalized);
-
-      if (!opts?.skipScroll && typeof window !== 'undefined') {
-        if (nextTransition === 'exit-game') {
-          restoreScrollForRoute(normalized);
-        } else {
-          window.scrollTo({ top: 0, behavior: 'auto' });
-        }
-      }
     },
-    [clearExitConfirmation, restoreScrollForRoute],
+    [clearExitConfirmation],
   );
 
+  // In-app UI Back buttons walk cleanly to the screen's logical parent without fighting browser popstate
   const navigateBack = useCallback(() => {
     const parent = getParentRoute(routeRef.current);
     if (!parent) {
       return;
     }
-    const nowMs = Date.now();
-    if (nowMs < navLockUntilRef.current) {
-      return;
-    }
-    navLockUntilRef.current = nowMs + NAV_DOUBLE_CLICK_GUARD_MS;
-    clearExitConfirmation();
-    if (typeof window !== 'undefined' && window.history && window.history.length > 1) {
-      window.history.back();
-      return;
-    }
-    navigateTo(parent, { replace: true });
-  }, [clearExitConfirmation, navigateTo]);
+    navigateTo(parent, { intent: 'backward' });
+  }, [navigateTo]);
 
-  // Initialize browser history sentinel + popstate & mobile backbutton handlers
+  // Initialize deterministic 3-slot browser history stack + popstate & Android hardware back handlers:
+  //   Slot 0: exit-sentinel (#/)
+  //   Slot 1: Home Screen (#/)
+  //   Slot 2: Active internal screen (#/...) — present only when not on Home
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
+    const homeEntry: ShabdaHistoryEntry = {
+      __sf: 'route',
+      key: 'home',
+      route: HOME_ROUTE,
+    };
+
     if (!historyInitializedRef.current) {
       historyInitializedRef.current = true;
-      const existingState = window.history.state as ShabdaHistoryEntry | null;
       const initialRoute = normalizeRoute(routeRef.current);
 
-      if (!existingState || existingState.__sf !== 'route') {
-        // Place an exit-sentinel behind Home so 1st Back on Home never closes the app abruptly
-        const sentinel: ShabdaHistoryEntry = { __sf: 'exit-sentinel' };
-        window.history.replaceState(sentinel, '', '#/');
+      const sentinel: ShabdaHistoryEntry = { __sf: 'exit-sentinel' };
+      window.history.replaceState(sentinel, '', '#/');
+      window.history.pushState(homeEntry, '', '#/');
+      stackDepthRef.current = 1;
 
-        const homeEntry: ShabdaHistoryEntry = {
+      if (initialRoute.view !== 'home') {
+        const internalEntry: ShabdaHistoryEntry = {
           __sf: 'route',
-          key: 'home',
-          route: HOME_ROUTE,
+          key: getRouteKey(initialRoute),
+          route: initialRoute,
         };
-        window.history.pushState(homeEntry, '', '#/');
-
-        if (getRouteKey(initialRoute) !== 'home') {
-          const chain = buildIntermediateChain(HOME_ROUTE, initialRoute);
-          for (const step of chain) {
-            const stepEntry: ShabdaHistoryEntry = {
-              __sf: 'route',
-              key: getRouteKey(step),
-              route: step,
-            };
-            window.history.pushState(stepEntry, '', buildHashUrl(step));
-          }
-        }
+        window.history.pushState(internalEntry, '', buildHashUrl(initialRoute));
+        stackDepthRef.current = 2;
       }
     }
 
-    const handlePopState = (event: PopStateEvent) => {
-      const state = event.state as ShabdaHistoryEntry | null;
-
-      if (state && state.__sf === 'route' && state.route) {
-        clearExitConfirmation();
-        const prevRoute = routeRef.current;
-        const restored = normalizeRoute(state.route);
-        const nextTransition = classifyNavigationTransition(prevRoute, restored);
-        scrollPositionsRef.current.set(getRouteKey(prevRoute), window.scrollY);
-        routeRef.current = restored;
-        setTransitionMode(nextTransition);
-        setRoute(restored);
-        restoreScrollForRoute(restored);
-        return;
-      }
-
-      // Reached the exit-sentinel (or untagged root entry) when pressing Back from Homepage
-      if (routeRef.current.view === 'home') {
-        const decision = evaluateHomepageBackPress(
-          Date.now(),
-          exitArmedUntilRef.current,
-          EXIT_CONFIRM_WINDOW_MS,
-        );
-
-        if (decision.shouldAllowExit) {
-          clearExitConfirmation();
-          // Allow the browser or OS/PWA to perform normal exit on the 2nd Back press
-          window.history.back();
-          return;
-        }
-
-        // First Back press on Homepage: keep app open, re-push Home, show 2-second confirmation toast
-        exitArmedUntilRef.current = decision.armedUntilMs;
-        setShowExitPrompt(true);
-        const homeEntry: ShabdaHistoryEntry = {
-          __sf: 'route',
-          key: 'home',
-          route: HOME_ROUTE,
-        };
-        window.history.pushState(homeEntry, '', '#/');
-
-        if (exitPromptTimerRef.current !== null) {
-          window.clearTimeout(exitPromptTimerRef.current);
-        }
-        exitPromptTimerRef.current = window.setTimeout(() => {
-          exitArmedUntilRef.current = null;
-          setShowExitPrompt(false);
-          exitPromptTimerRef.current = null;
-        }, EXIT_CONFIRM_WINDOW_MS);
-        return;
-      }
-
-      // Safety fallback: if an unexpected external state fires while on an internal view, navigate to parent
-      const prevRoute = routeRef.current;
-      const parent = getParentRoute(prevRoute) ?? HOME_ROUTE;
-      const nextTransition = classifyNavigationTransition(prevRoute, parent);
-      const parentEntry: ShabdaHistoryEntry = {
-        __sf: 'route',
-        key: getRouteKey(parent),
-        route: parent,
-      };
-      window.history.pushState(parentEntry, '', buildHashUrl(parent));
-      routeRef.current = parent;
-      setTransitionMode(nextTransition);
-      setRoute(parent);
-      restoreScrollForRoute(parent);
-    };
-
-    // Hybrid mobile wrapper (Cordova / Capacitor / Android WebView) hardware Back support
-    const handleHardwareBackButton = (event: Event) => {
-      if (routeRef.current.view !== 'home') {
-        event.preventDefault();
-        navigateBack();
-        return;
-      }
-      const decision = evaluateHomepageBackPress(
-        Date.now(),
-        exitArmedUntilRef.current,
-        EXIT_CONFIRM_WINDOW_MS,
-      );
-      if (decision.shouldAllowExit) {
-        clearExitConfirmation();
-        const navWithApp = navigator as Navigator & { app?: { exitApp?: () => void } };
-        if (typeof navWithApp.app?.exitApp === 'function') {
-          navWithApp.app.exitApp();
-        } else {
-          window.history.back();
-        }
-        return;
-      }
-      event.preventDefault();
-      exitArmedUntilRef.current = decision.armedUntilMs;
+    const armHomeExitPrompt = (armedUntilMs: number) => {
+      exitArmedUntilRef.current = armedUntilMs;
       setShowExitPrompt(true);
       if (exitPromptTimerRef.current !== null) {
         window.clearTimeout(exitPromptTimerRef.current);
@@ -596,6 +636,104 @@ export default function App() {
         setShowExitPrompt(false);
         exitPromptTimerRef.current = null;
       }, EXIT_CONFIRM_WINDOW_MS);
+    };
+
+    const performAppExit = () => {
+      clearExitConfirmation();
+      isExitingAppRef.current = true;
+      const navWithApp = navigator as Navigator & { app?: { exitApp?: () => void } };
+      if (typeof navWithApp.app?.exitApp === 'function') {
+        navWithApp.app.exitApp();
+        return;
+      }
+      // Step past the exit-sentinel so Android Chrome / installed PWA closes or leaves cleanly
+      window.history.back();
+    };
+
+    const handlePopState = (event: PopStateEvent) => {
+      if (isExitingAppRef.current) return;
+
+      // Mandatory version update lock: Android/browser Back must NEVER dismiss the update screen
+      if (getPWASnapshot().needRefresh) {
+        const activeRoute = routeRef.current;
+        const lockedEntry: ShabdaHistoryEntry = {
+          __sf: 'route',
+          key: getRouteKey(activeRoute),
+          route: activeRoute,
+        };
+        window.history.pushState(lockedEntry, '', buildHashUrl(activeRoute));
+        return;
+      }
+
+      if (programmaticPopRef.current) {
+        programmaticPopRef.current = false;
+        stackDepthRef.current = routeRef.current.view === 'home' ? 1 : 2;
+        return;
+      }
+
+      const state = event.state as ShabdaHistoryEntry | null;
+      const prevRoute = routeRef.current;
+      const action = resolveDeviceBackAction(
+        prevRoute,
+        Date.now(),
+        exitArmedUntilRef.current,
+        EXIT_CONFIRM_WINDOW_MS,
+      );
+
+      if (action.type === 'go-home') {
+        clearExitConfirmation();
+        navLockUntilRef.current = 0;
+        scrollPositionsRef.current.set(getRouteKey(prevRoute), window.scrollY);
+        const nextTransition = classifyNavigationTransition(prevRoute, HOME_ROUTE);
+        const nextDirection = resolveSlideDirection(prevRoute, HOME_ROUTE, 'backward');
+
+        // If browser stepped onto sentinel or untagged state, re-anchor Slot 1 at Home
+        if (!state || state.__sf !== 'route' || state.route?.view !== 'home') {
+          window.history.pushState(homeEntry, '', '#/');
+        }
+        stackDepthRef.current = 1;
+        pendingScrollYRef.current = scrollPositionsRef.current.get(getRouteKey(HOME_ROUTE)) ?? 0;
+        routeRef.current = HOME_ROUTE;
+        setTransitionDirection(nextDirection);
+        setTransitionMode(nextTransition);
+        setRoute(HOME_ROUTE);
+        return;
+      }
+
+      if (action.type === 'exit-app') {
+        performAppExit();
+        return;
+      }
+
+      // First Back press while already on Home Screen: stay on Home, re-push Slot 1, show exit toast
+      armHomeExitPrompt(action.armedUntilMs);
+      window.history.pushState(homeEntry, '', '#/');
+      stackDepthRef.current = 1;
+    };
+
+    // Hybrid mobile wrapper (Cordova / Capacitor / Android WebView) hardware Back support
+    const handleHardwareBackButton = (event: Event) => {
+      const action = resolveDeviceBackAction(
+        routeRef.current,
+        Date.now(),
+        exitArmedUntilRef.current,
+        EXIT_CONFIRM_WINDOW_MS,
+      );
+
+      if (action.type === 'go-home') {
+        event.preventDefault();
+        navLockUntilRef.current = 0;
+        navigateTo(HOME_ROUTE, { intent: 'backward' });
+        return;
+      }
+
+      if (action.type === 'exit-app') {
+        performAppExit();
+        return;
+      }
+
+      event.preventDefault();
+      armHomeExitPrompt(action.armedUntilMs);
     };
 
     window.addEventListener('popstate', handlePopState);
@@ -608,7 +746,7 @@ export default function App() {
         window.clearTimeout(exitPromptTimerRef.current);
       }
     };
-  }, [clearExitConfirmation, navigateBack, restoreScrollForRoute]);
+  }, [clearExitConfirmation, navigateTo]);
 
   const handleFrontPageGoogleLogin = useCallback(async () => {
     if (homeGoogleBusy) return;
@@ -633,12 +771,48 @@ export default function App() {
     } catch {
       // ignore storage errors
     }
-    navigateTo({ view: 'arcade', arcadeCategory: 'all' });
+    navigateTo({ view: 'arcade' });
   }, [navigateTo]);
 
   useEffect(() => {
-    void preloadCompanionVoices();
+    let preloadTriggered = false;
+    let idleId: number | null = null;
+    let timeoutId: ReturnType<typeof globalThis.setTimeout> | null = null;
+
+    const triggerPreload = () => {
+      if (preloadTriggered) return;
+      preloadTriggered = true;
+      window.removeEventListener('pointerdown', triggerPreload);
+      window.removeEventListener('keydown', triggerPreload);
+      if (timeoutId !== null) {
+        globalThis.clearTimeout(timeoutId);
+        timeoutId = null;
+      }
+      if (idleId !== null && 'cancelIdleCallback' in window) {
+        (window as Window & { cancelIdleCallback: (id: number) => void }).cancelIdleCallback(idleId);
+        idleId = null;
+      }
+      void preloadCompanionVoices();
+    };
+
+    window.addEventListener('pointerdown', triggerPreload, { passive: true, once: true });
+    window.addEventListener('keydown', triggerPreload, { passive: true, once: true });
+
+    if ('requestIdleCallback' in window) {
+      idleId = (
+        window as Window & {
+          requestIdleCallback: (cb: () => void, opts?: { timeout?: number }) => number;
+        }
+      ).requestIdleCallback(triggerPreload, { timeout: 2500 });
+    } else {
+      timeoutId = globalThis.setTimeout(triggerPreload, 2500);
+    }
+
     const unsubNotice = subscribeStudioVoiceNotice((notice) => {
+      // Never show unwanted on-screen word notifications in Words or Home Screen
+      if (routeRef.current.view === 'wordbook' || routeRef.current.view === 'home') {
+        return;
+      }
       setVoiceNotice(notice);
       if (voiceNoticeTimerRef.current !== null) {
         window.clearTimeout(voiceNoticeTimerRef.current);
@@ -648,6 +822,12 @@ export default function App() {
       }, 7500);
     });
     return () => {
+      window.removeEventListener('pointerdown', triggerPreload);
+      window.removeEventListener('keydown', triggerPreload);
+      if (timeoutId !== null) globalThis.clearTimeout(timeoutId);
+      if (idleId !== null && 'cancelIdleCallback' in window) {
+        (window as Window & { cancelIdleCallback: (id: number) => void }).cancelIdleCallback(idleId);
+      }
       unsubNotice();
       if (voiceNoticeTimerRef.current !== null) {
         window.clearTimeout(voiceNoticeTimerRef.current);
@@ -655,27 +835,21 @@ export default function App() {
     };
   }, []);
 
-  const spotlightWords = useMemo(
-    () =>
-      SANSKRIT_WORDS.filter((w) =>
-        [
-          'gaja',
-          'surya',
-          'kamala',
-          'mayura',
-          'chandra',
-          'manduka',
-          'amra',
-          'shashaka',
-          'namaste',
-          'dipa',
-          'nadi',
-          'hamsa',
-        ].includes(w.id),
-      ),
-    [],
-  );
-  const currentSpotlight = spotlightWords[spotlightIndex % spotlightWords.length] ?? SANSKRIT_WORDS[0];
+  // Rotate to a fresh Sanskrit word whenever the Home Screen is revisited, and clear any lingering word notices
+  useEffect(() => {
+    if (activeView === 'wordbook' || activeView === 'home') {
+      setVoiceNotice(null);
+    }
+    const prevView = prevActiveViewRef.current;
+    prevActiveViewRef.current = activeView;
+    if (activeView === 'home' && prevView !== 'home') {
+      setCurrentSpotlight((prev) => pickNextHomeWord(prev.id));
+    }
+  }, [activeView]);
+
+  const handleNextSpotlight = useCallback(() => {
+    setCurrentSpotlight((prev) => pickNextHomeWord(prev.id));
+  }, []);
 
   // Hydrate UID-isolated arcade progress from Firestore (and safely migrate guest progress once)
   useEffect(() => {
@@ -1006,7 +1180,6 @@ export default function App() {
           gameId: id,
           chitraMode: id === 'chitra-match' ? (opts?.chitraInitialMode ?? 'picture-match') : undefined,
           realmId: opts?.realmId ?? null,
-          arcadeCategory: routeRef.current.arcadeCategory ?? 'all',
           returnToView: opts?.returnToView ?? (opts?.realmId ? 'map' : 'arcade'),
         },
         { replace: opts?.replace },
@@ -1401,10 +1574,7 @@ export default function App() {
     [activeGameId],
   );
 
-  const publishedTopicsCount = useMemo(
-    () => SEED_EXERCISES.filter((e) => e.status === 'published').length,
-    [],
-  );
+  const publishedTopicsCount = ABHYASA_TOPIC_IDS.length;
 
   const completedAbhyasaCount = useMemo(() => {
     if (!profile?.exerciseSummaries) return 0;
@@ -1414,12 +1584,30 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen flex flex-col shabdafun-canvas text-slate-900 dark:text-[#F8FAFC] mb-tabbar-safe transition-colors">
-        <LearnerAuthModal />
-        <ContextualMediaSheet />
-        <RecycleBinModal />
+        {authModalOpen && (
+          <Suspense fallback={null}>
+            <LearnerAuthModal />
+          </Suspense>
+        )}
+        {isDeveloperAuthenticated && (
+          <Suspense fallback={null}>
+            <ContextualMediaSheet />
+            <RecycleBinModal />
+            <BulkAudioUploadModal />
+            <OwnerApprovalDashboardModal />
+          </Suspense>
+        )}
+        {(isTemporaryDeveloper || isDeveloperAuthenticated) && (
+          <Suspense fallback={null}>
+            <TemporaryDeveloperWorkspaceModal />
+          </Suspense>
+        )}
         <StarConfettiOverlay event={celebration} onDone={() => setCelebration(null)} />
         <AnimatePresence>
-          {voiceNotice && activeView !== 'admin-audio' && (
+          {voiceNotice &&
+            activeView !== 'admin-audio' &&
+            activeView !== 'wordbook' &&
+            activeView !== 'home' && (
             <motion.div
               key="voice-notice-toast"
               role="status"
@@ -1428,7 +1616,7 @@ export default function App() {
               initial="initial"
               animate="animate"
               exit="exit"
-              className="fixed bottom-[74px] left-4 z-40 max-w-sm glass-hud rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 text-left"
+              className="fixed bottom-[calc(74px+env(safe-area-inset-bottom,0px))] left-3 sm:left-4 z-40 max-w-[calc(100vw-24px)] sm:max-w-sm glass-hud rounded-2xl px-3.5 py-2.5 flex items-center gap-2.5 text-left"
             >
               <VolumeX className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
               <p className="text-xs font-medium text-slate-600 dark:text-slate-300 flex-1 leading-snug">
@@ -1459,9 +1647,9 @@ export default function App() {
               initial="initial"
               animate="animate"
               exit="exit"
-              className="fixed bottom-[76px] left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900/75 dark:bg-slate-100/85 backdrop-blur-md border border-white/15 dark:border-slate-900/10 text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-lg whitespace-nowrap pointer-events-none"
+              className="fixed bottom-[calc(76px+env(safe-area-inset-bottom,0px))] left-1/2 -translate-x-1/2 z-50 max-w-[calc(100vw-32px)] px-4 py-2.5 rounded-2xl bg-slate-900/85 dark:bg-slate-100/95 border border-white/15 dark:border-slate-900/10 text-white dark:text-slate-900 text-xs sm:text-sm font-bold shadow-lg whitespace-nowrap pointer-events-none"
             >
-              Press Back again to exit ShabdaFun.
+              Press back again to exit
             </motion.div>
           )}
         </AnimatePresence>
@@ -1474,7 +1662,7 @@ export default function App() {
             if (view === 'home') {
               navigateTo(HOME_ROUTE);
             } else if (view === 'arcade') {
-              navigateTo({ view: 'arcade', arcadeCategory: 'all' });
+              navigateTo({ view: 'arcade' });
             } else if (view === 'abhyasa') {
               navigateTo({ view: 'abhyasa', abhyasaSection: null, abhyasaExerciseId: null });
             } else if (view === 'wordbook') {
@@ -1529,23 +1717,34 @@ export default function App() {
               </div>
             )}
           <div
-            className="relative min-h-[60vh] overflow-x-clip"
+            className="-mx-3 px-3 sm:-mx-5 sm:px-5 lg:-mx-6 lg:px-6 overflow-x-clip"
             data-transition-mode={transitionMode}
+            data-transition-direction={transitionDirection > 0 ? 'forward' : 'backward'}
           >
-            <AnimatePresence
-              mode="popLayout"
-              initial={false}
-              custom={{ mode: transitionMode, reduced: Boolean(prefersReducedMotion) }}
-            >
-              <motion.div
-                key={getTransitionStageKey(route)}
-                custom={{ mode: transitionMode, reduced: Boolean(prefersReducedMotion) }}
-                variants={STAGE_VARIANTS}
-                initial="initial"
-                animate="animate"
-                exit="exit"
-                className="w-full origin-[50%_26vh] will-change-transform"
+            <div className="relative min-h-[65vh]">
+              <AnimatePresence
+                mode="popLayout"
+                initial={false}
+                custom={{
+                  direction: transitionDirection,
+                  reduced: Boolean(prefersReducedMotion),
+                }}
               >
+                <motion.div
+                  key={stageKey}
+                  ref={stageSurfaceRef}
+                  custom={{
+                    direction: transitionDirection,
+                    reduced: Boolean(prefersReducedMotion),
+                  }}
+                  variants={STAGE_VARIANTS}
+                  initial="initial"
+                  animate="animate"
+                  exit="exit"
+                  onAnimationStart={promoteStageGpuLayer}
+                  onAnimationComplete={releaseStageGpuLayer}
+                  className="w-full origin-top"
+                >
           {activeView === 'home' && (() => {
             const siteSettings = siteConfig?.settings;
             const tileMap = new Map(
@@ -1553,9 +1752,6 @@ export default function App() {
             );
             const isTileVisible = (id: 'abhyasa' | 'arcade' | 'wordbook' | 'map' | 'leaderboard') =>
               tileMap.get(id)?.visible ?? true;
-            const visibleTileCount = (
-              ['arcade', 'abhyasa', 'wordbook', 'map', 'leaderboard'] as const
-            ).filter(isTileVisible).length;
             const announcement = siteSettings?.announcement;
             const announcementKey = announcement
               ? `${announcement.title}:${announcement.message}:${announcement.tone}`
@@ -1596,22 +1792,46 @@ export default function App() {
                 </div>
               )}
 
-              {/* Compact Welcome Hero + Word of the Moment */}
+              {/* Compact Cheerful Welcome Hero + Word of the Moment */}
               <section className="grid grid-cols-1 md:grid-cols-12 gap-3.5 sm:gap-4 items-stretch">
-                <div className="glass-panel md:col-span-7 flex flex-col justify-between rounded-[22px] sm:rounded-3xl p-4 sm:p-5 lg:p-6">
-                  <div className="space-y-1.5">
-                    <p className="text-[11px] sm:text-xs font-bold text-[#1D4ED8] dark:text-[#60A5FA] leading-snug">
-                      {siteSettings?.homepageKicker || (
-                        <>
-                          Sanskrit Learning Arcade <span aria-hidden="true">·</span> Ages 5–14{' '}
-                          <span aria-hidden="true">·</span>{' '}
-                          <span className="font-devanagari">एकवचनम् &amp; बहुवचनम्</span>
-                        </>
-                      )}
-                    </p>
-                    <h1 className="font-display text-[1.3rem] sm:text-[1.6rem] lg:text-[1.9rem] font-extrabold text-slate-900 dark:text-white leading-[1.16] tracking-tight text-balance">
-                      {siteSettings?.homepageHeadline || 'Play, speak, and practise Sanskrit with Manduka.'}
-                    </h1>
+                <div className="md:col-span-7 flex flex-col justify-between rounded-[24px] sm:rounded-[28px] border-2 border-blue-200/75 dark:border-blue-500/25 bg-gradient-to-br from-[#FFFFFF] via-[#F4FAFF] to-[#FFF9EE] dark:from-[#152036] dark:via-[#141F32] dark:to-[#192334] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_5px_0_rgba(29,78,216,0.12),0_18px_36px_-18px_rgba(15,23,42,0.16)] p-4 sm:p-5">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <p className="text-[11px] sm:text-xs font-bold text-[#0F766E] dark:text-teal-300 leading-snug truncate">
+                        {siteSettings?.homepageKicker || (
+                          <>
+                            ShabdaFun <span aria-hidden="true">·</span> Ages 5–14{' '}
+                            <span aria-hidden="true">·</span>{' '}
+                            <span className="font-devanagari">संस्कृतम्</span>
+                          </>
+                        )}
+                      </p>
+                      <h1 className="font-display text-[1.45rem] sm:text-[1.75rem] lg:text-[1.95rem] font-extrabold text-slate-900 dark:text-white leading-[1.18] tracking-tight text-balance">
+                        {profile?.nickname ? (
+                          <>
+                            <span lang="sa" className="font-devanagari text-[#1D4ED8] dark:text-[#60A5FA]">
+                              नमस्ते,
+                            </span>{' '}
+                            <span className="truncate">{profile.nickname}!</span>
+                          </>
+                        ) : (
+                          <span lang="sa" className="font-devanagari">
+                            सुस्वागतम्!
+                          </span>
+                        )}
+                      </h1>
+                      <p className="text-xs sm:text-[13px] font-medium text-slate-600 dark:text-slate-300 leading-snug">
+                        {siteSettings?.homepageHeadline || 'Play, speak, and learn Sanskrit with Manduka.'}
+                      </p>
+                    </div>
+
+                    {/* Small cheerful animated learning illustration */}
+                    <div
+                      aria-hidden="true"
+                      className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-[#CCFBF1] via-[#FEF9C3] to-[#DBEAFE] dark:from-[#134E4A]/70 dark:via-[#1E3A8A]/60 dark:to-[#1E293B] border-2 border-white/90 dark:border-teal-400/30 shadow-[0_3px_0_rgba(15,118,110,0.2)] flex items-center justify-center shrink-0 sf-gentle-hop"
+                    >
+                      <MandukaFrog pose="idle" className="w-12 h-11 sm:w-14 sm:h-12" />
+                    </div>
                   </div>
 
                   <div className="pt-3.5 space-y-2.5">
@@ -1629,10 +1849,15 @@ export default function App() {
                             abhyasaExerciseId: continueTarget.topicId,
                           });
                         }}
-                        className="arcade-press w-full inline-flex items-center justify-between gap-2 min-h-[50px] px-4 py-2.5 bg-[#1D4ED8] hover:bg-[#1E40AF] text-white rounded-xl sm:rounded-2xl transition-all cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_0_#1E3A8A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] text-left"
+                        className="group arcade-press w-full inline-flex items-center justify-between gap-2 min-h-[54px] px-4 py-2.5 bg-gradient-to-r from-[#2563EB] via-[#1D4ED8] to-[#0D9488] hover:from-[#1D4ED8] hover:to-[#0F766E] text-white rounded-2xl transition-all cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_4px_0_#1E3A8A,0_12px_22px_-12px_rgba(29,78,216,0.5)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] text-left"
                       >
-                        <span className="min-w-0 flex items-center gap-2.5">
-                          <BookOpenCheck className="w-4 h-4 shrink-0" />
+                        <span className="min-w-0 flex items-center gap-3">
+                          <span
+                            aria-hidden="true"
+                            className="w-9 h-9 rounded-xl bg-white/18 border border-white/25 flex items-center justify-center shrink-0"
+                          >
+                            <BookOpenCheck className="w-4.5 h-4.5 shrink-0" />
+                          </span>
                           <span className="min-w-0 flex flex-col">
                             <span className="text-[13px] sm:text-sm font-extrabold leading-tight truncate">
                               Continue Learning · Sec {continueTarget.section} ({continueTarget.topicCode})
@@ -1647,7 +1872,7 @@ export default function App() {
                             </span>
                           </span>
                         </span>
-                        <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <ArrowRight className="w-4.5 h-4.5 shrink-0 sf-arrow-nudge" aria-hidden="true" />
                       </button>
                     ) : !firebaseUser ? (
                       <div className="space-y-2">
@@ -1748,490 +1973,238 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           playPop();
-                          navigateTo({ view: 'arcade', arcadeCategory: 'all' });
+                          navigateTo({ view: 'arcade' });
                         }}
-                        className="arcade-press w-full inline-flex items-center justify-between gap-2 min-h-[50px] px-4 py-2.5 bg-gradient-to-b from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] text-white rounded-xl sm:rounded-2xl transition-all cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_0_#9A3412] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] text-left"
+                        className="group arcade-press w-full inline-flex items-center justify-between gap-2 min-h-[54px] px-4 py-2.5 bg-gradient-to-r from-[#2563EB] via-[#1D4ED8] to-[#0D9488] hover:from-[#1D4ED8] hover:to-[#0F766E] text-white rounded-2xl transition-all cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_4px_0_#1E3A8A,0_12px_22px_-12px_rgba(29,78,216,0.5)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] text-left"
                       >
-                        <span className="min-w-0 flex items-center gap-2.5">
-                          <Gamepad2 className="w-4 h-4 shrink-0" />
+                        <span className="min-w-0 flex items-center gap-3">
+                          <span
+                            aria-hidden="true"
+                            className="w-9 h-9 rounded-xl bg-white/18 border border-white/25 flex items-center justify-center shrink-0"
+                          >
+                            <Gamepad2 className="w-4.5 h-4.5 shrink-0" />
+                          </span>
                           <span className="min-w-0 flex flex-col">
                             <span className="text-[13px] sm:text-sm font-extrabold leading-tight truncate">
-                              Play Sanskrit Arcade Games
+                              Continue Learning · Explore Games
                             </span>
-                            <span className="text-[11px] font-medium text-orange-100 leading-tight truncate">
-                              {GAME_CATALOG.length} interactive games · Progress synced to your account
+                            <span className="text-[11px] font-medium text-blue-100 leading-tight truncate">
+                              {GAME_CATALOG.length} colourful games · Progress synced to your account
                             </span>
                           </span>
                         </span>
-                        <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <ArrowRight className="w-4.5 h-4.5 shrink-0 sf-arrow-nudge" aria-hidden="true" />
                       </button>
                     )}
 
-                    {/* Compact Clickable Progress Summary Row */}
-                    <div
-                      aria-label="Learner progress summary"
-                      className="grid grid-cols-3 gap-2 pt-2.5 border-t border-slate-200/60 dark:border-white/10 tabular-nums"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playPop();
-                          navigateTo({ view: 'stars', dashboardSubTab: 'study' });
-                        }}
-                        className="arcade-press min-w-0 min-h-[42px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#EFF6FF]/55 dark:bg-[#1E3A8A]/35 backdrop-blur-sm border border-[#BFDBFE]/80 dark:border-[#3B82F6]/30 text-left hover:bg-[#EFF6FF]/80 dark:hover:bg-[#1E3A8A]/50 hover:border-[#60A5FA] cursor-pointer"
-                      >
-                        <Sparkles className="w-3.5 h-3.5 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
-                        <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
-                          Lvl {levelInfo.current.level}{' '}
-                          <span className="font-devanagari text-[#1D4ED8] dark:text-[#60A5FA]">
-                            {levelInfo.current.sanskritTitle}
-                          </span>
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playPop();
-                          navigateTo({ view: 'stars', dashboardSubTab: 'passport' });
-                        }}
-                        className="arcade-press min-w-0 min-h-[42px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50/55 dark:bg-amber-950/38 backdrop-blur-sm border border-amber-200/80 dark:border-amber-500/30 text-left hover:bg-amber-50/80 dark:hover:bg-amber-950/55 hover:border-amber-400 cursor-pointer"
-                      >
-                        <Star className="w-3.5 h-3.5 text-[#D97706] fill-amber-400 shrink-0" />
-                        <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
-                          {progress.stars} Stars
-                        </span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playPop();
-                          navigateTo({ view: 'map' });
-                        }}
-                        className="arcade-press min-w-0 min-h-[42px] flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-orange-50/55 dark:bg-orange-950/38 backdrop-blur-sm border border-orange-200/80 dark:border-orange-500/30 text-left hover:bg-orange-50/80 dark:hover:bg-orange-950/55 hover:border-orange-400 cursor-pointer"
-                      >
-                        <Coins className="w-3.5 h-3.5 text-[#EA580C] dark:text-orange-400 shrink-0" />
-                        <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
-                          {progress.coins} Coins
-                        </span>
-                      </button>
-                    </div>
+                    {/* Complete Compact Learner Progress Dashboard inside the existing Home hero panel */}
+                    <HomeHeroProgressDashboard
+                      isSignedIn={Boolean(firebaseUser)}
+                      profile={profile}
+                      profileLoading={profileLoading}
+                      rewards={rewards}
+                      progress={progress}
+                      levelInfo={levelInfo}
+                      dailyStreak={dailyStreak}
+                      onOpenStudyDashboard={() => {
+                        navigateTo({ view: 'stars', dashboardSubTab: 'study' });
+                      }}
+                      onOpenPassport={() => {
+                        navigateTo({ view: 'stars', dashboardSubTab: 'passport' });
+                      }}
+                      onOpenMap={() => {
+                        navigateTo({ view: 'map' });
+                      }}
+                      onOpenRanks={() => {
+                        navigateTo({ view: 'leaderboard' });
+                      }}
+                      onOpenSection={(section) => {
+                        navigateTo({
+                          view: 'abhyasa',
+                          abhyasaSection: section,
+                          abhyasaExerciseId: null,
+                        });
+                      }}
+                    />
                   </div>
                 </div>
 
-                {/* Word of the Moment Interactive Card */}
-                <div className="glass-panel md:col-span-5 flex flex-col rounded-[22px] sm:rounded-3xl overflow-hidden">
-                  {(() => {
-                    const heroOv = getItemOverride('home:hero');
-                    return (
-                      <div className="relative w-full aspect-[16/8] md:aspect-auto md:flex-1 md:min-h-[128px] bg-[#E0F2FE] dark:bg-[#0E1729] overflow-hidden">
-                        {heroOv?.activeVisualMode === 'video' && heroOv.video?.url ? (
-                          <video
-                            src={heroOv.video.url}
-                            autoPlay
-                            loop
-                            muted
-                            playsInline
-                            className="w-full h-full object-cover object-center"
-                          />
-                        ) : (
-                          <SafeImage
-                            src={
-                              heroOv?.activeVisualMode === 'image' && heroOv.image?.url
-                                ? heroOv.image.url
-                                : HERO_IMAGE
-                            }
-                            alt="ShabdaFun playful Sanskrit world with frog, elephant, peacock, and lotus pond"
-                            fallbackTitle="ShabdaFun Sanskrit Playground"
-                            fallbackAccent="#1D4ED8"
-                            priority
-                            className="w-full h-full object-cover object-center"
-                          />
-                        )}
-                        <div className="absolute top-2 right-2 z-10">
-                          <DeveloperEditTrigger
-                            size="xs"
-                            target={{
-                              itemKey: 'home:hero',
-                              sectionLabel: 'Home',
-                              topicLabel: 'Hero Banner',
-                              itemLabel: 'Homepage Hero Visual',
-                              defaultImageUrl: HERO_IMAGE,
-                              supportsVisual: true,
-                              supportsAudio: false,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={() =>
-                      speakSanskrit(
-                        currentSpotlight.devanagari,
-                        currentSpotlight.phonetic,
-                        'sanskrit',
-                        undefined,
-                        `word:${currentSpotlight.id}`,
-                      )
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        speakSanskrit(
-                          currentSpotlight.devanagari,
-                          currentSpotlight.phonetic,
-                          'sanskrit',
-                          undefined,
-                          `word:${currentSpotlight.id}`,
-                        );
-                      }
-                    }}
-                    aria-label={`Hear Word of the Moment: ${currentSpotlight.devanagari} (${currentSpotlight.english})`}
-                    className="p-3.5 bg-gradient-to-r from-[#EFF6FF]/55 via-white/50 to-amber-50/50 dark:from-[#162238]/55 dark:via-[#182030]/50 dark:to-[#242018]/50 border-t border-white/60 dark:border-white/10 cursor-pointer hover:from-[#EFF6FF]/75 hover:via-white/68 hover:to-amber-50/70 transition-colors duration-300"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-bold text-[#0F766E] dark:text-teal-300 truncate">
-                        Word of the Moment <span aria-hidden="true">·</span> Tap to hear
-                      </p>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          playPop();
-                          setSpotlightIndex((i) => i + 1);
-                        }}
-                        className="glass-control arcade-press min-h-[34px] px-2.5 py-1 text-slate-700 dark:text-slate-200 text-[11px] font-bold rounded-lg cursor-pointer whitespace-nowrap shrink-0"
-                      >
-                        Next →
-                      </button>
-                    </div>
-
-                    <div className="mt-1 flex items-center justify-between gap-2.5">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline gap-2 flex-wrap">
-                          <span className="font-devanagari text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">
-                            {currentSpotlight.devanagari}
-                          </span>
-                          <span className="text-xs font-semibold text-[#1D4ED8] dark:text-[#60A5FA]">
-                            {currentSpotlight.phonetic}
-                          </span>
-                        </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-                          <WordVisual word={currentSpotlight} size="xs" />
-                          <span className="truncate">{currentSpotlight.english}</span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                        <DeveloperEditTrigger
-                          size="xs"
-                          target={{
-                            itemKey: `word:${currentSpotlight.id}`,
-                            sectionLabel: 'Vocabulary',
-                            topicLabel: 'Word of the Moment',
-                            itemLabel: `${currentSpotlight.devanagari} (${currentSpotlight.english})`,
-                            sanskritText: currentSpotlight.devanagari,
-                            phoneticHint: currentSpotlight.phonetic,
-                            defaultEmoji: currentSpotlight.emoji,
-                          }}
-                        />
-                        <AudioSpeakerButton
-                          text={currentSpotlight.devanagari}
-                          phoneticHint={currentSpotlight.phonetic}
-                          audioItemKey={`word:${currentSpotlight.id}`}
-                          size="md"
-                          variant="solid-sky"
-                          ariaLabel={`Listen to ${currentSpotlight.devanagari} (${currentSpotlight.english})`}
-                          title={`Listen to ${currentSpotlight.devanagari}`}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
+                {/* Word of the Moment Interactive Card with Large Animated Vocabulary Visual */}
+                <HomeWordSpotlightCard
+                  word={currentSpotlight}
+                  isFavorite={progress.favoriteWordIds.includes(currentSpotlight.id)}
+                  onToggleFavorite={handleToggleFavorite}
+                  onNextWord={handleNextSpotlight}
+                />
               </section>
 
-              {/* 5 Primary Learning Zones — Purposefully Color-Coded, Balanced Zero-Empty-Space Grid */}
-              <section aria-label="Main Learning Categories" className="space-y-2.5 sm:space-y-3">
-                <div className="flex items-baseline justify-between gap-2">
-                  <h2 className="font-display text-base sm:text-xl font-extrabold text-slate-900 dark:text-white">
-                    Choose Where to Start
+              {/* Quick Access — Clean 4-Tile Colourful Hub (अभ्यासः, क्रीडाङ्गणम्, शब्दाः, श्रेणीः) */}
+              <section aria-label="Quick Access" className="space-y-2.5">
+                <div className="flex items-baseline justify-between gap-2 px-0.5">
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-relaxed">
+                    <span lang="sa" className="sf-sanskrit-title-sm">त्वरित-प्रवेशः</span>
                   </h2>
                   <span className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400">
-                    {visibleTileCount} learning zones
+                    Quick access
                   </span>
                 </div>
 
-                <div
-                  className={
-                    visibleTileCount === 5
-                      ? 'grid grid-cols-2 sm:grid-cols-6 gap-3 sm:gap-3.5 lg:gap-4'
-                      : 'grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-3.5 lg:gap-4'
-                  }
-                >
-                  {/* 1. Arcade – Games (Warm Orange: enthusiasm & exploration) */}
-                  {isTileVisible('arcade') && (
-                  <motion.button
-                    type="button"
-                    onClick={() => {
-                      playPop();
-                      navigateTo({ view: 'arcade', arcadeCategory: 'all' });
-                    }}
-                    whileHover={{ y: -3, scale: 1.01 }}
-                    whileTap={{ y: 2, scale: 0.975 }}
-                    transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
-                      visibleTileCount === 5 ? 'col-span-2 sm:col-span-3' : ''
-                    } ${PALETTE_STYLES.orange.surface} ${PALETTE_STYLES.orange.border} ${PALETTE_STYLES.orange.shadow3D}`}
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-orange-100 dark:bg-orange-950/80 border-2 border-orange-200 dark:border-orange-700/70 flex items-center justify-center text-[#EA580C] dark:text-orange-300 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-none">
-                          <Gamepad2 className="w-5 h-5" />
-                        </span>
-                        <span className="font-devanagari text-[11px] font-bold text-[#C2410C] dark:text-orange-300 truncate">
-                          {tileMap.get('arcade')?.sanskritLabel || 'क्रीडाङ्गणम्'}
-                        </span>
-                      </div>
-                      <div>
-                        <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
-                          {tileMap.get('arcade')?.title || 'Arcade – Games'}
-                        </h3>
-                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
-                          {tileMap.get('arcade')?.subtitle || `${GAME_CATALOG.length} Games · Speaking & Daily Quiz`}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <TileProgressBar
-                        current={progress.gamesPlayedIds.length}
-                        target={GAME_CATALOG.length}
-                        trackClass="bg-orange-100 dark:bg-orange-950/70"
-                        fillClass="bg-gradient-to-r from-[#EA580C] to-[#F59E0B]"
-                        statusText="Played"
-                        rightText={`${progress.gamesPlayedIds.length}/${GAME_CATALOG.length}`}
-                      />
-                      <div className="flex items-center justify-between text-xs font-extrabold text-[#C2410C] dark:text-orange-300">
-                        <span>{tileMap.get('arcade')?.ctaLabel || 'Play Games'}</span>
-                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                      </div>
-                    </div>
-                  </motion.button>
-                  )}
-
-                  {/* 2. अभ्यासः – Practice (Deep Royal Blue: focus & foundational learning) */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {/* 1. अभ्यासः – Practice (Royal Blue) */}
                   {isTileVisible('abhyasa') && (
-                  <motion.button
-                    type="button"
-                    onClick={() => {
-                      playPop();
-                      navigateTo({ view: 'abhyasa', abhyasaSection: null, abhyasaExerciseId: null });
-                    }}
-                    whileHover={{ y: -3, scale: 1.01 }}
-                    whileTap={{ y: 2, scale: 0.975 }}
-                    transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
-                      visibleTileCount === 5 ? 'col-span-1 sm:col-span-3' : ''
-                    } ${PALETTE_STYLES.sky.surface} ${PALETTE_STYLES.sky.border} ${PALETTE_STYLES.sky.shadow3D}`}
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#DBEAFE] dark:bg-[#1E3A8A]/70 border-2 border-[#BFDBFE] dark:border-[#3B82F6]/50 flex items-center justify-center text-[#1D4ED8] dark:text-[#60A5FA] shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-none">
-                          <BookOpenCheck className="w-5 h-5" />
-                        </span>
-                        <span className="font-devanagari text-[11px] font-bold text-[#1D4ED8] dark:text-[#60A5FA] truncate">
-                          {tileMap.get('abhyasa')?.sanskritLabel || 'अभ्यासः'}
-                        </span>
-                      </div>
-                      <div>
-                        <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
-                          {tileMap.get('abhyasa')?.title || (
-                            <>
-                              <span className="font-devanagari">अभ्यासः</span> – Practice
-                            </>
-                          )}
+                    <motion.button
+                      type="button"
+                      onClick={() => {
+                        playPop();
+                        navigateTo({ view: 'abhyasa', abhyasaSection: null, abhyasaExerciseId: null });
+                      }}
+                      whileHover={prefersReducedMotion ? undefined : { y: -3, scale: 1.015 }}
+                      whileTap={prefersReducedMotion ? undefined : { y: 2, scale: 0.975 }}
+                      transition={ARCADE_TILE_SPRING}
+                      className="group text-left rounded-[22px] border-2 border-blue-200/90 dark:border-blue-500/35 bg-gradient-to-b from-[#EFF6FF] to-white dark:from-[#17294A]/80 dark:to-[#151F33] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_rgba(29,78,216,0.28)] p-3.5 sm:p-4 flex flex-col items-start gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#3B82F6] to-[#1D4ED8] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_3px_0_#1E3A8A] flex items-center justify-center transition-transform group-hover:-translate-y-0.5"
+                      >
+                        <BookOpenCheck className="w-5 h-5" />
+                      </span>
+                      <div className="min-w-0 w-full">
+                        <h3 className="text-base font-extrabold leading-snug text-slate-900 dark:text-white truncate">
+                          <span lang="sa" className="font-devanagari">
+                            {tileMap.get('abhyasa')?.sanskritLabel || 'अभ्यासः'}
+                          </span>
                         </h3>
-                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
-                          {tileMap.get('abhyasa')?.subtitle || `4 Sections · ${publishedTopicsCount} Visual Topics`}
+                        <p className="text-[11px] font-semibold text-[#1D4ED8] dark:text-[#60A5FA] tabular-nums truncate">
+                          Lessons · {completedAbhyasaCount}/{publishedTopicsCount}
                         </p>
                       </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <TileProgressBar
-                        current={completedAbhyasaCount}
-                        target={Math.max(1, publishedTopicsCount)}
-                        trackClass="bg-[#DBEAFE] dark:bg-[#1E3A8A]/50"
-                        fillClass="bg-gradient-to-r from-[#1D4ED8] to-[#3B82F6]"
-                        statusText="Topics"
-                        rightText={`${completedAbhyasaCount}/${publishedTopicsCount}`}
-                      />
-                      <div className="flex items-center justify-between text-xs font-extrabold text-[#1D4ED8] dark:text-[#60A5FA]">
-                        <span>{tileMap.get('abhyasa')?.ctaLabel || 'Open Lessons'}</span>
-                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                      </div>
-                    </div>
-                  </motion.button>
+                    </motion.button>
                   )}
 
-                  {/* 3. Words – Vocabulary (Calm Teal: clarity & comprehension) */}
+                  {/* 2. क्रीडाङ्गणम् – Arcade (Coral Orange) */}
+                  {isTileVisible('arcade') && (
+                    <motion.button
+                      type="button"
+                      onClick={() => {
+                        playPop();
+                        navigateTo({ view: 'arcade' });
+                      }}
+                      whileHover={prefersReducedMotion ? undefined : { y: -3, scale: 1.015 }}
+                      whileTap={prefersReducedMotion ? undefined : { y: 2, scale: 0.975 }}
+                      transition={ARCADE_TILE_SPRING}
+                      className="group text-left rounded-[22px] border-2 border-orange-200/90 dark:border-orange-500/35 bg-gradient-to-b from-[#FFF7ED] to-white dark:from-[#332016]/80 dark:to-[#1B1D2C] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_rgba(234,88,12,0.28)] p-3.5 sm:p-4 flex flex-col items-start gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#FB923C] to-[#EA580C] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_3px_0_#9A3412] flex items-center justify-center transition-transform group-hover:-translate-y-0.5"
+                      >
+                        <Gamepad2 className="w-5 h-5" />
+                      </span>
+                      <div className="min-w-0 w-full">
+                        <h3 className="text-base font-extrabold leading-snug text-slate-900 dark:text-white truncate">
+                          <span lang="sa" className="font-devanagari">
+                            {tileMap.get('arcade')?.sanskritLabel || 'क्रीडाङ्गणम्'}
+                          </span>
+                        </h3>
+                        <p className="text-[11px] font-semibold text-[#C2410C] dark:text-orange-300 tabular-nums truncate">
+                          Games · {progress.gamesPlayedIds.length}/{GAME_CATALOG.length}
+                        </p>
+                      </div>
+                    </motion.button>
+                  )}
+
+                  {/* 3. शब्दाः – Picture Wordbook (Turquoise) */}
                   {isTileVisible('wordbook') && (
-                  <motion.button
-                    type="button"
-                    onClick={() => {
-                      playPop();
-                      navigateTo({ view: 'wordbook', wordCategory: null });
-                    }}
-                    whileHover={{ y: -3, scale: 1.01 }}
-                    whileTap={{ y: 2, scale: 0.975 }}
-                    transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E] ${
-                      visibleTileCount === 5 ? 'col-span-1 sm:col-span-2' : ''
-                    } ${WORDBOOK_TILE_THEME.surface} ${WORDBOOK_TILE_THEME.border} ${WORDBOOK_TILE_THEME.shadow3D}`}
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-teal-100 dark:bg-teal-950/80 border-2 border-teal-200 dark:border-teal-700/70 flex items-center justify-center text-[#0F766E] dark:text-teal-300 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-none">
-                          <BookOpen className="w-5 h-5" />
-                        </span>
-                        <span className="font-devanagari text-[11px] font-bold text-[#0F766E] dark:text-teal-300 truncate">
-                          {tileMap.get('wordbook')?.sanskritLabel || 'चित्रपदकोशः'}
-                        </span>
-                      </div>
-                      <div>
-                        <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
-                          {tileMap.get('wordbook')?.title || 'Words – Vocabulary'}
+                    <motion.button
+                      type="button"
+                      onClick={() => {
+                        playPop();
+                        navigateTo({ view: 'wordbook', wordCategory: null });
+                      }}
+                      whileHover={prefersReducedMotion ? undefined : { y: -3, scale: 1.015 }}
+                      whileTap={prefersReducedMotion ? undefined : { y: 2, scale: 0.975 }}
+                      transition={ARCADE_TILE_SPRING}
+                      className="group text-left rounded-[22px] border-2 border-teal-200/90 dark:border-teal-500/35 bg-gradient-to-b from-[#F0FDFA] to-white dark:from-[#122E2F]/80 dark:to-[#141F2B] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_rgba(15,118,110,0.28)] p-3.5 sm:p-4 flex flex-col items-start gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F766E]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#2DD4BF] to-[#0F766E] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_3px_0_#134E4A] flex items-center justify-center transition-transform group-hover:-translate-y-0.5"
+                      >
+                        <BookOpen className="w-5 h-5" />
+                      </span>
+                      <div className="min-w-0 w-full">
+                        <h3 className="text-base font-extrabold leading-snug text-slate-900 dark:text-white truncate">
+                          <span lang="sa" className="font-devanagari">शब्दाः</span>
                         </h3>
-                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
-                          {tileMap.get('wordbook')?.subtitle || `${CATEGORIES.length} Topics · ${SANSKRIT_WORDS.length} Words`}
+                        <p className="text-[11px] font-semibold text-[#0F766E] dark:text-teal-300 tabular-nums truncate">
+                          Words · {SANSKRIT_WORDS.length}
                         </p>
                       </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <TileProgressBar
-                        current={progress.learnedWordIds.length}
-                        target={SANSKRIT_WORDS.length}
-                        trackClass={WORDBOOK_TILE_THEME.progressTrack}
-                        fillClass={WORDBOOK_TILE_THEME.progressFill}
-                        statusText="Learned"
-                        rightText={`${progress.learnedWordIds.length}/${SANSKRIT_WORDS.length}`}
-                      />
-                      <div className="flex items-center justify-between text-xs font-extrabold text-[#0F766E] dark:text-teal-300">
-                        <span>{tileMap.get('wordbook')?.ctaLabel || 'Explore Words'}</span>
-                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                      </div>
-                    </div>
-                  </motion.button>
+                    </motion.button>
                   )}
 
-                  {/* 4. Adventure Map (Fresh Green: progress & growth) */}
-                  {isTileVisible('map') && (
-                  <motion.button
+                  {/* 4. श्रेणीः – Ranks & Challenges (Soft Purple) */}
+                  {isTileVisible('leaderboard') && (
+                    <motion.button
+                      type="button"
+                      onClick={() => {
+                        playPop();
+                        navigateTo({ view: 'leaderboard' });
+                      }}
+                      whileHover={prefersReducedMotion ? undefined : { y: -3, scale: 1.015 }}
+                      whileTap={prefersReducedMotion ? undefined : { y: 2, scale: 0.975 }}
+                      transition={ARCADE_TILE_SPRING}
+                      className="group text-left rounded-[22px] border-2 border-violet-200/90 dark:border-violet-500/35 bg-gradient-to-b from-[#F5F3FF] to-white dark:from-[#261D40]/80 dark:to-[#181B2F] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_rgba(109,40,217,0.28)] p-3.5 sm:p-4 flex flex-col items-start gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#A78BFA] to-[#6D28D9] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.38),0_3px_0_#4C1D95] flex items-center justify-center transition-transform group-hover:-translate-y-0.5"
+                      >
+                        <Trophy className="w-5 h-5" />
+                      </span>
+                      <div className="min-w-0 w-full">
+                        <h3 className="text-base font-extrabold leading-snug text-slate-900 dark:text-white truncate">
+                          <span lang="sa" className="font-devanagari">श्रेणीः</span>
+                        </h3>
+                        <p className="text-[11px] font-semibold text-[#6D28D9] dark:text-violet-300 tabular-nums truncate">
+                          Ranks · {profile?.totalPoints ?? progress.xp} pts
+                        </p>
+                      </div>
+                    </motion.button>
+                  )}
+                </div>
+
+                {/* Compact single-line Adventure Map shortcut so existing route remains accessible without clutter */}
+                {isTileVisible('map') && (
+                  <button
                     type="button"
                     onClick={() => {
                       playPop();
                       navigateTo({ view: 'map' });
                     }}
-                    whileHover={{ y: -3, scale: 1.01 }}
-                    whileTap={{ y: 2, scale: 0.975 }}
-                    transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D] ${
-                      visibleTileCount === 5 ? 'col-span-1 sm:col-span-2' : ''
-                    } ${PALETTE_STYLES.emerald.surface} ${PALETTE_STYLES.emerald.border} ${PALETTE_STYLES.emerald.shadow3D}`}
+                    className="group arcade-press w-full rounded-2xl border border-emerald-200/90 dark:border-emerald-500/30 bg-gradient-to-r from-[#ECFDF5]/90 via-white/85 to-[#FEFCE8]/85 dark:from-[#132C24]/75 dark:via-[#152032]/75 dark:to-[#1F2426]/75 px-3.5 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer hover:border-emerald-300 dark:hover:border-emerald-400/50 transition-colors"
                   >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-100 dark:bg-emerald-950/80 border-2 border-emerald-200 dark:border-emerald-700/70 flex items-center justify-center text-[#15803D] dark:text-emerald-300 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-none">
-                          <Compass className="w-5 h-5" />
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className="w-8 h-8 rounded-xl bg-[#15803D] text-white flex items-center justify-center shrink-0"
+                      >
+                        <Compass className="w-4 h-4" />
+                      </span>
+                      <span className="text-xs sm:text-[13px] font-extrabold text-slate-800 dark:text-slate-100 truncate">
+                        <span lang="sa" className="font-devanagari">
+                          {tileMap.get('map')?.sanskritLabel || 'साहसमानचित्रम्'}
                         </span>
-                        <span className="font-devanagari text-[11px] font-bold text-[#15803D] dark:text-emerald-300 truncate">
-                          {tileMap.get('map')?.sanskritLabel || 'साहस-मानचित्रम्'}
+                        <span aria-hidden="true" className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
+                        <span className="font-semibold text-[#15803D] dark:text-emerald-300 tabular-nums">
+                          {realmsCompletedCount}/{ADVENTURE_REALMS.length} Realms
                         </span>
-                      </div>
-                      <div>
-                        <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
-                          {tileMap.get('map')?.title || 'Adventure Map'}
-                        </h3>
-                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
-                          {tileMap.get('map')?.subtitle || `Unlock ${ADVENTURE_REALMS.length} Sanskrit Realms`}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <TileProgressBar
-                        current={realmsCompletedCount}
-                        target={ADVENTURE_REALMS.length}
-                        trackClass="bg-emerald-100 dark:bg-emerald-950/70"
-                        fillClass="bg-gradient-to-r from-[#15803D] to-[#10B981]"
-                        statusText="Realms"
-                        rightText={`${realmsCompletedCount}/${ADVENTURE_REALMS.length}`}
-                      />
-                      <div className="flex items-center justify-between text-xs font-extrabold text-[#15803D] dark:text-emerald-300">
-                        <span>{tileMap.get('map')?.ctaLabel || 'Open Map'}</span>
-                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                      </div>
-                    </div>
-                  </motion.button>
-                  )}
-
-                  {/* 5. Ranks – Leaderboard and Challenges (Creative Violet: special challenges) */}
-                  {isTileVisible('leaderboard') && (
-                  <motion.button
-                    type="button"
-                    onClick={() => {
-                      playPop();
-                      navigateTo({ view: 'leaderboard' });
-                    }}
-                    whileHover={{ y: -3, scale: 1.01 }}
-                    whileTap={{ y: 2, scale: 0.975 }}
-                    transition={ARCADE_TILE_SPRING}
-                    className={`group text-left h-full rounded-[20px] sm:rounded-[24px] border-2 p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9] ${
-                      visibleTileCount === 5 ? 'col-span-1 sm:col-span-2' : ''
-                    } ${PALETTE_STYLES.violet.surface} ${PALETTE_STYLES.violet.border} ${PALETTE_STYLES.violet.shadow3D}`}
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-violet-100 dark:bg-violet-950/80 border-2 border-violet-200 dark:border-violet-700/70 flex items-center justify-center text-[#6D28D9] dark:text-violet-300 shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:shadow-none">
-                          <Trophy className="w-5 h-5" />
-                        </span>
-                        <span className="font-devanagari text-[11px] font-bold text-[#6D28D9] dark:text-violet-300 truncate">
-                          {tileMap.get('leaderboard')?.sanskritLabel || 'अग्रणीसूची'}
-                        </span>
-                      </div>
-                      <div>
-                        <h3 className="font-display text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
-                          {tileMap.get('leaderboard')?.title || 'Ranks – Challenges'}
-                        </h3>
-                        <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5 leading-snug line-clamp-1">
-                          {tileMap.get('leaderboard')?.subtitle || 'Leaderboards & 1v1 Matches'}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <TileProgressBar
-                        current={profile?.challengeWins ?? 0}
-                        target={5}
-                        trackClass="bg-violet-100 dark:bg-violet-950/70"
-                        fillClass="bg-gradient-to-r from-[#6D28D9] to-[#8B5CF6]"
-                        statusText="Points"
-                        rightText={`${profile?.totalPoints ?? progress.xp} pts`}
-                      />
-                      <div className="flex items-center justify-between text-xs font-extrabold text-[#6D28D9] dark:text-violet-300">
-                        <span>{tileMap.get('leaderboard')?.ctaLabel || 'View Ranks'}</span>
-                        <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
-                      </div>
-                    </div>
-                  </motion.button>
-                  )}
-                </div>
+                      </span>
+                    </span>
+                    <ArrowRight className="w-4 h-4 text-[#15803D] dark:text-emerald-300 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  </button>
+                )}
               </section>
 
               {/* Visible Install ShabdaFun Mobile App Option (auto-hides once installed) */}
@@ -2240,25 +2213,15 @@ export default function App() {
             );
           })()}
 
-          {/* Dedicated Arcade – Games Hub View (Home -> Arcade -> Subcategory -> Game) */}
+          {/* Dedicated Arcade – Games Hub View */}
+          <Suspense fallback={<MobileViewLoader />}>
           {activeView === 'arcade' && (
             <ArcadeHubView
               progress={progress}
-              activeCategory={activeArcadeCategory}
               currentQuestGameId={currentQuestGameId}
               dailyStreak={dailyStreak}
               isDailyDoneToday={isDailyDoneToday}
               todayDisplayDate={todayDisplayDate}
-              onSelectCategory={(category) => {
-                if (category === 'all' && activeArcadeCategory !== 'all') {
-                  navigateBack();
-                  return;
-                }
-                navigateTo(
-                  { view: 'arcade', arcadeCategory: category },
-                  { replace: activeArcadeCategory !== 'all' && category !== 'all' },
-                );
-              }}
               onLaunchGame={(id) => launchGame(id, { returnToView: 'arcade' })}
               onOpenSpeak={() => {
                 navigateTo({ view: 'speak', speakWordId: null, returnToView: 'arcade' });
@@ -2266,7 +2229,9 @@ export default function App() {
               onOpenDaily={() => {
                 navigateTo({ view: 'daily', returnToView: 'arcade' });
               }}
-              onBack={navigateBack}
+              onOpenRanks={() => {
+                navigateTo({ view: 'leaderboard' });
+              }}
             />
           )}
 
@@ -2394,10 +2359,12 @@ export default function App() {
                   </button>
 
                   <div>
-                    <h1 className="font-display text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white leading-tight">
-                      {activeGameMeta.title}{' '}
-                      <span className="font-devanagari text-sm sm:text-lg font-semibold text-slate-500 dark:text-zinc-400 ml-1">
+                    <h1 className="text-lg sm:text-2xl font-extrabold leading-relaxed flex flex-wrap items-baseline gap-2">
+                      <span lang="sa" className="sf-sanskrit-title">
                         {activeGameMeta.sanskritTitle}
+                      </span>
+                      <span className="font-display text-xs sm:text-sm font-semibold text-slate-500 dark:text-zinc-400">
+                        {activeGameMeta.title}
                       </span>
                     </h1>
                   </div>
@@ -2569,13 +2536,13 @@ export default function App() {
                       playPop();
                       navigateTo({ view: 'stars', dashboardSubTab: 'study' }, { replace: true });
                     }}
-                    className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                    className={`min-h-[38px] px-3.5 py-1.5 rounded-xl font-devanagari text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                       dashboardSubTab === 'study'
                         ? 'bg-white dark:bg-[#182030] text-[#1D4ED8] dark:text-[#60A5FA] shadow-xs'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
-                    <span className="font-devanagari">मम अध्ययनम्</span> · Progress
+                    <span lang="sa">मम अध्ययनम्</span>
                   </button>
                   <button
                     type="button"
@@ -2585,13 +2552,13 @@ export default function App() {
                       playPop();
                       navigateTo({ view: 'stars', dashboardSubTab: 'passport' }, { replace: true });
                     }}
-                    className={`min-h-[38px] px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
+                    className={`min-h-[38px] px-3.5 py-1.5 rounded-xl font-devanagari text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                       dashboardSubTab === 'passport'
                         ? 'bg-white dark:bg-[#182030] text-[#B45309] dark:text-amber-300 shadow-xs'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
-                    Badges &amp; Passport
+                    <span lang="sa">छात्रप्रगतिपत्रम्</span>
                   </button>
                 </div>
               </div>
@@ -2633,6 +2600,7 @@ export default function App() {
               )}
             </div>
           )}
+          </Suspense>
 
           {/* Direct Developer URL Guard — No separate dashboard; strictly denied for all other accounts */}
           {activeView === 'admin-audio' && (
@@ -2656,6 +2624,20 @@ export default function App() {
                   <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                     <button
                       type="button"
+                      onClick={openOwnerApprovalDashboard}
+                      className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold transition-colors cursor-pointer"
+                    >
+                      Daily Approval{pendingApprovalCount > 0 ? ` (${pendingApprovalCount})` : ''}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openBulkAudioUploader}
+                      className="px-4 py-2.5 rounded-xl bg-[#0F766E] hover:bg-[#0D625B] text-white text-sm font-bold transition-colors cursor-pointer"
+                    >
+                      Bulk Upload Audio (WAV / ZIP)
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => navigateTo({ view: 'abhyasa', abhyasaSection: 1, abhyasaExerciseId: 'sah-kah' })}
                       className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-sm font-bold transition-colors cursor-pointer"
                     >
@@ -2667,6 +2649,32 @@ export default function App() {
                       className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#212A3E] text-sm font-bold transition-colors cursor-pointer"
                     >
                       Recycle Bin{recycleBinCount > 0 ? ` (${recycleBinCount})` : ''}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateTo(HOME_ROUTE, { replace: true })}
+                      className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#212A3E] text-sm font-semibold transition-colors cursor-pointer"
+                    >
+                      Back to Home
+                    </button>
+                  </div>
+                </>
+              ) : isTemporaryDeveloper ? (
+                <>
+                  <h2 className="text-xl font-extrabold text-indigo-700 dark:text-indigo-300">
+                    Temporary Developer Staging Mode
+                  </h2>
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Signed in as <span className="font-bold text-indigo-700 dark:text-indigo-300">{developerEmail}</span>.
+                    You can stage new Sanskrit audio, images, animations, and content proposals in your private staging workspace for owner review.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={openStagingWorkspace}
+                      className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition-colors cursor-pointer"
+                    >
+                      Open Staging Studio
                     </button>
                     <button
                       type="button"
@@ -2698,8 +2706,9 @@ export default function App() {
               )}
             </section>
           )}
-              </motion.div>
-            </AnimatePresence>
+                </motion.div>
+              </AnimatePresence>
+            </div>
           </div>
         </main>
 
@@ -2714,8 +2723,24 @@ export default function App() {
             {isDeveloperAuthenticated ? (
               <div className="flex items-center gap-2 flex-wrap justify-center">
                 <span className="font-bold text-amber-700 dark:text-amber-400">
-                  Developer Mode
+                  Owner Mode
                 </span>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={openOwnerApprovalDashboard}
+                  className="min-h-[32px] px-2 rounded-lg font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/60 transition-colors cursor-pointer"
+                >
+                  Daily Approval{pendingApprovalCount > 0 ? ` (${pendingApprovalCount})` : ''}
+                </button>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={openBulkAudioUploader}
+                  className="min-h-[32px] px-2 rounded-lg font-semibold text-[#0F766E] dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/60 transition-colors cursor-pointer"
+                >
+                  Bulk Audio Upload
+                </button>
                 <span aria-hidden="true">·</span>
                 <button
                   type="button"
@@ -2733,7 +2758,35 @@ export default function App() {
                   Sign Out
                 </button>
               </div>
+            ) : isTemporaryDeveloper ? (
+              <div className="flex items-center gap-2 flex-wrap justify-center">
+                <span className="font-bold text-indigo-700 dark:text-indigo-300">
+                  Temporary Developer
+                </span>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={openStagingWorkspace}
+                  className="min-h-[32px] px-2 rounded-lg font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition-colors cursor-pointer"
+                >
+                  Staging Studio
+                </button>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={() => void logoutDeveloper()}
+                  className="min-h-[32px] px-2 rounded-lg text-slate-500 dark:text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
+                >
+                  Sign Out
+                </button>
+              </div>
             ) : null}
+          </div>
+          {/* PROTECTED CREATOR ATTRIBUTION: Do not remove or modify without explicit permission from Subrahmanya G. */}
+          <div className="border-t border-slate-900/[0.05] dark:border-white/[0.06] px-4 sm:px-6 py-3 text-center text-[10.5px] leading-[1.55] font-normal tracking-[0.01em] text-slate-500/85 dark:text-slate-400/75">
+            <p>Designed and built by Subrahmanya G</p>
+            <p>Course Coordinator</p>
+            <p>Mukta Swadhyaya Peetham, CSU</p>
           </div>
         </footer>
         <PWAUpdateBanner />

@@ -235,3 +235,216 @@ export function createZipArchive(entries: ZipInputEntry[], outPath: string): Zip
     createdAt: new Date().toISOString(),
   };
 }
+
+export interface ExtractedZipAudioEntry {
+  filename: string;
+  originalPath: string;
+  data: Buffer;
+}
+
+export interface ZipExtractLimits {
+  maxEntries?: number;
+  maxSingleFileBytes?: number;
+  maxTotalUncompressedBytes?: number;
+}
+
+export interface ZipExtractResult {
+  ok: true;
+  entries: ExtractedZipAudioEntry[];
+  ignoredNonAudio: number;
+  skippedErrors: Array<{ filename: string; reason: string }>;
+}
+
+const SUPPORTED_ZIP_AUDIO_EXTS = new Set(['.wav', '.mp3', '.ogg', '.m4a']);
+
+/**
+ * Safely extracts audio files (.wav, .mp3, .ogg, .m4a) from a PKZIP archive buffer
+ * supporting STORE (0) and DEFLATE (8), with strict zip-bomb and path-traversal defenses.
+ */
+export function extractAudioEntriesFromZip(
+  zipBuf: Buffer,
+  limits: ZipExtractLimits = {},
+): ZipExtractResult | { ok: false; error: string } {
+  const maxEntries = limits.maxEntries ?? 1500;
+  const maxSingleFileBytes = limits.maxSingleFileBytes ?? 5 * 1024 * 1024;
+  const maxTotalUncompressedBytes = limits.maxTotalUncompressedBytes ?? 120 * 1024 * 1024;
+
+  if (!zipBuf || zipBuf.length < 22) {
+    return { ok: false, error: 'File is too small to be a valid ZIP archive.' };
+  }
+
+  // Locate End of Central Directory (EOCD) signature 0x06054b50 from the tail (max comment 65535B)
+  const searchStart = Math.max(0, zipBuf.length - 22 - 65535);
+  let eocdOffset = -1;
+  for (let i = zipBuf.length - 22; i >= searchStart; i -= 1) {
+    if (zipBuf.readUInt32LE(i) === 0x06054b50) {
+      const commentLen = zipBuf.readUInt16LE(i + 20);
+      if (i + 22 + commentLen === zipBuf.length) {
+        eocdOffset = i;
+        break;
+      }
+    }
+  }
+  if (eocdOffset < 0) {
+    return { ok: false, error: 'Invalid ZIP archive (missing End of Central Directory).' };
+  }
+
+  const totalEntries = zipBuf.readUInt16LE(eocdOffset + 10);
+  const centralSize = zipBuf.readUInt32LE(eocdOffset + 12);
+  const centralOffset = zipBuf.readUInt32LE(eocdOffset + 16);
+
+  if (centralOffset + centralSize > eocdOffset) {
+    return { ok: false, error: 'Corrupted ZIP archive (central directory out of bounds).' };
+  }
+  if (totalEntries > maxEntries * 2) {
+    return {
+      ok: false,
+      error: `ZIP archive contains too many entries (${totalEntries}). Please split into smaller ZIP files.`,
+    };
+  }
+
+  const entries: ExtractedZipAudioEntry[] = [];
+  const skippedErrors: Array<{ filename: string; reason: string }> = [];
+  let ignoredNonAudio = 0;
+  let totalExtractedBytes = 0;
+  let cursor = centralOffset;
+  const centralEnd = centralOffset + centralSize;
+
+  while (cursor + 46 <= centralEnd) {
+    if (zipBuf.readUInt32LE(cursor) !== 0x02014b50) break;
+
+    const flags = zipBuf.readUInt16LE(cursor + 8);
+    const method = zipBuf.readUInt16LE(cursor + 10);
+    const compressedSize = zipBuf.readUInt32LE(cursor + 20);
+    const uncompressedSize = zipBuf.readUInt32LE(cursor + 24);
+    const nameLen = zipBuf.readUInt16LE(cursor + 28);
+    const extraLen = zipBuf.readUInt16LE(cursor + 30);
+    const commentLen = zipBuf.readUInt16LE(cursor + 32);
+    const localHeaderOffset = zipBuf.readUInt32LE(cursor + 42);
+
+    const nameStart = cursor + 46;
+    const nameEnd = nameStart + nameLen;
+    if (nameEnd > centralEnd) break;
+
+    const rawName = zipBuf.toString('utf8', nameStart, nameEnd).replace(/\\/g, '/');
+    cursor = nameEnd + extraLen + commentLen;
+
+    // Ignore directories, macOS resource forks, hidden dotfiles
+    if (
+      !rawName ||
+      rawName.endsWith('/') ||
+      rawName.includes('\0') ||
+      rawName.startsWith('__MACOSX/') ||
+      rawName.includes('/__MACOSX/')
+    ) {
+      continue;
+    }
+
+    const baseName = path.posix.basename(rawName).trim();
+    if (!baseName || baseName.startsWith('.') || baseName.startsWith('._')) {
+      continue;
+    }
+
+    const ext = path.posix.extname(baseName).toLowerCase();
+    if (!SUPPORTED_ZIP_AUDIO_EXTS.has(ext)) {
+      ignoredNonAudio += 1;
+      continue;
+    }
+
+    if (entries.length >= maxEntries) {
+      skippedErrors.push({
+        filename: baseName,
+        reason: `Exceeded max ${maxEntries} audio files per ZIP archive.`,
+      });
+      continue;
+    }
+
+    if ((flags & 0x0001) !== 0) {
+      skippedErrors.push({ filename: baseName, reason: 'Encrypted ZIP entries are not supported.' });
+      continue;
+    }
+
+    if (method !== 0 && method !== 8) {
+      skippedErrors.push({
+        filename: baseName,
+        reason: `Unsupported ZIP compression method (${method}).`,
+      });
+      continue;
+    }
+
+    if (uncompressedSize > maxSingleFileBytes) {
+      skippedErrors.push({
+        filename: baseName,
+        reason: `File exceeds the ${Math.round(maxSingleFileBytes / (1024 * 1024))} MB per-file limit.`,
+      });
+      continue;
+    }
+
+    if (totalExtractedBytes + uncompressedSize > maxTotalUncompressedBytes) {
+      skippedErrors.push({
+        filename: baseName,
+        reason: 'ZIP archive exceeded maximum total extracted audio size limit.',
+      });
+      continue;
+    }
+
+    // Validate Local File Header to locate exact compressed payload
+    if (
+      localHeaderOffset + 30 > zipBuf.length ||
+      zipBuf.readUInt32LE(localHeaderOffset) !== 0x04034b50
+    ) {
+      skippedErrors.push({ filename: baseName, reason: 'Corrupted local ZIP header.' });
+      continue;
+    }
+
+    const localNameLen = zipBuf.readUInt16LE(localHeaderOffset + 26);
+    const localExtraLen = zipBuf.readUInt16LE(localHeaderOffset + 28);
+    const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+    const dataEnd = dataStart + compressedSize;
+    if (dataEnd > zipBuf.length) {
+      skippedErrors.push({ filename: baseName, reason: 'Truncated ZIP entry payload.' });
+      continue;
+    }
+
+    const slice = zipBuf.subarray(dataStart, dataEnd);
+    let outBuf: Buffer;
+    try {
+      if (method === 0) {
+        outBuf = Buffer.from(slice);
+      } else {
+        // Bounded inflateRawSync prevents zip-bomb memory exhaustion
+        outBuf = zlib.inflateRawSync(slice, { maxOutputLength: maxSingleFileBytes });
+      }
+    } catch {
+      skippedErrors.push({
+        filename: baseName,
+        reason: 'Failed to decompress ZIP entry (corrupt or oversized).',
+      });
+      continue;
+    }
+
+    if (outBuf.length > maxSingleFileBytes) {
+      skippedErrors.push({ filename: baseName, reason: 'Decompressed file exceeds 5 MB limit.' });
+      continue;
+    }
+
+    totalExtractedBytes += outBuf.length;
+    if (totalExtractedBytes > maxTotalUncompressedBytes) {
+      skippedErrors.push({ filename: baseName, reason: 'Total extracted size limit reached.' });
+      continue;
+    }
+
+    entries.push({
+      filename: baseName,
+      originalPath: rawName,
+      data: outBuf,
+    });
+  }
+
+  return {
+    ok: true,
+    entries,
+    ignoredNonAudio,
+    skippedErrors,
+  };
+}

@@ -5,7 +5,7 @@
  * - Button interactions: 240–280 ms
  * - Card hover & selection: 360–420 ms
  * - Modal & panel transitions: 440–500 ms
- * - Page & game transitions: 580–680 ms
+ * - Page & section horizontal glide: 440 ms (critically-damped native spring, zero bounce)
  * - Decorative ambient motion: 2.8–4.8 s
  *
  * All transitions favor GPU-composited properties (transform, opacity)
@@ -14,6 +14,33 @@
 
 export const MOTION_EASE_SMOOTH: [number, number, number, number] = [0.22, 1, 0.36, 1];
 export const MOTION_EASE_GENTLE: [number, number, number, number] = [0.25, 0.8, 0.25, 1];
+export const MOTION_EASE_NATIVE_GLIDE: [number, number, number, number] = [0.32, 0.72, 0, 1];
+
+export const SCREEN_SLIDE_DURATION = 0.44;
+
+export const SCREEN_SLIDE_SPRING = {
+  type: 'spring' as const,
+  visualDuration: SCREEN_SLIDE_DURATION,
+  bounce: 0,
+};
+
+export const SCREEN_SLIDE_TRANSITION = SCREEN_SLIDE_SPRING;
+
+export const SCREEN_SLIDE_ENTER_TRANSITION = {
+  x: SCREEN_SLIDE_SPRING,
+  scale: { duration: 0.38, ease: MOTION_EASE_NATIVE_GLIDE },
+  opacity: { duration: 0.24, ease: MOTION_EASE_SMOOTH },
+} as const;
+
+export const SCREEN_SLIDE_EXIT_TRANSITION = {
+  x: {
+    type: 'spring' as const,
+    visualDuration: 0.42,
+    bounce: 0,
+  },
+  scale: { duration: 0.36, ease: MOTION_EASE_NATIVE_GLIDE },
+  opacity: { duration: 0.22, ease: [0.32, 0, 0.67, 0] as [number, number, number, number] },
+} as const;
 
 export const MOTION_DURATIONS = {
   button: 0.26,
@@ -23,12 +50,13 @@ export const MOTION_DURATIONS = {
   modalEnter: 0.46,
   modalExit: 0.34,
   backdrop: 0.42,
-  pageEnter: 0.58,
-  pageExit: 0.4,
-  gameEnter: 0.66,
-  gameExit: 0.46,
-  gameReturnEnter: 0.62,
-  gameReturnExit: 0.44,
+  screenSlide: SCREEN_SLIDE_DURATION,
+  pageEnter: SCREEN_SLIDE_DURATION,
+  pageExit: 0.42,
+  gameEnter: SCREEN_SLIDE_DURATION,
+  gameExit: 0.42,
+  gameReturnEnter: SCREEN_SLIDE_DURATION,
+  gameReturnExit: 0.42,
   progressBar: 0.62,
   decorativeBreathing: 3.4,
 } as const;

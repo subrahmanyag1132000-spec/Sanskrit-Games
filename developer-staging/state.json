@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "previewSigningSecret": "325b0a52d267fb129d2239aae06fd697d8c8150b0ec14e89fb4dc6626dffe290",
+  "policy": {
+    "email": "rimpacsumsp@gmail.com",
+    "role": "TEMPORARY_DEVELOPER",
+    "enabled": true,
+    "revoked": false,
+    "revokedAt": null,
+    "revokedBy": null,
+    "expiresAt": null,
+    "updatedAt": "2026-12-16T07:16:51.295Z",
+    "updatedBy": "subrahmanyag2000@gmail.com",
+    "notes": "Staging-only access. Every upload requires owner approval before publishing."
+  },
+  "submissions": [],
+  "auditLog": [],
+  "updatedAt": "2026-12-16T07:16:51.295Z"
+}

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -11,13 +11,12 @@ import {
   CloudOff,
   Eye,
   LayoutDashboard,
-  Play,
+  Lock,
   RefreshCw,
   RotateCcw,
   Sparkles,
   Star,
   Swords,
-  Trophy,
   XCircle,
 } from 'lucide-react';
 import type { AbhyasaExercise, AbhyasaQuestion } from '../../../shared/abhyasaTypes';
@@ -37,7 +36,8 @@ import {
   CARD_MOTION_TRANSITION,
   MOTION_EASE_SMOOTH,
   PROGRESS_BAR_TRANSITION,
-  QUESTION_STAGE_TRANSITION,
+  SCREEN_SLIDE_ENTER_TRANSITION,
+  SCREEN_SLIDE_EXIT_TRANSITION,
 } from '../../utils/motionTokens';
 import { useDeveloperMode } from '../../contexts/DeveloperModeContext';
 import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
@@ -58,9 +58,28 @@ import {
   playPop,
   playVictory,
   speakCompanionFeedback,
+  speakSanskrit,
   stopActiveSpeech,
+  subscribeSpeechPlaybackState,
   type CompanionSpeechState,
 } from '../../utils/sound';
+import {
+  buildRestoredLockedAnswer,
+  computeAutoAdvanceDelayMs,
+  countAnsweredQuestions,
+  countCorrectAnswers,
+  getNextUnansweredIndex,
+  getRemainingAttempts,
+  isQuestionLocked,
+  MAX_QUESTION_ATTEMPTS,
+  recordQuestionAttempt,
+  resolveForwardTarget,
+  resolvePreviousIndex,
+  shouldRevealCorrectAnswer,
+  type AnswerMapByQuestionId,
+  type QuestionResolutionStatus,
+  type SubmittedQuestionAnswer,
+} from '../../utils/abhyasaQuestionNav';
 
 /**
  * Strictly resolves ONLY the question text for question speaker playback.
@@ -208,6 +227,8 @@ function clearGuestExerciseDraft(exerciseId: string): void {
 interface QuestionOutcome {
   question: AbhyasaQuestion;
   firstTryCorrect: boolean;
+  finalIsCorrect: boolean;
+  resolution: QuestionResolutionStatus;
   firstSelectedOptionId: string;
   finalSelectedOptionId: string;
   attempts: number;
@@ -242,6 +263,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
   const { firebaseUser, profile, openAuthModal, refreshLearnerData, setProfileDirect } =
     useLearnerAuth();
   const { getItemOverride } = useDeveloperMode();
+  const prefersReducedMotion = useReducedMotion();
 
   const isChallengeMode = Boolean(challengeMatch);
 
@@ -254,20 +276,24 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
         .filter((q): q is AbhyasaQuestion => Boolean(q));
     }
     return exercise.questions;
-  }, [exercise, challengeMatch]);
+  }, [exercise.questions, challengeMatch]);
 
   const isDraftPreview =
     exercise.status !== 'published' || baseQuestions.some((q) => q.isSampleTemplate);
 
+  // Stable session key so parent rerenders or background exercise refetches never reset an active lesson
+  const sessionKey = `${exercise.id}:${challengeMatch?.matchId ?? 'practice'}:${firebaseUser?.uid ?? 'guest'}:${firebaseUser?.emailVerified ? '1' : '0'}`;
+
   const [questionList, setQuestionList] = useState<AbhyasaQuestion[]>(baseQuestions);
   const [isRevisionMode, setIsRevisionMode] = useState(false);
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [wrongAttemptsOnCurrent, setWrongAttemptsOnCurrent] = useState<number[]>([]);
-  const [firstSelectedOnCurrent, setFirstSelectedOnCurrent] = useState<string | null>(null);
-  const [solvedCurrent, setSolvedCurrent] = useState(false);
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [outcomes, setOutcomes] = useState<QuestionOutcome[]>([]);
+  const [slideDirection, setSlideDirection] = useState<1 | -1>(1);
+  const [answersById, setAnswersById] = useState<AnswerMapByQuestionId>({});
   const [completed, setCompleted] = useState(false);
+
+  // Tracks freshly submitted question during its live auto-advance feedback window
+  const [autoAdvancingQuestionId, setAutoAdvancingQuestionId] = useState<string | null>(null);
+  const [liveFeedbackQuestionId, setLiveFeedbackQuestionId] = useState<string | null>(null);
 
   // Cloud Attempt & Resume State
   const [activeAttempt, setActiveAttempt] = useState<ExerciseAttemptRecord | null>(null);
@@ -288,7 +314,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
 
   // Timer state
   const [elapsedSec, setElapsedSec] = useState(0);
-  const startTimeRef = useRef<number>(Date.now());
+  const elapsedSecRef = useRef<number>(0);
 
   // Video completion tracking for video-based questions
   const [videoWatched, setVideoWatched] = useState(false);
@@ -297,14 +323,130 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
   // Frog companion state
   const [frogPose, setFrogPose] = useState<'idle' | 'happy' | 'wrong' | 'jumping'>('idle');
   const [frogSpeech, setFrogSpeech] = useState<CompanionSpeechState>({ speaking: false, mouthOpen: 0 });
-  const [feedbackBanner, setFeedbackBanner] = useState<{
-    kind: 'correct' | 'wrong';
-    title: string;
-    detail: string;
-  } | null>(null);
+
+  // Synchronized refs to prevent stale closures, race conditions, double submissions, and duplicate rewards
+  const questionListRef = useRef<AbhyasaQuestion[]>(questionList);
+  const answersByIdRef = useRef<AnswerMapByQuestionId>(answersById);
+  const selectingOptionRef = useRef(false);
+  const lastNavTapAtRef = useRef(0);
+  const autoAdvanceTimerRef = useRef<number | null>(null);
+  const revealSpeechTimerRef = useRef<number | null>(null);
+  const revealSpeechUnsubRef = useRef<(() => void) | null>(null);
+  const frogIdleTimerRef = useRef<number | null>(null);
+  const autoAdvanceTokenRef = useRef<number>(0);
+  const advancedQuestionIdsRef = useRef<Set<string>>(new Set());
+  const hasFinalizedAttemptRef = useRef<boolean>(false);
+  const mountedRef = useRef<boolean>(true);
+  const activeSessionKeyRef = useRef<string>(sessionKey);
+
+  useEffect(() => {
+    questionListRef.current = questionList;
+  }, [questionList]);
+
+  useEffect(() => {
+    answersByIdRef.current = answersById;
+  }, [answersById]);
+
+  useEffect(() => {
+    elapsedSecRef.current = elapsedSec;
+  }, [elapsedSec]);
+
+  const cleanupRevealSpeech = useCallback(() => {
+    if (revealSpeechTimerRef.current !== null) {
+      window.clearTimeout(revealSpeechTimerRef.current);
+      revealSpeechTimerRef.current = null;
+    }
+    if (revealSpeechUnsubRef.current) {
+      revealSpeechUnsubRef.current();
+      revealSpeechUnsubRef.current = null;
+    }
+  }, []);
+
+  const cancelPendingAutoAdvance = useCallback(() => {
+    autoAdvanceTokenRef.current += 1;
+    cleanupRevealSpeech();
+    if (autoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(autoAdvanceTimerRef.current);
+      autoAdvanceTimerRef.current = null;
+    }
+    setAutoAdvancingQuestionId(null);
+  }, [cleanupRevealSpeech]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      cleanupRevealSpeech();
+      if (autoAdvanceTimerRef.current !== null) {
+        window.clearTimeout(autoAdvanceTimerRef.current);
+        autoAdvanceTimerRef.current = null;
+      }
+      if (frogIdleTimerRef.current !== null) {
+        window.clearTimeout(frogIdleTimerRef.current);
+        frogIdleTimerRef.current = null;
+      }
+      stopActiveSpeech();
+    };
+  }, [cleanupRevealSpeech]);
+
+  // Derive completed outcomes strictly in curriculum order from locked entries
+  const buildOutcomesFromMap = useCallback(
+    (questions: readonly AbhyasaQuestion[], map: AnswerMapByQuestionId): QuestionOutcome[] => {
+      const list: QuestionOutcome[] = [];
+      for (const q of questions) {
+        const ans = map[q.id];
+        if (!ans?.locked) continue;
+        list.push({
+          question: q,
+          firstTryCorrect: ans.firstTryCorrect,
+          finalIsCorrect: ans.isCorrect,
+          resolution: ans.resolution ?? (ans.firstTryCorrect ? 'first_attempt_correct' : 'revealed_after_two_wrong'),
+          firstSelectedOptionId: ans.firstSelectedOptionId,
+          finalSelectedOptionId: ans.finalSelectedOptionId,
+          attempts: ans.attempts,
+        });
+      }
+      return list;
+    },
+    [],
+  );
+
+  const outcomes = useMemo(
+    () => buildOutcomesFromMap(questionList, answersById),
+    [buildOutcomesFromMap, questionList, answersById],
+  );
+
+  const firstTryScore = useMemo(
+    () => countCorrectAnswers(questionList, answersById),
+    [questionList, answersById],
+  );
+
+  const answeredCount = useMemo(
+    () => countAnsweredQuestions(questionList, answersById),
+    [questionList, answersById],
+  );
+
+  const missedOutcomes = useMemo(
+    () => outcomes.filter((o) => !o.firstTryCorrect),
+    [outcomes],
+  );
 
   const currentQuestion = questionList[currentIdx];
   const totalCount = questionList.length;
+  const currentAnswer: SubmittedQuestionAnswer | null = currentQuestion
+    ? answersById[currentQuestion.id] ?? null
+    : null;
+  const isCurrentLocked = Boolean(currentAnswer?.locked);
+  const remainingAttemptsOnCurrent = getRemainingAttempts(answersById, currentQuestion?.id);
+  const revealCorrectOnCurrent = shouldRevealCorrectAnswer(currentAnswer);
+  const isReviewingPrevious = Boolean(
+    isCurrentLocked && currentQuestion && liveFeedbackQuestionId !== currentQuestion.id,
+  );
+  const nextUnansweredIdx = useMemo(
+    () => getNextUnansweredIndex(questionList, answersById),
+    [questionList, answersById],
+  );
+
   const currentQuestionItemKey = currentQuestion
     ? `abhyasa:${exercise.id}:q:${currentQuestion.id}:question`
     : '';
@@ -315,13 +457,9 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
       )
     : null;
   const isVideoQuestion = currentQuestionMedia?.type === 'video';
-  const showQuestionAndChoices = !isVideoQuestion || videoWatched || videoForceRevealed;
-
-  useEffect(() => {
-    return () => {
-      stopActiveSpeech();
-    };
-  }, []);
+  // Always reveal question & options immediately when revisiting an already-answered video question
+  const showQuestionAndChoices =
+    !isVideoQuestion || videoWatched || videoForceRevealed || isCurrentLocked;
 
   const ensureCloudAttemptStarted = useCallback(async (): Promise<ExerciseAttemptRecord | null> => {
     if (isDraftPreview || !firebaseUser || !profile || !firebaseUser.emailVerified || isRevisionMode) {
@@ -344,19 +482,36 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
       setCheckpointState('offline');
       return null;
     }
-  }, [isDraftPreview, firebaseUser, profile, isRevisionMode, activeAttempt, exercise, isChallengeMode, challengeMatch, baseQuestions.length]);
+  }, [
+    isDraftPreview,
+    firebaseUser,
+    profile,
+    isRevisionMode,
+    activeAttempt,
+    exercise,
+    isChallengeMode,
+    challengeMatch,
+    baseQuestions.length,
+  ]);
 
-  // Reset state when exercise or challenge changes & check for unfinished cloud attempt
+  // Initialize / restore session strictly when sessionKey changes (never on unrelated rerenders)
   useEffect(() => {
+    activeSessionKeyRef.current = sessionKey;
+    cancelPendingAutoAdvance();
+    stopActiveSpeech();
+    selectingOptionRef.current = false;
+    advancedQuestionIdsRef.current = new Set();
+    hasFinalizedAttemptRef.current = false;
+
     setQuestionList(baseQuestions);
+    questionListRef.current = baseQuestions;
     setIsRevisionMode(false);
     setCurrentIdx(0);
-    setWrongAttemptsOnCurrent([]);
-    setFirstSelectedOnCurrent(null);
-    setSolvedCurrent(false);
-    setSelectedIndex(null);
-    setOutcomes([]);
+    setSlideDirection(1);
+    setAnswersById({});
+    answersByIdRef.current = {};
     setCompleted(false);
+    setLiveFeedbackQuestionId(null);
     setActiveAttempt(null);
     setResumeCandidate(null);
     setSavePhase('idle');
@@ -366,41 +521,40 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
     setCompletedChallengeMatch(null);
     setVideoWatched(false);
     setVideoForceRevealed(false);
-    setFeedbackBanner(null);
     setFrogPose('idle');
+    setFrogSpeech({ speaking: false, mouthOpen: 0 });
     setElapsedSec(0);
-    startTimeRef.current = Date.now();
+    elapsedSecRef.current = 0;
 
     if (!isDraftPreview && !isChallengeMode && firebaseUser?.emailVerified && profile) {
       let active = true;
       setCheckingResume(true);
       fetchUnfinishedAttempt(profile.uid, exercise.id)
         .then((found) => {
-          if (!active) return;
+          if (!active || activeSessionKeyRef.current !== sessionKey) return;
           if (found && found.responses.length > 0 && found.responses.length < baseQuestions.length) {
-            // Automatically restore the learner's exact cloud progress instead of restarting
             const byQId = new Map(baseQuestions.map((q) => [q.id, q]));
-            const restoredOutcomes: QuestionOutcome[] = [];
-            const answeredIds = new Set<string>();
+            const restoredMap: Record<string, SubmittedQuestionAnswer> = {};
 
             for (const r of found.responses) {
               const q = byQId.get(r.questionId);
               if (!q) continue;
-              answeredIds.add(q.id);
-              restoredOutcomes.push({
-                question: q,
-                firstTryCorrect: r.firstTryCorrect,
+              restoredMap[q.id] = buildRestoredLockedAnswer(q, {
                 firstSelectedOptionId: r.firstSelectedAnswerId,
                 finalSelectedOptionId: r.selectedAnswerId,
+                firstTryCorrect: r.firstTryCorrect,
                 attempts: r.attemptsCount,
               });
+              advancedQuestionIdsRef.current.add(q.id);
             }
 
-            const nextIdx = baseQuestions.findIndex((q) => !answeredIds.has(q.id));
+            const nextIdx = getNextUnansweredIndex(baseQuestions, restoredMap);
             setActiveAttempt(found.attempt);
-            setOutcomes(restoredOutcomes);
+            setAnswersById(restoredMap);
+            answersByIdRef.current = restoredMap;
             setElapsedSec(found.attempt.durationSec || 0);
-            setCurrentIdx(nextIdx >= 0 ? nextIdx : Math.min(restoredOutcomes.length, baseQuestions.length - 1));
+            elapsedSecRef.current = found.attempt.durationSec || 0;
+            setCurrentIdx(nextIdx >= 0 ? nextIdx : Math.max(0, baseQuestions.length - 1));
             setResumeCandidate(found);
             setCheckpointState('saved');
           } else {
@@ -417,73 +571,72 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
         active = false;
       };
     } else if (!isDraftPreview && !isChallengeMode) {
-      // Restore guest mid-exercise draft so pressing Back never loses completed answers
+      // Restore guest mid-exercise draft so pressing Back never loses locked answers
       const draft = loadGuestExerciseDraft(exercise.id);
       if (draft && draft.items.length > 0 && draft.items.length < baseQuestions.length) {
         const byQId = new Map(baseQuestions.map((q) => [q.id, q]));
-        const restoredOutcomes: QuestionOutcome[] = [];
-        const answeredIds = new Set<string>();
+        const restoredMap: Record<string, SubmittedQuestionAnswer> = {};
         for (const item of draft.items) {
           const q = byQId.get(item.questionId);
           if (!q) continue;
-          answeredIds.add(q.id);
-          restoredOutcomes.push({
-            question: q,
-            firstTryCorrect: item.firstTryCorrect,
+          restoredMap[q.id] = buildRestoredLockedAnswer(q, {
             firstSelectedOptionId: item.firstSelectedOptionId,
             finalSelectedOptionId: item.finalSelectedOptionId,
+            firstTryCorrect: item.firstTryCorrect,
             attempts: item.attempts,
           });
+          advancedQuestionIdsRef.current.add(q.id);
         }
-        if (restoredOutcomes.length > 0) {
-          const nextIdx = baseQuestions.findIndex((q) => !answeredIds.has(q.id));
-          setOutcomes(restoredOutcomes);
+        if (Object.keys(restoredMap).length > 0) {
+          const nextIdx = getNextUnansweredIndex(baseQuestions, restoredMap);
+          setAnswersById(restoredMap);
+          answersByIdRef.current = restoredMap;
           setElapsedSec(draft.elapsedSec || 0);
-          setCurrentIdx(nextIdx >= 0 ? nextIdx : Math.min(restoredOutcomes.length, baseQuestions.length - 1));
+          elapsedSecRef.current = draft.elapsedSec || 0;
+          setCurrentIdx(nextIdx >= 0 ? nextIdx : Math.max(0, baseQuestions.length - 1));
           setCheckpointState('saved');
         }
       }
     }
-  }, [exercise, baseQuestions, isDraftPreview, isChallengeMode, firebaseUser?.uid, firebaseUser?.emailVerified, profile?.uid]);
+    // Intentionally keyed on stable `sessionKey` so rerenders never reset active lessons
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionKey]);
 
-  // Live timer for elapsed seconds (and challenge countdown)
+  // Live timer for elapsed seconds (pauses once the lesson has finalized)
+  const isLessonCompletedOnce = completed || hasFinalizedAttemptRef.current;
   useEffect(() => {
-    if (completed) return;
+    if (isLessonCompletedOnce) return;
     const timer = window.setInterval(() => {
       setElapsedSec((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [completed]);
+  }, [isLessonCompletedOnce]);
 
   const handleDiscardUnfinishedAndStartNew = async () => {
+    cancelPendingAutoAdvance();
+    stopActiveSpeech();
     playPop();
     clearGuestExerciseDraft(exercise.id);
     const attemptToAbandon = activeAttempt ?? resumeCandidate?.attempt ?? null;
     if (attemptToAbandon) {
       await abandonExerciseAttempt(attemptToAbandon.attemptId).catch(() => {});
     }
+    selectingOptionRef.current = false;
+    advancedQuestionIdsRef.current = new Set();
+    hasFinalizedAttemptRef.current = false;
     setResumeCandidate(null);
     setActiveAttempt(null);
-    setOutcomes([]);
+    setAnswersById({});
+    answersByIdRef.current = {};
     setCurrentIdx(0);
-    setWrongAttemptsOnCurrent([]);
-    setFirstSelectedOnCurrent(null);
-    setSolvedCurrent(false);
-    setSelectedIndex(null);
-    setFeedbackBanner(null);
+    setSlideDirection(1);
+    setLiveFeedbackQuestionId(null);
+    setFrogPose('idle');
+    setFrogSpeech({ speaking: false, mouthOpen: 0 });
     setElapsedSec(0);
+    elapsedSecRef.current = 0;
     setCheckpointState('idle');
   };
-
-  const firstTryScore = useMemo(
-    () => outcomes.filter((o) => o.firstTryCorrect).length,
-    [outcomes],
-  );
-
-  const missedOutcomes = useMemo(
-    () => outcomes.filter((o) => !o.firstTryCorrect),
-    [outcomes],
-  );
 
   const persistFinalResult = useCallback(
     async (finalOutcomes: QuestionOutcome[], totalDurationSec: number) => {
@@ -493,12 +646,12 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
       }
 
       const localScore = finalOutcomes.filter((o) => o.firstTryCorrect).length;
-      saveAbhyasaRecord(exercise.id, localScore, totalCount);
+      saveAbhyasaRecord(exercise.id, localScore, questionListRef.current.length);
       clearGuestExerciseDraft(exercise.id);
 
       if (!firebaseUser || !profile || !firebaseUser.emailVerified) {
         setSavePhase('guest_local');
-        onExerciseComplete?.(exercise, localScore, totalCount);
+        onExerciseComplete?.(exercise, localScore, questionListRef.current.length);
         return;
       }
 
@@ -518,7 +671,8 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
           attemptToFinalize = await ensureCloudAttemptStarted();
         }
         const attemptId =
-          attemptToFinalize?.attemptId ?? `att_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+          attemptToFinalize?.attemptId ??
+          `att_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
         if (!navigator.onLine) {
           enqueueOfflineAttempt(profile.uid, {
@@ -577,7 +731,6 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
       isDraftPreview,
       isRevisionMode,
       exercise,
-      totalCount,
       firebaseUser,
       profile,
       activeAttempt,
@@ -591,6 +744,23 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
     ],
   );
 
+  // Idempotently opens the Results screen and submits completion rewards strictly ONCE per attempt
+  const openResultsScreen = useCallback(
+    (finalMap: AnswerMapByQuestionId, durationOverrideSec?: number) => {
+      cancelPendingAutoAdvance();
+      setCompleted(true);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      if (!hasFinalizedAttemptRef.current) {
+        hasFinalizedAttemptRef.current = true;
+        playVictory();
+        const finalOutcomes = buildOutcomesFromMap(questionListRef.current, finalMap);
+        void persistFinalResult(finalOutcomes, durationOverrideSec ?? elapsedSecRef.current);
+      }
+    },
+    [buildOutcomesFromMap, cancelPendingAutoAdvance, persistFinalResult],
+  );
+
   // Auto-finalize challenge if countdown timer reaches zero
   const timeRemainingSec = challengeMatch
     ? Math.max(0, challengeMatch.timeLimitSec - elapsedSec)
@@ -601,84 +771,332 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
       isChallengeMode &&
       challengeMatch &&
       timeRemainingSec === 0 &&
-      !completed &&
+      !hasFinalizedAttemptRef.current &&
       savePhase === 'idle'
     ) {
-      setCompleted(true);
-      void persistFinalResult(outcomes, challengeMatch.timeLimitSec);
+      openResultsScreen(answersByIdRef.current, challengeMatch.timeLimitSec);
     }
-  }, [isChallengeMode, challengeMatch, timeRemainingSec, completed, savePhase, outcomes, persistFinalResult]);
+  }, [isChallengeMode, challengeMatch, timeRemainingSec, savePhase, openResultsScreen]);
 
-  const selectingOptionRef = useRef(false);
-  const lastNextTapAtRef = useRef(0);
+  // Smoothly executes a single forward auto-transition after feedback completes
+  const executeAutoAdvance = useCallback(
+    (submittedQuestionId: string, submittedIdx: number, token: number) => {
+      if (!mountedRef.current || token !== autoAdvanceTokenRef.current) return;
+      if (advancedQuestionIdsRef.current.has(submittedQuestionId)) return;
+
+      advancedQuestionIdsRef.current.add(submittedQuestionId);
+      autoAdvanceTimerRef.current = null;
+      setAutoAdvancingQuestionId(null);
+
+      const target = resolveForwardTarget(
+        questionListRef.current,
+        answersByIdRef.current,
+        submittedIdx,
+      );
+
+      if (target.type === 'results') {
+        openResultsScreen(answersByIdRef.current);
+        return;
+      }
+
+      if (target.type === 'question') {
+        playNextWordFrogCroak();
+        setSlideDirection(1);
+        setLiveFeedbackQuestionId(null);
+        setFrogPose('jumping');
+        if (frogIdleTimerRef.current !== null) {
+          window.clearTimeout(frogIdleTimerRef.current);
+        }
+        frogIdleTimerRef.current = window.setTimeout(() => {
+          if (mountedRef.current) setFrogPose('idle');
+          frogIdleTimerRef.current = null;
+        }, 440);
+
+        setCurrentIdx(target.index);
+        setVideoWatched(false);
+        setVideoForceRevealed(false);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    },
+    [openResultsScreen],
+  );
 
   const handleSelectOption = useCallback(
     async (optIdx: number) => {
-      if (!currentQuestion || solvedCurrent || selectingOptionRef.current) return;
+      if (
+        !currentQuestion ||
+        completed ||
+        selectingOptionRef.current ||
+        isQuestionLocked(answersByIdRef.current, currentQuestion.id)
+      ) {
+        return;
+      }
+
+      // Block re-selecting an option already tried and marked wrong on attempt 1
+      const existingProgress = answersByIdRef.current[currentQuestion.id];
+      if (existingProgress?.wrongOptionIndices.includes(optIdx)) {
+        return;
+      }
+
       const chosenOption = currentQuestion.options[optIdx];
       if (!chosenOption) return;
 
+      const submittedQuestion = currentQuestion;
+      const submittedIdx = currentIdx;
+      const sessionAtStart = activeSessionKeyRef.current;
+
       selectingOptionRef.current = true;
       try {
-        setSelectedIndex(optIdx);
-        const firstId = firstSelectedOnCurrent ?? chosenOption.id;
-        if (!firstSelectedOnCurrent) {
-          setFirstSelectedOnCurrent(chosenOption.id);
-        }
-
         // Server-side authoritative validation when signed in and online
-        let isCorrect = optIdx === currentQuestion.correctIndex;
-        let correctOptId = currentQuestion.options[currentQuestion.correctIndex].id;
-        let serverNote = currentQuestion.grammarNote;
+        let isCorrect = optIdx === submittedQuestion.correctIndex;
+        let correctOptIndex: number = submittedQuestion.correctIndex;
+        let correctOptId = submittedQuestion.options[submittedQuestion.correctIndex].id;
+        let serverNote = submittedQuestion.grammarNote;
 
         if (firebaseUser && navigator.onLine) {
           const serverCheck = await validateAnswerWithServer({
             exerciseId: exercise.id,
-            questionId: currentQuestion.id,
+            questionId: submittedQuestion.id,
             selectedOptionId: chosenOption.id,
           });
+          if (!mountedRef.current || activeSessionKeyRef.current !== sessionAtStart) return;
           if (serverCheck) {
             isCorrect = serverCheck.isCorrect;
             correctOptId = serverCheck.correctOptionId;
+            const foundCorrectIdx = submittedQuestion.options.findIndex((o) => o.id === correctOptId);
+            if (foundCorrectIdx >= 0) correctOptIndex = foundCorrectIdx;
             serverNote = serverCheck.grammarNote;
           }
         }
 
-        if (isCorrect) {
-          const hadWrongBefore = wrongAttemptsOnCurrent.length > 0;
-          const attemptsOnThisQ = wrongAttemptsOnCurrent.length + 1;
-          setSolvedCurrent(true);
-        setFrogPose('happy');
-        const correctSpoken = chosenOption.audioText || chosenOption.sentence;
-        const praiseSelection = speakCompanionFeedback('correct', setFrogSpeech, {
-          correctAnswerText: correctSpoken,
-          context: 'learning',
-        });
-        setFeedbackBanner({
-          kind: 'correct',
-          title: praiseSelection.spokenLine,
-          detail: serverNote || `${chosenOption.sentence} — Great observation!`,
-        });
+        // Idempotent re-check after async validation so rapid taps never cause duplicate attempts
+        const latestExisting = answersByIdRef.current[submittedQuestion.id];
+        if (
+          isQuestionLocked(answersByIdRef.current, submittedQuestion.id) ||
+          latestExisting?.wrongOptionIndices.includes(optIdx)
+        ) {
+          return;
+        }
 
-        const nextOutcome: QuestionOutcome = {
-          question: currentQuestion,
-          firstTryCorrect: !hadWrongBefore,
-          firstSelectedOptionId: firstId,
-          finalSelectedOptionId: chosenOption.id,
-          attempts: attemptsOnThisQ,
+        const attemptNumber = (latestExisting?.attempts ?? 0) + 1;
+        const correctOpt =
+          submittedQuestion.options[correctOptIndex] ??
+          submittedQuestion.options[submittedQuestion.correctIndex];
+        const submittedAt = Date.now();
+        const isFirstWrongRetry = !isCorrect && attemptNumber < MAX_QUESTION_ATTEMPTS;
+
+        setLiveFeedbackQuestionId(submittedQuestion.id);
+
+        // Prepare auto-advance token strictly for completing attempts (1st correct, 2nd correct, 2nd wrong reveal)
+        let advanceToken = autoAdvanceTokenRef.current;
+        if (!isFirstWrongRetry) {
+          cancelPendingAutoAdvance();
+          advanceToken = autoAdvanceTokenRef.current;
+          setAutoAdvancingQuestionId(submittedQuestion.id);
+        }
+
+        const scheduleAdvanceAfterAudio = (resolution: QuestionResolutionStatus) => {
+          if (!mountedRef.current || advanceToken !== autoAdvanceTokenRef.current) return;
+          if (advancedQuestionIdsRef.current.has(submittedQuestion.id)) return;
+          if (autoAdvanceTimerRef.current !== null) {
+            window.clearTimeout(autoAdvanceTimerRef.current);
+          }
+          const delayMs = computeAutoAdvanceDelayMs({
+            resolution,
+            elapsedSinceSubmitMs: Date.now() - submittedAt,
+            audioCompleted: true,
+            reducedMotion: Boolean(prefersReducedMotion),
+          });
+          autoAdvanceTimerRef.current = window.setTimeout(() => {
+            executeAutoAdvance(submittedQuestion.id, submittedIdx, advanceToken);
+          }, delayMs);
         };
 
-        const nextOutcomes = [...outcomes.filter((o) => o.question.id !== currentQuestion.id), nextOutcome];
-        setOutcomes(nextOutcomes);
+        // Play existing frog animation & feedback speech/croak cleanly for all 4 attempt paths
+        let feedbackTitle: string;
+        let feedbackDetail: string;
 
-        // Save mid-exercise checkpoint immediately to Firestore so refresh/disconnect never loses progress
+        if (isCorrect) {
+          const targetResolution: QuestionResolutionStatus =
+            attemptNumber === 1 ? 'first_attempt_correct' : 'second_attempt_correct';
+          setFrogPose('happy');
+          const correctSpoken = chosenOption.audioText || chosenOption.sentence;
+          const praiseSelection = speakCompanionFeedback('correct', setFrogSpeech, {
+            correctAnswerText: correctSpoken,
+            context: 'learning',
+            onSequenceComplete: () => scheduleAdvanceAfterAudio(targetResolution),
+          });
+          feedbackTitle = praiseSelection.spokenLine;
+          feedbackDetail =
+            attemptNumber === 2
+              ? serverNote || `${chosenOption.sentence} — Well done on your second try!`
+              : serverNote || `${chosenOption.sentence} — Great observation!`;
+        } else if (isFirstWrongRetry) {
+          // 1st wrong attempt: gentle encouragement, DO NOT reveal correct answer, keep same question active
+          setFrogPose('wrong');
+          const wrongSelection = speakCompanionFeedback('wrong', setFrogSpeech, {
+            context: 'learning',
+          });
+          feedbackTitle = wrongSelection.spokenLine;
+          feedbackDetail = wrongSelection.spokenLine.includes('पुनः')
+            ? `${wrongSelection.expression.english} You have 1 more try — choose another option.`
+            : `पुनः प्रयत्नं करोतु। ${wrongSelection.expression.english} You have 1 more try — choose another option.`;
+        } else {
+          // 2nd wrong attempt: lock permanently, show gentle feedback, announce `उत्तरम् अस्ति।`,
+          // highlight & display correct Sanskrit answer, play VEXYL pronunciation, then auto-advance
+          setFrogPose('wrong');
+          const correctAudioText = (correctOpt.audioText || correctOpt.sentence).trim();
+          const correctAudioKind = /\s|[।॥?!]/.test(correctAudioText) ? 'sentence' : 'sanskrit';
+          const correctAudioItemKey = `abhyasa:${exercise.id}:q:${submittedQuestion.id}:opt:${correctOptIndex}`;
+
+          const playRevealedCorrectPronunciation = () => {
+            if (!mountedRef.current || advanceToken !== autoAdvanceTokenRef.current) return;
+            if (advancedQuestionIdsRef.current.has(submittedQuestion.id)) return;
+
+            cleanupRevealSpeech();
+            const revealControlId = `abhyasa-reveal-${submittedQuestion.id}-${advanceToken}`;
+            let sawPlaybackStart = false;
+
+            const finishRevealAudio = () => {
+              cleanupRevealSpeech();
+              scheduleAdvanceAfterAudio('revealed_after_two_wrong');
+            };
+
+            revealSpeechUnsubRef.current = subscribeSpeechPlaybackState((state) => {
+              if (!mountedRef.current || advanceToken !== autoAdvanceTokenRef.current) {
+                cleanupRevealSpeech();
+                return;
+              }
+              const isThisControl = state.activeControlId === revealControlId;
+              if (isThisControl && (state.status === 'loading' || state.status === 'playing')) {
+                sawPlaybackStart = true;
+              } else if (sawPlaybackStart && (!isThisControl || state.status === 'idle')) {
+                finishRevealAudio();
+              }
+            });
+
+            speakSanskrit(
+              correctAudioText,
+              correctOpt.iast,
+              correctAudioKind,
+              revealControlId,
+              correctAudioItemKey,
+            );
+
+            // If voice is muted or the audio clip did not start playback, advance cleanly after brief observation pause
+            revealSpeechTimerRef.current = window.setTimeout(() => {
+              revealSpeechTimerRef.current = null;
+              if (!sawPlaybackStart) {
+                finishRevealAudio();
+              }
+            }, 1250);
+          };
+
+          const playUttaramAstiThenCorrectAnswer = () => {
+            if (!mountedRef.current || advanceToken !== autoAdvanceTokenRef.current) return;
+            if (advancedQuestionIdsRef.current.has(submittedQuestion.id)) return;
+
+            cleanupRevealSpeech();
+            const introControlId = `abhyasa-uttaram-asti-${submittedQuestion.id}-${advanceToken}`;
+            let sawIntroStart = false;
+            let movedToAnswer = false;
+
+            const proceedToCorrectAnswer = () => {
+              if (movedToAnswer) return;
+              movedToAnswer = true;
+              cleanupRevealSpeech();
+              playRevealedCorrectPronunciation();
+            };
+
+            revealSpeechUnsubRef.current = subscribeSpeechPlaybackState((state) => {
+              if (!mountedRef.current || advanceToken !== autoAdvanceTokenRef.current) {
+                cleanupRevealSpeech();
+                return;
+              }
+              const isIntro = state.activeControlId === introControlId;
+              if (isIntro && (state.status === 'loading' || state.status === 'playing')) {
+                sawIntroStart = true;
+              } else if (sawIntroStart && (!isIntro || state.status === 'idle')) {
+                proceedToCorrectAnswer();
+              }
+            });
+
+            speakSanskrit('उत्तरम् अस्ति।', 'uttaram asti', 'sentence', introControlId);
+
+            // If the intro phrase has no stored VEXYL clip or voice is muted, move immediately to the correct answer audio
+            revealSpeechTimerRef.current = window.setTimeout(() => {
+              revealSpeechTimerRef.current = null;
+              if (!sawIntroStart) {
+                proceedToCorrectAnswer();
+              }
+            }, 450);
+          };
+
+          const wrongSelection = speakCompanionFeedback('wrong', setFrogSpeech, {
+            context: 'learning',
+            onSequenceComplete: playUttaramAstiThenCorrectAnswer,
+          });
+          feedbackTitle = wrongSelection.spokenLine;
+          feedbackDetail = serverNote
+            ? `उत्तरम् अस्ति। ${correctOpt.sentence} · ${serverNote}`
+            : `उत्तरम् अस्ति। ${correctOpt.sentence}`;
+        }
+
+        // Commit immutable per-question attempt state (locks automatically on 1st correct, 2nd correct, or 2nd wrong)
+        const transition = recordQuestionAttempt(answersByIdRef.current, {
+          questionId: submittedQuestion.id,
+          selectedOptionIndex: optIdx,
+          selectedOptionId: chosenOption.id,
+          correctOptionIndex: correctOptIndex,
+          correctOptionId: correctOptId,
+          isCorrect,
+          feedbackTitle,
+          feedbackDetail,
+          submittedAt,
+        });
+
+        if (!transition.accepted || !transition.record) return;
+
+        const nextAnswers = transition.nextAnswers;
+        const nextRecord = transition.record;
+        answersByIdRef.current = nextAnswers;
+        setAnswersById(nextAnswers);
+
+        // First wrong attempt stays on the same question (no auto-advance, no completed checkpoint yet)
+        if (!nextRecord.locked || !nextRecord.resolution) {
+          return;
+        }
+
+        // Safety cap timer guarantees smooth auto-advance even if audio stalls or is unavailable
+        if (autoAdvanceTimerRef.current === null && advanceToken === autoAdvanceTokenRef.current) {
+          const fallbackWaitMs = computeAutoAdvanceDelayMs({
+            resolution: nextRecord.resolution,
+            elapsedSinceSubmitMs: 0,
+            audioCompleted: false,
+            reducedMotion: Boolean(prefersReducedMotion),
+          });
+          autoAdvanceTimerRef.current = window.setTimeout(() => {
+            executeAutoAdvance(submittedQuestion.id, submittedIdx, advanceToken);
+          }, fallbackWaitMs);
+        }
+
+        // Persist mid-exercise checkpoint asynchronously ONLY once the question is completed & locked
+        const nextOutcomes = buildOutcomesFromMap(questionListRef.current, nextAnswers);
+        const nextUnanswered = getNextUnansweredIndex(questionListRef.current, nextAnswers);
+        const resumeIdx =
+          nextUnanswered >= 0 ? nextUnanswered : Math.max(0, questionListRef.current.length - 1);
+
         if (!isDraftPreview && firebaseUser?.emailVerified && profile && !isRevisionMode) {
           setCheckpointState('saving');
-          const attempt = await ensureCloudAttemptStarted();
-          if (attempt) {
+          void (async () => {
+            const attempt = await ensureCloudAttemptStarted();
+            if (!attempt || !mountedRef.current) return;
             const correctSoFar = nextOutcomes.filter((o) => o.firstTryCorrect).length;
             const incorrectSoFar = nextOutcomes.length - correctSoFar;
-            const retriesSoFar = nextOutcomes.reduce((sum, o) => sum + Math.max(0, o.attempts - 1), 0);
+            const retriesSoFar = nextOutcomes.reduce(
+              (sum, o) => sum + Math.max(0, o.attempts - 1),
+              0,
+            );
             try {
               await saveQuestionResponseCheckpoint({
                 attemptId: attempt.attemptId,
@@ -686,14 +1104,14 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 exerciseId: exercise.id,
                 exerciseSection: exercise.section,
                 exerciseTitle: exercise.titleDevanagari,
-                questionId: currentQuestion.id,
-                questionOrder: currentQuestion.order,
-                selectedAnswerId: chosenOption.id,
-                firstSelectedAnswerId: firstId,
+                questionId: submittedQuestion.id,
+                questionOrder: submittedQuestion.order,
+                selectedAnswerId: nextRecord.finalSelectedOptionId,
+                firstSelectedAnswerId: nextRecord.firstSelectedOptionId,
                 correctAnswerId: correctOptId,
-                isCorrect: true,
-                firstTryCorrect: !hadWrongBefore,
-                attemptsCount: attemptsOnThisQ,
+                isCorrect: nextRecord.isCorrect,
+                firstTryCorrect: nextRecord.firstTryCorrect,
+                attemptsCount: nextRecord.attempts,
                 completed: true,
                 progressSnapshot: {
                   answeredCount: nextOutcomes.length,
@@ -702,20 +1120,20 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                   retriesCount: retriesSoFar,
                   score: correctSoFar,
                   accuracy: calculateAccuracyPercent(correctSoFar, nextOutcomes.length),
-                  durationSec: elapsedSec,
-                  currentQuestionIndex: Math.min(totalCount, currentIdx + 1),
+                  durationSec: elapsedSecRef.current,
+                  currentQuestionIndex: Math.min(questionListRef.current.length, resumeIdx),
                 },
               });
-              setCheckpointState('saved');
+              if (mountedRef.current) setCheckpointState('saved');
             } catch {
-              setCheckpointState('offline');
+              if (mountedRef.current) setCheckpointState('offline');
             }
-          }
+          })();
         } else if (!isDraftPreview && !isChallengeMode && !isRevisionMode) {
           saveGuestExerciseDraft({
             exerciseId: exercise.id,
-            currentIdx: Math.min(totalCount - 1, currentIdx + 1),
-            elapsedSec,
+            currentIdx: resumeIdx,
+            elapsedSec: elapsedSecRef.current,
             items: nextOutcomes.map((o) => ({
               questionId: o.question.id,
               firstTryCorrect: o.firstTryCorrect,
@@ -727,79 +1145,105 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
           });
           setCheckpointState('saved');
         }
-        } else {
-          setFrogPose('wrong');
-          setWrongAttemptsOnCurrent((prev) => (prev.includes(optIdx) ? prev : [...prev, optIdx]));
-          const wrongSelection = speakCompanionFeedback('wrong', setFrogSpeech, {
-            context: 'learning',
-          });
-          setFeedbackBanner({
-            kind: 'wrong',
-            title: wrongSelection.spokenLine,
-            detail: `${wrongSelection.expression.english} Look closely at the picture and listen to each Sanskrit sentence, then pick again.`,
-          });
-        }
       } finally {
         selectingOptionRef.current = false;
       }
     },
     [
       currentQuestion,
-      solvedCurrent,
-      firstSelectedOnCurrent,
+      completed,
+      currentIdx,
       firebaseUser,
       exercise.id,
-      wrongAttemptsOnCurrent,
-      outcomes,
-      profile,
+      exercise.section,
+      exercise.titleDevanagari,
+      cancelPendingAutoAdvance,
+      cleanupRevealSpeech,
+      prefersReducedMotion,
+      executeAutoAdvance,
+      buildOutcomesFromMap,
       isDraftPreview,
+      profile,
       isRevisionMode,
+      isChallengeMode,
       ensureCloudAttemptStarted,
-      elapsedSec,
-      totalCount,
-      currentIdx,
     ],
   );
 
-  const handleNext = useCallback(() => {
+  // Revisit the immediately preceding question in read-only locked mode (works from active stage & Results!)
+  const handlePrevious = useCallback(() => {
     const now = Date.now();
-    if (now - lastNextTapAtRef.current < 320) return;
-    lastNextTapAtRef.current = now;
+    if (now - lastNavTapAtRef.current < 220) return;
+    lastNavTapAtRef.current = now;
 
-    if (currentIdx + 1 >= totalCount) {
-      playVictory();
-      setCompleted(true);
-      void persistFinalResult(outcomes, elapsedSec);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      return;
-    }
+    const prevIdx = resolvePreviousIndex(currentIdx, completed, totalCount);
+    if (prevIdx === null) return;
 
-    playNextWordFrogCroak();
-    setFrogPose('jumping');
-    window.setTimeout(() => setFrogPose('idle'), 520);
+    cancelPendingAutoAdvance();
+    stopActiveSpeech();
+    playPop();
 
-    setCurrentIdx((i) => i + 1);
-    setWrongAttemptsOnCurrent([]);
-    setFirstSelectedOnCurrent(null);
-    setSolvedCurrent(false);
-    setSelectedIndex(null);
-    setFeedbackBanner(null);
+    const targetQ = questionList[prevIdx];
+    const targetAnswer = targetQ ? answersByIdRef.current[targetQ.id] : null;
+
+    setSlideDirection(-1);
+    setCompleted(false);
+    setLiveFeedbackQuestionId(null);
+    setFrogSpeech({ speaking: false, mouthOpen: 0 });
+    setFrogPose(targetAnswer ? (targetAnswer.isCorrect ? 'happy' : 'wrong') : 'idle');
+    setCurrentIdx(prevIdx);
     setVideoWatched(false);
     setVideoForceRevealed(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [currentIdx, totalCount, outcomes, elapsedSec, persistFinalResult]);
+  }, [currentIdx, completed, totalCount, cancelPendingAutoAdvance, questionList]);
+
+  // Return forward from a reviewed previous question directly to the next unanswered question (or Results)
+  const handleContinueForward = useCallback(() => {
+    const now = Date.now();
+    if (now - lastNavTapAtRef.current < 220) return;
+    lastNavTapAtRef.current = now;
+
+    const target = resolveForwardTarget(questionList, answersByIdRef.current, currentIdx);
+    if (target.type === 'none') return;
+
+    cancelPendingAutoAdvance();
+    stopActiveSpeech();
+    playPop();
+
+    setSlideDirection(1);
+    setLiveFeedbackQuestionId(null);
+    setFrogSpeech({ speaking: false, mouthOpen: 0 });
+
+    if (target.type === 'results') {
+      openResultsScreen(answersByIdRef.current);
+      return;
+    }
+
+    const nextQ = questionList[target.index];
+    const nextAnswer = nextQ ? answersByIdRef.current[nextQ.id] : null;
+    setFrogPose(nextAnswer ? (nextAnswer.isCorrect ? 'happy' : 'wrong') : 'idle');
+    setCurrentIdx(target.index);
+    setVideoWatched(false);
+    setVideoForceRevealed(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [questionList, currentIdx, cancelPendingAutoAdvance, openResultsScreen]);
 
   const handleStartRetry = () => {
+    cancelPendingAutoAdvance();
+    stopActiveSpeech();
     playPop();
+    selectingOptionRef.current = false;
+    advancedQuestionIdsRef.current = new Set();
+    hasFinalizedAttemptRef.current = false;
     setQuestionList(baseQuestions);
+    questionListRef.current = baseQuestions;
     setIsRevisionMode(false);
     setCurrentIdx(0);
-    setWrongAttemptsOnCurrent([]);
-    setFirstSelectedOnCurrent(null);
-    setSolvedCurrent(false);
-    setSelectedIndex(null);
-    setOutcomes([]);
+    setSlideDirection(1);
+    setAnswersById({});
+    answersByIdRef.current = {};
     setCompleted(false);
+    setLiveFeedbackQuestionId(null);
     setActiveAttempt(null);
     setSavePhase('idle');
     setSaveError(null);
@@ -807,28 +1251,35 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
     setNewlyEarnedBadges([]);
     setVideoWatched(false);
     setVideoForceRevealed(false);
-    setFeedbackBanner(null);
     setFrogPose('idle');
+    setFrogSpeech({ speaking: false, mouthOpen: 0 });
     setElapsedSec(0);
+    elapsedSecRef.current = 0;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleStartRevision = () => {
     if (missedOutcomes.length === 0) return;
+    cancelPendingAutoAdvance();
+    stopActiveSpeech();
     playPop();
-    setQuestionList(missedOutcomes.map((m) => m.question));
+    selectingOptionRef.current = false;
+    advancedQuestionIdsRef.current = new Set();
+    hasFinalizedAttemptRef.current = false;
+    const revQuestions = missedOutcomes.map((m) => m.question);
+    setQuestionList(revQuestions);
+    questionListRef.current = revQuestions;
     setIsRevisionMode(true);
     setCurrentIdx(0);
-    setWrongAttemptsOnCurrent([]);
-    setFirstSelectedOnCurrent(null);
-    setSolvedCurrent(false);
-    setSelectedIndex(null);
-    setOutcomes([]);
+    setSlideDirection(1);
+    setAnswersById({});
+    answersByIdRef.current = {};
     setCompleted(false);
+    setLiveFeedbackQuestionId(null);
     setVideoWatched(false);
     setVideoForceRevealed(false);
-    setFeedbackBanner(null);
     setFrogPose('idle');
+    setFrogSpeech({ speaking: false, mouthOpen: 0 });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -844,9 +1295,6 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
       </div>
     );
   }
-
-  // Note: Unfinished cloud attempts are automatically resumed directly to the exact saved question.
-  // An inline non-blocking notice lets the learner explicitly choose Start Over if desired.
 
   if (!currentQuestion && !completed) {
     return (
@@ -873,7 +1321,9 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
     const displayScore = verifiedResult ? verifiedResult.score : firstTryScore;
     const displayTotal = verifiedResult ? verifiedResult.totalQuestions : totalCount;
     const displayCorrect = verifiedResult ? verifiedResult.correctCount : firstTryScore;
-    const displayIncorrect = verifiedResult ? verifiedResult.incorrectCount : Math.max(0, totalCount - firstTryScore);
+    const displayIncorrect = verifiedResult
+      ? verifiedResult.incorrectCount
+      : Math.max(0, totalCount - firstTryScore);
     const displayAccuracy = verifiedResult
       ? verifiedResult.accuracy
       : calculateAccuracyPercent(firstTryScore, totalCount);
@@ -887,7 +1337,13 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
     const displayPoints = verifiedResult?.pointsAwarded ?? 0;
 
     return (
-      <div className="space-y-4 sm:space-y-6">
+      <motion.div
+        key="abhyasa-results-screen"
+        initial={{ opacity: 0, x: prefersReducedMotion ? 0 : 28 }}
+        animate={{ opacity: 1, x: 0 }}
+        transition={SCREEN_SLIDE_ENTER_TRANSITION}
+        className="space-y-4 sm:space-y-6"
+      >
         <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-sm space-y-4 sm:space-y-6">
           {/* Save Verification Status Banner (Never lies if save failed!) */}
           {savePhase === 'saving' && (
@@ -986,8 +1442,10 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                       ? 'Visual Revision Complete'
                       : `अभ्यासः पूर्णः · Attempt #${activeAttempt?.attemptNumber ?? 1}`}
                 </p>
-                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5">
-                  अभ्यासः – {exercise.titleDevanagari}
+                <h1 className="font-display text-xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-1 leading-relaxed">
+                  <span lang="sa" className="sf-sanskrit-title">
+                    अभ्यासः – {exercise.titleDevanagari}
+                  </span>
                 </h1>
                 <p className="text-sm text-slate-600 dark:text-slate-400">{exercise.titleEnglish}</p>
               </div>
@@ -1100,8 +1558,18 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
             </div>
           )}
 
-          {/* Primary Actions */}
+          {/* Primary Actions — includes Previous Question read-only review */}
           <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 dark:border-white/10">
+            {totalCount > 0 && (
+              <button
+                type="button"
+                onClick={handlePrevious}
+                className="arcade-press inline-flex items-center gap-2 min-h-[44px] px-4 sm:px-5 py-2.5 rounded-xl bg-white dark:bg-[#212A3E] border border-slate-300 dark:border-white/15 hover:border-[#1D4ED8] text-slate-800 dark:text-slate-100 text-sm font-bold cursor-pointer transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Previous Question (Review)
+              </button>
+            )}
             {missedOutcomes.length > 0 && !isChallengeMode && (
               <button
                 type="button"
@@ -1158,6 +1626,12 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {outcomes.map((item, idx) => {
               const correctOpt = item.question.options[item.question.correctIndex];
+              const firstChosenOpt =
+                item.question.options.find((o) => o.id === item.firstSelectedOptionId) ?? correctOpt;
+              const finalChosenOpt =
+                item.question.options.find((o) => o.id === item.finalSelectedOptionId) ??
+                firstChosenOpt;
+              const isSecondTryWin = item.resolution === 'second_attempt_correct';
               const reviewQuestionAudio = getQuestionOnlyAudioText(item.question);
               const reviewAnswerAudio = (correctOpt.audioText || correctOpt.sentence).trim();
               return (
@@ -1166,7 +1640,9 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                   className={`rounded-2xl border p-3.5 space-y-2.5 ${
                     item.firstTryCorrect
                       ? 'bg-emerald-50/50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30'
-                      : 'bg-amber-50/60 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30'
+                      : isSecondTryWin
+                        ? 'bg-sky-50/55 dark:bg-sky-500/10 border-sky-200 dark:border-sky-500/30'
+                        : 'bg-rose-50/55 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-xs font-bold">
@@ -1185,10 +1661,19 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                       />
                     </div>
                     {item.firstTryCorrect ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300 shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        1st try
+                      </span>
+                    ) : isSecondTryWin ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-sky-700 dark:text-sky-300 shrink-0">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        2nd try
+                      </span>
                     ) : (
-                      <span className="text-amber-700 dark:text-amber-300 shrink-0">
-                        {item.attempts} tries
+                      <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-rose-700 dark:text-rose-300 shrink-0">
+                        <XCircle className="w-3.5 h-3.5" />
+                        Revealed
                       </span>
                     )}
                   </div>
@@ -1208,6 +1693,16 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                       <div className="font-devanagari text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-snug break-words">
                         {correctOpt.sentence}
                       </div>
+                      {!item.firstTryCorrect && firstChosenOpt.id !== correctOpt.id && (
+                        <div className="font-devanagari text-xs font-semibold text-rose-700 dark:text-rose-300 leading-snug break-words mt-0.5">
+                          {isSecondTryWin
+                            ? `1st try: ${firstChosenOpt.sentence}`
+                            : finalChosenOpt.id !== firstChosenOpt.id &&
+                                finalChosenOpt.id !== correctOpt.id
+                              ? `Your tries: ${firstChosenOpt.sentence} · ${finalChosenOpt.sentence}`
+                              : `Your try: ${firstChosenOpt.sentence}`}
+                        </div>
+                      )}
                       {correctOpt.englishHint && (
                         <div className="text-xs text-slate-500 dark:text-zinc-400 leading-snug break-words mt-0.5">
                           {correctOpt.englishHint}
@@ -1229,17 +1724,24 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
             })}
           </div>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
   // =========================================================================
   // Active Visual Question Stage
   // =========================================================================
-  const progressPct = Math.round(((currentIdx + (solvedCurrent ? 1 : 0)) / totalCount) * 100);
+  const progressPct = Math.round((answeredCount / Math.max(1, totalCount)) * 100);
+  const canGoPrevious = currentIdx > 0;
+  const forwardTarget = resolveForwardTarget(questionList, answersById, currentIdx);
+  const isWaitingAutoAdvance = autoAdvancingQuestionId === currentQuestion.id;
+  const showContinueForwardButton =
+    isCurrentLocked && !isWaitingAutoAdvance && forwardTarget.type !== 'none';
+
+  const slideOffsetPx = prefersReducedMotion ? 0 : 42;
 
   return (
-    <div className="space-y-3.5 sm:space-y-5">
+    <div className="space-y-3.5 sm:space-y-4">
       {resumeCandidate && (
         <div className="rounded-2xl bg-sky-50/90 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 font-bold text-sky-950 dark:text-sky-100">
@@ -1269,13 +1771,14 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
         </div>
       )}
 
-      {/* Compact Top Exercise Bar + Progress + Cloud Checkpoint Indicator */}
+      {/* Compact Top Exercise Bar + Progress + Consistent Question Navigation Controls */}
       <div className="bevel-highlight bg-white dark:bg-[#182030] border border-slate-200/90 dark:border-white/10 rounded-2xl p-3 sm:p-4 space-y-2.5 shadow-[0_3px_0_rgba(15,23,42,0.05)] dark:shadow-[0_3px_0_rgba(0,0,0,0.3)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => {
+                cancelPendingAutoAdvance();
                 stopActiveSpeech();
                 playPop();
                 onExit();
@@ -1341,9 +1844,6 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
                 {formatSeconds(timeRemainingSec)}
               </span>
             )}
-            <span className="px-2.5 py-1 rounded-xl bg-[#EFF6FF] dark:bg-[#1E3A8A]/45 text-[#1D4ED8] dark:text-[#60A5FA] border border-[#BFDBFE] dark:border-[#3B82F6]/30">
-              {currentIdx + 1}/{totalCount}
-            </span>
             <span className="px-2.5 py-1 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-[#15803D] dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30">
               ✓ {firstTryScore}
             </span>
@@ -1365,6 +1865,71 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
             transition={PROGRESS_BAR_TRANSITION}
             className="h-full rounded-full bg-gradient-to-r from-[#1D4ED8] via-[#2563EB] to-[#10B981]"
           />
+        </div>
+
+        {/* Consistent Question Navigation Strip: Previous | Question X of Y | Continue / Auto-Advance Status */}
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <button
+            type="button"
+            onClick={handlePrevious}
+            disabled={!canGoPrevious}
+            aria-label="Go to previous question"
+            className={`arcade-press inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 sm:px-3.5 py-1.5 rounded-xl border text-xs sm:text-sm font-bold transition-all shrink-0 ${
+              canGoPrevious
+                ? 'bg-white dark:bg-[#212A3E] border-slate-200/90 dark:border-white/15 text-slate-800 dark:text-slate-100 hover:border-[#1D4ED8] hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] cursor-pointer shadow-[0_2px_0_rgba(15,23,42,0.06)]'
+                : 'bg-slate-50 dark:bg-[#141B29] border-slate-200/60 dark:border-white/5 text-slate-400 dark:text-slate-600 cursor-not-allowed opacity-65'
+            }`}
+          >
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span>Previous</span>
+          </button>
+
+          <div className="min-w-0 text-center flex flex-col items-center justify-center">
+            <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white tabular-nums leading-tight">
+              Question {currentIdx + 1} of {totalCount}
+            </div>
+            {isReviewingPrevious ? (
+              <div className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
+                <Lock className="w-3 h-3 shrink-0" />
+                <span>Answer locked · Read-only</span>
+              </div>
+            ) : currentAnswer && !currentAnswer.locked && remainingAttemptsOnCurrent > 0 ? (
+              <div className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 mt-0.5">
+                <span>1 try left · Attempt 2 of {MAX_QUESTION_ATTEMPTS}</span>
+              </div>
+            ) : null}
+          </div>
+
+          <div className="shrink-0 flex items-center justify-end min-w-[96px] sm:min-w-[136px]">
+            {showContinueForwardButton ? (
+              <button
+                type="button"
+                onClick={handleContinueForward}
+                aria-label={
+                  forwardTarget.type === 'results'
+                    ? 'Return to Results'
+                    : `Continue to Question ${forwardTarget.index + 1}`
+                }
+                className="arcade-press inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3 sm:px-3.5 py-1.5 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs sm:text-sm font-extrabold shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_2px_0_#1E3A8A] cursor-pointer transition-all whitespace-nowrap"
+              >
+                <span>
+                  {forwardTarget.type === 'results'
+                    ? 'Results'
+                    : `Continue · Q${forwardTarget.index + 1}`}
+                </span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
+            ) : isWaitingAutoAdvance ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200/80 dark:border-emerald-500/30 text-[11px] sm:text-xs font-bold text-[#15803D] dark:text-emerald-300 whitespace-nowrap">
+                <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />
+                {nextUnansweredIdx < 0 ? 'Opening results…' : 'Next question…'}
+              </span>
+            ) : (
+              <span className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                {answeredCount}/{totalCount} done
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Subtle Progress Sync Line */}
@@ -1390,355 +1955,489 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
         )}
       </div>
 
-      <AnimatePresence mode="wait">
-      <motion.div
-        key={currentQuestion.id}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -8 }}
-        transition={QUESTION_STAGE_TRANSITION}
-        className="space-y-3.5 sm:space-y-5"
-      >
-      {/* Main Question Card: Appropriately Sized Visual Media + Sanskrit Question + Speaker */}
-      <div className="bevel-highlight glass-panel rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_4px_0_rgba(15,23,42,0.06)] dark:shadow-[0_4px_0_rgba(0,0,0,0.35)]">
-        <div className="relative aspect-[16/9] max-h-[185px] sm:max-h-[255px] lg:max-h-[300px] w-full bg-slate-100 dark:bg-[#0E131D] overflow-hidden">
-          <AbhyasaMediaPlayer
-            media={currentQuestionMedia ?? currentQuestion.questionMedia}
-            onVideoEnded={() => setVideoWatched(true)}
-          />
-          <div className="absolute top-2.5 right-2.5 z-10">
-            <DeveloperEditTrigger
-              size="sm"
-              label="Edit"
-              target={{
-                itemKey: currentQuestionItemKey,
-                sectionLabel: `Section ${exercise.section}`,
-                topicLabel: `${exercise.code} · ${exercise.titleDevanagari}`,
-                itemLabel: `Q${currentQuestion.order}: ${currentQuestion.questionSentence}`,
-                sanskritText: getQuestionOnlyAudioText(currentQuestion),
-                phoneticHint: currentQuestion.questionIast,
-                defaultImageUrl:
-                  currentQuestion.questionMedia.type === 'image' ? currentQuestion.questionMedia.url : undefined,
-                defaultVideoUrl:
-                  currentQuestion.questionMedia.type === 'video' ? currentQuestion.questionMedia.url : undefined,
-                abhyasaBinding: {
-                  exerciseId: exercise.id,
-                  questionId: currentQuestion.id,
-                },
-              }}
-            />
-          </div>
-        </div>
-
-        <div className="p-3 sm:p-4 lg:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 border-t border-slate-100 dark:border-white/10">
-          <div className="space-y-1 min-w-0">
-            {showQuestionAndChoices ? (
-              <>
-                <div className="flex items-baseline gap-2 flex-wrap">
-                  <h2 className="font-devanagari text-lg sm:text-2xl lg:text-[1.75rem] font-extrabold text-slate-900 dark:text-white leading-snug break-words">
-                    {currentQuestion.questionSentence}
-                  </h2>
-                  {currentQuestion.questionIast && (
-                    <span className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-zinc-400">
-                      ({currentQuestion.questionIast})
-                    </span>
-                  )}
-                </div>
-                {currentQuestion.instructionEn && (
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 leading-snug">
-                      {currentQuestion.instructionEn}
-                    </p>
-                    <AudioSpeakerButton
-                      text={currentQuestion.instructionEn}
-                      audioItemKey={`abhyasa:${exercise.id}:q:${currentQuestion.id}:instruction`}
-                      language="en"
-                      size="xs"
-                      variant="subtle"
-                      ariaLabel="Listen to English instruction"
-                      title="Hear instruction"
-                      className="shrink-0"
-                    />
-                    <DeveloperEditTrigger
-                      size="xs"
-                      target={{
-                        itemKey: `abhyasa:${exercise.id}:q:${currentQuestion.id}:instruction`,
-                        sectionLabel: `Section ${exercise.section}`,
-                        topicLabel: `${exercise.code} · Q${currentQuestion.order}`,
-                        itemLabel: `Instruction: ${currentQuestion.instructionEn}`,
-                        sanskritText: currentQuestion.instructionEn,
-                        language: 'en',
-                        supportsVisual: false,
-                        supportsAudio: true,
-                      }}
-                    />
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="space-y-1.5">
-                <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  Watch the short clip carefully — the Sanskrit question will appear right after!
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setVideoForceRevealed(true)}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] text-xs font-bold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  Reveal question &amp; answer cards now
-                </button>
-              </div>
-            )}
-          </div>
-
-          {showQuestionAndChoices && (() => {
-            const questionOnlyAudio = getQuestionOnlyAudioText(currentQuestion);
-            return (
-              <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
-                <AudioSpeakerButton
-                  text={questionOnlyAudio}
-                  audioItemKey={currentQuestionItemKey}
-                  kind={/\s|[।॥?!]/.test(questionOnlyAudio) ? 'sentence' : 'sanskrit'}
-                  size="md"
-                  variant="solid-sky"
-                  label="Listen"
-                  ariaLabel={`Listen to Sanskrit question only: ${currentQuestion.questionSentence}`}
-                  title="Hear question only"
-                  className="flex-1 sm:flex-initial min-h-[44px] px-4 shrink-0"
-                />
-                <DeveloperEditTrigger
-                  size="sm"
-                  target={{
-                    itemKey: currentQuestionItemKey,
-                    sectionLabel: `Section ${exercise.section}`,
-                    topicLabel: `${exercise.code} · ${exercise.titleDevanagari}`,
-                    itemLabel: `Q${currentQuestion.order}: ${currentQuestion.questionSentence}`,
-                    sanskritText: questionOnlyAudio,
-                    phoneticHint: currentQuestion.questionIast,
-                    defaultImageUrl:
-                      currentQuestion.questionMedia.type === 'image' ? currentQuestion.questionMedia.url : undefined,
-                    defaultVideoUrl:
-                      currentQuestion.questionMedia.type === 'video' ? currentQuestion.questionMedia.url : undefined,
-                    abhyasaBinding: {
-                      exerciseId: exercise.id,
-                      questionId: currentQuestion.id,
-                    },
-                  }}
-                />
-              </div>
-            );
-          })()}
-        </div>
-      </div>
-
-      {/* Manduka Frog Mascot Feedback Banner — Clear and Never Covers the Question */}
-      <AnimatePresence mode="wait">
-        {feedbackBanner && (
+      {/* Horizontal GPU-Accelerated Sliding Question Stage */}
+      <div className="overflow-x-hidden">
+        <AnimatePresence mode="wait" initial={false} custom={slideDirection}>
           <motion.div
-            key={`${feedbackBanner.kind}-${wrongAttemptsOnCurrent.length}-${solvedCurrent}`}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.36, ease: MOTION_EASE_SMOOTH }}
-            className={`rounded-2xl border backdrop-blur-md p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-              feedbackBanner.kind === 'correct'
-                ? 'bg-emerald-50/58 dark:bg-emerald-500/18 border-emerald-300/80 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-100'
-                : 'bg-amber-50/58 dark:bg-amber-500/18 border-amber-300/80 dark:border-amber-500/35 text-amber-950 dark:text-amber-100'
-            }`}
+            key={currentQuestion.id}
+            custom={slideDirection}
+            variants={{
+              enter: (dir: number) => ({
+                opacity: 0,
+                x: dir > 0 ? slideOffsetPx : -slideOffsetPx,
+              }),
+              center: {
+                opacity: 1,
+                x: 0,
+                transition: SCREEN_SLIDE_ENTER_TRANSITION,
+              },
+              exit: (dir: number) => ({
+                opacity: 0,
+                x: dir > 0 ? -slideOffsetPx : slideOffsetPx,
+                transition: SCREEN_SLIDE_EXIT_TRANSITION,
+              }),
+            }}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            className="space-y-3.5 sm:space-y-5 will-change-transform"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-12 h-10 shrink-0 flex items-center justify-center">
-                <MandukaFrog
-                  pose={frogPose}
-                  mouthOpen={frogSpeech.mouthOpen}
-                  emotion={frogSpeech.emotion}
-                  reactionKey={`${currentIdx}-${wrongAttemptsOnCurrent.length}-${solvedCurrent}`}
-                  className="w-12 h-10"
+            {/* Main Question Card: Appropriately Sized Visual Media + Sanskrit Question + Speaker */}
+            <div className="bevel-highlight glass-panel rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_4px_0_rgba(15,23,42,0.06)] dark:shadow-[0_4px_0_rgba(0,0,0,0.35)]">
+              <div className="relative aspect-[16/9] max-h-[185px] sm:max-h-[255px] lg:max-h-[300px] w-full bg-slate-100 dark:bg-[#0E131D] overflow-hidden">
+                <AbhyasaMediaPlayer
+                  media={currentQuestionMedia ?? currentQuestion.questionMedia}
+                  onVideoEnded={() => setVideoWatched(true)}
                 />
-              </div>
-              <div className="min-w-0">
-                <div className="font-devanagari text-base sm:text-lg font-extrabold leading-tight">
-                  {feedbackBanner.title}
-                </div>
-                <p className="text-xs sm:text-sm opacity-90 mt-0.5 leading-snug">
-                  {feedbackBanner.detail}
-                </p>
-              </div>
-            </div>
-
-            {solvedCurrent && (
-              <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
-                {(() => {
-                  const solvedCorrectOpt = currentQuestion.options[currentQuestion.correctIndex];
-                  const solvedText = (solvedCorrectOpt.audioText || solvedCorrectOpt.sentence).trim();
-                  return (
-                    <AudioSpeakerButton
-                      text={solvedText}
-                      audioItemKey={`abhyasa:${exercise.id}:q:${currentQuestion.id}:opt:${currentQuestion.correctIndex}`}
-                      kind={/\s|[।॥?!]/.test(solvedText) ? 'sentence' : 'sanskrit'}
-                      size="md"
-                      variant="emerald"
-                      label="Hear"
-                      ariaLabel={`Listen to correct Sanskrit sentence ${solvedCorrectOpt.sentence}`}
-                      title="Replay correct Sanskrit sentence"
-                      className="min-h-[44px] shrink-0"
-                    />
-                  );
-                })()}
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  className="arcade-press flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 sm:px-5 py-2.5 rounded-2xl bg-[#15803D] hover:bg-[#166534] text-white text-xs sm:text-sm font-extrabold shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_3px_0_#14532D] cursor-pointer transition-all shrink-0"
-                >
-                  {currentIdx + 1 >= totalCount
-                    ? isDraftPreview
-                      ? 'Finish Preview'
-                      : 'See Results'
-                    : 'Next Question'}
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Four Visually Distinct Tap-to-Select Answer Cards — 2 Columns on Mobile & Tablet */}
-      {showQuestionAndChoices && (
-        <div
-          role="radiogroup"
-          aria-label="Visual Sanskrit answer options"
-          className="grid grid-cols-2 gap-2.5 sm:gap-4"
-        >
-          {currentQuestion.options.map((opt, idx) => {
-            const isCorrectChoice = idx === currentQuestion.correctIndex;
-            const isMarkedWrong = wrongAttemptsOnCurrent.includes(idx);
-            const isSelected = selectedIndex === idx;
-            const showAsCorrect = solvedCurrent && isCorrectChoice;
-            const cardLetter = String.fromCharCode(65 + idx);
-
-            return (
-              <motion.div
-                key={opt.id}
-                whileHover={!solvedCurrent ? { y: -3, scale: 1.01 } : undefined}
-                whileTap={!solvedCurrent ? { y: 2, scale: 0.98 } : undefined}
-                transition={CARD_MOTION_TRANSITION}
-                onClick={() => void handleSelectOption(idx)}
-                role="radio"
-                tabIndex={solvedCurrent ? -1 : 0}
-                aria-checked={isSelected}
-                aria-label={`Option ${cardLetter}: ${opt.sentence}`}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    void handleSelectOption(idx);
-                  }
-                }}
-                className={`bevel-highlight group relative rounded-2xl sm:rounded-3xl border-2 overflow-hidden flex flex-col justify-between transition-all duration-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
-                  showAsCorrect
-                    ? 'bg-emerald-50/75 dark:bg-emerald-500/20 backdrop-blur-md border-[#15803D] ring-2 sm:ring-4 ring-emerald-400/35 shadow-[0_4px_0_#15803D]'
-                    : isMarkedWrong
-                      ? 'bg-rose-50/60 dark:bg-rose-500/14 backdrop-blur-md border-rose-300 dark:border-rose-500/40 opacity-85'
-                      : 'bg-white/54 dark:bg-[#182030]/54 backdrop-blur-md border-white/70 dark:border-white/14 hover:border-[#1D4ED8] dark:hover:border-[#60A5FA] shadow-[0_4px_0_rgba(15,23,42,0.07)] dark:shadow-[0_4px_0_rgba(0,0,0,0.38)] hover:shadow-md'
-                }`}
-              >
-                <div className="relative aspect-[16/10] w-full bg-slate-100 dark:bg-[#0E131D] overflow-hidden">
-                  <AbhyasaMediaPlayer
-                    media={resolveAbhyasaMedia(
-                      opt.media,
-                      getItemOverride(`abhyasa:${exercise.id}:q:${currentQuestion.id}:opt:${idx}`),
-                    )}
-                    compact
+                <div className="absolute top-2.5 right-2.5 z-10">
+                  <DeveloperEditTrigger
+                    size="sm"
+                    label="Edit"
+                    target={{
+                      itemKey: currentQuestionItemKey,
+                      sectionLabel: `Section ${exercise.section}`,
+                      topicLabel: `${exercise.code} · ${exercise.titleDevanagari}`,
+                      itemLabel: `Q${currentQuestion.order}: ${currentQuestion.questionSentence}`,
+                      sanskritText: getQuestionOnlyAudioText(currentQuestion),
+                      phoneticHint: currentQuestion.questionIast,
+                      defaultImageUrl:
+                        currentQuestion.questionMedia.type === 'image'
+                          ? currentQuestion.questionMedia.url
+                          : undefined,
+                      defaultVideoUrl:
+                        currentQuestion.questionMedia.type === 'video'
+                          ? currentQuestion.questionMedia.url
+                          : undefined,
+                      abhyasaBinding: {
+                        exerciseId: exercise.id,
+                        questionId: currentQuestion.id,
+                      },
+                    }}
                   />
-
-                  <span
-                    className={`absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-extrabold flex items-center justify-center shadow-sm ${
-                      showAsCorrect
-                        ? 'bg-[#15803D] text-white'
-                        : isMarkedWrong
-                          ? 'bg-[#E11D48] text-white'
-                          : 'bg-white/95 dark:bg-[#182030]/90 text-slate-800 dark:text-white border border-slate-200/80 dark:border-white/15'
-                    }`}
-                  >
-                    {cardLetter}
-                  </span>
-
-                  {showAsCorrect && (
-                    <span className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-[#15803D] text-white flex items-center justify-center shadow-sm">
-                      <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5" />
-                    </span>
-                  )}
-                  {isMarkedWrong && !showAsCorrect && (
-                    <span className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-[#E11D48] text-white flex items-center justify-center shadow-sm">
-                      <XCircle className="w-4 h-4 sm:w-5 sm:h-5" />
-                    </span>
-                  )}
                 </div>
+              </div>
 
-                <div className="p-2.5 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 flex-1">
-                  <div className="min-w-0 flex-1">
-                    <div className="font-devanagari text-[13px] sm:text-base lg:text-lg font-extrabold text-slate-900 dark:text-white leading-snug break-words">
-                      {opt.sentence}
-                    </div>
-                    {opt.iast && (
-                      <div className="hidden sm:block text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5 leading-snug break-words">
-                        {opt.iast}
+              <div className="p-3 sm:p-4 lg:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 border-t border-slate-100 dark:border-white/10">
+                <div className="space-y-1 min-w-0">
+                  {showQuestionAndChoices ? (
+                    <>
+                      <div className="flex items-baseline gap-2 flex-wrap">
+                        <h2 className="font-devanagari text-lg sm:text-2xl lg:text-[1.75rem] font-extrabold text-slate-900 dark:text-white leading-snug break-words">
+                          {currentQuestion.questionSentence}
+                        </h2>
+                        {currentQuestion.questionIast && (
+                          <span className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-zinc-400">
+                            ({currentQuestion.questionIast})
+                          </span>
+                        )}
                       </div>
-                    )}
-                  </div>
-
-                  <div className="flex items-center justify-between sm:justify-end gap-1.5 mt-auto pt-1 sm:pt-0 sm:mt-0 shrink-0">
-                    {opt.iast && (
-                      <span className="sm:hidden text-[10px] font-semibold text-slate-500 dark:text-slate-400 leading-tight line-clamp-2 break-words min-w-0">
-                        {opt.iast}
-                      </span>
-                    )}
-                    {(() => {
-                      const optionAudio = (opt.audioText || opt.sentence).trim();
-                      const optionItemKey = `abhyasa:${exercise.id}:q:${currentQuestion.id}:opt:${idx}`;
-                      return (
-                        <div className="flex items-center gap-1.5 ml-auto">
+                      {currentQuestion.instructionEn && (
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 leading-snug">
+                            {currentQuestion.instructionEn}
+                          </p>
+                          <AudioSpeakerButton
+                            text={currentQuestion.instructionEn}
+                            audioItemKey={`abhyasa:${exercise.id}:q:${currentQuestion.id}:instruction`}
+                            language="en"
+                            size="xs"
+                            variant="subtle"
+                            ariaLabel="Listen to English instruction"
+                            title="Hear instruction"
+                            className="shrink-0"
+                          />
                           <DeveloperEditTrigger
                             size="xs"
                             target={{
-                              itemKey: optionItemKey,
+                              itemKey: `abhyasa:${exercise.id}:q:${currentQuestion.id}:instruction`,
                               sectionLabel: `Section ${exercise.section}`,
                               topicLabel: `${exercise.code} · Q${currentQuestion.order}`,
-                              itemLabel: `Option ${cardLetter}: ${opt.sentence}`,
-                              sanskritText: optionAudio,
-                              phoneticHint: opt.iast,
-                              defaultImageUrl: opt.media.type === 'image' ? opt.media.url : undefined,
-                              defaultVideoUrl: opt.media.type === 'video' ? opt.media.url : undefined,
-                              abhyasaBinding: {
-                                exerciseId: exercise.id,
-                                questionId: currentQuestion.id,
-                                optionIndex: idx as 0 | 1 | 2 | 3,
-                              },
+                              itemLabel: `Instruction: ${currentQuestion.instructionEn}`,
+                              sanskritText: currentQuestion.instructionEn,
+                              language: 'en',
+                              supportsVisual: false,
+                              supportsAudio: true,
                             }}
                           />
-                          <AudioSpeakerButton
-                            text={optionAudio}
-                            audioItemKey={optionItemKey}
-                            kind={/\s|[।॥?!]/.test(optionAudio) ? 'sentence' : 'sanskrit'}
-                            size="sm"
-                            variant="sky"
-                            ariaLabel={`Listen to option ${cardLetter}: ${opt.sentence}`}
-                            title={`Hear option ${cardLetter}`}
-                            className="shrink-0"
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                        Watch the short clip carefully — the Sanskrit question will appear right after!
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setVideoForceRevealed(true)}
+                        className="inline-flex items-center gap-1.5 min-h-[40px] text-xs font-bold text-[#007AFF] dark:text-[#0A84FF] hover:underline cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        Reveal question &amp; answer cards now
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {showQuestionAndChoices &&
+                  (() => {
+                    const questionOnlyAudio = getQuestionOnlyAudioText(currentQuestion);
+                    return (
+                      <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                        <AudioSpeakerButton
+                          text={questionOnlyAudio}
+                          audioItemKey={currentQuestionItemKey}
+                          kind={/\s|[।॥?!]/.test(questionOnlyAudio) ? 'sentence' : 'sanskrit'}
+                          size="md"
+                          variant="solid-sky"
+                          label="Listen"
+                          ariaLabel={`Listen to Sanskrit question only: ${currentQuestion.questionSentence}`}
+                          title="Hear question only"
+                          className="flex-1 sm:flex-initial min-h-[44px] px-4 shrink-0"
+                        />
+                        <DeveloperEditTrigger
+                          size="sm"
+                          target={{
+                            itemKey: currentQuestionItemKey,
+                            sectionLabel: `Section ${exercise.section}`,
+                            topicLabel: `${exercise.code} · ${exercise.titleDevanagari}`,
+                            itemLabel: `Q${currentQuestion.order}: ${currentQuestion.questionSentence}`,
+                            sanskritText: questionOnlyAudio,
+                            phoneticHint: currentQuestion.questionIast,
+                            defaultImageUrl:
+                              currentQuestion.questionMedia.type === 'image'
+                                ? currentQuestion.questionMedia.url
+                                : undefined,
+                            defaultVideoUrl:
+                              currentQuestion.questionMedia.type === 'video'
+                                ? currentQuestion.questionMedia.url
+                                : undefined,
+                            abhyasaBinding: {
+                              exerciseId: exercise.id,
+                              questionId: currentQuestion.id,
+                            },
+                          }}
+                        />
+                      </div>
+                    );
+                  })()}
+              </div>
+            </div>
+
+            {/* Manduka Frog Mascot Feedback Banner — 1st-Try Retry, Correct Praise, or 2nd-Try Answer Reveal */}
+            <AnimatePresence mode="wait">
+              {currentAnswer &&
+                (() => {
+                  const isFirstWrongRetryBanner = !currentAnswer.locked;
+                  const isSolvedCorrectBanner = currentAnswer.locked && currentAnswer.isCorrect;
+                  const isRevealedBanner =
+                    currentAnswer.resolution === 'revealed_after_two_wrong';
+                  const solvedCorrectOpt =
+                    currentQuestion.options[currentAnswer.correctOptionIndex] ??
+                    currentQuestion.options[currentQuestion.correctIndex];
+                  const solvedText = (solvedCorrectOpt.audioText || solvedCorrectOpt.sentence).trim();
+
+                  return (
+                    <motion.div
+                      key={`${currentAnswer.questionId}-a${currentAnswer.attempts}-${currentAnswer.resolution ?? 'retry'}`}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.3, ease: MOTION_EASE_SMOOTH }}
+                      className={`rounded-2xl border backdrop-blur-md p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                        isSolvedCorrectBanner
+                          ? 'bg-emerald-50/65 dark:bg-emerald-500/18 border-emerald-300/80 dark:border-emerald-500/35 text-emerald-950 dark:text-emerald-100'
+                          : isFirstWrongRetryBanner
+                            ? 'bg-amber-50/75 dark:bg-amber-500/18 border-amber-300/85 dark:border-amber-500/40 text-amber-950 dark:text-amber-100'
+                            : 'bg-rose-50/65 dark:bg-rose-500/18 border-rose-300/80 dark:border-rose-500/35 text-rose-950 dark:text-rose-100'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-12 h-10 shrink-0 flex items-center justify-center">
+                          <MandukaFrog
+                            pose={
+                              liveFeedbackQuestionId === currentQuestion.id
+                                ? frogPose
+                                : isSolvedCorrectBanner
+                                  ? 'happy'
+                                  : 'wrong'
+                            }
+                            mouthOpen={
+                              liveFeedbackQuestionId === currentQuestion.id
+                                ? frogSpeech.mouthOpen
+                                : 0
+                            }
+                            emotion={
+                              liveFeedbackQuestionId === currentQuestion.id
+                                ? frogSpeech.emotion
+                                : undefined
+                            }
+                            reactionKey={
+                              liveFeedbackQuestionId === currentQuestion.id
+                                ? `live-${currentAnswer.questionId}-${currentAnswer.attempts}`
+                                : `review-${currentAnswer.questionId}-${currentAnswer.attempts}`
+                            }
+                            className="w-12 h-10"
                           />
                         </div>
-                      );
-                    })()}
-                  </div>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
-      )}
-      </motion.div>
-      </AnimatePresence>
+                        <div className="min-w-0">
+                          <div className="flex items-center flex-wrap gap-2">
+                            <span className="font-devanagari text-base sm:text-lg font-extrabold leading-tight">
+                              {currentAnswer.feedbackTitle}
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1 text-[11px] font-extrabold ${
+                                isSolvedCorrectBanner
+                                  ? 'text-[#15803D] dark:text-emerald-300'
+                                  : isFirstWrongRetryBanner
+                                    ? 'text-amber-800 dark:text-amber-300'
+                                    : 'text-[#BE123C] dark:text-rose-300'
+                              }`}
+                            >
+                              {isSolvedCorrectBanner ? (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  {currentAnswer.resolution === 'second_attempt_correct'
+                                    ? 'Correct · 2nd try'
+                                    : 'Correct · 1st try'}
+                                </>
+                              ) : isFirstWrongRetryBanner ? (
+                                <>
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  1 more try
+                                </>
+                              ) : (
+                                <>
+                                  <XCircle className="w-3.5 h-3.5" />
+                                  Correct answer revealed
+                                </>
+                              )}
+                            </span>
+                          </div>
+                          {isRevealedBanner ? (
+                            <div className="mt-1.5 space-y-1">
+                              <div className="font-devanagari text-sm sm:text-base font-extrabold text-amber-900 dark:text-amber-300 leading-snug">
+                                उत्तरम् अस्ति।
+                              </div>
+                              <div className="font-devanagari text-base sm:text-lg font-extrabold text-[#15803D] dark:text-emerald-200 leading-snug break-words">
+                                {solvedCorrectOpt.sentence}
+                              </div>
+                              {solvedCorrectOpt.iast && (
+                                <p className="text-xs opacity-85 leading-snug">
+                                  {solvedCorrectOpt.iast}
+                                </p>
+                              )}
+                            </div>
+                          ) : (
+                            <p className="text-xs sm:text-sm opacity-90 mt-0.5 leading-snug">
+                              {currentAnswer.feedbackDetail}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Only allow replaying the correct answer once revealed/locked (never leak on 1st wrong try!) */}
+                      {revealCorrectOnCurrent && (
+                        <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                          <AudioSpeakerButton
+                            text={solvedText}
+                            audioItemKey={`abhyasa:${exercise.id}:q:${currentQuestion.id}:opt:${currentAnswer.correctOptionIndex}`}
+                            kind={/\s|[।॥?!]/.test(solvedText) ? 'sentence' : 'sanskrit'}
+                            size="md"
+                            variant={isSolvedCorrectBanner ? 'emerald' : 'white'}
+                            label="Hear"
+                            ariaLabel={`Listen to correct Sanskrit sentence ${solvedCorrectOpt.sentence}`}
+                            title="Replay correct Sanskrit sentence"
+                            className="min-h-[44px] shrink-0"
+                          />
+                        </div>
+                      )}
+                    </motion.div>
+                  );
+                })()}
+            </AnimatePresence>
+
+            {/* Four Visually Distinct Tap-to-Select Answer Cards (Max 2 Attempts · Locked Read-Only After Completion) */}
+            {showQuestionAndChoices && (
+              <div
+                role="radiogroup"
+                aria-label="Visual Sanskrit answer options"
+                aria-disabled={isCurrentLocked}
+                className="grid grid-cols-2 gap-2.5 sm:gap-4"
+              >
+                {currentQuestion.options.map((opt, idx) => {
+                  const isCorrectChoice =
+                    idx === (currentAnswer?.correctOptionIndex ?? currentQuestion.correctIndex);
+                  const isSelectedFinal = Boolean(
+                    currentAnswer && currentAnswer.selectedOptionIndex === idx,
+                  );
+                  const isTriedWrong = Boolean(
+                    currentAnswer?.wrongOptionIndices.includes(idx),
+                  );
+                  // CRITICAL: Never highlight the correct answer after attempt 1 wrong!
+                  const showAsCorrect = Boolean(revealCorrectOnCurrent && isCorrectChoice);
+                  const showAsSelectedWrong = isTriedWrong;
+                  const isMutedUnselected = Boolean(
+                    isCurrentLocked && !showAsCorrect && !showAsSelectedWrong,
+                  );
+                  const isCardDisabled = isCurrentLocked || isTriedWrong;
+                  const cardLetter = String.fromCharCode(65 + idx);
+                  const wrongTryOrder =
+                    currentAnswer ? currentAnswer.wrongOptionIndices.indexOf(idx) + 1 : 0;
+
+                  return (
+                    <motion.div
+                      key={opt.id}
+                      whileHover={!isCardDisabled ? { y: -3, scale: 1.01 } : undefined}
+                      whileTap={!isCardDisabled ? { y: 2, scale: 0.98 } : undefined}
+                      transition={CARD_MOTION_TRANSITION}
+                      onClick={() => {
+                        if (isCardDisabled) return;
+                        void handleSelectOption(idx);
+                      }}
+                      role="radio"
+                      tabIndex={isCardDisabled ? -1 : 0}
+                      aria-checked={isSelectedFinal || isTriedWrong}
+                      aria-disabled={isCardDisabled}
+                      aria-label={`Option ${cardLetter}: ${opt.sentence}${
+                        isTriedWrong
+                          ? ' (Incorrect attempt)'
+                          : isSelectedFinal && currentAnswer?.isCorrect
+                            ? ' (Your correct answer)'
+                            : ''
+                      }${showAsCorrect ? ' (Correct answer)' : ''}`}
+                      onKeyDown={(e) => {
+                        if (isCardDisabled) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          void handleSelectOption(idx);
+                        }
+                      }}
+                      className={`bevel-highlight group relative rounded-2xl sm:rounded-3xl border-2 overflow-hidden flex flex-col justify-between transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8] ${
+                        isCardDisabled ? 'cursor-default select-none' : 'cursor-pointer'
+                      } ${
+                        showAsCorrect
+                          ? 'bg-emerald-50/75 dark:bg-emerald-500/20 backdrop-blur-md border-[#15803D] ring-2 sm:ring-4 ring-emerald-400/35 shadow-[0_4px_0_#15803D]'
+                          : showAsSelectedWrong
+                            ? 'bg-rose-50/75 dark:bg-rose-500/20 backdrop-blur-md border-[#E11D48] ring-2 sm:ring-4 ring-rose-400/35 shadow-[0_4px_0_#BE123C]'
+                            : isMutedUnselected
+                              ? 'bg-white/40 dark:bg-[#182030]/40 backdrop-blur-md border-slate-200/70 dark:border-white/10 opacity-60'
+                              : 'bg-white/54 dark:bg-[#182030]/54 backdrop-blur-md border-white/70 dark:border-white/14 hover:border-[#1D4ED8] dark:hover:border-[#60A5FA] shadow-[0_4px_0_rgba(15,23,42,0.07)] dark:shadow-[0_4px_0_rgba(0,0,0,0.38)] hover:shadow-md'
+                      }`}
+                    >
+                      <div className="relative aspect-[16/10] w-full bg-slate-100 dark:bg-[#0E131D] overflow-hidden">
+                        <AbhyasaMediaPlayer
+                          media={resolveAbhyasaMedia(
+                            opt.media,
+                            getItemOverride(`abhyasa:${exercise.id}:q:${currentQuestion.id}:opt:${idx}`),
+                          )}
+                          compact
+                        />
+
+                        <span
+                          className={`absolute top-1.5 left-1.5 sm:top-2.5 sm:left-2.5 w-6 h-6 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-extrabold flex items-center justify-center shadow-sm ${
+                            showAsCorrect
+                              ? 'bg-[#15803D] text-white'
+                              : showAsSelectedWrong
+                                ? 'bg-[#E11D48] text-white'
+                                : 'bg-white/95 dark:bg-[#182030]/90 text-slate-800 dark:text-white border border-slate-200/80 dark:border-white/15'
+                          }`}
+                        >
+                          {cardLetter}
+                        </span>
+
+                        {showAsCorrect && (
+                          <span className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 px-2 h-6 sm:h-8 rounded-lg sm:rounded-xl bg-[#15803D] text-white text-[10px] sm:text-xs font-extrabold inline-flex items-center gap-1 shadow-sm">
+                            <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                            <span>
+                              {isSelectedFinal && currentAnswer?.isCorrect
+                                ? currentAnswer.resolution === 'second_attempt_correct'
+                                  ? '2nd Try'
+                                  : 'Your Answer'
+                                : 'Correct Answer'}
+                            </span>
+                          </span>
+                        )}
+                        {showAsSelectedWrong && (
+                          <span className="absolute top-1.5 right-1.5 sm:top-2.5 sm:right-2.5 px-2 h-6 sm:h-8 rounded-lg sm:rounded-xl bg-[#E11D48] text-white text-[10px] sm:text-xs font-extrabold inline-flex items-center gap-1 shadow-sm">
+                            <XCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                            <span>
+                              {!isCurrentLocked
+                                ? 'Tried'
+                                : currentAnswer && currentAnswer.wrongOptionIndices.length > 1
+                                  ? `Try ${wrongTryOrder}`
+                                  : '1st Try'}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="p-2.5 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 flex-1">
+                        <div className="min-w-0 flex-1">
+                          <div className="font-devanagari text-[13px] sm:text-base lg:text-lg font-extrabold text-slate-900 dark:text-white leading-snug break-words">
+                            {opt.sentence}
+                          </div>
+                          {opt.iast && (
+                            <div className="hidden sm:block text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5 leading-snug break-words">
+                              {opt.iast}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex items-center justify-between sm:justify-end gap-1.5 mt-auto pt-1 sm:pt-0 sm:mt-0 shrink-0">
+                          {opt.iast && (
+                            <span className="sm:hidden text-[10px] font-semibold text-slate-500 dark:text-slate-400 leading-tight line-clamp-2 break-words min-w-0">
+                              {opt.iast}
+                            </span>
+                          )}
+                          {(() => {
+                            const optionAudio = (opt.audioText || opt.sentence).trim();
+                            const optionItemKey = `abhyasa:${exercise.id}:q:${currentQuestion.id}:opt:${idx}`;
+                            return (
+                              <div className="flex items-center gap-1.5 ml-auto">
+                                <DeveloperEditTrigger
+                                  size="xs"
+                                  target={{
+                                    itemKey: optionItemKey,
+                                    sectionLabel: `Section ${exercise.section}`,
+                                    topicLabel: `${exercise.code} · Q${currentQuestion.order}`,
+                                    itemLabel: `Option ${cardLetter}: ${opt.sentence}`,
+                                    sanskritText: optionAudio,
+                                    phoneticHint: opt.iast,
+                                    defaultImageUrl:
+                                      opt.media.type === 'image' ? opt.media.url : undefined,
+                                    defaultVideoUrl:
+                                      opt.media.type === 'video' ? opt.media.url : undefined,
+                                    abhyasaBinding: {
+                                      exerciseId: exercise.id,
+                                      questionId: currentQuestion.id,
+                                      optionIndex: idx as 0 | 1 | 2 | 3,
+                                    },
+                                  }}
+                                />
+                                <AudioSpeakerButton
+                                  text={optionAudio}
+                                  audioItemKey={optionItemKey}
+                                  kind={/\s|[।॥?!]/.test(optionAudio) ? 'sentence' : 'sanskrit'}
+                                  size="sm"
+                                  variant="sky"
+                                  ariaLabel={`Listen to option ${cardLetter}: ${opt.sentence}`}
+                                  title={`Hear option ${cardLetter}`}
+                                  className="shrink-0"
+                                />
+                              </div>
+                            );
+                          })()}
+                        </div>
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
     </div>
   );
 };

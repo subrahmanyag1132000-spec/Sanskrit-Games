@@ -539,7 +539,7 @@
     "titleDevanagari": "सः, कः?",
     "titleEnglish": "Distant Masculine — Who is he?",
     "subtitle": "25 distant pointing scenes for masculine nouns (सः बालकः। सः वैद्यः।)",
-    "coverImageUrl": "/src/assets/images/abhyasa_distant_scene_1796215792081.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_sah_eshah_compare_1798080225644.jpg",
     "accentTheme": "emerald",
     "status": "published",
     "targetQuestionCount": 25,
@@ -2255,7 +2255,7 @@
     "titleDevanagari": "सा, का?",
     "titleEnglish": "Distant Feminine — Who is she?",
     "subtitle": "25 distant pointing scenes for feminine nouns (सा बालिका। सा शिक्षिका।)",
-    "coverImageUrl": "/src/assets/images/abhyasa_distant_female_1796215792214.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_eshaa_saa_compare_1798080228401.jpg",
     "accentTheme": "rose",
     "status": "published",
     "targetQuestionCount": 25,
@@ -3971,7 +3971,7 @@
     "titleDevanagari": "तत्, किम्?",
     "titleEnglish": "Distant Neuter — What is that?",
     "subtitle": "25 distant scenes with verified neuter objects (तत् पुस्तकम्। तत् फलम्।)",
-    "coverImageUrl": "/src/assets/images/abhyasa_distant_object_1796215796746.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_etat_tat_compare_1798080228480.jpg",
     "accentTheme": "amber",
     "status": "published",
     "targetQuestionCount": 25,
@@ -5687,7 +5687,7 @@
     "titleDevanagari": "एषः-कः?, एषा-का?, एतत्-किम्?",
     "titleEnglish": "Nearby Demonstratives — Close-Up Scenes",
     "subtitle": "25 close-up nearby scenes contrasting एषः / एषा / एतत् with distant सः / सा / तत्",
-    "coverImageUrl": "/src/assets/images/abhyasa_nearby_scene_1796215791154.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_sah_eshah_compare_1798080225644.jpg",
     "accentTheme": "violet",
     "status": "published",
     "targetQuestionCount": 25,
@@ -7403,7 +7403,7 @@
     "titleDevanagari": "अहम्, भवान्, भवती",
     "titleEnglish": "I and Respectful You (Male & Female)",
     "subtitle": "25 visual dialogues distinguishing अहम् (I), भवान् (you – male), and भवती (you – female)",
-    "coverImageUrl": "/src/assets/images/abhyasa_intro_dialogue_1796215794324.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_aham_bhavan_bhavati_1798087526188.jpg",
     "accentTheme": "sky",
     "status": "published",
     "targetQuestionCount": 25,
@@ -7496,70 +7496,70 @@
           "type": "illustration",
           "spatialMode": "dialogue",
           "dialoguePose": "address-male",
-          "subjectId": "male-shikshakah",
+          "subjectId": "male-balakah",
           "settingId": "courtyard",
-          "alt": "Child addressing a male teacher"
+          "alt": "Child addressing a male boy"
         },
         "options": [
           {
             "id": "t26-q2-c",
-            "sentence": "अहं शिक्षकः।",
-            "iast": "aham śikṣakaḥ.",
-            "englishHint": "I am a teacher.",
+            "sentence": "अहं बालकः।",
+            "iast": "aham bālakaḥ.",
+            "englishHint": "I am a boy.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "self-role",
-              "subjectId": "male-shikshakah",
+              "subjectId": "male-balakah",
               "settingId": "courtyard",
-              "alt": "Male teacher pointing to himself"
+              "alt": "Male boy pointing to himself"
             }
           },
           {
             "id": "t26-q2-b",
-            "sentence": "भवती शिक्षिका।",
-            "iast": "bhavatī śikṣikā.",
-            "englishHint": "You (female) are a teacher.",
+            "sentence": "भवती बालिका।",
+            "iast": "bhavatī bālikā.",
+            "englishHint": "You (female) are a girl.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-shikshika",
+              "subjectId": "female-balika",
               "settingId": "schoolyard",
-              "alt": "Speaker addressing a female teacher"
+              "alt": "Speaker addressing a female girl"
             }
           },
           {
             "id": "t26-q2-a",
-            "sentence": "भवान् शिक्षकः।",
-            "iast": "bhavān śikṣakaḥ.",
-            "englishHint": "You (male) are a teacher.",
+            "sentence": "भवान् बालकः।",
+            "iast": "bhavān bālakaḥ.",
+            "englishHint": "You (male) are a boy.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-shikshakah",
+              "subjectId": "male-balakah",
               "settingId": "courtyard",
-              "alt": "Speaker addressing a male teacher"
+              "alt": "Speaker addressing a male boy"
             }
           },
           {
             "id": "t26-q2-d",
-            "sentence": "भवान् गायकः।",
-            "iast": "bhavān gāyakaḥ.",
-            "englishHint": "You (male) are a singer.",
+            "sentence": "भवान् कृषकः।",
+            "iast": "bhavān kṛṣakaḥ.",
+            "englishHint": "You (male) are a farmer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-gayakah",
+              "subjectId": "male-krishakah",
               "settingId": "village",
-              "alt": "Speaker addressing a male singer"
+              "alt": "Speaker addressing a male farmer"
             }
           }
         ],
         "correctIndex": 2,
-        "grammarNote": "Use भवान् (respectful \"you\") when speaking directly to a boy or man: \"भवान् शिक्षकः।\""
+        "grammarNote": "Use भवान् (respectful \"you\") when speaking directly to a boy or man: \"भवान् बालकः।\""
       },
       {
         "id": "t26-q-3",
@@ -7572,70 +7572,70 @@
           "type": "illustration",
           "spatialMode": "dialogue",
           "dialoguePose": "address-female",
-          "subjectId": "female-vaidya",
+          "subjectId": "female-balika",
           "settingId": "schoolyard",
-          "alt": "Child addressing a female doctor"
+          "alt": "Child addressing a female girl"
         },
         "options": [
           {
             "id": "t26-q3-a",
-            "sentence": "भवती वैद्या।",
-            "iast": "bhavatī vaidyā.",
-            "englishHint": "You (female) are a doctor.",
+            "sentence": "भवती बालिका।",
+            "iast": "bhavatī bālikā.",
+            "englishHint": "You (female) are a girl.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-vaidya",
+              "subjectId": "female-balika",
               "settingId": "schoolyard",
-              "alt": "Speaker addressing a female doctor"
+              "alt": "Speaker addressing a female girl"
             }
           },
           {
             "id": "t26-q3-b",
-            "sentence": "भवान् वैद्यः।",
-            "iast": "bhavān vaidyaḥ.",
-            "englishHint": "You (male) are a doctor.",
+            "sentence": "भवान् बालकः।",
+            "iast": "bhavān bālakaḥ.",
+            "englishHint": "You (male) are a boy.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-vaidyah",
+              "subjectId": "male-balakah",
               "settingId": "park",
-              "alt": "Speaker addressing a male doctor"
+              "alt": "Speaker addressing a male boy"
             }
           },
           {
             "id": "t26-q3-c",
-            "sentence": "अहं वैद्या।",
-            "iast": "aham vaidyā.",
-            "englishHint": "I am a doctor.",
+            "sentence": "अहं बालिका।",
+            "iast": "aham bālikā.",
+            "englishHint": "I am a girl.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "self-role",
-              "subjectId": "female-vaidya",
+              "subjectId": "female-balika",
               "settingId": "garden",
-              "alt": "Female doctor pointing to herself"
+              "alt": "Female girl pointing to herself"
             }
           },
           {
             "id": "t26-q3-d",
-            "sentence": "भवती पाचिका।",
-            "iast": "bhavatī pācikā.",
-            "englishHint": "You (female) are a chef.",
+            "sentence": "भवती छात्रा।",
+            "iast": "bhavatī chātrā.",
+            "englishHint": "You (female) are a student.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-pachika",
+              "subjectId": "female-chhatra",
               "settingId": "classroom",
-              "alt": "Speaker addressing a female chef"
+              "alt": "Speaker addressing a female student"
             }
           }
         ],
         "correctIndex": 0,
-        "grammarNote": "Use भवती (respectful \"you\") when speaking directly to a girl or woman: \"भवती वैद्या।\""
+        "grammarNote": "Use भवती (respectful \"you\") when speaking directly to a girl or woman: \"भवती बालिका।\""
       },
       {
         "id": "t26-q-4",
@@ -7725,70 +7725,70 @@
           "type": "illustration",
           "spatialMode": "dialogue",
           "dialoguePose": "address-male",
-          "subjectId": "male-krishakah",
+          "subjectId": "male-shikshakah",
           "settingId": "riverside",
-          "alt": "Child addressing a male farmer"
+          "alt": "Child addressing a male teacher"
         },
         "options": [
           {
             "id": "t26-q5-b",
-            "sentence": "भवती नर्तकी।",
-            "iast": "bhavatī nartakī.",
-            "englishHint": "You (female) are a dancer.",
+            "sentence": "भवती शिक्षिका।",
+            "iast": "bhavatī śikṣikā.",
+            "englishHint": "You (female) are a teacher.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-nartaki",
+              "subjectId": "female-shikshika",
               "settingId": "schoolyard",
-              "alt": "Speaker addressing a female dancer"
+              "alt": "Speaker addressing a female teacher"
             }
           },
           {
             "id": "t26-q5-a",
-            "sentence": "भवान् कृषकः।",
-            "iast": "bhavān kṛṣakaḥ.",
-            "englishHint": "You (male) are a farmer.",
+            "sentence": "भवान् शिक्षकः।",
+            "iast": "bhavān śikṣakaḥ.",
+            "englishHint": "You (male) are a teacher.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-krishakah",
+              "subjectId": "male-shikshakah",
               "settingId": "riverside",
-              "alt": "Speaker addressing a male farmer"
+              "alt": "Speaker addressing a male teacher"
             }
           },
           {
             "id": "t26-q5-c",
-            "sentence": "अहं कृषकः।",
-            "iast": "aham kṛṣakaḥ.",
-            "englishHint": "I am a farmer.",
+            "sentence": "अहं शिक्षकः।",
+            "iast": "aham śikṣakaḥ.",
+            "englishHint": "I am a teacher.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "self-role",
-              "subjectId": "male-krishakah",
+              "subjectId": "male-shikshakah",
               "settingId": "courtyard",
-              "alt": "Male farmer pointing to himself"
+              "alt": "Male teacher pointing to himself"
             }
           },
           {
             "id": "t26-q5-d",
-            "sentence": "भवान् चित्रकारः।",
-            "iast": "bhavān citrakāraḥ.",
-            "englishHint": "You (male) are a painter.",
+            "sentence": "भवान् गायकः।",
+            "iast": "bhavān gāyakaḥ.",
+            "englishHint": "You (male) are a singer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-chitrakarah",
+              "subjectId": "male-gayakah",
               "settingId": "village",
-              "alt": "Speaker addressing a male painter"
+              "alt": "Speaker addressing a male singer"
             }
           }
         ],
         "correctIndex": 1,
-        "grammarNote": "Use भवान् (respectful \"you\") when speaking directly to a boy or man: \"भवान् कृषकः।\""
+        "grammarNote": "Use भवान् (respectful \"you\") when speaking directly to a boy or man: \"भवान् शिक्षकः।\""
       },
       {
         "id": "t26-q-6",
@@ -7801,70 +7801,70 @@
           "type": "illustration",
           "spatialMode": "dialogue",
           "dialoguePose": "address-female",
-          "subjectId": "female-chhatra",
+          "subjectId": "female-shikshika",
           "settingId": "market",
-          "alt": "Child addressing a female student"
+          "alt": "Child addressing a female teacher"
         },
         "options": [
           {
             "id": "t26-q6-d",
-            "sentence": "भवती अध्यापिका।",
-            "iast": "bhavatī adhyāpikā.",
-            "englishHint": "You (female) are a professor.",
+            "sentence": "भवती लेखिका।",
+            "iast": "bhavatī lekhikā.",
+            "englishHint": "You (female) are a writer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-adhyapika",
+              "subjectId": "female-lekhika",
               "settingId": "classroom",
-              "alt": "Speaker addressing a female professor"
+              "alt": "Speaker addressing a female writer"
             }
           },
           {
             "id": "t26-q6-b",
-            "sentence": "भवान् गायकः।",
-            "iast": "bhavān gāyakaḥ.",
-            "englishHint": "You (male) are a singer.",
+            "sentence": "भवान् शिक्षकः।",
+            "iast": "bhavān śikṣakaḥ.",
+            "englishHint": "You (male) are a teacher.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-gayakah",
+              "subjectId": "male-shikshakah",
               "settingId": "park",
-              "alt": "Speaker addressing a male singer"
+              "alt": "Speaker addressing a male teacher"
             }
           },
           {
             "id": "t26-q6-c",
-            "sentence": "अहं छात्रा।",
-            "iast": "aham chātrā.",
-            "englishHint": "I am a student.",
+            "sentence": "अहं शिक्षिका।",
+            "iast": "aham śikṣikā.",
+            "englishHint": "I am a teacher.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "self-role",
-              "subjectId": "female-chhatra",
+              "subjectId": "female-shikshika",
               "settingId": "garden",
-              "alt": "Female student pointing to herself"
+              "alt": "Female teacher pointing to herself"
             }
           },
           {
             "id": "t26-q6-a",
-            "sentence": "भवती छात्रा।",
-            "iast": "bhavatī chātrā.",
-            "englishHint": "You (female) are a student.",
+            "sentence": "भवती शिक्षिका।",
+            "iast": "bhavatī śikṣikā.",
+            "englishHint": "You (female) are a teacher.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-chhatra",
+              "subjectId": "female-shikshika",
               "settingId": "market",
-              "alt": "Speaker addressing a female student"
+              "alt": "Speaker addressing a female teacher"
             }
           }
         ],
         "correctIndex": 3,
-        "grammarNote": "Use भवती (respectful \"you\") when speaking directly to a girl or woman: \"भवती छात्रा।\""
+        "grammarNote": "Use भवती (respectful \"you\") when speaking directly to a girl or woman: \"भवती शिक्षिका।\""
       },
       {
         "id": "t26-q-7",
@@ -7954,70 +7954,70 @@
           "type": "illustration",
           "spatialMode": "dialogue",
           "dialoguePose": "address-male",
-          "subjectId": "male-chalakah",
+          "subjectId": "male-vaidyah",
           "settingId": "classroom",
-          "alt": "Child addressing a male driver"
+          "alt": "Child addressing a male doctor"
         },
         "options": [
           {
             "id": "t26-q8-a",
-            "sentence": "भवान् चालकः।",
-            "iast": "bhavān cālakaḥ.",
-            "englishHint": "You (male) are a driver.",
+            "sentence": "भवान् वैद्यः।",
+            "iast": "bhavān vaidyaḥ.",
+            "englishHint": "You (male) are a doctor.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-chalakah",
+              "subjectId": "male-vaidyah",
               "settingId": "classroom",
-              "alt": "Speaker addressing a male driver"
+              "alt": "Speaker addressing a male doctor"
             }
           },
           {
             "id": "t26-q8-b",
-            "sentence": "भवती पाचिका।",
-            "iast": "bhavatī pācikā.",
-            "englishHint": "You (female) are a chef.",
+            "sentence": "भवती वैद्या।",
+            "iast": "bhavatī vaidyā.",
+            "englishHint": "You (female) are a doctor.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-pachika",
+              "subjectId": "female-vaidya",
               "settingId": "schoolyard",
-              "alt": "Speaker addressing a female chef"
+              "alt": "Speaker addressing a female doctor"
             }
           },
           {
             "id": "t26-q8-c",
-            "sentence": "अहं चालकः।",
-            "iast": "aham cālakaḥ.",
-            "englishHint": "I am a driver.",
+            "sentence": "अहं वैद्यः।",
+            "iast": "aham vaidyaḥ.",
+            "englishHint": "I am a doctor.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "self-role",
-              "subjectId": "male-chalakah",
+              "subjectId": "male-vaidyah",
               "settingId": "courtyard",
-              "alt": "Male driver pointing to himself"
+              "alt": "Male doctor pointing to himself"
             }
           },
           {
             "id": "t26-q8-d",
-            "sentence": "भवान् क्रीडकः।",
-            "iast": "bhavān krīḍakaḥ.",
-            "englishHint": "You (male) are a player.",
+            "sentence": "भवान् लेखकः।",
+            "iast": "bhavān lekhakaḥ.",
+            "englishHint": "You (male) are a writer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-kridakah",
+              "subjectId": "male-lekhakah",
               "settingId": "village",
-              "alt": "Speaker addressing a male player"
+              "alt": "Speaker addressing a male writer"
             }
           }
         ],
         "correctIndex": 0,
-        "grammarNote": "Use भवान् (respectful \"you\") when speaking directly to a boy or man: \"भवान् चालकः।\""
+        "grammarNote": "Use भवान् (respectful \"you\") when speaking directly to a boy or man: \"भवान् वैद्यः।\""
       },
       {
         "id": "t26-q-9",
@@ -8030,70 +8030,70 @@
           "type": "illustration",
           "spatialMode": "dialogue",
           "dialoguePose": "address-female",
-          "subjectId": "female-krishika",
+          "subjectId": "female-vaidya",
           "settingId": "garden",
-          "alt": "Child addressing a female farmer"
+          "alt": "Child addressing a female doctor"
         },
         "options": [
           {
             "id": "t26-q9-c",
-            "sentence": "अहं कृषिका।",
-            "iast": "aham kṛṣikā.",
-            "englishHint": "I am a farmer.",
+            "sentence": "अहं वैद्या।",
+            "iast": "aham vaidyā.",
+            "englishHint": "I am a doctor.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "self-role",
-              "subjectId": "female-krishika",
+              "subjectId": "female-vaidya",
               "settingId": "garden",
-              "alt": "Female farmer pointing to herself"
+              "alt": "Female doctor pointing to herself"
             }
           },
           {
             "id": "t26-q9-b",
-            "sentence": "भवान् चित्रकारः।",
-            "iast": "bhavān citrakāraḥ.",
-            "englishHint": "You (male) are a painter.",
+            "sentence": "भवान् वैद्यः।",
+            "iast": "bhavān vaidyaḥ.",
+            "englishHint": "You (male) are a doctor.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-chitrakarah",
+              "subjectId": "male-vaidyah",
               "settingId": "park",
-              "alt": "Speaker addressing a male painter"
+              "alt": "Speaker addressing a male doctor"
             }
           },
           {
             "id": "t26-q9-a",
-            "sentence": "भवती कृषिका।",
-            "iast": "bhavatī kṛṣikā.",
-            "englishHint": "You (female) are a farmer.",
+            "sentence": "भवती वैद्या।",
+            "iast": "bhavatī vaidyā.",
+            "englishHint": "You (female) are a doctor.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-krishika",
+              "subjectId": "female-vaidya",
               "settingId": "garden",
-              "alt": "Speaker addressing a female farmer"
+              "alt": "Speaker addressing a female doctor"
             }
           },
           {
             "id": "t26-q9-d",
-            "sentence": "भवती शिक्षिका।",
-            "iast": "bhavatī śikṣikā.",
-            "englishHint": "You (female) are a teacher.",
+            "sentence": "भवती पाचिका।",
+            "iast": "bhavatī pācikā.",
+            "englishHint": "You (female) are a chef.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-shikshika",
+              "subjectId": "female-pachika",
               "settingId": "classroom",
-              "alt": "Speaker addressing a female teacher"
+              "alt": "Speaker addressing a female chef"
             }
           }
         ],
         "correctIndex": 2,
-        "grammarNote": "Use भवती (respectful \"you\") when speaking directly to a girl or woman: \"भवती कृषिका।\""
+        "grammarNote": "Use भवती (respectful \"you\") when speaking directly to a girl or woman: \"भवती वैद्या।\""
       },
       {
         "id": "t26-q-10",
@@ -8183,70 +8183,70 @@
           "type": "illustration",
           "spatialMode": "dialogue",
           "dialoguePose": "address-male",
-          "subjectId": "male-sainikah",
+          "subjectId": "male-arakshakah",
           "settingId": "schoolyard",
-          "alt": "Child addressing a male soldier"
+          "alt": "Child addressing a male police officer"
         },
         "options": [
           {
             "id": "t26-q11-d",
-            "sentence": "भवान् शिक्षकः।",
-            "iast": "bhavān śikṣakaḥ.",
-            "englishHint": "You (male) are a teacher.",
+            "sentence": "भवान् चालकः।",
+            "iast": "bhavān cālakaḥ.",
+            "englishHint": "You (male) are a driver.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-shikshakah",
+              "subjectId": "male-chalakah",
               "settingId": "village",
-              "alt": "Speaker addressing a male teacher"
+              "alt": "Speaker addressing a male driver"
             }
           },
           {
             "id": "t26-q11-b",
-            "sentence": "भवती अध्यापिका।",
-            "iast": "bhavatī adhyāpikā.",
-            "englishHint": "You (female) are a professor.",
+            "sentence": "भवती गायिका।",
+            "iast": "bhavatī gāyikā.",
+            "englishHint": "You (female) are a singer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-adhyapika",
+              "subjectId": "female-gayika",
               "settingId": "schoolyard",
-              "alt": "Speaker addressing a female professor"
+              "alt": "Speaker addressing a female singer"
             }
           },
           {
             "id": "t26-q11-c",
-            "sentence": "अहं सैनिकः।",
-            "iast": "aham sainikaḥ.",
-            "englishHint": "I am a soldier.",
+            "sentence": "अहम् आरक्षकः।",
+            "iast": "aham ārakṣakaḥ.",
+            "englishHint": "I am a police officer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "self-role",
-              "subjectId": "male-sainikah",
+              "subjectId": "male-arakshakah",
               "settingId": "courtyard",
-              "alt": "Male soldier pointing to himself"
+              "alt": "Male police officer pointing to himself"
             }
           },
           {
             "id": "t26-q11-a",
-            "sentence": "भवान् सैनिकः।",
-            "iast": "bhavān sainikaḥ.",
-            "englishHint": "You (male) are a soldier.",
+            "sentence": "भवान् आरक्षकः।",
+            "iast": "bhavān ārakṣakaḥ.",
+            "englishHint": "You (male) are a police officer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-sainikah",
+              "subjectId": "male-arakshakah",
               "settingId": "schoolyard",
-              "alt": "Speaker addressing a male soldier"
+              "alt": "Speaker addressing a male police officer"
             }
           }
         ],
         "correctIndex": 3,
-        "grammarNote": "Use भवान् (respectful \"you\") when speaking directly to a boy or man: \"भवान् सैनिकः।\""
+        "grammarNote": "Use भवान् (respectful \"you\") when speaking directly to a boy or man: \"भवान् आरक्षकः।\""
       },
       {
         "id": "t26-q-12",
@@ -8259,70 +8259,70 @@
           "type": "illustration",
           "spatialMode": "dialogue",
           "dialoguePose": "address-female",
-          "subjectId": "female-vaijnanika",
+          "subjectId": "female-gayika",
           "settingId": "village",
-          "alt": "Child addressing a female scientist"
+          "alt": "Child addressing a female singer"
         },
         "options": [
           {
             "id": "t26-q12-b",
-            "sentence": "भवान् क्रीडकः।",
-            "iast": "bhavān krīḍakaḥ.",
-            "englishHint": "You (male) are a player.",
+            "sentence": "भवान् आरक्षकः।",
+            "iast": "bhavān ārakṣakaḥ.",
+            "englishHint": "You (male) are a police officer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-kridakah",
+              "subjectId": "male-arakshakah",
               "settingId": "park",
-              "alt": "Speaker addressing a male player"
+              "alt": "Speaker addressing a male police officer"
             }
           },
           {
             "id": "t26-q12-a",
-            "sentence": "भवती वैज्ञानिका।",
-            "iast": "bhavatī vaijñānikā.",
-            "englishHint": "You (female) are a scientist.",
+            "sentence": "भवती गायिका।",
+            "iast": "bhavatī gāyikā.",
+            "englishHint": "You (female) are a singer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-vaijnanika",
+              "subjectId": "female-gayika",
               "settingId": "village",
-              "alt": "Speaker addressing a female scientist"
+              "alt": "Speaker addressing a female singer"
             }
           },
           {
             "id": "t26-q12-c",
-            "sentence": "अहं वैज्ञानिका।",
-            "iast": "aham vaijñānikā.",
-            "englishHint": "I am a scientist.",
+            "sentence": "अहं गायिका।",
+            "iast": "aham gāyikā.",
+            "englishHint": "I am a singer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "self-role",
-              "subjectId": "female-vaijnanika",
+              "subjectId": "female-gayika",
               "settingId": "garden",
-              "alt": "Female scientist pointing to herself"
+              "alt": "Female singer pointing to herself"
             }
           },
           {
             "id": "t26-q12-d",
-            "sentence": "भवती नर्तकी।",
-            "iast": "bhavatī nartakī.",
-            "englishHint": "You (female) are a dancer.",
+            "sentence": "भवती कृषिका।",
+            "iast": "bhavatī kṛṣikā.",
+            "englishHint": "You (female) are a farmer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-nartaki",
+              "subjectId": "female-krishika",
               "settingId": "classroom",
-              "alt": "Speaker addressing a female dancer"
+              "alt": "Speaker addressing a female farmer"
             }
           }
         ],
         "correctIndex": 1,
-        "grammarNote": "Use भवती (respectful \"you\") when speaking directly to a girl or woman: \"भवती वैज्ञानिका।\""
+        "grammarNote": "Use भवती (respectful \"you\") when speaking directly to a girl or woman: \"भवती गायिका।\""
       },
       {
         "id": "t26-q-13",
@@ -8412,55 +8412,41 @@
           "type": "illustration",
           "spatialMode": "dialogue",
           "dialoguePose": "address-male",
-          "subjectId": "male-balakah",
+          "subjectId": "male-krishakah",
           "settingId": "market",
-          "alt": "Child addressing a male boy"
+          "alt": "Child addressing a male farmer"
         },
         "options": [
           {
             "id": "t26-q14-c",
-            "sentence": "अहं बालकः।",
-            "iast": "aham bālakaḥ.",
-            "englishHint": "I am a boy.",
+            "sentence": "अहं कृषकः।",
+            "iast": "aham kṛṣakaḥ.",
+            "englishHint": "I am a farmer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "self-role",
-              "subjectId": "male-balakah",
+              "subjectId": "male-krishakah",
               "settingId": "courtyard",
-              "alt": "Male boy pointing to himself"
+              "alt": "Male farmer pointing to himself"
             }
           },
           {
             "id": "t26-q14-b",
-            "sentence": "भवती शिक्षिका।",
-            "iast": "bhavatī śikṣikā.",
-            "englishHint": "You (female) are a teacher.",
+            "sentence": "भवती नर्तकी।",
+            "iast": "bhavatī nartakī.",
+            "englishHint": "You (female) are a dancer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-shikshika",
+              "subjectId": "female-nartaki",
               "settingId": "schoolyard",
-              "alt": "Speaker addressing a female teacher"
+              "alt": "Speaker addressing a female dancer"
             }
           },
           {
             "id": "t26-q14-a",
-            "sentence": "भवान् बालकः।",
-            "iast": "bhavān bālakaḥ.",
-            "englishHint": "You (male) are a boy.",
-            "media": {
-              "type": "illustration",
-              "spatialMode": "dialogue",
-              "dialoguePose": "address-male",
-              "subjectId": "male-balakah",
-              "settingId": "market",
-              "alt": "Speaker addressing a male boy"
-            }
-          },
-          {
-            "id": "t26-q14-d",
             "sentence": "भवान् कृषकः।",
             "iast": "bhavān kṛṣakaḥ.",
             "englishHint": "You (male) are a farmer.",
@@ -8469,13 +8455,27 @@
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
               "subjectId": "male-krishakah",
-              "settingId": "village",
+              "settingId": "market",
               "alt": "Speaker addressing a male farmer"
+            }
+          },
+          {
+            "id": "t26-q14-d",
+            "sentence": "भवान् चित्रकारः।",
+            "iast": "bhavān citrakāraḥ.",
+            "englishHint": "You (male) are a painter.",
+            "media": {
+              "type": "illustration",
+              "spatialMode": "dialogue",
+              "dialoguePose": "address-male",
+              "subjectId": "male-chitrakarah",
+              "settingId": "village",
+              "alt": "Speaker addressing a male painter"
             }
           }
         ],
         "correctIndex": 2,
-        "grammarNote": "Use भवान् (respectful \"you\") when speaking directly to a boy or man: \"भवान् बालकः।\""
+        "grammarNote": "Use भवान् (respectful \"you\") when speaking directly to a boy or man: \"भवान् कृषकः।\""
       },
       {
         "id": "t26-q-15",
@@ -8488,70 +8488,70 @@
           "type": "illustration",
           "spatialMode": "dialogue",
           "dialoguePose": "address-female",
-          "subjectId": "female-vaidya",
+          "subjectId": "female-nartaki",
           "settingId": "park",
-          "alt": "Child addressing a female doctor"
+          "alt": "Child addressing a female dancer"
         },
         "options": [
           {
             "id": "t26-q15-a",
-            "sentence": "भवती वैद्या।",
-            "iast": "bhavatī vaidyā.",
-            "englishHint": "You (female) are a doctor.",
+            "sentence": "भवती नर्तकी।",
+            "iast": "bhavatī nartakī.",
+            "englishHint": "You (female) are a dancer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-vaidya",
+              "subjectId": "female-nartaki",
               "settingId": "park",
-              "alt": "Speaker addressing a female doctor"
+              "alt": "Speaker addressing a female dancer"
             }
           },
           {
             "id": "t26-q15-b",
-            "sentence": "भवान् शिक्षकः।",
-            "iast": "bhavān śikṣakaḥ.",
-            "englishHint": "You (male) are a teacher.",
+            "sentence": "भवान् कृषकः।",
+            "iast": "bhavān kṛṣakaḥ.",
+            "englishHint": "You (male) are a farmer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-shikshakah",
+              "subjectId": "male-krishakah",
               "settingId": "park",
-              "alt": "Speaker addressing a male teacher"
+              "alt": "Speaker addressing a male farmer"
             }
           },
           {
             "id": "t26-q15-c",
-            "sentence": "अहं वैद्या।",
-            "iast": "aham vaidyā.",
-            "englishHint": "I am a doctor.",
+            "sentence": "अहं नर्तकी।",
+            "iast": "aham nartakī.",
+            "englishHint": "I am a dancer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "self-role",
-              "subjectId": "female-vaidya",
+              "subjectId": "female-nartaki",
               "settingId": "garden",
-              "alt": "Female doctor pointing to herself"
+              "alt": "Female dancer pointing to herself"
             }
           },
           {
             "id": "t26-q15-d",
-            "sentence": "भवती पाचिका।",
-            "iast": "bhavatī pācikā.",
-            "englishHint": "You (female) are a chef.",
+            "sentence": "भवती आरक्षिका।",
+            "iast": "bhavatī ārakṣikā.",
+            "englishHint": "You (female) are a police officer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-pachika",
+              "subjectId": "female-arakshika",
               "settingId": "classroom",
-              "alt": "Speaker addressing a female chef"
+              "alt": "Speaker addressing a female police officer"
             }
           }
         ],
         "correctIndex": 0,
-        "grammarNote": "Use भवती (respectful \"you\") when speaking directly to a girl or woman: \"भवती वैद्या।\""
+        "grammarNote": "Use भवती (respectful \"you\") when speaking directly to a girl or woman: \"भवती नर्तकी।\""
       },
       {
         "id": "t26-q-16",
@@ -8641,70 +8641,70 @@
           "type": "illustration",
           "spatialMode": "dialogue",
           "dialoguePose": "address-male",
-          "subjectId": "male-arakshakah",
+          "subjectId": "male-gayakah",
           "settingId": "garden",
-          "alt": "Child addressing a male police officer"
+          "alt": "Child addressing a male singer"
         },
         "options": [
           {
             "id": "t26-q17-b",
-            "sentence": "भवती नर्तकी।",
-            "iast": "bhavatī nartakī.",
-            "englishHint": "You (female) are a dancer.",
+            "sentence": "भवती छात्रा।",
+            "iast": "bhavatī chātrā.",
+            "englishHint": "You (female) are a student.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-nartaki",
+              "subjectId": "female-chhatra",
               "settingId": "schoolyard",
-              "alt": "Speaker addressing a female dancer"
+              "alt": "Speaker addressing a female student"
             }
           },
           {
             "id": "t26-q17-a",
-            "sentence": "भवान् आरक्षकः।",
-            "iast": "bhavān ārakṣakaḥ.",
-            "englishHint": "You (male) are a police officer.",
+            "sentence": "भवान् गायकः।",
+            "iast": "bhavān gāyakaḥ.",
+            "englishHint": "You (male) are a singer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-arakshakah",
+              "subjectId": "male-gayakah",
               "settingId": "garden",
-              "alt": "Speaker addressing a male police officer"
+              "alt": "Speaker addressing a male singer"
             }
           },
           {
             "id": "t26-q17-c",
-            "sentence": "अहम् आरक्षकः।",
-            "iast": "aham ārakṣakaḥ.",
-            "englishHint": "I am a police officer.",
+            "sentence": "अहं गायकः।",
+            "iast": "aham gāyakaḥ.",
+            "englishHint": "I am a singer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "self-role",
-              "subjectId": "male-arakshakah",
+              "subjectId": "male-gayakah",
               "settingId": "courtyard",
-              "alt": "Male police officer pointing to himself"
+              "alt": "Male singer pointing to himself"
             }
           },
           {
             "id": "t26-q17-d",
-            "sentence": "भवान् चालकः।",
-            "iast": "bhavān cālakaḥ.",
-            "englishHint": "You (male) are a driver.",
+            "sentence": "भवान् पाचकः।",
+            "iast": "bhavān pācakaḥ.",
+            "englishHint": "You (male) are a chef.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-chalakah",
+              "subjectId": "male-pachakah",
               "settingId": "village",
-              "alt": "Speaker addressing a male driver"
+              "alt": "Speaker addressing a male chef"
             }
           }
         ],
         "correctIndex": 1,
-        "grammarNote": "Use भवान् (respectful \"you\") when speaking directly to a boy or man: \"भवान् आरक्षकः।\""
+        "grammarNote": "Use भवान् (respectful \"you\") when speaking directly to a boy or man: \"भवान् गायकः।\""
       },
       {
         "id": "t26-q-18",
@@ -8946,70 +8946,70 @@
           "type": "illustration",
           "spatialMode": "dialogue",
           "dialoguePose": "address-female",
-          "subjectId": "female-krishika",
+          "subjectId": "female-lekhika",
           "settingId": "riverside",
-          "alt": "Child addressing a female farmer"
+          "alt": "Child addressing a female writer"
         },
         "options": [
           {
             "id": "t26-q21-c",
-            "sentence": "अहं कृषिका।",
-            "iast": "aham kṛṣikā.",
-            "englishHint": "I am a farmer.",
+            "sentence": "अहं लेखिका।",
+            "iast": "aham lekhikā.",
+            "englishHint": "I am a writer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "self-role",
-              "subjectId": "female-krishika",
+              "subjectId": "female-lekhika",
               "settingId": "garden",
-              "alt": "Female farmer pointing to herself"
+              "alt": "Female writer pointing to herself"
             }
           },
           {
             "id": "t26-q21-b",
-            "sentence": "भवान् चालकः।",
-            "iast": "bhavān cālakaḥ.",
-            "englishHint": "You (male) are a driver.",
+            "sentence": "भवान् लेखकः।",
+            "iast": "bhavān lekhakaḥ.",
+            "englishHint": "You (male) are a writer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-chalakah",
+              "subjectId": "male-lekhakah",
               "settingId": "park",
-              "alt": "Speaker addressing a male driver"
+              "alt": "Speaker addressing a male writer"
             }
           },
           {
             "id": "t26-q21-a",
-            "sentence": "भवती कृषिका।",
-            "iast": "bhavatī kṛṣikā.",
-            "englishHint": "You (female) are a farmer.",
+            "sentence": "भवती लेखिका।",
+            "iast": "bhavatī lekhikā.",
+            "englishHint": "You (female) are a writer.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-krishika",
+              "subjectId": "female-lekhika",
               "settingId": "riverside",
-              "alt": "Speaker addressing a female farmer"
+              "alt": "Speaker addressing a female writer"
             }
           },
           {
             "id": "t26-q21-d",
-            "sentence": "भवती शिक्षिका।",
-            "iast": "bhavatī śikṣikā.",
-            "englishHint": "You (female) are a teacher.",
+            "sentence": "भवती वैज्ञानिका।",
+            "iast": "bhavatī vaijñānikā.",
+            "englishHint": "You (female) are a scientist.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-shikshika",
+              "subjectId": "female-vaijnanika",
               "settingId": "classroom",
-              "alt": "Speaker addressing a female teacher"
+              "alt": "Speaker addressing a female scientist"
             }
           }
         ],
         "correctIndex": 2,
-        "grammarNote": "Use भवती (respectful \"you\") when speaking directly to a girl or woman: \"भवती कृषिका।\""
+        "grammarNote": "Use भवती (respectful \"you\") when speaking directly to a girl or woman: \"भवती लेखिका।\""
       },
       {
         "id": "t26-q-22",
@@ -9099,70 +9099,70 @@
           "type": "illustration",
           "spatialMode": "dialogue",
           "dialoguePose": "address-male",
-          "subjectId": "male-pachakah",
+          "subjectId": "male-chalakah",
           "settingId": "park",
-          "alt": "Child addressing a male chef"
+          "alt": "Child addressing a male driver"
         },
         "options": [
           {
             "id": "t26-q23-d",
-            "sentence": "भवान् बालकः।",
-            "iast": "bhavān bālakaḥ.",
-            "englishHint": "You (male) are a boy.",
+            "sentence": "भवान् क्रीडकः।",
+            "iast": "bhavān krīḍakaḥ.",
+            "englishHint": "You (male) are a player.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-balakah",
+              "subjectId": "male-kridakah",
               "settingId": "village",
-              "alt": "Speaker addressing a male boy"
+              "alt": "Speaker addressing a male player"
             }
           },
           {
             "id": "t26-q23-b",
-            "sentence": "भवती अध्यापिका।",
-            "iast": "bhavatī adhyāpikā.",
-            "englishHint": "You (female) are a professor.",
+            "sentence": "भवती पाचिका।",
+            "iast": "bhavatī pācikā.",
+            "englishHint": "You (female) are a chef.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-adhyapika",
+              "subjectId": "female-pachika",
               "settingId": "schoolyard",
-              "alt": "Speaker addressing a female professor"
+              "alt": "Speaker addressing a female chef"
             }
           },
           {
             "id": "t26-q23-c",
-            "sentence": "अहं पाचकः।",
-            "iast": "aham pācakaḥ.",
-            "englishHint": "I am a chef.",
+            "sentence": "अहं चालकः।",
+            "iast": "aham cālakaḥ.",
+            "englishHint": "I am a driver.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "self-role",
-              "subjectId": "male-pachakah",
+              "subjectId": "male-chalakah",
               "settingId": "courtyard",
-              "alt": "Male chef pointing to himself"
+              "alt": "Male driver pointing to himself"
             }
           },
           {
             "id": "t26-q23-a",
-            "sentence": "भवान् पाचकः।",
-            "iast": "bhavān pācakaḥ.",
-            "englishHint": "You (male) are a chef.",
+            "sentence": "भवान् चालकः।",
+            "iast": "bhavān cālakaḥ.",
+            "englishHint": "You (male) are a driver.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-pachakah",
+              "subjectId": "male-chalakah",
               "settingId": "park",
-              "alt": "Speaker addressing a male chef"
+              "alt": "Speaker addressing a male driver"
             }
           }
         ],
         "correctIndex": 3,
-        "grammarNote": "Use भवान् (respectful \"you\") when speaking directly to a boy or man: \"भवान् पाचकः।\""
+        "grammarNote": "Use भवान् (respectful \"you\") when speaking directly to a boy or man: \"भवान् चालकः।\""
       },
       {
         "id": "t26-q-24",
@@ -9175,70 +9175,70 @@
           "type": "illustration",
           "spatialMode": "dialogue",
           "dialoguePose": "address-female",
-          "subjectId": "female-vaijnanika",
+          "subjectId": "female-pachika",
           "settingId": "classroom",
-          "alt": "Child addressing a female scientist"
+          "alt": "Child addressing a female chef"
         },
         "options": [
           {
             "id": "t26-q24-b",
-            "sentence": "भवान् सैनिकः।",
-            "iast": "bhavān sainikaḥ.",
-            "englishHint": "You (male) are a soldier.",
+            "sentence": "भवान् चालकः।",
+            "iast": "bhavān cālakaḥ.",
+            "englishHint": "You (male) are a driver.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-male",
-              "subjectId": "male-sainikah",
+              "subjectId": "male-chalakah",
               "settingId": "park",
-              "alt": "Speaker addressing a male soldier"
+              "alt": "Speaker addressing a male driver"
             }
           },
           {
             "id": "t26-q24-a",
-            "sentence": "भवती वैज्ञानिका।",
-            "iast": "bhavatī vaijñānikā.",
-            "englishHint": "You (female) are a scientist.",
+            "sentence": "भवती पाचिका।",
+            "iast": "bhavatī pācikā.",
+            "englishHint": "You (female) are a chef.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-vaijnanika",
+              "subjectId": "female-pachika",
               "settingId": "classroom",
-              "alt": "Speaker addressing a female scientist"
+              "alt": "Speaker addressing a female chef"
             }
           },
           {
             "id": "t26-q24-c",
-            "sentence": "अहं वैज्ञानिका।",
-            "iast": "aham vaijñānikā.",
-            "englishHint": "I am a scientist.",
+            "sentence": "अहं पाचिका।",
+            "iast": "aham pācikā.",
+            "englishHint": "I am a chef.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "self-role",
-              "subjectId": "female-vaijnanika",
+              "subjectId": "female-pachika",
               "settingId": "garden",
-              "alt": "Female scientist pointing to herself"
+              "alt": "Female chef pointing to herself"
             }
           },
           {
             "id": "t26-q24-d",
-            "sentence": "भवती नर्तकी।",
-            "iast": "bhavatī nartakī.",
-            "englishHint": "You (female) are a dancer.",
+            "sentence": "भवती बालिका।",
+            "iast": "bhavatī bālikā.",
+            "englishHint": "You (female) are a girl.",
             "media": {
               "type": "illustration",
               "spatialMode": "dialogue",
               "dialoguePose": "address-female",
-              "subjectId": "female-nartaki",
+              "subjectId": "female-balika",
               "settingId": "classroom",
-              "alt": "Speaker addressing a female dancer"
+              "alt": "Speaker addressing a female girl"
             }
           }
         ],
         "correctIndex": 1,
-        "grammarNote": "Use भवती (respectful \"you\") when speaking directly to a girl or woman: \"भवती वैज्ञानिका।\""
+        "grammarNote": "Use भवती (respectful \"you\") when speaking directly to a girl or woman: \"भवती पाचिका।\""
       },
       {
         "id": "t26-q-25",
@@ -9328,7 +9328,7 @@
     "titleDevanagari": "आम्, न, वा",
     "titleEnglish": "Yes, No, and Question Particle (वा?)",
     "subtitle": "25 visual confirmation, negation, and yes/no question scenes using आम्, न, and वा?",
-    "coverImageUrl": "/src/assets/images/abhyasa_nearby_scene_1796215791154.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_aam_na_vaa_1798087528117.jpg",
     "accentTheme": "amber",
     "status": "published",
     "targetQuestionCount": 25,
@@ -11161,7 +11161,7 @@
     "titleDevanagari": "वस्तूनां नामानि",
     "titleEnglish": "Names of Everyday Objects",
     "subtitle": "25 visual object-naming scenes covering masculine, feminine, and neuter everyday items",
-    "coverImageUrl": "/src/assets/images/abhyasa_distant_object_1796215796746.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_everyday_objects_1798087527654.jpg",
     "accentTheme": "amber",
     "status": "published",
     "targetQuestionCount": 25,
@@ -12852,7 +12852,7 @@
     "titleDevanagari": "अस्ति, नास्ति",
     "titleEnglish": "Presence and Absence (Is / Is Not)",
     "subtitle": "25 clear visual container scenes teaching अस्ति (present) and नास्ति (absent)",
-    "coverImageUrl": "/src/assets/images/abhyasa_nearby_scene_1796215791154.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_asti_nasti_compare_1798080229740.jpg",
     "accentTheme": "emerald",
     "status": "published",
     "targetQuestionCount": 25,
@@ -14793,7 +14793,7 @@
     "titleDevanagari": "अत्र, तत्र, कुत्र, अन्यत्र, सर्वत्र",
     "titleEnglish": "Here, There, Where, Elsewhere, Everywhere",
     "subtitle": "25 spatial location scenes contrasting अत्र, तत्र, कुत्र, अन्यत्र, and सर्वत्र",
-    "coverImageUrl": "/src/assets/images/abhyasa_distant_scene_1796215792081.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_atra_tatra_kutra_1798080229504.jpg",
     "accentTheme": "sky",
     "status": "published",
     "targetQuestionCount": 25,
@@ -16609,7 +16609,7 @@
     "titleDevanagari": "तस्य, एतस्य, कस्य",
     "titleEnglish": "His / Its (Far, Near & Whose?)",
     "subtitle": "25 visual ownership scenes teaching masculine & neuter genitives तस्य, एतस्य, and कस्य",
-    "coverImageUrl": "/src/assets/images/abhyasa_distant_scene_1796215792081.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_possession_link_1798087529963.jpg",
     "accentTheme": "violet",
     "status": "published",
     "targetQuestionCount": 25,
@@ -18618,7 +18618,7 @@
     "titleDevanagari": "तस्याः, एतस्याः, कस्याः",
     "titleEnglish": "Her (Far, Near & Whose?)",
     "subtitle": "25 visual ownership scenes teaching feminine genitives तस्याः, एतस्याः, and कस्याः",
-    "coverImageUrl": "/src/assets/images/abhyasa_distant_female_1796215792214.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_possession_link_1798087529963.jpg",
     "accentTheme": "rose",
     "status": "published",
     "targetQuestionCount": 25,
@@ -20627,7 +20627,7 @@
     "titleDevanagari": "रामः – रामस्य, पुस्तकम् – पुस्तकस्य",
     "titleEnglish": "Masculine & Neuter Nominative to Genitive (-स्य)",
     "subtitle": "25 visual relationship scenes teaching रामः → रामस्य and पुस्तकम् → पुस्तकस्य",
-    "coverImageUrl": "/src/assets/images/abhyasa_distant_object_1796215796746.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_possession_link_1798087529963.jpg",
     "accentTheme": "teal",
     "status": "published",
     "targetQuestionCount": 25,
@@ -22793,7 +22793,7 @@
     "titleDevanagari": "सीता – सीतायाः, जननी – जनन्याः",
     "titleEnglish": "Feminine Nominative to Genitive (-आयाः / -्याः)",
     "subtitle": "25 visual relationship scenes teaching सीता → सीतायाः and जननी → जनन्याः",
-    "coverImageUrl": "/src/assets/images/abhyasa_distant_female_1796215792214.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_possession_link_1798087529963.jpg",
     "accentTheme": "orange",
     "status": "published",
     "targetQuestionCount": 25,
@@ -24934,7 +24934,7 @@
     "titleDevanagari": "क्रियापदानि (चयनितानि दश) – वर्तमानकालः",
     "titleEnglish": "Ten Selected Verbs — Present Tense (-ति)",
     "subtitle": "25 action scenes covering all 10 present-tense verbs: गच्छति–आगच्छति, पठति–लिखति, खादति–पिबति, उत्तिष्ठति–उपविशति, क्रीडति–धावति",
-    "coverImageUrl": "/src/assets/images/abhyasa_nearby_scene_1796215791154.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_kriyapadani_actions_1798080231541.jpg",
     "accentTheme": "sky",
     "status": "published",
     "targetQuestionCount": 25,
@@ -24953,7 +24953,8 @@
           "subjectId": "male-balakah",
           "settingId": "schoolyard",
           "alt": "Visual scene showing The boy goes",
-          "animatedClip": true
+          "animatedClip": true,
+          "characterVariant": 0
         },
         "options": [
           {
@@ -25030,7 +25031,8 @@
           "subjectId": "female-balika",
           "settingId": "garden",
           "alt": "Visual scene showing The girl comes",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 1
         },
         "options": [
           {
@@ -25107,7 +25109,8 @@
           "subjectId": "male-shikshakah",
           "settingId": "courtyard",
           "alt": "Visual scene showing The teacher reads",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 2
         },
         "options": [
           {
@@ -25184,7 +25187,8 @@
           "subjectId": "female-chhatra",
           "settingId": "park",
           "alt": "Visual scene showing The girl student writes",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 3
         },
         "options": [
           {
@@ -25261,7 +25265,8 @@
           "subjectId": "male-vaidyah",
           "settingId": "classroom",
           "alt": "Visual scene showing The doctor eats",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 4
         },
         "options": [
           {
@@ -25338,7 +25343,8 @@
           "subjectId": "female-shikshika",
           "settingId": "village",
           "alt": "Visual scene showing The female teacher drinks",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 5
         },
         "options": [
           {
@@ -25415,7 +25421,8 @@
           "subjectId": "male-kridakah",
           "settingId": "riverside",
           "alt": "Visual scene showing The player stands up",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 6
         },
         "options": [
           {
@@ -25492,7 +25499,8 @@
           "subjectId": "female-gayika",
           "settingId": "market",
           "alt": "Visual scene showing The singer sits down",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 7
         },
         "options": [
           {
@@ -25569,7 +25577,8 @@
           "subjectId": "male-lekhakah",
           "settingId": "schoolyard",
           "alt": "Visual scene showing The writer plays",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 8
         },
         "options": [
           {
@@ -25646,7 +25655,8 @@
           "subjectId": "female-lekhika",
           "settingId": "garden",
           "alt": "Visual scene showing The female writer runs",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 9
         },
         "options": [
           {
@@ -25723,7 +25733,8 @@
           "subjectId": "male-balakah",
           "settingId": "courtyard",
           "alt": "Visual scene showing The boy goes",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 10
         },
         "options": [
           {
@@ -25800,7 +25811,8 @@
           "subjectId": "female-balika",
           "settingId": "park",
           "alt": "Visual scene showing The girl comes",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 11
         },
         "options": [
           {
@@ -25877,7 +25889,8 @@
           "subjectId": "male-shikshakah",
           "settingId": "classroom",
           "alt": "Visual scene showing The teacher reads",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 12
         },
         "options": [
           {
@@ -25954,7 +25967,8 @@
           "subjectId": "female-chhatra",
           "settingId": "village",
           "alt": "Visual scene showing The girl student writes",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 13
         },
         "options": [
           {
@@ -26031,7 +26045,8 @@
           "subjectId": "male-vaidyah",
           "settingId": "riverside",
           "alt": "Visual scene showing The doctor eats",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 14
         },
         "options": [
           {
@@ -26105,10 +26120,11 @@
           "type": "illustration",
           "spatialMode": "action-present",
           "actionVerb": "drink",
-          "subjectId": "female-shikshika",
+          "subjectId": "female-vaijnanika",
           "settingId": "market",
           "alt": "Visual scene showing She drinks",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 15
         },
         "options": [
           {
@@ -26182,10 +26198,11 @@
           "type": "illustration",
           "spatialMode": "action-present",
           "actionVerb": "stand",
-          "subjectId": "male-kridakah",
+          "subjectId": "male-navikah",
           "settingId": "schoolyard",
           "alt": "Visual scene showing He stands up",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 16
         },
         "options": [
           {
@@ -26259,10 +26276,11 @@
           "type": "illustration",
           "spatialMode": "action-present",
           "actionVerb": "sit",
-          "subjectId": "female-gayika",
+          "subjectId": "female-nayika",
           "settingId": "garden",
           "alt": "Visual scene showing She sits down",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 17
         },
         "options": [
           {
@@ -26336,10 +26354,11 @@
           "type": "illustration",
           "spatialMode": "action-present",
           "actionVerb": "play",
-          "subjectId": "male-lekhakah",
+          "subjectId": "male-shikshakah",
           "settingId": "courtyard",
           "alt": "Visual scene showing He plays",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 18
         },
         "options": [
           {
@@ -26413,10 +26432,11 @@
           "type": "illustration",
           "spatialMode": "action-present",
           "actionVerb": "run",
-          "subjectId": "female-lekhika",
+          "subjectId": "female-shikshika",
           "settingId": "park",
           "alt": "Visual scene showing She runs",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 19
         },
         "options": [
           {
@@ -26490,10 +26510,11 @@
           "type": "illustration",
           "spatialMode": "action-present",
           "actionVerb": "go",
-          "subjectId": "male-balakah",
+          "subjectId": "male-lekhakah",
           "settingId": "classroom",
           "alt": "Visual scene showing He goes",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 20
         },
         "options": [
           {
@@ -26567,10 +26588,11 @@
           "type": "illustration",
           "spatialMode": "action-present",
           "actionVerb": "come",
-          "subjectId": "female-balika",
+          "subjectId": "female-vaidya",
           "settingId": "village",
           "alt": "Visual scene showing She comes",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 21
         },
         "options": [
           {
@@ -26644,10 +26666,11 @@
           "type": "illustration",
           "spatialMode": "action-present",
           "actionVerb": "read",
-          "subjectId": "male-shikshakah",
+          "subjectId": "male-gayakah",
           "settingId": "riverside",
           "alt": "Visual scene showing He reads",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 22
         },
         "options": [
           {
@@ -26721,10 +26744,11 @@
           "type": "illustration",
           "spatialMode": "action-present",
           "actionVerb": "write",
-          "subjectId": "female-chhatra",
+          "subjectId": "female-krishika",
           "settingId": "market",
           "alt": "Visual scene showing She writes",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 23
         },
         "options": [
           {
@@ -26798,10 +26822,11 @@
           "type": "illustration",
           "spatialMode": "action-present",
           "actionVerb": "eat",
-          "subjectId": "male-vaidyah",
+          "subjectId": "male-pachakah",
           "settingId": "schoolyard",
           "alt": "Visual scene showing He eats",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 24
         },
         "options": [
           {
@@ -26875,7 +26900,7 @@
     "titleDevanagari": "क्रियापदानि (चयनितानि दश) – आदेशात्मक रूपम्",
     "titleEnglish": "Ten Selected Verbs — Imperative Form (-तु)",
     "subtitle": "25 interactive scenes covering all 10 imperative verbs: गच्छतु–आगच्छतु, पठतु–लिखतु, खादतु–पिबतु, उत्तिष्ठतु–उपविशतु, क्रीडतु–धावतु",
-    "coverImageUrl": "/src/assets/images/abhyasa_intro_dialogue_1796215794324.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_imperative_guide_1798087529990.jpg",
     "accentTheme": "violet",
     "status": "published",
     "targetQuestionCount": 25,
@@ -26894,7 +26919,8 @@
           "subjectId": "male-balakah",
           "settingId": "courtyard",
           "alt": "Imperative scene instructing boy to go",
-          "animatedClip": true
+          "animatedClip": true,
+          "characterVariant": 0
         },
         "options": [
           {
@@ -26971,7 +26997,8 @@
           "subjectId": "female-balika",
           "settingId": "park",
           "alt": "Imperative scene instructing girl to come",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 1
         },
         "options": [
           {
@@ -27048,7 +27075,8 @@
           "subjectId": "male-shikshakah",
           "settingId": "classroom",
           "alt": "Imperative scene instructing teacher to read",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 2
         },
         "options": [
           {
@@ -27125,7 +27153,8 @@
           "subjectId": "female-chhatra",
           "settingId": "village",
           "alt": "Imperative scene instructing girl student to write",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 3
         },
         "options": [
           {
@@ -27202,7 +27231,8 @@
           "subjectId": "male-vaidyah",
           "settingId": "riverside",
           "alt": "Imperative scene instructing doctor to eat",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 4
         },
         "options": [
           {
@@ -27279,7 +27309,8 @@
           "subjectId": "female-shikshika",
           "settingId": "market",
           "alt": "Imperative scene instructing female teacher to drink",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 5
         },
         "options": [
           {
@@ -27356,7 +27387,8 @@
           "subjectId": "male-kridakah",
           "settingId": "schoolyard",
           "alt": "Imperative scene instructing player to stand up",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 6
         },
         "options": [
           {
@@ -27433,7 +27465,8 @@
           "subjectId": "female-gayika",
           "settingId": "garden",
           "alt": "Imperative scene instructing singer to sit down",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 7
         },
         "options": [
           {
@@ -27510,7 +27543,8 @@
           "subjectId": "male-lekhakah",
           "settingId": "courtyard",
           "alt": "Imperative scene instructing writer to play",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 8
         },
         "options": [
           {
@@ -27587,7 +27621,8 @@
           "subjectId": "female-lekhika",
           "settingId": "park",
           "alt": "Imperative scene instructing female writer to run",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 9
         },
         "options": [
           {
@@ -27661,10 +27696,11 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "go",
-          "subjectId": "male-balakah",
+          "subjectId": "male-lekhakah",
           "settingId": "classroom",
           "alt": "Imperative scene instructing boy to go",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 10
         },
         "options": [
           {
@@ -27741,7 +27777,8 @@
           "subjectId": "female-balika",
           "settingId": "village",
           "alt": "Imperative scene instructing girl to come",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 11
         },
         "options": [
           {
@@ -27815,10 +27852,11 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "read",
-          "subjectId": "male-shikshakah",
+          "subjectId": "male-gayakah",
           "settingId": "riverside",
           "alt": "Imperative scene instructing teacher to read",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 12
         },
         "options": [
           {
@@ -27895,7 +27933,8 @@
           "subjectId": "female-chhatra",
           "settingId": "market",
           "alt": "Imperative scene instructing girl student to write",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 13
         },
         "options": [
           {
@@ -27969,10 +28008,11 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "eat",
-          "subjectId": "male-vaidyah",
+          "subjectId": "male-pachakah",
           "settingId": "schoolyard",
           "alt": "Imperative scene instructing doctor to eat",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 14
         },
         "options": [
           {
@@ -28049,7 +28089,8 @@
           "subjectId": "female-shikshika",
           "settingId": "garden",
           "alt": "Imperative scene instructing female teacher to drink",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 15
         },
         "options": [
           {
@@ -28123,10 +28164,11 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "stand",
-          "subjectId": "male-kridakah",
+          "subjectId": "male-navikah",
           "settingId": "courtyard",
           "alt": "Imperative scene instructing player to stand up",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 16
         },
         "options": [
           {
@@ -28203,7 +28245,8 @@
           "subjectId": "female-gayika",
           "settingId": "park",
           "alt": "Imperative scene instructing singer to sit down",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 17
         },
         "options": [
           {
@@ -28277,10 +28320,11 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "play",
-          "subjectId": "male-lekhakah",
+          "subjectId": "male-shikshakah",
           "settingId": "classroom",
           "alt": "Imperative scene instructing writer to play",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 18
         },
         "options": [
           {
@@ -28357,7 +28401,8 @@
           "subjectId": "female-lekhika",
           "settingId": "village",
           "alt": "Imperative scene instructing female writer to run",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 19
         },
         "options": [
           {
@@ -28431,10 +28476,11 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "go",
-          "subjectId": "male-balakah",
+          "subjectId": "male-lekhakah",
           "settingId": "riverside",
           "alt": "Imperative scene instructing boy to go",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 20
         },
         "options": [
           {
@@ -28511,7 +28557,8 @@
           "subjectId": "female-balika",
           "settingId": "market",
           "alt": "Imperative scene instructing girl to come",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 21
         },
         "options": [
           {
@@ -28585,10 +28632,11 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "read",
-          "subjectId": "male-shikshakah",
+          "subjectId": "male-gayakah",
           "settingId": "schoolyard",
           "alt": "Imperative scene instructing teacher to read",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 22
         },
         "options": [
           {
@@ -28665,7 +28713,8 @@
           "subjectId": "female-chhatra",
           "settingId": "garden",
           "alt": "Imperative scene instructing girl student to write",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 23
         },
         "options": [
           {
@@ -28739,10 +28788,11 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "eat",
-          "subjectId": "male-vaidyah",
+          "subjectId": "male-pachakah",
           "settingId": "courtyard",
           "alt": "Imperative scene instructing doctor to eat",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 24
         },
         "options": [
           {
@@ -28816,7 +28866,7 @@
     "titleDevanagari": "क्रियापदानि (चयनितानि दश) – उत्तमपुरुषः",
     "titleEnglish": "Ten Selected Verbs — First Person (-मि)",
     "subtitle": "25 self-action scenes covering all 10 first-person verbs: गच्छामि–आगच्छामि, पठामि–लिखामि, खादामि–पिबामि, उत्तिष्ठामि–उपविशामि, क्रीडामि–धावामि",
-    "coverImageUrl": "/src/assets/images/abhyasa_nearby_scene_1796215791154.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_kriyapadani_actions_1798080231541.jpg",
     "accentTheme": "emerald",
     "status": "published",
     "targetQuestionCount": 25,
@@ -28835,7 +28885,8 @@
           "subjectId": "male-balakah",
           "settingId": "classroom",
           "alt": "Speaker inside golden self halo showing I go",
-          "animatedClip": true
+          "animatedClip": true,
+          "characterVariant": 0
         },
         "options": [
           {
@@ -28912,7 +28963,8 @@
           "subjectId": "female-balika",
           "settingId": "village",
           "alt": "Speaker inside golden self halo showing I come",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 1
         },
         "options": [
           {
@@ -28989,7 +29041,8 @@
           "subjectId": "male-shikshakah",
           "settingId": "riverside",
           "alt": "Speaker inside golden self halo showing I read",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 2
         },
         "options": [
           {
@@ -29066,7 +29119,8 @@
           "subjectId": "female-chhatra",
           "settingId": "market",
           "alt": "Speaker inside golden self halo showing I write",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 3
         },
         "options": [
           {
@@ -29143,7 +29197,8 @@
           "subjectId": "male-vaidyah",
           "settingId": "schoolyard",
           "alt": "Speaker inside golden self halo showing I eat",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 4
         },
         "options": [
           {
@@ -29220,7 +29275,8 @@
           "subjectId": "female-shikshika",
           "settingId": "garden",
           "alt": "Speaker inside golden self halo showing I drink",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 5
         },
         "options": [
           {
@@ -29297,7 +29353,8 @@
           "subjectId": "male-kridakah",
           "settingId": "courtyard",
           "alt": "Speaker inside golden self halo showing I stand up",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 6
         },
         "options": [
           {
@@ -29374,7 +29431,8 @@
           "subjectId": "female-gayika",
           "settingId": "park",
           "alt": "Speaker inside golden self halo showing I sit down",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 7
         },
         "options": [
           {
@@ -29451,7 +29509,8 @@
           "subjectId": "male-lekhakah",
           "settingId": "classroom",
           "alt": "Speaker inside golden self halo showing I play",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 8
         },
         "options": [
           {
@@ -29528,7 +29587,8 @@
           "subjectId": "female-lekhika",
           "settingId": "village",
           "alt": "Speaker inside golden self halo showing I run",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 9
         },
         "options": [
           {
@@ -29602,10 +29662,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "go",
-          "subjectId": "male-balakah",
+          "subjectId": "male-lekhakah",
           "settingId": "riverside",
           "alt": "Speaker inside golden self halo showing I go",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 10
         },
         "options": [
           {
@@ -29679,10 +29740,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "come",
-          "subjectId": "female-balika",
+          "subjectId": "female-vaidya",
           "settingId": "market",
           "alt": "Speaker inside golden self halo showing I come",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 11
         },
         "options": [
           {
@@ -29756,10 +29818,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "read",
-          "subjectId": "male-shikshakah",
+          "subjectId": "male-gayakah",
           "settingId": "schoolyard",
           "alt": "Speaker inside golden self halo showing I read",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 12
         },
         "options": [
           {
@@ -29833,10 +29896,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "write",
-          "subjectId": "female-chhatra",
+          "subjectId": "female-krishika",
           "settingId": "garden",
           "alt": "Speaker inside golden self halo showing I write",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 13
         },
         "options": [
           {
@@ -29910,10 +29974,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "eat",
-          "subjectId": "male-vaidyah",
+          "subjectId": "male-pachakah",
           "settingId": "courtyard",
           "alt": "Speaker inside golden self halo showing I eat",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 14
         },
         "options": [
           {
@@ -29987,10 +30052,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "drink",
-          "subjectId": "female-shikshika",
+          "subjectId": "female-vaijnanika",
           "settingId": "park",
           "alt": "Speaker inside golden self halo showing I drink",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 15
         },
         "options": [
           {
@@ -30064,10 +30130,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "stand",
-          "subjectId": "male-kridakah",
+          "subjectId": "male-navikah",
           "settingId": "classroom",
           "alt": "Speaker inside golden self halo showing I stand up",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 16
         },
         "options": [
           {
@@ -30141,10 +30208,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "sit",
-          "subjectId": "female-gayika",
+          "subjectId": "female-nayika",
           "settingId": "village",
           "alt": "Speaker inside golden self halo showing I sit down",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 17
         },
         "options": [
           {
@@ -30218,10 +30286,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "play",
-          "subjectId": "male-lekhakah",
+          "subjectId": "male-shikshakah",
           "settingId": "riverside",
           "alt": "Speaker inside golden self halo showing I play",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 18
         },
         "options": [
           {
@@ -30295,10 +30364,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "run",
-          "subjectId": "female-lekhika",
+          "subjectId": "female-shikshika",
           "settingId": "market",
           "alt": "Speaker inside golden self halo showing I run",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 19
         },
         "options": [
           {
@@ -30372,10 +30442,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "go",
-          "subjectId": "male-balakah",
+          "subjectId": "male-lekhakah",
           "settingId": "schoolyard",
           "alt": "Speaker inside golden self halo showing I go",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 20
         },
         "options": [
           {
@@ -30449,10 +30520,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "come",
-          "subjectId": "female-balika",
+          "subjectId": "female-vaidya",
           "settingId": "garden",
           "alt": "Speaker inside golden self halo showing I come",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 21
         },
         "options": [
           {
@@ -30526,10 +30598,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "read",
-          "subjectId": "male-shikshakah",
+          "subjectId": "male-gayakah",
           "settingId": "courtyard",
           "alt": "Speaker inside golden self halo showing I read",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 22
         },
         "options": [
           {
@@ -30603,10 +30676,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "write",
-          "subjectId": "female-chhatra",
+          "subjectId": "female-krishika",
           "settingId": "park",
           "alt": "Speaker inside golden self halo showing I write",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 23
         },
         "options": [
           {
@@ -30680,10 +30754,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "eat",
-          "subjectId": "male-vaidyah",
+          "subjectId": "male-pachakah",
           "settingId": "classroom",
           "alt": "Speaker inside golden self halo showing I eat",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 24
         },
         "options": [
           {
@@ -30757,7 +30832,7 @@
     "titleDevanagari": "गच्छामि, गच्छतु",
     "titleEnglish": "I Go vs. Please Go / Let Him or Her Go",
     "subtitle": "25 visual contrast scenes distinguishing अहं गच्छामि (I go) from भवान्/सः/सा गच्छतु (Let him/her go)",
-    "coverImageUrl": "/src/assets/images/abhyasa_intro_dialogue_1796215794324.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_imperative_guide_1798087529990.jpg",
     "accentTheme": "amber",
     "status": "published",
     "targetQuestionCount": 25,
@@ -30776,7 +30851,8 @@
           "subjectId": "male-balakah",
           "settingId": "schoolyard",
           "alt": "Self-focused speaker going to school",
-          "animatedClip": true
+          "animatedClip": true,
+          "characterVariant": 0
         },
         "options": [
           {
@@ -30852,7 +30928,8 @@
           "actionVerb": "go",
           "subjectId": "female-balika",
           "settingId": "courtyard",
-          "alt": "Guide respectfully telling girl to go home"
+          "alt": "Guide respectfully telling girl to go home",
+          "characterVariant": 1
         },
         "options": [
           {
@@ -30929,7 +31006,8 @@
           "subjectId": "male-shikshakah",
           "settingId": "garden",
           "alt": "Self-focused speaker going to the garden",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 2
         },
         "options": [
           {
@@ -31005,7 +31083,8 @@
           "actionVerb": "go",
           "subjectId": "female-chhatra",
           "settingId": "village",
-          "alt": "Guide respectfully telling girl student to go to the temple"
+          "alt": "Guide respectfully telling girl student to go to the temple",
+          "characterVariant": 3
         },
         "options": [
           {
@@ -31082,7 +31161,8 @@
           "subjectId": "male-vaidyah",
           "settingId": "riverside",
           "alt": "Self-focused speaker going to the river",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 4
         },
         "options": [
           {
@@ -31158,7 +31238,8 @@
           "actionVerb": "go",
           "subjectId": "female-shikshika",
           "settingId": "market",
-          "alt": "Guide respectfully telling female teacher to go to the market"
+          "alt": "Guide respectfully telling female teacher to go to the market",
+          "characterVariant": 5
         },
         "options": [
           {
@@ -31235,7 +31316,8 @@
           "subjectId": "male-kridakah",
           "settingId": "park",
           "alt": "Self-focused speaker going to the playground",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 6
         },
         "options": [
           {
@@ -31311,7 +31393,8 @@
           "actionVerb": "go",
           "subjectId": "female-gayika",
           "settingId": "classroom",
-          "alt": "Guide respectfully telling singer to go to the classroom"
+          "alt": "Guide respectfully telling singer to go to the classroom",
+          "characterVariant": 7
         },
         "options": [
           {
@@ -31388,7 +31471,8 @@
           "subjectId": "male-lekhakah",
           "settingId": "village",
           "alt": "Self-focused speaker going to the village",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 8
         },
         "options": [
           {
@@ -31464,7 +31548,8 @@
           "actionVerb": "go",
           "subjectId": "female-lekhika",
           "settingId": "classroom",
-          "alt": "Guide respectfully telling female writer to go to the library"
+          "alt": "Guide respectfully telling female writer to go to the library",
+          "characterVariant": 9
         },
         "options": [
           {
@@ -31538,10 +31623,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "go",
-          "subjectId": "male-balakah",
+          "subjectId": "male-lekhakah",
           "settingId": "schoolyard",
           "alt": "Self-focused speaker going to school",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 10
         },
         "options": [
           {
@@ -31615,9 +31701,10 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "go",
-          "subjectId": "female-balika",
+          "subjectId": "female-vaidya",
           "settingId": "courtyard",
-          "alt": "Guide respectfully telling girl to go home"
+          "alt": "Guide respectfully telling girl to go home",
+          "characterVariant": 11
         },
         "options": [
           {
@@ -31691,10 +31778,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "go",
-          "subjectId": "male-shikshakah",
+          "subjectId": "male-gayakah",
           "settingId": "garden",
           "alt": "Self-focused speaker going to the garden",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 12
         },
         "options": [
           {
@@ -31768,9 +31856,10 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "go",
-          "subjectId": "female-chhatra",
+          "subjectId": "female-krishika",
           "settingId": "village",
-          "alt": "Guide respectfully telling girl student to go to the temple"
+          "alt": "Guide respectfully telling girl student to go to the temple",
+          "characterVariant": 13
         },
         "options": [
           {
@@ -31844,10 +31933,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "go",
-          "subjectId": "male-vaidyah",
+          "subjectId": "male-pachakah",
           "settingId": "riverside",
           "alt": "Self-focused speaker going to the river",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 14
         },
         "options": [
           {
@@ -31921,9 +32011,10 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "go",
-          "subjectId": "female-shikshika",
+          "subjectId": "female-vaijnanika",
           "settingId": "market",
-          "alt": "Guide respectfully telling female teacher to go to the market"
+          "alt": "Guide respectfully telling female teacher to go to the market",
+          "characterVariant": 15
         },
         "options": [
           {
@@ -31997,10 +32088,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "go",
-          "subjectId": "male-kridakah",
+          "subjectId": "male-navikah",
           "settingId": "park",
           "alt": "Self-focused speaker going to the playground",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 16
         },
         "options": [
           {
@@ -32074,9 +32166,10 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "go",
-          "subjectId": "female-gayika",
+          "subjectId": "female-nayika",
           "settingId": "classroom",
-          "alt": "Guide respectfully telling singer to go to the classroom"
+          "alt": "Guide respectfully telling singer to go to the classroom",
+          "characterVariant": 17
         },
         "options": [
           {
@@ -32150,10 +32243,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "go",
-          "subjectId": "male-lekhakah",
+          "subjectId": "male-shikshakah",
           "settingId": "village",
           "alt": "Self-focused speaker going to the village",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 18
         },
         "options": [
           {
@@ -32227,9 +32321,10 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "go",
-          "subjectId": "female-lekhika",
+          "subjectId": "female-shikshika",
           "settingId": "classroom",
-          "alt": "Guide respectfully telling female writer to go to the library"
+          "alt": "Guide respectfully telling female writer to go to the library",
+          "characterVariant": 19
         },
         "options": [
           {
@@ -32303,10 +32398,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "go",
-          "subjectId": "male-balakah",
+          "subjectId": "male-lekhakah",
           "settingId": "schoolyard",
           "alt": "Self-focused speaker going to school",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 20
         },
         "options": [
           {
@@ -32380,9 +32476,10 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "go",
-          "subjectId": "female-balika",
+          "subjectId": "female-vaidya",
           "settingId": "courtyard",
-          "alt": "Guide respectfully telling girl to go home"
+          "alt": "Guide respectfully telling girl to go home",
+          "characterVariant": 21
         },
         "options": [
           {
@@ -32456,10 +32553,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "go",
-          "subjectId": "male-shikshakah",
+          "subjectId": "male-gayakah",
           "settingId": "garden",
           "alt": "Self-focused speaker going to the garden",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 22
         },
         "options": [
           {
@@ -32533,9 +32631,10 @@
           "type": "illustration",
           "spatialMode": "action-imperative",
           "actionVerb": "go",
-          "subjectId": "female-chhatra",
+          "subjectId": "female-krishika",
           "settingId": "village",
-          "alt": "Guide respectfully telling girl student to go to the temple"
+          "alt": "Guide respectfully telling girl student to go to the temple",
+          "characterVariant": 23
         },
         "options": [
           {
@@ -32609,10 +32708,11 @@
           "type": "illustration",
           "spatialMode": "action-self",
           "actionVerb": "go",
-          "subjectId": "male-vaidyah",
+          "subjectId": "male-pachakah",
           "settingId": "riverside",
           "alt": "Self-focused speaker going to the river",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 24
         },
         "options": [
           {
@@ -32686,7 +32786,7 @@
     "titleDevanagari": "वस्तूनां लिङ्गभेदः",
     "titleEnglish": "Grammatical Gender of Everyday Objects",
     "subtitle": "25 visual classification scenes distinguishing पुल्लिङ्गम्, स्त्रीलिङ्गम्, and नपुंसकलिङ्गम् objects",
-    "coverImageUrl": "/src/assets/images/abhyasa_distant_object_1796215796746.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_everyday_objects_1798087527654.jpg",
     "accentTheme": "teal",
     "status": "published",
     "targetQuestionCount": 25,
@@ -34477,7 +34577,7 @@
     "titleDevanagari": "वस्तूनां बहुवचनपाठः",
     "titleEnglish": "Plural Forms of Everyday Objects",
     "subtitle": "25 visual singular-to-plural (1 → 3) transformations across all three genders — zero द्विवचनम्",
-    "coverImageUrl": "/src/assets/images/abhyasa_distant_object_1796215796746.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_plural_one_to_three_1798087530858.jpg",
     "accentTheme": "orange",
     "status": "published",
     "targetQuestionCount": 25,
@@ -36293,7 +36393,7 @@
     "titleDevanagari": "सः – ते, के?",
     "titleEnglish": "Distant Masculine Singular & Plural",
     "subtitle": "25 distant pointing scenes contrasting सः (one distant male) with ते (many distant males)",
-    "coverImageUrl": "/src/assets/images/abhyasa_distant_scene_1796215792081.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_plural_one_to_three_1798087530858.jpg",
     "accentTheme": "emerald",
     "status": "published",
     "targetQuestionCount": 25,
@@ -38084,7 +38184,7 @@
     "titleDevanagari": "एषः – एते, के?",
     "titleEnglish": "Nearby Masculine Singular & Plural",
     "subtitle": "25 foreground close-up scenes contrasting एषः (one nearby male) with एते (many nearby males)",
-    "coverImageUrl": "/src/assets/images/abhyasa_nearby_scene_1796215791154.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_plural_one_to_three_1798087530858.jpg",
     "accentTheme": "violet",
     "status": "published",
     "targetQuestionCount": 25,
@@ -39875,7 +39975,7 @@
     "titleDevanagari": "सा – ताः, काः?",
     "titleEnglish": "Distant Feminine Singular & Plural",
     "subtitle": "25 distant pointing scenes contrasting सा (one distant female) with ताः (many distant females)",
-    "coverImageUrl": "/src/assets/images/abhyasa_distant_female_1796215792214.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_plural_one_to_three_1798087530858.jpg",
     "accentTheme": "rose",
     "status": "published",
     "targetQuestionCount": 25,
@@ -41666,7 +41766,7 @@
     "titleDevanagari": "तत् – तानि, कानि?",
     "titleEnglish": "Distant Neuter Singular & Plural",
     "subtitle": "25 distant object scenes contrasting तत् (one neuter object) with तानि (many neuter objects)",
-    "coverImageUrl": "/src/assets/images/abhyasa_distant_object_1796215796746.jpg",
+    "coverImageUrl": "/src/assets/images/abhyasa_plural_one_to_three_1798087530858.jpg",
     "accentTheme": "amber",
     "status": "published",
     "targetQuestionCount": 25,
@@ -41683,7 +41783,8 @@
           "subjectId": "obj-pustakam",
           "settingId": "schoolyard",
           "alt": "Distant scene with three book",
-          "animatedClip": true
+          "animatedClip": true,
+          "characterVariant": 0
         },
         "options": [
           {
@@ -41754,7 +41855,8 @@
           "subjectId": "obj-phalam",
           "settingId": "garden",
           "alt": "Distant scene with three fruit",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 1
         },
         "options": [
           {
@@ -41825,7 +41927,8 @@
           "subjectId": "obj-pushpam",
           "settingId": "courtyard",
           "alt": "Distant scene with one flower",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 2
         },
         "options": [
           {
@@ -41896,7 +41999,8 @@
           "subjectId": "obj-griham",
           "settingId": "park",
           "alt": "Distant scene with three house",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 3
         },
         "options": [
           {
@@ -41967,7 +42071,8 @@
           "subjectId": "obj-vahanam",
           "settingId": "classroom",
           "alt": "Distant scene with three car",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 4
         },
         "options": [
           {
@@ -42038,7 +42143,8 @@
           "subjectId": "obj-kandukam",
           "settingId": "village",
           "alt": "Distant scene with one ball",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 5
         },
         "options": [
           {
@@ -42109,7 +42215,8 @@
           "subjectId": "obj-kamalam",
           "settingId": "riverside",
           "alt": "Distant scene with three lotus",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 6
         },
         "options": [
           {
@@ -42180,7 +42287,8 @@
           "subjectId": "obj-chhatram",
           "settingId": "market",
           "alt": "Distant scene with three umbrella",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 7
         },
         "options": [
           {
@@ -42251,7 +42359,8 @@
           "subjectId": "obj-chakram",
           "settingId": "schoolyard",
           "alt": "Distant scene with one wheel",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 8
         },
         "options": [
           {
@@ -42322,7 +42431,8 @@
           "subjectId": "obj-upanetram",
           "settingId": "garden",
           "alt": "Distant scene with three eyeglasses",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 9
         },
         "options": [
           {
@@ -42393,7 +42503,8 @@
           "subjectId": "obj-sanganakam",
           "settingId": "courtyard",
           "alt": "Distant scene with three computer",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 10
         },
         "options": [
           {
@@ -42464,7 +42575,8 @@
           "subjectId": "obj-dvaram",
           "settingId": "park",
           "alt": "Distant scene with one door",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 11
         },
         "options": [
           {
@@ -42535,7 +42647,8 @@
           "subjectId": "obj-patram",
           "settingId": "classroom",
           "alt": "Distant scene with three leaf",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 12
         },
         "options": [
           {
@@ -42606,7 +42719,8 @@
           "subjectId": "obj-patram-vessel",
           "settingId": "village",
           "alt": "Distant scene with three bowl",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 13
         },
         "options": [
           {
@@ -42677,7 +42791,8 @@
           "subjectId": "obj-vastram",
           "settingId": "riverside",
           "alt": "Distant scene with one cloth",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 14
         },
         "options": [
           {
@@ -42748,7 +42863,8 @@
           "subjectId": "obj-asanam",
           "settingId": "market",
           "alt": "Distant scene with three chair",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 15
         },
         "options": [
           {
@@ -42819,7 +42935,8 @@
           "subjectId": "obj-mandiram",
           "settingId": "schoolyard",
           "alt": "Distant scene with three temple",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 16
         },
         "options": [
           {
@@ -42890,7 +43007,8 @@
           "subjectId": "obj-kankanam",
           "settingId": "garden",
           "alt": "Distant scene with one bangle",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 17
         },
         "options": [
           {
@@ -42961,7 +43079,8 @@
           "subjectId": "obj-chitram",
           "settingId": "courtyard",
           "alt": "Distant scene with three painting",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 18
         },
         "options": [
           {
@@ -43032,7 +43151,8 @@
           "subjectId": "obj-vyajanam",
           "settingId": "park",
           "alt": "Distant scene with three fan",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 19
         },
         "options": [
           {
@@ -43103,7 +43223,8 @@
           "subjectId": "obj-pustakam",
           "settingId": "classroom",
           "alt": "Distant scene with one book",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 20
         },
         "options": [
           {
@@ -43174,7 +43295,8 @@
           "subjectId": "obj-phalam",
           "settingId": "village",
           "alt": "Distant scene with three fruit",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 21
         },
         "options": [
           {
@@ -43245,7 +43367,8 @@
           "subjectId": "obj-pushpam",
           "settingId": "riverside",
           "alt": "Distant scene with three flower",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 22
         },
         "options": [
           {
@@ -43316,7 +43439,8 @@
           "subjectId": "obj-griham",
           "settingId": "market",
           "alt": "Distant scene with one house",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 23
         },
         "options": [
           {
@@ -43387,7 +43511,8 @@
           "subjectId": "obj-vahanam",
           "settingId": "schoolyard",
           "alt": "Distant scene with three car",
-          "animatedClip": false
+          "animatedClip": false,
+          "characterVariant": 24
         },
         "options": [
           {

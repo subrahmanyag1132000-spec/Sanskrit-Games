@@ -290,8 +290,9 @@ export const ShabdaBlocksGame: React.FC<ShabdaBlocksGameProps> = ({ onComplete }
                 {SANSKRIT_WORDS.filter((w) => w.syllables.length >= 2 && w.syllables.length <= 5).length} Buildable Words{' '}
                 <span aria-hidden="true">·</span> Audio Helper
               </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-                Shabda Blocks <span className="font-devanagari font-semibold text-amber-700 text-xl sm:text-2xl ml-1">शब्द निर्माण</span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold mt-1 leading-relaxed flex flex-wrap items-baseline gap-2">
+                <span lang="sa" className="sf-sanskrit-title">शब्दनिर्माणम्</span>
+                <span className="font-display text-sm sm:text-base font-semibold text-slate-500">Shabda Blocks</span>
               </h2>
               <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
                 Snap wooden Devanagari syllable blocks together in order to build each Sanskrit word — watch out for the extra decoy block!

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { safeMkdirSync } from './safeFs.ts';
 import type {
   AudioAssetRecord,
   AudioBudgetSettings,
@@ -261,8 +262,8 @@ export class AudioLibraryStore {
     this.googleMigrationManifestPath = path.join(this.googleMigrationBackupDir, 'migration-manifest.json');
     this.pronunciationQualityReportPath = path.join(this.libraryDir, 'pronunciation-quality-report.json');
 
-    fs.mkdirSync(this.filesDir, { recursive: true });
-    fs.mkdirSync(path.dirname(this.exportZipPath), { recursive: true });
+    safeMkdirSync(this.filesDir);
+    safeMkdirSync(path.dirname(this.exportZipPath));
     this.ensureOrganizedPublicAudioFolders();
 
     this.settings = this.loadSettings();
@@ -273,19 +274,26 @@ export class AudioLibraryStore {
     this.seedInitialCatalog();
     this.reconcileAndMigrateStorage();
     this.rebuildIndexes();
-    this.persistCatalog();
-    this.persistUsage();
-    this.persistSettings();
+    // Defer heavy 6 MB catalog/manifest disk flush off the critical startup path
+    setTimeout(() => {
+      try {
+        this.persistCatalog();
+        this.persistUsage();
+        this.persistSettings();
+      } catch {
+        // Non-fatal in read-only env
+      }
+    }, 500).unref();
   }
 
   private ensureOrganizedPublicAudioFolders(): void {
-    fs.mkdirSync(this.publicAudioDir, { recursive: true });
+    safeMkdirSync(this.publicAudioDir);
     for (const folder of AUDIO_STORAGE_FOLDERS) {
-      fs.mkdirSync(path.join(this.publicAudioDir, folder), { recursive: true });
+      safeMkdirSync(path.join(this.publicAudioDir, folder));
     }
-    fs.mkdirSync(this.publicShabdafunAudioDir, { recursive: true });
+    safeMkdirSync(this.publicShabdafunAudioDir);
     for (const bucket of SHABDAFUN_AUDIO_BUCKETS) {
-      fs.mkdirSync(path.join(this.publicShabdafunAudioDir, bucket), { recursive: true });
+      safeMkdirSync(path.join(this.publicShabdafunAudioDir, bucket));
     }
   }
 
@@ -1094,8 +1102,12 @@ export class AudioLibraryStore {
           rootSrc.startsWith(this.publicAudioDir + path.sep) &&
           fs.existsSync(rootSrc)
         ) {
-          fs.mkdirSync(targetDir, { recursive: true });
-          fs.copyFileSync(rootSrc, targetPath);
+          try {
+            safeMkdirSync(targetDir);
+            fs.copyFileSync(rootSrc, targetPath);
+          } catch {
+            // Non-fatal in read-only/non-root shared container
+          }
         }
         if (fs.existsSync(targetPath)) {
           const stat = fs.statSync(targetPath);
@@ -3455,6 +3467,261 @@ export class AudioLibraryStore {
 
     this.persistCatalog();
     return { ok: true, asset };
+  }
+
+  /**
+   * Resolves an uploaded audio filename (e.g. `abhyasa-q-3a04e81a052c-v1.wav`,
+   * `abhyasa-opt-0a3778a96da5.wav`, `p2-vocab-gaja-v2.wav`, or Devanagari text filename)
+   * strictly against existing catalog records without guessing.
+   */
+  findAssetByUploadedFilename(
+    rawFilename: string,
+    sectionHint?: string,
+  ): { asset: AudioAssetRecord; matchedBy: 'id' | 'filename' | 'cacheKey' | 'sourceText' } | null {
+    const safeBase = path.posix.basename(String(rawFilename || '').replace(/\\/g, '/')).trim();
+    if (!safeBase || safeBase.includes('\0') || safeBase.length > 260) return null;
+
+    const ext = path.posix.extname(safeBase);
+    const stemRaw = ext ? safeBase.slice(0, -ext.length) : safeBase;
+    const stemClean = stemRaw.trim();
+    if (!stemClean) return null;
+
+    const stemLower = stemClean.toLowerCase();
+    const idWithoutVersion = stemLower.replace(/-v\d+$/, '');
+    const hintLower = (sectionHint || '').trim().toLowerCase();
+
+    // 1. Exact canonical asset ID match (with or without -vN suffix)
+    const directById =
+      this.getAssetById(stemClean) ??
+      this.getAssetById(stemLower) ??
+      this.getAssetById(idWithoutVersion);
+    if (directById) {
+      return { asset: directById, matchedBy: 'id' };
+    }
+
+    const ciById = this.assets.find(
+      (a) => a.id.toLowerCase() === stemLower || a.id.toLowerCase() === idWithoutVersion,
+    );
+    if (ciById) {
+      return { asset: ciById, matchedBy: 'id' };
+    }
+
+    // 2. Exact filename match
+    const safeLower = safeBase.toLowerCase();
+    const byFilename = this.assets.find(
+      (a) => a.filename && a.filename.toLowerCase() === safeLower,
+    );
+    if (byFilename) {
+      return { asset: byFilename, matchedBy: 'filename' };
+    }
+
+    // 3. Exact cacheKey (or unique >= 12-char hex prefix)
+    if (/^[a-f0-9]{12,64}$/.test(idWithoutVersion)) {
+      const keyMatches = this.assets.filter((a) =>
+        a.cacheKey.toLowerCase().startsWith(idWithoutVersion),
+      );
+      if (keyMatches.length === 1) {
+        return { asset: keyMatches[0], matchedBy: 'cacheKey' };
+      }
+    }
+
+    // 4. Exact normalized Devanagari sourceText match
+    const normalizedText = normalizeSourceText(stemClean);
+    if (normalizedText) {
+      const textMatches = this.assets.filter(
+        (a) => normalizeSourceText(a.sourceText) === normalizedText,
+      );
+      if (textMatches.length === 1) {
+        return { asset: textMatches[0], matchedBy: 'sourceText' };
+      }
+      if (textMatches.length > 1 && hintLower) {
+        const scoped = textMatches.find(
+          (a) =>
+            (a.section || '').toLowerCase().includes(hintLower) ||
+            (a.linkedLesson || '').toLowerCase().includes(hintLower),
+        );
+        if (scoped) {
+          return { asset: scoped, matchedBy: 'sourceText' };
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Validates, matches, and imports a raw audio buffer into the canonical library folder.
+   * Respects overwrite protection for existing and approved recordings, and supports deferred
+   * catalog persistence for fast multi-file/ZIP batches.
+   */
+  bulkImportAudioBuffer(params: {
+    filename: string;
+    data: Buffer;
+    autoApprove?: boolean;
+    overwriteExisting?: boolean;
+    overwriteApproved?: boolean;
+    sectionHint?: string;
+    deferPersist?: boolean;
+  }): {
+    filename: string;
+    status: 'imported' | 'skipped' | 'unmatched' | 'failed';
+    assetId?: string;
+    sourceText?: string;
+    section?: string;
+    matchedBy?: 'id' | 'filename' | 'cacheKey' | 'sourceText';
+    audioVersion?: number;
+    publicUrl?: string | null;
+    reason?: string;
+  } {
+    const safeFilename = path.posix
+      .basename(String(params.filename || '').replace(/\\/g, '/'))
+      .trim();
+
+    if (!safeFilename || safeFilename.includes('\0')) {
+      return { filename: String(params.filename || 'unknown'), status: 'failed', reason: 'Invalid filename.' };
+    }
+
+    const buf = params.data;
+    if (!buf || buf.length < 64 || buf.length > MAX_UPLOAD_BYTES) {
+      return {
+        filename: safeFilename,
+        status: 'failed',
+        reason: 'File must be between 64 bytes and 5 MB.',
+      };
+    }
+
+    const format = detectAudioFormatFromMagicBytes(buf);
+    if (!format) {
+      return {
+        filename: safeFilename,
+        status: 'failed',
+        reason: 'Unsupported or invalid audio binary (expected WAV, MP3, OGG, or M4A).',
+      };
+    }
+
+    const wavInfo = format === 'wav' ? parseWavHeader(buf) : null;
+    if (format === 'wav' && (!wavInfo || !wavInfo.valid)) {
+      return {
+        filename: safeFilename,
+        status: 'failed',
+        reason: wavInfo?.reason || 'Corrupted or empty WAV header.',
+      };
+    }
+
+    const match = this.findAssetByUploadedFilename(safeFilename, params.sectionHint);
+    if (!match) {
+      return {
+        filename: safeFilename,
+        status: 'unmatched',
+        reason: 'No matching ShabdaFun content ID or exact Sanskrit text found in catalog.',
+      };
+    }
+
+    const { asset, matchedBy } = match;
+    if (asset.kind === 'sfx') {
+      return {
+        filename: safeFilename,
+        status: 'skipped',
+        assetId: asset.id,
+        sourceText: asset.sourceText,
+        section: asset.section ?? undefined,
+        matchedBy,
+        reason: 'Protected sound effect asset.',
+      };
+    }
+
+    const existingSafePath = asset.fileLocation
+      ? this.resolveSafeFilePath(asset.fileLocation)
+      : null;
+    const existingOnDisk = Boolean(existingSafePath && fs.existsSync(existingSafePath));
+
+    if (existingOnDisk) {
+      if (asset.approvalStatus === 'approved' && !params.overwriteApproved) {
+        return {
+          filename: safeFilename,
+          status: 'skipped',
+          assetId: asset.id,
+          sourceText: asset.sourceText,
+          section: asset.section ?? undefined,
+          matchedBy,
+          reason: 'Already approved on disk (protected).',
+        };
+      }
+      if (!params.overwriteExisting && !params.overwriteApproved) {
+        return {
+          filename: safeFilename,
+          status: 'skipped',
+          assetId: asset.id,
+          sourceText: asset.sourceText,
+          section: asset.section ?? undefined,
+          matchedBy,
+          reason: 'Already exists on disk (enable overwrite to replace).',
+        };
+      }
+    }
+
+    const now = new Date().toISOString();
+    if (asset.fileLocation) {
+      this.archiveCurrentVersion(asset, now);
+    }
+
+    const nextVersion = asset.audioVersion + 1;
+    const written = this.writeLibraryAudioFile(asset, nextVersion, format, buf);
+
+    asset.audioVersion = nextVersion;
+    asset.fileLocation = written.fileLocation;
+    asset.publicUrl = written.publicUrl;
+    asset.storageFolder = written.storageFolder;
+    asset.filename = written.filename;
+    asset.fileFormat = format;
+    asset.fileSizeBytes = buf.length;
+    asset.durationSec = wavInfo?.valid ? wavInfo.durationSec : null;
+    asset.sampleRate = wavInfo?.valid ? wavInfo.sampleRate : null;
+    asset.generatedAt = now;
+    asset.providerName = 'admin-upload';
+    asset.providerId = 'admin-upload';
+    asset.modelId = 'human-upload';
+    asset.deletedAt = null;
+    asset.deletedBackup = null;
+    asset.resolvedLocale = resolveLocaleForLanguage(asset.languageCode);
+    asset.assetVersionKey = computeVersionedAssetKey({
+      sourceText: asset.sourceText,
+      languageCode: asset.languageCode,
+      kind: asset.kind,
+      providerId: 'admin-upload',
+      modelId: 'human-upload',
+      voiceId: asset.voiceName,
+      pronunciationProfile: asset.pronunciationProfile,
+      audioVersion: nextVersion,
+    });
+    asset.generationStatus = 'uploaded';
+    asset.approvalStatus = params.autoApprove !== false ? 'approved' : 'pending_review';
+    asset.lastVerifiedAt = params.autoApprove !== false ? now : null;
+    asset.lastError = null;
+    asset.updatedAt = now;
+
+    if (!params.deferPersist) {
+      this.persistCatalog();
+    }
+
+    return {
+      filename: safeFilename,
+      status: 'imported',
+      assetId: asset.id,
+      sourceText: asset.sourceText,
+      section: asset.section ?? undefined,
+      matchedBy,
+      audioVersion: nextVersion,
+      publicUrl: written.publicUrl,
+    };
+  }
+
+  /**
+   * Atomically flushes catalog.json and public audio-manifest.json once after a bulk upload batch.
+   */
+  finalizeBulkImport(): ReturnType<AudioLibraryStore['getOverview']> {
+    this.persistCatalog();
+    return this.getOverview();
   }
 
   async adminGenerateOrRegenerate(

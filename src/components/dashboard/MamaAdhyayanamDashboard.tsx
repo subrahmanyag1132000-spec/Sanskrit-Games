@@ -234,9 +234,12 @@ export const MamaAdhyayanamDashboard: React.FC<MamaAdhyayanamDashboardProps> = (
           <p className="text-xs font-bold text-[#1D4ED8] dark:text-[#60A5FA]">
             Personal Sanskrit Learning Dashboard
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white">
-            मम अध्ययनम् — My Sanskrit Study
+          <h1 className="text-3xl sm:text-4xl font-extrabold leading-relaxed">
+            <span lang="sa" className="sf-sanskrit-title">मम अध्ययनम्</span>
           </h1>
+          <p className="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400">
+            My Sanskrit Study
+          </p>
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-xl mx-auto leading-relaxed">
             Sign in or create a child-safe learner account to permanently store every अभ्यासः score, track attempt-by-attempt improvement, resume unfinished exercises on any device, and unlock Sanskrit achievement badges.
           </p>
@@ -290,7 +293,7 @@ export const MamaAdhyayanamDashboard: React.FC<MamaAdhyayanamDashboardProps> = (
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs font-bold text-[#1D4ED8] dark:text-[#60A5FA]">
-                <span className="font-devanagari">मम अध्ययनम्</span>
+                <span lang="sa" className="sf-sanskrit-title-sm font-bold">मम अध्ययनम्</span>
                 <span aria-hidden="true">·</span>
                 <span>{ageMeta.label}</span>
                 <span aria-hidden="true">·</span>
@@ -473,8 +476,8 @@ export const MamaAdhyayanamDashboard: React.FC<MamaAdhyayanamDashboardProps> = (
       <section className="space-y-3.5">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
           <div>
-            <h2 className="font-display text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
-              All अभ्यासाः — Progress
+            <h2 className="text-xl sm:text-2xl font-extrabold leading-relaxed">
+              <span lang="sa" className="sf-sanskrit-title-sm">सर्वे अभ्यासाः</span>
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
               Best score, latest score, and instant resume across all 4 sections.
@@ -719,8 +722,8 @@ export const MamaAdhyayanamDashboard: React.FC<MamaAdhyayanamDashboardProps> = (
       <section className="bevel-highlight bg-white dark:bg-[#182030] border border-slate-200/90 dark:border-slate-700/80 rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
-              Recent Activities &amp; Permanent Attempt History
+            <h2 className="text-lg font-extrabold leading-relaxed">
+              <span lang="sa" className="sf-sanskrit-title-sm">प्रयत्नेतिहासः</span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Every attempt is preserved permanently — retrying an exercise never deletes previous scores.
@@ -829,9 +832,10 @@ export const MamaAdhyayanamDashboard: React.FC<MamaAdhyayanamDashboardProps> = (
       <section className="bevel-highlight bg-white dark:bg-[#182030] border border-slate-200/90 dark:border-slate-700/80 rounded-3xl p-5 sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-              <Mic className="w-5 h-5 text-rose-500" />
-              Pronunciation Assessment History ({pronunciationHistory.length})
+            <h2 className="text-lg font-extrabold flex items-center gap-2 leading-relaxed">
+              <Mic className="w-5 h-5 text-rose-500 shrink-0" />
+              <span lang="sa" className="sf-sanskrit-title-sm">उच्चारणपरीक्षेतिहासः</span>
+              <span className="text-sm font-bold text-slate-500 dark:text-slate-400 tabular-nums">({pronunciationHistory.length})</span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Every spoken Sanskrit attempt is synced to your Google account across devices.

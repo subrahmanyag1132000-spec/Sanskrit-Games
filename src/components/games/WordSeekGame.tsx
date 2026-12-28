@@ -352,8 +352,9 @@ export const WordSeekGame: React.FC<WordSeekGameProps> = ({ onComplete }) => {
               <p className="text-xs sm:text-sm font-medium text-teal-700">
                 Word Search <span aria-hidden="true">·</span> Up to 9 Hidden Words <span aria-hidden="true">·</span> Owl Hints
               </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">
-                Shabda Khoj <span className="font-devanagari font-semibold text-teal-700 text-xl sm:text-2xl ml-1">शब्द खोज</span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold mt-1 leading-relaxed flex flex-wrap items-baseline gap-2">
+                <span lang="sa" className="sf-sanskrit-title">शब्दान्वेषणम्</span>
+                <span className="font-display text-sm sm:text-base font-semibold text-slate-500">Shabda Khoj</span>
               </h2>
               <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
                 Join Uluka the Owl to spot hidden Sanskrit words tucked Across and Down in the treasure grid! Tap the first tile and last tile of each word to collect it.
@@ -588,7 +589,9 @@ export const WordSeekGame: React.FC<WordSeekGameProps> = ({ onComplete }) => {
         {/* Hidden Words Checklist */}
         <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-5 space-y-3">
           <div>
-            <h3 className="font-display text-lg sm:text-xl font-bold text-slate-900">Hidden Words</h3>
+            <h3 className="text-lg sm:text-xl font-bold leading-relaxed">
+              <span lang="sa" className="sf-sanskrit-title-sm">गूढपदानि</span>
+            </h3>
             <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
               Tap the speaker to hear any Sanskrit word out loud
             </p>

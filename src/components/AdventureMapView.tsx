@@ -87,14 +87,14 @@ export const AdventureMapView: React.FC<AdventureMapViewProps> = ({
           <div className="space-y-1.5 max-w-2xl">
             <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold text-[#15803D] dark:text-emerald-300">
               <Compass className="w-4 h-4 text-[#15803D] dark:text-emerald-400" />
-              <span>संस्कृत साहस-मानचित्रम्</span>
+              <span>Manduka’s Adventure Map</span>
               <span aria-hidden="true">·</span>
               <span>
                 {completedCount}/{ADVENTURE_REALMS.length} Realms Conquered
               </span>
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white leading-tight">
-              Manduka’s Sanskrit Adventure Map
+            <h1 className="text-2xl sm:text-3xl font-extrabold leading-relaxed mt-0.5">
+              <span lang="sa" className="sf-sanskrit-title">साहसमानचित्रम्</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Journey across six magical Sanskrit learning realms! Unlock new realms automatically with Stars or open them early with Gold Coins.
@@ -249,16 +249,21 @@ export const AdventureMapView: React.FC<AdventureMapViewProps> = ({
                   <div className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 truncate">
                     {realm.environmentTag}
                   </div>
-                  <div className="flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-0.5">
-                    <h2 className="font-display text-sm sm:text-lg font-extrabold text-slate-900 dark:text-white leading-snug">
-                      {realm.title}
+                  <div className="flex flex-col gap-0.5">
+                    <h2 className="text-sm sm:text-lg font-extrabold leading-relaxed">
+                      <span
+                        lang="sa"
+                        className={
+                          unlocked
+                            ? 'sf-sanskrit-title-sm'
+                            : 'font-devanagari text-slate-500 dark:text-slate-400'
+                        }
+                      >
+                        {realm.sanskritName}
+                      </span>
                     </h2>
-                    <span
-                      className={`font-devanagari text-xs sm:text-sm font-bold shrink-0 ${
-                        unlocked ? style.accentText : 'text-slate-400 dark:text-slate-500'
-                      }`}
-                    >
-                      {realm.sanskritName}
+                    <span className="font-display text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      {realm.title}
                     </span>
                   </div>
                   <p className="hidden sm:line-clamp-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-snug">

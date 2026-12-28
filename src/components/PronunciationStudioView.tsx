@@ -577,10 +577,10 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
           <p className="text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-400">
-            वाक्-अभ्यासः <span aria-hidden="true">·</span> {practicedWordIds.length} Sanskrit words spoken accurately
+            Pronunciation Studio <span aria-hidden="true">·</span> {practicedWordIds.length} Sanskrit words spoken accurately
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5">
-            Sanskrit Pronunciation Studio
+          <h1 className="text-2xl sm:text-3xl font-extrabold mt-1 leading-relaxed">
+            <span lang="sa" className="sf-sanskrit-title">वाक्-अभ्यासः</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 max-w-2xl">
             Listen to our studio Sanskrit teacher, speak clearly into your microphone, and get real feedback on vowel length, visarga, and syllables!

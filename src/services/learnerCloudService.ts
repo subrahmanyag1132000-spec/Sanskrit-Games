@@ -26,7 +26,6 @@ import {
   type AbhyasaExercise,
   type AbhyasaTopicId,
 } from '../../shared/abhyasaTypes';
-import { createSeedAbhyasaExercises } from '../../shared/abhyasaSeedData';
 import {
   calculateAccuracyPercent,
   computeUpdatedStreak,
@@ -936,6 +935,7 @@ export async function finalizeAndPersistAttempt(
 
   // 2. Atomically lock the attempt and merge verified totals inside a Firestore transaction
   // Prevents simultaneous multi-device logins from overwriting each other or double-counting retries!
+  const { createSeedAbhyasaExercises } = await import('../../shared/abhyasaSeedData');
   const seedExercises = createSeedAbhyasaExercises();
   const exerciseMeta = seedExercises.find((e) => e.id === payload.exerciseId);
   const nowIso = new Date().toISOString();
@@ -1764,6 +1764,7 @@ export async function fetchAdminLearnerAnalytics(): Promise<AdminLearnerAnalytic
     });
 
     // Learners who have not yet completed all published curriculum exercises
+    const { createSeedAbhyasaExercises } = await import('../../shared/abhyasaSeedData');
     const publishedIds = new Set(
       createSeedAbhyasaExercises()
         .filter((ex) => ex.status === 'published')

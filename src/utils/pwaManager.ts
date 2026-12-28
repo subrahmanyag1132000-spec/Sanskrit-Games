@@ -1,4 +1,16 @@
 import { registerSW } from 'virtual:pwa-register';
+import {
+  clearPendingUpdateRecord,
+  evaluatePendingUpdateOnBoot,
+  getRunningAppVersion,
+  isNewerBuildAvailable,
+  parseVersionManifest,
+  readPendingUpdateRecord,
+  shouldDeleteCacheOnAppUpdate,
+  VERSION_CHECK_INTERVAL_MS,
+  writePendingUpdateRecord,
+  type AppVersionManifest,
+} from './appVersion';
 
 export interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -12,16 +24,27 @@ export type PWAInstallStatus =
   | 'installed'
   | 'dismissed';
 
+export type PWAUpdateStatus = 'idle' | 'available' | 'updating' | 'failed';
+
 export interface PWASnapshot {
   isInstallable: boolean;
   isInstalled: boolean;
   isIOS: boolean;
   isAndroid: boolean;
   isEmbedded: boolean;
+  isInAppBrowser: boolean;
   installStatus: PWAInstallStatus;
+  /** True whenever a newer deployed build OR a waiting Service Worker requires a mandatory update */
   needRefresh: boolean;
   offlineReady: boolean;
   isUpdating: boolean;
+  updateStatus: PWAUpdateStatus;
+  updateError: string | null;
+  isOnline: boolean;
+  currentVersion: string;
+  currentBuildId: string;
+  latestVersion: string | null;
+  latestBuildId: string | null;
 }
 
 declare global {
@@ -33,11 +56,15 @@ declare global {
 
 type Listener = () => void;
 
+const runningVersion = getRunningAppVersion();
 const listeners = new Set<Listener>();
 let initialized = false;
 let deferredPrompt: BeforeInstallPromptEvent | null = null;
 let updateSWFn: ((reloadPage?: boolean) => Promise<void>) | null = null;
+let swRegistration: ServiceWorkerRegistration | null = null;
 let reloadInitiated = false;
+let versionCheckInFlight: Promise<boolean> | null = null;
+let lastVersionCheckAt = 0;
 
 let snapshot: PWASnapshot = {
   isInstallable: false,
@@ -45,10 +72,18 @@ let snapshot: PWASnapshot = {
   isIOS: false,
   isAndroid: false,
   isEmbedded: false,
+  isInAppBrowser: false,
   installStatus: 'idle',
   needRefresh: false,
   offlineReady: false,
   isUpdating: false,
+  updateStatus: 'idle',
+  updateError: null,
+  isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
+  currentVersion: runningVersion.version,
+  currentBuildId: runningVersion.buildId,
+  latestVersion: null,
+  latestBuildId: null,
 };
 
 function emitChange(): void {
@@ -81,18 +116,236 @@ function detectStandalone(): boolean {
 }
 
 /**
- * Initializes PWA install-prompt capture and safe, prompt-driven Service Worker updates.
+ * Fetches the live deployed build manifest directly from the network (never cached).
+ * Tries /version.json first, then /api/app-version as fallback.
+ */
+async function fetchLiveVersionManifest(timeoutMs = 7000): Promise<AppVersionManifest | null> {
+  if (typeof window === 'undefined') return null;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return null;
+  }
+
+  const endpoints = ['/version.json', '/api/app-version'];
+  for (const basePath of endpoints) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const url = `${basePath}?_t=${Date.now()}`;
+      const res = await fetch(url, {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'same-origin',
+        headers: {
+          Accept: 'application/json',
+          'Cache-Control': 'no-cache',
+        },
+        signal: controller?.signal,
+      });
+      if (!res.ok) continue;
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('json')) continue;
+      const data = (await res.json()) as unknown;
+      const parsed = parseVersionManifest(data);
+      if (parsed) return parsed;
+    } catch {
+      // Try next endpoint or fail cleanly
+    } finally {
+      if (timer !== null) window.clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
+/**
+ * Checks both the live deployed /version.json manifest AND any waiting Service Worker.
+ * Safe to invoke repeatedly — deduplicates concurrent checks.
+ */
+export async function checkForAppUpdate(options?: { force?: boolean }): Promise<boolean> {
+  if (typeof window === 'undefined') return false;
+  if (versionCheckInFlight) return versionCheckInFlight;
+
+  const now = Date.now();
+  if (!options?.force && now - lastVersionCheckAt < 10_000) {
+    return snapshot.needRefresh;
+  }
+  lastVersionCheckAt = now;
+
+  versionCheckInFlight = (async () => {
+    try {
+      // 1. Trigger a Service Worker update probe in parallel when registered
+      if (swRegistration) {
+        try {
+          await swRegistration.update();
+          if (swRegistration.waiting) {
+            patchSnapshot({
+              needRefresh: true,
+              updateStatus: snapshot.isUpdating ? 'updating' : 'available',
+            });
+          }
+        } catch {
+          // Offline or transient SW check failure — never crash
+        }
+      }
+
+      // 2. Compare deployed version manifest with the running bundle's buildId
+      const remote = await fetchLiveVersionManifest();
+      if (!remote) {
+        return snapshot.needRefresh;
+      }
+
+      if (isNewerBuildAvailable(runningVersion.buildId, remote)) {
+        patchSnapshot({
+          needRefresh: true,
+          latestVersion: remote.version,
+          latestBuildId: remote.buildId,
+          updateStatus: snapshot.isUpdating
+            ? 'updating'
+            : snapshot.updateStatus === 'failed'
+              ? 'failed'
+              : 'available',
+        });
+        return true;
+      }
+
+      // Running build matches live server AND no waiting SW exists -> verified up-to-date
+      if (!swRegistration?.waiting) {
+        clearPendingUpdateRecord();
+        if (snapshot.needRefresh) {
+          patchSnapshot({
+            needRefresh: false,
+            isUpdating: false,
+            updateStatus: 'idle',
+            updateError: null,
+            latestVersion: remote.version,
+            latestBuildId: remote.buildId,
+          });
+        } else {
+          patchSnapshot({
+            latestVersion: remote.version,
+            latestBuildId: remote.buildId,
+          });
+        }
+      }
+
+      return snapshot.needRefresh;
+    } finally {
+      versionCheckInFlight = null;
+    }
+  })();
+
+  return versionCheckInFlight;
+}
+
+/**
+ * Clears ONLY obsolete application shell caches while strictly preserving:
+ * - VEXYL audio recordings (`shabdafun-sw-vexyl-audio-*`)
+ * - Vocabulary animations & static images
+ * - Google Fonts
+ * - Firebase Auth & Firestore IndexedDB stores
+ * - All localStorage learner progress & preferences
+ */
+async function clearObsoleteAppShellCaches(): Promise<void> {
+  if (typeof window === 'undefined' || !('caches' in window)) return;
+  try {
+    const cacheNames = await window.caches.keys();
+    await Promise.all(
+      cacheNames
+        .filter((name) => shouldDeleteCacheOnAppUpdate(name))
+        .map((name) => window.caches.delete(name).catch(() => false)),
+    );
+  } catch {
+    // Non-fatal: SW activation & reload still proceed
+  }
+}
+
+/**
+ * Ensures '/' is present in the page runtime cache after Service Worker registration so
+ * reopening a freshly installed Android PWA offline succeeds without a blank screen.
+ */
+async function warmOfflineStartPage(): Promise<void> {
+  if (typeof window === 'undefined' || !('caches' in window)) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  try {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), 8000) : null;
+    try {
+      const res = await fetch('/', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-cache',
+        headers: { Accept: 'text/html' },
+        signal: controller?.signal,
+      });
+      const ct = res.headers.get('content-type') || '';
+      if (res.ok && !res.redirected && ct.includes('text/html')) {
+        const cache = await window.caches.open('shabdafun-sw-pages-v3');
+        await cache.put('/', res.clone());
+      }
+    } finally {
+      if (timer !== null) window.clearTimeout(timer);
+    }
+  } catch {
+    // Non-fatal: normal navigation runtime caching remains active
+  }
+}
+
+/**
+ * Waits briefly for a waiting Service Worker to take control via `controllerchange`,
+ * never hanging indefinitely if no SW is controlling the page.
+ */
+function waitForServiceWorkerControllerChange(timeoutMs = 2600): Promise<boolean> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    return Promise.resolve(false);
+  }
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const done = (changed: boolean) => {
+      if (settled) return;
+      settled = true;
+      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      window.clearTimeout(timer);
+      resolve(changed);
+    };
+    const onControllerChange = () => done(true);
+    const timer = window.setTimeout(() => done(false), timeoutMs);
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange, { once: true });
+  });
+}
+
+/**
+ * Initializes PWA install-prompt capture, safe prompt-driven Service Worker updates,
+ * and automatic production version checking.
  * Safe to call multiple times (runs once per page lifetime).
  */
 export function initPWAManager(): void {
   if (initialized || typeof window === 'undefined') return;
   initialized = true;
 
+  // Verify whether a previous Update Now reload succeeded or hit a cache loop
+  const pendingBoot = readPendingUpdateRecord();
+  const bootEval = evaluatePendingUpdateOnBoot(runningVersion.buildId, pendingBoot, Date.now());
+  if (bootEval === 'verified') {
+    clearPendingUpdateRecord();
+  } else if (bootEval === 'loop_blocked' && pendingBoot) {
+    // Never auto-reload in a loop; keep the mandatory modal open with a clear retry message
+    patchSnapshot({
+      needRefresh: true,
+      latestBuildId: pendingBoot.targetBuildId,
+      updateStatus: 'failed',
+      updateError:
+        'Your device is still loading the previous version. Check your internet connection and tap Retry Update.',
+    });
+  }
+
   const ua = window.navigator.userAgent.toLowerCase();
   const isIOS =
     /iphone|ipad|ipod/.test(ua) ||
     (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
   const isAndroid = /android/.test(ua);
+  const isInAppBrowser =
+    /(whatsapp|instagram|fban|fbav|fb_iab|line\/|snapchat|tiktok|bytedance|micromessenger|gsa\/)/i.test(
+      ua,
+    ) || (isAndroid && /; wv\)/i.test(ua));
 
   let isEmbedded = false;
   try {
@@ -101,7 +354,6 @@ export function initPWAManager(): void {
     isEmbedded = true;
   }
 
-  // Pick up any beforeinstallprompt captured in index.html before React booted
   if (window.__sfDeferredInstallPrompt) {
     deferredPrompt = window.__sfDeferredInstallPrompt;
   }
@@ -111,12 +363,13 @@ export function initPWAManager(): void {
     isIOS,
     isAndroid,
     isEmbedded,
+    isInAppBrowser,
+    isOnline: window.navigator.onLine,
     isInstalled: initiallyInstalled,
     isInstallable: Boolean(deferredPrompt) && !initiallyInstalled,
     installStatus: initiallyInstalled ? 'installed' : 'idle',
   });
 
-  // Also check installed related apps on Android Chrome when available
   const navWithRelated = window.navigator as Navigator & {
     getInstalledRelatedApps?: () => Promise<Array<{ platform?: string; url?: string }>>;
   };
@@ -179,25 +432,48 @@ export function initPWAManager(): void {
     });
   };
 
+  const handleOnline = () => {
+    patchSnapshot({
+      isOnline: true,
+      updateError: snapshot.needRefresh ? null : snapshot.updateError,
+      updateStatus:
+        snapshot.needRefresh && snapshot.updateStatus === 'failed'
+          ? 'available'
+          : snapshot.updateStatus,
+    });
+    // Automatically retry version check the moment connectivity returns
+    void checkForAppUpdate({ force: true });
+  };
+
+  const handleOffline = () => {
+    patchSnapshot({ isOnline: false });
+  };
+
   window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
   window.addEventListener('appinstalled', handleAppInstalled);
   window.addEventListener('shabdafun:pwa-prompt-ready', syncEarlyPrompt);
   window.addEventListener('shabdafun:pwa-installed', handleAppInstalled);
+  window.addEventListener('online', handleOnline);
+  window.addEventListener('offline', handleOffline);
   standaloneQuery?.addEventListener?.('change', handleStandaloneChange);
 
-  // Register Service Worker in safe prompt mode (ZERO automatic reload loops)
+  // Register Service Worker in strict prompt mode (ZERO silent reload loops, ZERO mixed chunks)
   updateSWFn = registerSW({
     immediate: true,
     onNeedRefresh() {
-      // Show a safe user-triggered update banner instead of interrupting or reload-looping
-      patchSnapshot({ needRefresh: true });
+      patchSnapshot({
+        needRefresh: true,
+        updateStatus: snapshot.isUpdating ? 'updating' : 'available',
+      });
     },
     onNeedReload() {
-      // Only reload if the user explicitly tapped "Update Now" (guards against reload loops)
       if (reloadInitiated) {
         window.location.reload();
       } else {
-        patchSnapshot({ needRefresh: true });
+        patchSnapshot({
+          needRefresh: true,
+          updateStatus: 'available',
+        });
       }
     },
     onOfflineReady() {
@@ -205,22 +481,61 @@ export function initPWAManager(): void {
     },
     onRegisteredSW(_swUrl, registration) {
       if (!registration) return;
-      // Check for waiting updates gently on startup and when returning to foreground (>= 5 min throttle)
-      void registration.update().catch(() => {});
-      if (typeof document !== 'undefined') {
-        let lastCheckAt = Date.now();
-        document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState !== 'visible') return;
-          const now = Date.now();
-          if (now - lastCheckAt < 5 * 60 * 1000) return;
-          lastCheckAt = now;
-          void registration.update().catch(() => {});
+      swRegistration = registration;
+
+      if (registration.waiting) {
+        patchSnapshot({
+          needRefresh: true,
+          updateStatus: snapshot.isUpdating ? 'updating' : 'available',
         });
       }
+
+      registration.addEventListener('updatefound', () => {
+        const installing = registration.installing;
+        if (!installing) return;
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+            patchSnapshot({
+              needRefresh: true,
+              updateStatus: snapshot.isUpdating ? 'updating' : 'available',
+            });
+          }
+        });
+      });
+
+      void registration.update().catch(() => {});
+      void warmOfflineStartPage();
     },
     onRegisterError(error) {
       console.warn('[ShabdaFun PWA] Service worker registration error:', error);
     },
+  });
+
+  // Check immediately on app open
+  void checkForAppUpdate({ force: true });
+
+  // Periodic background version check while the app is open (every 60 seconds when visible)
+  window.setInterval(() => {
+    if (document.visibilityState === 'hidden') return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    void checkForAppUpdate();
+  }, VERSION_CHECK_INTERVAL_MS);
+
+  // Check immediately whenever the learner returns to the app (Android PWA resume, tab switch, bfcache)
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        void checkForAppUpdate();
+      }
+    });
+  }
+  window.addEventListener('focus', () => {
+    void checkForAppUpdate();
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+      void checkForAppUpdate({ force: true });
+    }
   });
 }
 
@@ -237,14 +552,12 @@ export function subscribePWA(listener: Listener): () => void {
 
 /**
  * Prompts the native Chrome/Edge PWA installation dialog.
- * Never fabricates an "installed" state until the browser confirms via appinstalled / standalone.
  */
 export async function triggerPWAInstall(): Promise<'accepted' | 'dismissed' | 'unavailable'> {
   if (!deferredPrompt) {
     return 'unavailable';
   }
   const activePrompt = deferredPrompt;
-  // A BeforeInstallPromptEvent can only be prompted once
   deferredPrompt = null;
   window.__sfDeferredInstallPrompt = null;
   patchSnapshot({
@@ -256,7 +569,6 @@ export async function triggerPWAInstall(): Promise<'accepted' | 'dismissed' | 'u
     await activePrompt.prompt();
     const { outcome } = await activePrompt.userChoice;
     if (outcome === 'accepted') {
-      // Wait honestly for Chrome's `appinstalled` event rather than faking immediate completion
       patchSnapshot({
         installStatus: snapshot.isInstalled ? 'installed' : 'accepted-pending',
       });
@@ -271,26 +583,97 @@ export async function triggerPWAInstall(): Promise<'accepted' | 'dismissed' | 'u
 }
 
 /**
- * Safely activates a waiting Service Worker update ONLY when explicitly triggered by the user.
+ * Downloads & activates the latest ShabdaFun version cleanly:
+ * 1. Verifies network reachability first (never falsely reports success when offline).
+ * 2. Updates & activates any waiting Service Worker safely.
+ * 3. Clears ONLY obsolete application shell caches (never deletes audio, IndexedDB, or learner data).
+ * 4. Reloads cleanly to run and verify the newly deployed version.
  */
 export async function applyPendingPWAUpdate(): Promise<void> {
-  if (reloadInitiated || !updateSWFn) return;
+  if (reloadInitiated) return;
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    patchSnapshot({
+      isOnline: false,
+      isUpdating: false,
+      updateStatus: 'failed',
+      updateError:
+        'An internet connection is required to download the new version. Connect to the internet and tap Retry Update.',
+    });
+    return;
+  }
+
   reloadInitiated = true;
-  patchSnapshot({ isUpdating: true });
+  patchSnapshot({
+    isUpdating: true,
+    updateStatus: 'updating',
+    updateError: null,
+  });
+
   try {
-    await updateSWFn(true);
-    // Fallback if controllerchange/onNeedReload already activated cleanly
-    window.setTimeout(() => {
-      if (snapshot.isUpdating) {
-        window.location.reload();
+    // 1. Verify the server is reachable and fetch the latest deployed build manifest
+    const liveManifest = await fetchLiveVersionManifest(8000);
+    if (!liveManifest && !swRegistration?.waiting) {
+      throw new Error('offline-or-unreachable');
+    }
+
+    const targetBuildId = liveManifest?.buildId ?? snapshot.latestBuildId ?? null;
+
+    // 2. Record pending update attempt with loop guard before reloading
+    const existingPending = readPendingUpdateRecord();
+    const now = Date.now();
+    const sameWindow =
+      existingPending &&
+      existingPending.targetBuildId === targetBuildId &&
+      now - existingPending.attemptedAt <= 20_000;
+    writePendingUpdateRecord({
+      fromBuildId: runningVersion.buildId,
+      targetBuildId,
+      attemptedAt: now,
+      reloadCount: sameWindow ? existingPending.reloadCount + 1 : 1,
+    });
+
+    // 3. Refresh Service Worker registration and activate waiting worker if present
+    let controllerChangedPromise: Promise<boolean> | null = null;
+    if (swRegistration) {
+      try {
+        await swRegistration.update();
+      } catch {
+        // Proceed with existing waiting worker or cache cleanup
       }
-    }, 1500);
+
+      if (swRegistration.waiting) {
+        controllerChangedPromise = waitForServiceWorkerControllerChange(2500);
+        if (updateSWFn) {
+          await updateSWFn(false).catch(() => {});
+        }
+        try {
+          swRegistration.waiting?.postMessage({ type: 'SKIP_WAITING' });
+        } catch {
+          // ignore
+        }
+      }
+    } else if (updateSWFn) {
+      controllerChangedPromise = waitForServiceWorkerControllerChange(1800);
+      await updateSWFn(false).catch(() => {});
+    }
+
+    // 4. Clear ONLY obsolete app-shell caches (preserving VEXYL audio, images, IndexedDB & Firebase Auth)
+    await clearObsoleteAppShellCaches();
+
+    if (controllerChangedPromise) {
+      await controllerChangedPromise;
+    }
+
+    // 5. Reload cleanly into the newly deployed version
+    window.location.reload();
   } catch {
     reloadInitiated = false;
-    patchSnapshot({ isUpdating: false });
+    patchSnapshot({
+      isUpdating: false,
+      updateStatus: 'failed',
+      updateError:
+        'An internet connection is required to download the new version. Please check your connection and tap Retry Update.',
+    });
   }
-}
-
-export function dismissPWAUpdateBanner(): void {
-  patchSnapshot({ needRefresh: false });
 }

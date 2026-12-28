@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { onIdTokenChanged, type User } from 'firebase/auth';
-import { auth, BOOTSTRAPPED_ADMIN_EMAIL } from '../firebase';
+import { auth, BOOTSTRAPPED_ADMIN_EMAIL, TEMPORARY_DEVELOPER_EMAIL } from '../firebase';
 import { useLearnerAuth } from './LearnerAuthContext';
 import type {
   ContextualEditTarget,
@@ -9,6 +9,10 @@ import type {
 } from '../../shared/contextualMediaTypes';
 import { refreshDevVoiceManifest } from '../utils/audioAssetManager';
 import type { GlobalAudioSettings } from '../../shared/developerTypes';
+import type {
+  DeveloperRole,
+  TempDeveloperAccessEvaluation,
+} from '../../shared/tempDeveloperTypes';
 import {
   applySavedGlobalAmbientSettings,
   setAmbientDeveloperWriteAuthorized,
@@ -21,6 +25,7 @@ import {
 interface VerifiedDeveloperAccount {
   uid: string;
   email: string;
+  role: DeveloperRole;
 }
 
 export interface DeveloperAudioNotification {
@@ -36,13 +41,22 @@ export interface DeveloperAudioNotification {
 }
 
 interface DeveloperModeContextValue {
-  /** Strictly true ONLY after backend verifies Google Sign-In Firebase ID token for subrahmanyag2000@gmail.com */
+  /** Strictly true ONLY after backend verifies Google Sign-In Firebase ID token for SUPER_ADMIN (subrahmanyag2000@gmail.com) */
   isDeveloperAuthenticated: boolean;
+  /** Explicit alias for SUPER_ADMIN owner role */
+  isSuperAdmin: boolean;
+  /** Strictly true ONLY after backend verifies Google Sign-In Firebase ID token for TEMPORARY_DEVELOPER (rimpacsumsp@gmail.com) */
+  isTemporaryDeveloper: boolean;
+  /** Verified server role */
+  developerRole: DeveloperRole | null;
+  /** Live policy evaluation (active / revoked / expired / disabled) for Temporary Developer */
+  tempAccessEvaluation: TempDeveloperAccessEvaluation | null;
   /** True while verifying the current Google Sign-In session against the backend */
   isVerifyingDeveloper: boolean;
   developerEmail: string | null;
   developerUid: string | null;
   recycleBinCount: number;
+  pendingApprovalCount: number;
   overrides: Record<string, ContextualMediaOverride>;
   getItemOverride: (itemKey: string) => ContextualMediaOverride | null;
   editTarget: ContextualEditTarget | null;
@@ -51,8 +65,20 @@ interface DeveloperModeContextValue {
   showRecycleBinModal: boolean;
   openRecycleBin: () => void;
   closeRecycleBin: () => void;
+  showBulkAudioModal: boolean;
+  openBulkAudioUploader: () => void;
+  closeBulkAudioUploader: () => void;
+  showStagingWorkspace: boolean;
+  openStagingWorkspace: () => void;
+  closeStagingWorkspace: () => void;
+  showOwnerApprovalDashboard: boolean;
+  openOwnerApprovalDashboard: () => void;
+  closeOwnerApprovalDashboard: () => void;
   logoutDeveloper: () => Promise<void>;
+  /** Auth headers strictly for SUPER_ADMIN routes */
   authHeaders: () => Record<string, string>;
+  /** Auth headers for verified SUPER_ADMIN or TEMPORARY_DEVELOPER staging routes */
+  stagingAuthHeaders: () => Record<string, string>;
   handleUnauthorized: () => void;
   applyOverrideUpdate: (
     itemKey: string,
@@ -61,9 +87,10 @@ interface DeveloperModeContextValue {
   ) => Promise<void>;
   refreshContextualMedia: () => Promise<void>;
   refreshRecycleBinCount: () => Promise<void>;
+  refreshPendingApprovalCount: () => Promise<void>;
   refreshGlobalAudioSettings: () => Promise<void>;
   saveGlobalAudioSettings: (next: Omit<GlobalAudioSettings, 'updatedAt'>) => Promise<boolean>;
-  // Developer-only audio background notifications (never populated for learners)
+  // Developer-only audio background notifications (never populated for learners or temporary developers)
   audioNotifications: DeveloperAudioNotification[];
   unreadAudioNotifications: number;
   webPushConfigured: boolean;
@@ -79,9 +106,11 @@ const DeveloperModeContext = createContext<DeveloperModeContextValue | null>(nul
 function isCandidateAuthorizedGoogleUser(user: User | null): boolean {
   if (!user || !user.emailVerified || !user.email) return false;
   const hasGoogleProvider = user.providerData.some((p) => p.providerId === 'google.com');
+  if (!hasGoogleProvider) return false;
+  const email = user.email.trim().toLowerCase();
   return (
-    hasGoogleProvider &&
-    user.email.trim().toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()
+    email === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() ||
+    email === TEMPORARY_DEVELOPER_EMAIL.toLowerCase()
   );
 }
 
@@ -95,11 +124,17 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const [overrides, setOverrides] = useState<Record<string, ContextualMediaOverride>>({});
   const [recycleBinCount, setRecycleBinCount] = useState<number>(0);
+  const [pendingApprovalCount, setPendingApprovalCount] = useState<number>(0);
+  const [tempAccessEvaluation, setTempAccessEvaluation] =
+    useState<TempDeveloperAccessEvaluation | null>(null);
 
   const [editTarget, setEditTarget] = useState<ContextualEditTarget | null>(null);
   const [showRecycleBinModal, setShowRecycleBinModal] = useState<boolean>(false);
+  const [showBulkAudioModal, setShowBulkAudioModal] = useState<boolean>(false);
+  const [showStagingWorkspace, setShowStagingWorkspace] = useState<boolean>(false);
+  const [showOwnerApprovalDashboard, setShowOwnerApprovalDashboard] = useState<boolean>(false);
 
-  // Developer-only background audio notification state (NEVER active for learners)
+  // Developer-only background audio notification state (NEVER active for learners or temporary developers)
   const [audioNotifications, setAudioNotifications] = useState<DeveloperAudioNotification[]>([]);
   const [unreadAudioNotifications, setUnreadAudioNotifications] = useState<number>(0);
   const [webPushConfigured, setWebPushConfigured] = useState<boolean>(false);
@@ -116,15 +151,26 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const verifySeqRef = useRef<number>(0);
 
-  const isDeveloperAuthenticated = Boolean(firebaseIdToken && verifiedDeveloper);
+  // CRITICAL: isDeveloperAuthenticated stays strictly SUPER_ADMIN ONLY so zero owner controls render for TEMPORARY_DEVELOPER
+  const isSuperAdmin = Boolean(firebaseIdToken && verifiedDeveloper?.role === 'SUPER_ADMIN');
+  const isDeveloperAuthenticated = isSuperAdmin;
+  const isTemporaryDeveloper = Boolean(
+    firebaseIdToken && verifiedDeveloper?.role === 'TEMPORARY_DEVELOPER',
+  );
+  const developerRole: DeveloperRole | null = verifiedDeveloper?.role ?? null;
 
   const clearDeveloperSession = useCallback(() => {
     setFirebaseIdToken(null);
     setVerifiedDeveloper(null);
+    setTempAccessEvaluation(null);
     setIsVerifyingDeveloper(false);
     setRecycleBinCount(0);
+    setPendingApprovalCount(0);
     setEditTarget(null);
     setShowRecycleBinModal(false);
+    setShowBulkAudioModal(false);
+    setShowStagingWorkspace(false);
+    setShowOwnerApprovalDashboard(false);
     setAudioNotifications([]);
     setUnreadAudioNotifications(0);
     setActiveDevToast(null);
@@ -133,6 +179,11 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const authHeaders = useCallback((): Record<string, string> => {
+    if (!firebaseIdToken || verifiedDeveloper?.role !== 'SUPER_ADMIN') return {};
+    return { Authorization: `Bearer ${firebaseIdToken}` };
+  }, [firebaseIdToken, verifiedDeveloper]);
+
+  const stagingAuthHeaders = useCallback((): Record<string, string> => {
     if (!firebaseIdToken || !verifiedDeveloper) return {};
     return { Authorization: `Bearer ${firebaseIdToken}` };
   }, [firebaseIdToken, verifiedDeveloper]);
@@ -174,13 +225,21 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
 
           const data = (await res.json()) as {
             authorized?: boolean;
+            role?: DeveloperRole;
             uid?: string;
             email?: string;
+            tempAccessEvaluation?: TempDeveloperAccessEvaluation;
           };
 
-          if (data.authorized === true && data.uid === user.uid && typeof data.email === 'string') {
+          if (
+            data.authorized === true &&
+            data.uid === user.uid &&
+            typeof data.email === 'string' &&
+            (data.role === 'SUPER_ADMIN' || data.role === 'TEMPORARY_DEVELOPER')
+          ) {
             setFirebaseIdToken(token);
-            setVerifiedDeveloper({ uid: data.uid, email: data.email });
+            setVerifiedDeveloper({ uid: data.uid, email: data.email, role: data.role });
+            setTempAccessEvaluation(data.tempAccessEvaluation ?? null);
             setIsVerifyingDeveloper(false);
           } else {
             clearDeveloperSession();
@@ -200,8 +259,13 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
   }, [clearDeveloperSession]);
 
   const refreshContextualMedia = useCallback(async () => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), 10_000) : null;
     try {
-      const res = await fetch('/api/contextual-media/manifest', { cache: 'no-store' });
+      const res = await fetch('/api/contextual-media/manifest', {
+        cache: 'no-store',
+        signal: controller?.signal,
+      });
       if (res.ok) {
         const data = (await res.json()) as ContextualMediaManifestResponse;
         if (data && data.overrides && typeof data.overrides === 'object') {
@@ -210,12 +274,14 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     } catch {
       // Non-fatal offline/network fallback
+    } finally {
+      if (timer !== null) window.clearTimeout(timer);
     }
     await refreshDevVoiceManifest();
   }, []);
 
   const refreshRecycleBinCount = useCallback(async () => {
-    if (!firebaseIdToken || !verifiedDeveloper) {
+    if (!firebaseIdToken || verifiedDeveloper?.role !== 'SUPER_ADMIN') {
       setRecycleBinCount(0);
       return;
     }
@@ -236,6 +302,29 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
       // Ignore transient network errors
     }
   }, [firebaseIdToken, verifiedDeveloper, handleUnauthorized]);
+
+  const refreshPendingApprovalCount = useCallback(async () => {
+    if (!firebaseIdToken || verifiedDeveloper?.role !== 'SUPER_ADMIN') {
+      setPendingApprovalCount(0);
+      return;
+    }
+    try {
+      const res = await fetch('/api/dev-staging/admin/dashboard?status=all', {
+        cache: 'no-store',
+        headers: { Authorization: `Bearer ${firebaseIdToken}` },
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          summary?: { pendingApprovalCount?: number; approvedReadyCount?: number };
+        };
+        const pending = data.summary?.pendingApprovalCount ?? 0;
+        const approved = data.summary?.approvedReadyCount ?? 0;
+        setPendingApprovalCount(pending + approved);
+      }
+    } catch {
+      // Ignore transient network errors
+    }
+  }, [firebaseIdToken, verifiedDeveloper]);
 
   const applyServerAudioSettings = useCallback((settings: GlobalAudioSettings) => {
     applySavedGlobalAmbientSettings({
@@ -420,24 +509,28 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
-  // Synchronize client-side audio write locks, Recycle Bin count & developer-only background notifications
+  // Synchronize client-side audio write locks, Recycle Bin count, pending approvals & developer-only notifications
   useEffect(() => {
     setAmbientDeveloperWriteAuthorized(isDeveloperAuthenticated);
     setSoundDeveloperWriteAuthorized(isDeveloperAuthenticated);
     if (isDeveloperAuthenticated) {
       void refreshRecycleBinCount();
+      void refreshPendingApprovalCount();
       void refreshAudioNotifications();
       const timer = window.setInterval(() => {
         void refreshAudioNotifications();
+        void refreshPendingApprovalCount();
       }, 15000);
       return () => window.clearInterval(timer);
     } else {
       setRecycleBinCount(0);
+      setPendingApprovalCount(0);
       void refreshGlobalAudioSettings();
     }
   }, [
     isDeveloperAuthenticated,
     refreshRecycleBinCount,
+    refreshPendingApprovalCount,
     refreshAudioNotifications,
     refreshGlobalAudioSettings,
   ]);
@@ -515,13 +608,46 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
     setShowRecycleBinModal(false);
   }, []);
 
+  const openBulkAudioUploader = useCallback(() => {
+    if (!isDeveloperAuthenticated) return;
+    setShowBulkAudioModal(true);
+  }, [isDeveloperAuthenticated]);
+
+  const closeBulkAudioUploader = useCallback(() => {
+    setShowBulkAudioModal(false);
+  }, []);
+
+  const openStagingWorkspace = useCallback(() => {
+    if (!isTemporaryDeveloper && !isSuperAdmin) return;
+    setShowStagingWorkspace(true);
+  }, [isTemporaryDeveloper, isSuperAdmin]);
+
+  const closeStagingWorkspace = useCallback(() => {
+    setShowStagingWorkspace(false);
+  }, []);
+
+  const openOwnerApprovalDashboard = useCallback(() => {
+    if (!isSuperAdmin) return;
+    setShowOwnerApprovalDashboard(true);
+  }, [isSuperAdmin]);
+
+  const closeOwnerApprovalDashboard = useCallback(() => {
+    setShowOwnerApprovalDashboard(false);
+    void refreshPendingApprovalCount();
+  }, [refreshPendingApprovalCount]);
+
   const value = useMemo<DeveloperModeContextValue>(
     () => ({
       isDeveloperAuthenticated,
+      isSuperAdmin,
+      isTemporaryDeveloper,
+      developerRole,
+      tempAccessEvaluation,
       isVerifyingDeveloper,
       developerEmail: verifiedDeveloper?.email ?? null,
       developerUid: verifiedDeveloper?.uid ?? null,
       recycleBinCount,
+      pendingApprovalCount,
       overrides,
       getItemOverride,
       editTarget,
@@ -530,12 +656,23 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
       showRecycleBinModal,
       openRecycleBin,
       closeRecycleBin,
+      showBulkAudioModal,
+      openBulkAudioUploader,
+      closeBulkAudioUploader,
+      showStagingWorkspace,
+      openStagingWorkspace,
+      closeStagingWorkspace,
+      showOwnerApprovalDashboard,
+      openOwnerApprovalDashboard,
+      closeOwnerApprovalDashboard,
       logoutDeveloper,
       authHeaders,
+      stagingAuthHeaders,
       handleUnauthorized,
       applyOverrideUpdate,
       refreshContextualMedia,
       refreshRecycleBinCount,
+      refreshPendingApprovalCount,
       refreshGlobalAudioSettings,
       saveGlobalAudioSettings,
       audioNotifications,
@@ -549,9 +686,14 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
     }),
     [
       isDeveloperAuthenticated,
+      isSuperAdmin,
+      isTemporaryDeveloper,
+      developerRole,
+      tempAccessEvaluation,
       isVerifyingDeveloper,
       verifiedDeveloper,
       recycleBinCount,
+      pendingApprovalCount,
       overrides,
       getItemOverride,
       editTarget,
@@ -560,12 +702,23 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
       showRecycleBinModal,
       openRecycleBin,
       closeRecycleBin,
+      showBulkAudioModal,
+      openBulkAudioUploader,
+      closeBulkAudioUploader,
+      showStagingWorkspace,
+      openStagingWorkspace,
+      closeStagingWorkspace,
+      showOwnerApprovalDashboard,
+      openOwnerApprovalDashboard,
+      closeOwnerApprovalDashboard,
       logoutDeveloper,
       authHeaders,
+      stagingAuthHeaders,
       handleUnauthorized,
       applyOverrideUpdate,
       refreshContextualMedia,
       refreshRecycleBinCount,
+      refreshPendingApprovalCount,
       refreshGlobalAudioSettings,
       saveGlobalAudioSettings,
       audioNotifications,

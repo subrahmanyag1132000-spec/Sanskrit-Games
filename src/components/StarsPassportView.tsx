@@ -111,11 +111,11 @@ export const StarsPassportView: React.FC<StarsPassportViewProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3.5 sm:gap-5">
         <div>
           <p className="text-xs sm:text-sm font-bold text-amber-700 dark:text-amber-400">
-            छात्र-प्रगति-पत्रम् <span aria-hidden="true">·</span> {completedLevels.length}/{LEARNING_LEVELS.length} certificates{' '}
+            Student Progress Dashboard <span aria-hidden="true">·</span> {completedLevels.length}/{LEARNING_LEVELS.length} certificates{' '}
             <span aria-hidden="true">·</span> {unlockedCount}/{STICKER_BADGES.length} stickers
           </p>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-0.5">
-            Student Progress Dashboard
+          <h1 className="text-2xl sm:text-3xl font-extrabold mt-1 leading-relaxed">
+            <span lang="sa" className="sf-sanskrit-title">छात्रप्रगतिपत्रम्</span>
           </h1>
         </div>
 
@@ -276,12 +276,14 @@ export const StarsPassportView: React.FC<StarsPassportViewProps> = ({
       <div className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <h2 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
-              Official Level Certificates{' '}
-              <span className="font-devanagari text-lg font-bold text-amber-700 dark:text-amber-400 ml-1">
-                प्रशस्ति-पत्राणि
+            <h2 className="text-2xl font-extrabold leading-relaxed">
+              <span lang="sa" className="sf-sanskrit-title">
+                प्रशस्तिपत्राणि
               </span>
             </h2>
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              Official Level Certificates
+            </p>
             <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
               Complete each progressive learning level to unlock a printable, downloadable PNG Sanskrit Achievement Certificate!
             </p>
@@ -379,8 +381,8 @@ export const StarsPassportView: React.FC<StarsPassportViewProps> = ({
         {/* Topic Mastery Progress */}
         <div className="bevel-highlight lg:col-span-7 bg-white dark:bg-[#182030] border-2 border-slate-200 dark:border-slate-700/80 rounded-[24px] p-6 shadow-[0_4px_0_rgba(148,163,184,0.28)] dark:shadow-[0_4px_0_rgba(0,0,0,0.45)] space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-xl font-extrabold text-slate-900 dark:text-white">
-              Topic Mastery Progress
+            <h2 className="text-xl font-extrabold leading-relaxed">
+              <span lang="sa" className="sf-sanskrit-title-sm">विषयप्रगतिः</span>
             </h2>
             <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Learned + Spoken</span>
           </div>
@@ -403,8 +405,8 @@ export const StarsPassportView: React.FC<StarsPassportViewProps> = ({
         {/* Recent Learning Activity Log */}
         <div className="bevel-highlight lg:col-span-5 bg-white dark:bg-[#182030] border-2 border-slate-200 dark:border-slate-700/80 rounded-[24px] p-6 shadow-[0_4px_0_rgba(148,163,184,0.28)] dark:shadow-[0_4px_0_rgba(0,0,0,0.45)] space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-xl font-extrabold text-slate-900 dark:text-white">
-              Recent Activity
+            <h2 className="text-xl font-extrabold leading-relaxed">
+              <span lang="sa" className="sf-sanskrit-title-sm">साम्प्रतिकाः क्रियाः</span>
             </h2>
             <Gamepad2 className="w-4 h-4 text-slate-400" />
           </div>
@@ -460,8 +462,8 @@ export const StarsPassportView: React.FC<StarsPassportViewProps> = ({
       {/* Collectible Sticker Book — Unlocked (Starred) vs Locked */}
       <div className="space-y-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
-            Collectible Achievements & Stickers
+          <h2 className="text-2xl font-extrabold leading-relaxed">
+            <span lang="sa" className="sf-sanskrit-title">उपलब्धयः पदकानि च</span>
           </h2>
           <span className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
             {unlockedCount} / {STICKER_BADGES.length} earned
@@ -526,19 +528,20 @@ export const StarsPassportView: React.FC<StarsPassportViewProps> = ({
                   </div>
 
                   <div>
-                    <h3
-                      className={`font-display text-lg font-extrabold leading-snug ${
-                        unlocked ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
-                      {badge.title}
+                    <h3 className="text-base sm:text-lg font-extrabold leading-relaxed">
+                      <span
+                        lang="sa"
+                        className={
+                          unlocked
+                            ? 'sf-sanskrit-title-sm'
+                            : 'font-devanagari text-slate-500 dark:text-slate-400'
+                        }
+                      >
+                        {badge.sanskritName}
+                      </span>
                     </h3>
-                    <div
-                      className={`font-devanagari text-xs font-bold ${
-                        unlocked ? style.accentText : 'text-slate-400 dark:text-slate-500'
-                      }`}
-                    >
-                      {badge.sanskritName}
+                    <div className="font-display text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
+                      {badge.title}
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
                       {badge.description}

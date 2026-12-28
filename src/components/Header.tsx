@@ -1,20 +1,25 @@
 import React from 'react';
+import { motion } from 'motion/react';
 import {
   AlertCircle,
   BookOpen,
   BookOpenCheck,
+  ClipboardCheck,
   Cloud,
   CloudOff,
+  FolderUp,
   Gamepad2,
   LogIn,
   RefreshCw,
   Trophy,
+  Upload,
   UserCheck,
 } from 'lucide-react';
 import { AtmosphericAudioPanel } from './AtmosphericAudioPanel';
 import { PWAInstallButton } from './PWAInstallButton';
 import { useLearnerAuth } from '../contexts/LearnerAuthContext';
 import { useDeveloperMode } from '../contexts/DeveloperModeContext';
+import { SCREEN_SLIDE_TRANSITION } from '../utils/motionTokens';
 
 export type ActiveView =
   | 'home'
@@ -43,10 +48,10 @@ const PRIMARY_NAV_TABS: {
   ariaLabel: string;
   Icon: React.FC<{ className?: string; strokeWidth?: number }>;
 }[] = [
-  { id: 'arcade', label: 'Arcade', ariaLabel: 'Arcade Games', Icon: Gamepad2 },
-  { id: 'abhyasa', label: 'अभ्यासः', ariaLabel: 'अभ्यासः Exercises', Icon: BookOpenCheck },
-  { id: 'leaderboard', label: 'Ranks', ariaLabel: 'Leaderboard and Ranks', Icon: Trophy },
-  { id: 'wordbook', label: 'Words', ariaLabel: 'Picture Wordbook', Icon: BookOpen },
+  { id: 'arcade', label: 'क्रीडाङ्गणम्', ariaLabel: 'क्रीडाङ्गणम् — Arcade Games', Icon: Gamepad2 },
+  { id: 'abhyasa', label: 'अभ्यासः', ariaLabel: 'अभ्यासः — Practice Exercises', Icon: BookOpenCheck },
+  { id: 'leaderboard', label: 'अग्रणीसूची', ariaLabel: 'अग्रणीसूची — Leaderboard and Ranks', Icon: Trophy },
+  { id: 'wordbook', label: 'चित्रपदकोशः', ariaLabel: 'चित्रपदकोशः — Picture Wordbook', Icon: BookOpen },
 ];
 
 export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabels }) => {
@@ -63,7 +68,14 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
     openAuthModal,
     refreshLearnerData,
   } = useLearnerAuth();
-  const { isDeveloperAuthenticated } = useDeveloperMode();
+  const {
+    isDeveloperAuthenticated,
+    isTemporaryDeveloper,
+    pendingApprovalCount,
+    openBulkAudioUploader,
+    openOwnerApprovalDashboard,
+    openStagingWorkspace,
+  } = useDeveloperMode();
   const isArcadeActive = activeView === 'arcade' || activeView === 'game' || activeView === 'speak';
   const hasSyncError = syncStatus === 'error' || Boolean(profileLoadError) || Boolean(cloudArcadeLoadError);
 
@@ -81,21 +93,79 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
   return (
     <>
       {/* Clean Compact Top Header — Brand Wordmark + Essential Utility Controls Only (Zero Hamburger / Zero Duplicate Nav) */}
-      <header className="sticky top-0 z-40 apple-chrome border-b border-slate-900/[0.08] dark:border-white/[0.11] pt-safe">
-        <div className="max-w-6xl mx-auto px-3 sm:px-5 lg:px-6 h-[46px] md:h-[52px] flex items-center justify-between gap-2">
-          {/* Brand Wordmark */}
+      <header className="sticky top-0 z-40 apple-chrome border-b border-slate-900/[0.08] dark:border-white/[0.11] pt-safe overflow-x-clip">
+        <div className="max-w-6xl mx-auto px-3 sm:px-5 lg:px-6 h-[46px] md:h-[52px] flex items-center justify-between gap-2 min-w-0">
+          {/* Compact Brand Emblem + Wordmark */}
           <button
             type="button"
             onClick={() => onNavigate('home')}
             aria-label="ShabdaFun Home"
-            className="arcade-press font-display text-[18px] sm:text-xl md:text-[22px] font-extrabold tracking-tight text-[#1D4ED8] dark:text-[#60A5FA] hover:opacity-90 transition-all whitespace-nowrap shrink-0 min-h-[40px] px-0.5 flex items-center focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1D4ED8] rounded-lg cursor-pointer"
+            className="arcade-press inline-flex items-center gap-2 font-display text-[17px] sm:text-xl md:text-[22px] font-extrabold tracking-tight text-[#1D4ED8] dark:text-[#60A5FA] hover:opacity-90 transition-all whitespace-nowrap shrink-0 min-h-[40px] px-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1D4ED8] rounded-xl cursor-pointer"
           >
-            ShabdaFun
+            <span
+              aria-hidden="true"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-br from-[#2563EB] via-[#1D4ED8] to-[#0D9488] shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_2px_0_#1E3A8A] flex items-center justify-center shrink-0"
+            >
+              <svg viewBox="0 0 24 24" className="w-4 h-4 sm:w-4.5 sm:h-4.5" fill="none">
+                <path
+                  d="M12 4.2C9.8 6.8 8.4 9.5 8.4 11.8c0 2.1 1.6 3.8 3.6 3.8s3.6-1.7 3.6-3.8c0-2.3-1.4-5-3.6-7.6Z"
+                  fill="#FDE047"
+                />
+                <path
+                  d="M5.2 12.2c2.2 0.2 4.2 1.3 5.5 3.1-2.1 0.8-4.4 0.3-5.9-1.2-.3-.3-.4-.8-.3-1.2.1-.4.4-.7.7-.7ZM18.8 12.2c-2.2 0.2-4.2 1.3-5.5 3.1 2.1 0.8 4.4 0.3 5.9-1.2.3-.3.4-.8.3-1.2-.1-.4-.4-.7-.7-.7Z"
+                  fill="#FFFFFF"
+                  fillOpacity="0.92"
+                />
+                <rect x="8.5" y="17.2" width="7" height="2" rx="1" fill="#FDE68A" />
+              </svg>
+            </span>
+            <span>ShabdaFun</span>
           </button>
 
           {/* Compact Utility Controls: Install App + Developer-Only Audio Controls + Sync Indicator + Learner Account + Daily Challenge */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0 min-w-0">
             <PWAInstallButton />
+            {isDeveloperAuthenticated && (
+              <>
+                <button
+                  type="button"
+                  onClick={openOwnerApprovalDashboard}
+                  aria-label="Developer Submissions – Daily Approval"
+                  title="Developer Submissions – Daily Approval"
+                  className="arcade-press relative inline-flex items-center justify-center gap-1.5 min-w-[34px] min-h-[38px] px-2.5 py-1.5 rounded-xl border border-amber-300/80 dark:border-amber-500/40 bg-amber-50/85 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/70 text-amber-800 dark:text-amber-300 text-[11px] font-bold cursor-pointer whitespace-nowrap backdrop-blur-sm transition-colors"
+                >
+                  <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Daily Approval</span>
+                  {pendingApprovalCount > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-amber-600 text-white text-[10px] font-extrabold leading-4">
+                      {pendingApprovalCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={openBulkAudioUploader}
+                  aria-label="Bulk Upload Audio (WAV / ZIP)"
+                  title="Bulk Upload Audio (WAV / ZIP)"
+                  className="arcade-press inline-flex items-center justify-center gap-1.5 min-w-[34px] min-h-[38px] px-2.5 py-1.5 rounded-xl border border-teal-300/80 dark:border-teal-500/40 bg-teal-50/85 dark:bg-teal-950/60 hover:bg-teal-100 dark:hover:bg-teal-900/70 text-[#0F766E] dark:text-teal-300 text-[11px] font-bold cursor-pointer whitespace-nowrap backdrop-blur-sm transition-colors"
+                >
+                  <Upload className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Bulk Audio</span>
+                </button>
+              </>
+            )}
+            {isTemporaryDeveloper && (
+              <button
+                type="button"
+                onClick={openStagingWorkspace}
+                aria-label="Temporary Developer Staging Studio"
+                title="Temporary Developer Staging Studio"
+                className="arcade-press inline-flex items-center justify-center gap-1.5 min-w-[34px] min-h-[38px] px-2.5 py-1.5 rounded-xl border border-indigo-300/80 dark:border-indigo-500/40 bg-indigo-50/90 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 text-indigo-800 dark:text-indigo-200 text-[11px] font-bold cursor-pointer whitespace-nowrap backdrop-blur-sm transition-colors"
+              >
+                <FolderUp className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Staging Studio</span>
+              </button>
+            )}
             {isDeveloperAuthenticated && <AtmosphericAudioPanel />}
 
             {firebaseUser && (
@@ -180,13 +250,13 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
               aria-current={activeView === 'daily' ? 'page' : undefined}
               aria-label="Open Daily Sanskrit Challenge"
               title="Daily Sanskrit Challenge"
-              className={`arcade-press min-h-[38px] px-3 py-1.5 text-xs font-extrabold rounded-xl whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
+              className={`arcade-press font-devanagari min-h-[38px] px-3 py-1.5 text-xs font-extrabold rounded-xl whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C] ${
                 activeView === 'daily'
                   ? 'bg-[#D97706] dark:bg-[#F59E0B] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_2px_0_#92400E] ring-2 ring-amber-300/60'
                   : 'bg-[#EA580C] hover:bg-[#C2410C] dark:bg-[#F97316] dark:hover:bg-[#EA580C] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_2px_0_#9A3412]'
               }`}
             >
-              Daily
+              दैनिकम्
             </button>
           </div>
         </div>
@@ -214,7 +284,10 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
                 }`}
               >
                 {active && (
-                  <span
+                  <motion.span
+                    layout="position"
+                    layoutId="primary-nav-active-indicator"
+                    transition={SCREEN_SLIDE_TRANSITION}
                     aria-hidden="true"
                     className="absolute top-0 inset-x-3 md:inset-x-4 h-[2.5px] rounded-full bg-[#1D4ED8] dark:bg-[#60A5FA]"
                   />
@@ -224,9 +297,10 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
                   strokeWidth={active ? 2.4 : 1.9}
                 />
                 <span
-                  className={`text-[10px] sm:text-[11px] md:text-[13px] leading-none whitespace-nowrap ${
-                    id === 'abhyasa' ? 'font-devanagari ' : ''
-                  }${active ? 'font-extrabold' : 'font-semibold'}`}
+                  lang="sa"
+                  className={`font-devanagari text-[10px] sm:text-[11px] md:text-[13px] leading-snug whitespace-nowrap ${
+                    active ? 'font-extrabold' : 'font-semibold'
+                  }`}
                 >
                   {navLabels?.[id]?.trim() || label}
                 </span>

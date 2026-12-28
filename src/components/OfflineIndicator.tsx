@@ -31,10 +31,12 @@ export const OfflineIndicator: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-[68px] left-3 z-50 flex items-center gap-2 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-white shadow-lg"
+      className="fixed bottom-[calc(68px+env(safe-area-inset-bottom,0px))] left-3 right-3 sm:right-auto max-w-[calc(100vw-24px)] z-50 flex items-center gap-2 rounded-xl bg-amber-600 px-3 py-2 text-xs font-bold text-white shadow-lg"
     >
       <WifiOff className="w-3.5 h-3.5 shrink-0" />
-      <span>Offline Mode — Cached words &amp; audio ready</span>
+      <span className="leading-snug">
+        You&apos;re offline — cached screens &amp; previously played audio remain available
+      </span>
     </div>
   );
 };

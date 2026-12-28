@@ -630,7 +630,7 @@ export const STICKER_BADGES: StickerBadge[] = [
   {
     id: 'first-star',
     title: 'First Spark',
-    sanskritName: 'प्रथम तारा',
+    sanskritName: 'प्रथमा तारा',
     description: 'Earn your first star in any Sanskrit game.',
     emoji: '⭐',
     accent: 'amber',
@@ -640,7 +640,7 @@ export const STICKER_BADGES: StickerBadge[] = [
   {
     id: 'daily-challenger',
     title: 'Daily Scholar',
-    sanskritName: 'दैनिक साधकः',
+    sanskritName: 'दैनिकसाधकः',
     description: 'Finish a Daily Sanskrit Challenge to earn bonus stars.',
     emoji: '☀️',
     accent: 'orange',
@@ -654,7 +654,7 @@ export const STICKER_BADGES: StickerBadge[] = [
   {
     id: 'lotus-leaper',
     title: 'Lotus Leaper',
-    sanskritName: 'मण्डूक मित्र',
+    sanskritName: 'मण्डूकमित्रम्',
     description: 'Complete a pond adventure in Manduka Hop.',
     emoji: '🐸',
     accent: 'emerald',
@@ -680,7 +680,7 @@ export const STICKER_BADGES: StickerBadge[] = [
   {
     id: 'voice-champion',
     title: 'Clear Sanskrit Voice',
-    sanskritName: 'सुमधुर वाक्',
+    sanskritName: 'सुमधुरा वाक्',
     description: 'Pronounce 5 Sanskrit words clearly in the Speaking Studio.',
     emoji: '🎙️',
     accent: 'rose',
@@ -694,7 +694,7 @@ export const STICKER_BADGES: StickerBadge[] = [
   {
     id: 'block-architect',
     title: 'Block Builder',
-    sanskritName: 'अक्षर शिल्पी',
+    sanskritName: 'अक्षरशिल्पी',
     description: 'Assemble Sanskrit words in Shabda Blocks.',
     emoji: '🧱',
     accent: 'amber',
@@ -707,7 +707,7 @@ export const STICKER_BADGES: StickerBadge[] = [
   {
     id: 'memory-owl',
     title: 'Memory Champion',
-    sanskritName: 'स्मृति विजेता',
+    sanskritName: 'स्मृतिविजेता',
     description: 'Clear a full table in Smriti Cards.',
     emoji: '🃏',
     accent: 'sky',
@@ -720,7 +720,7 @@ export const STICKER_BADGES: StickerBadge[] = [
   {
     id: 'sandhi-wizard',
     title: 'Sandhi Inventor',
-    sanskritName: 'सन्धि शिल्पी',
+    sanskritName: 'सन्धिशिल्पी',
     description: 'Fuse compound Sanskrit words in Sandhi Sparks.',
     emoji: '⚡',
     accent: 'violet',
@@ -733,7 +733,7 @@ export const STICKER_BADGES: StickerBadge[] = [
   {
     id: 'word-detective',
     title: 'Treasure Finder',
-    sanskritName: 'शब्द अन्वेषी',
+    sanskritName: 'शब्दान्वेषी',
     description: 'Find all hidden words in Shabda Khoj.',
     emoji: '🦉',
     accent: 'rose',
@@ -746,7 +746,7 @@ export const STICKER_BADGES: StickerBadge[] = [
   {
     id: 'word-collector',
     title: 'Word Explorer',
-    sanskritName: 'कोष यात्री',
+    sanskritName: 'कोषयात्री',
     description: 'Mark 5 or more words as learned in the Picture Wordbook.',
     emoji: '📖',
     accent: 'emerald',
@@ -774,7 +774,7 @@ export const STICKER_BADGES: StickerBadge[] = [
   {
     id: 'star-scholar',
     title: 'Sanskrit Star',
-    sanskritName: 'संस्कृत तारा',
+    sanskritName: 'संस्कृततारा',
     description: 'Collect 25 total stars across the arcade.',
     emoji: '🏆',
     accent: 'amber',

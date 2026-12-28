@@ -378,12 +378,14 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
       <section className="glass-panel relative overflow-hidden rounded-2xl sm:rounded-[28px] p-4 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-violet-700 dark:text-violet-300">
-              <Trophy className="w-4 h-4 text-amber-500" />
-              <span>अग्रसूची &amp; संस्कृतस्पर्धा · Verified Rankings</span>
+            <div className="inline-flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-violet-700 dark:text-violet-300 leading-relaxed">
+              <Trophy className="w-4 h-4 text-amber-500 shrink-0" />
+              <span lang="sa" className="font-devanagari tracking-normal normal-case">अग्रसूची</span>
+              <span aria-hidden="true">·</span>
+              <span>Verified Rankings</span>
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
-              Leaderboard &amp; Challenge Arena
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-relaxed">
+              <span lang="sa" className="sf-sanskrit-title">संस्कृतस्पर्धा</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
               Compete fairly in your age group with verified अभ्यासः scores, climb the podium, or challenge another learner!
@@ -411,8 +413,8 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <Trophy className="w-4 h-4" />
-                Leaderboard
+                <Trophy className="w-4 h-4 shrink-0" />
+                <span lang="sa" className="font-devanagari">अग्रणीसूची</span>
               </button>
               <button
                 type="button"
@@ -428,8 +430,8 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                     : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                <Swords className="w-4 h-4" />
-                Challenges
+                <Swords className="w-4 h-4 shrink-0" />
+                <span lang="sa" className="font-devanagari">स्पर्धाः</span>
                 {incomingInvites.length > 0 && (
                   <span className="ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-black">
                     {incomingInvites.length}

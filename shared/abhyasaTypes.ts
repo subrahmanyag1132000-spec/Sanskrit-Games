@@ -51,6 +51,33 @@ export const ABHYASA_TOPIC_IDS: readonly AbhyasaTopicId[] = [
   'tat-tani-kani',
 ] as const;
 
+export const ABHYASA_TOPIC_SECTION_MAP: Readonly<Record<AbhyasaTopicId, 1 | 2 | 3 | 4>> = {
+  'intro-names': 1,
+  'sah-kah': 1,
+  'saa-kaa': 1,
+  'tat-kim': 1,
+  'eshah-eshaa-etat': 1,
+  'aham-bhavan-bhavati': 2,
+  'aam-na-vaa': 2,
+  'vastunam-namani': 3,
+  'asti-nasti': 3,
+  'atra-tatra-kutra': 3,
+  'tasya-etasya-kasya': 3,
+  'tasyah-etasyah-kasyah': 3,
+  'ramah-ramasya-pustakam-pustakasya': 3,
+  'sita-sitayah-janani-jananyah': 3,
+  'kriyapadani-vartamana': 4,
+  'kriyapadani-adeshatmaka': 4,
+  'kriyapadani-uttamapurusha': 4,
+  'gacchami-gacchatu': 4,
+  'vastunam-lingabhedah': 4,
+  'vastunam-bahuvachanapathah': 4,
+  'sah-te-ke': 4,
+  'eshah-ete-ke': 4,
+  'saa-taah-kaah': 4,
+  'tat-tani-kani': 4,
+};
+
 export type AbhyasaSpatialMode =
   | 'distant'
   | 'nearby'

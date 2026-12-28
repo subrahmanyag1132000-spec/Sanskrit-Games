@@ -9,6 +9,7 @@ import type {
   RecordingFileVersion,
   RecordingWorkflowStatus,
 } from '../shared/developerTypes.ts';
+import { safeAtomicWriteText, safeMkdirSync, safeReadTextFile } from './safeFs.ts';
 
 const MAX_RECORDING_BYTES = 10 * 1024 * 1024; // 10 MB cap per recorded clip
 
@@ -87,15 +88,16 @@ export class DevVoiceRecordingStore {
     this.metadataFile = path.join(libraryDir, 'dev-recordings.json');
     this.recordingsPublicDir = path.resolve(rootDir, 'public', 'audio', 'dev-recordings');
 
-    fs.mkdirSync(libraryDir, { recursive: true });
-    fs.mkdirSync(this.recordingsPublicDir, { recursive: true });
+    safeMkdirSync(libraryDir);
+    safeMkdirSync(this.recordingsPublicDir);
     this.load();
   }
 
   private load(): void {
     try {
-      if (fs.existsSync(this.metadataFile)) {
-        const parsed = JSON.parse(fs.readFileSync(this.metadataFile, 'utf8'));
+      const rawText = safeReadTextFile(this.metadataFile);
+      if (rawText) {
+        const parsed = JSON.parse(rawText);
         if (Array.isArray(parsed)) {
           this.records = parsed as DevVoiceRecordingAsset[];
           return;
@@ -108,9 +110,7 @@ export class DevVoiceRecordingStore {
   }
 
   private save(): void {
-    const tmp = `${this.metadataFile}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.records, null, 2), 'utf8');
-    fs.renameSync(tmp, this.metadataFile);
+    safeAtomicWriteText(this.metadataFile, JSON.stringify(this.records, null, 2));
   }
 
   private resolveSafeRecordingPath(filename: string): string | null {

@@ -11,6 +11,8 @@ import {
   HOME_ROUTE,
   normalizeRoute,
   parseRouteFromHash,
+  resolveDeviceBackAction,
+  resolveSlideDirection,
   type AppRouteState,
   type ShabdaHistoryEntry,
 } from '../src/utils/navigationHistory';
@@ -139,7 +141,7 @@ function runTest(name: string, fn: () => void) {
 // 1. Open game from Arcade -> Back returns to Arcade -> Back returns to Home
 runTest('Scenario 1: Game opened from Arcade returns to Arcade, then Home (never closes)', () => {
   const sim = new SimulatedShabdaBrowser();
-  sim.navigateTo({ view: 'arcade', arcadeCategory: 'all' });
+  sim.navigateTo({ view: 'arcade' });
   sim.navigateTo({ view: 'game', gameId: 'manduka-hop', returnToView: 'arcade' });
 
   assert.equal(sim.currentRoute.view, 'game');
@@ -266,8 +268,8 @@ runTest('Scenario 8: Repeated taps on the same route create zero duplicate histo
   const sim = new SimulatedShabdaBrowser();
   const baseLength = sim.stack.length;
 
-  sim.navigateTo({ view: 'arcade', arcadeCategory: 'all' });
-  sim.navigateTo({ view: 'arcade', arcadeCategory: 'all' });
+  sim.navigateTo({ view: 'arcade' });
+  sim.navigateTo({ view: 'arcade' });
   sim.navigateTo({ view: 'arcade' });
 
   assert.equal(sim.stack.length, baseLength + 1);
@@ -282,8 +284,7 @@ runTest('Scenario 9: Hash URL round-trip preserves all 6 categories, subcategori
     { view: 'abhyasa', abhyasaSection: null, abhyasaExerciseId: null },
     { view: 'abhyasa', abhyasaSection: 2, abhyasaExerciseId: null },
     { view: 'abhyasa', abhyasaSection: 3, abhyasaExerciseId: 'intro-names' },
-    { view: 'arcade', arcadeCategory: 'all' },
-    { view: 'arcade', arcadeCategory: 'vocabulary' },
+    { view: 'arcade' },
     { view: 'game', gameId: 'sandhi-lab', returnToView: 'arcade' },
     { view: 'wordbook', wordCategory: null },
     { view: 'wordbook', wordCategory: 'Animals & Birds' },
@@ -302,27 +303,100 @@ runTest('Scenario 9: Hash URL round-trip preserves all 6 categories, subcategori
 
 // 10. Smooth game transition classification (zoom-out entering games, zoom-in returning from games)
 runTest('Scenario 10: Entering games triggers zoom-out (enter-game) and returning triggers zoom-in (exit-game)', () => {
-  const arcadeAll: AppRouteState = { view: 'arcade', arcadeCategory: 'all' };
-  const arcadeVocab: AppRouteState = { view: 'arcade', arcadeCategory: 'vocabulary' };
+  const arcade: AppRouteState = { view: 'arcade' };
   const gameHop: AppRouteState = { view: 'game', gameId: 'manduka-hop', returnToView: 'arcade' };
   const gameSandhi: AppRouteState = { view: 'game', gameId: 'sandhi-lab', returnToView: 'arcade' };
   const abhyasaHub: AppRouteState = { view: 'abhyasa', abhyasaSection: 1, abhyasaExerciseId: null };
   const abhyasaPlay: AppRouteState = { view: 'abhyasa', abhyasaSection: 1, abhyasaExerciseId: 'sah-kah' };
 
-  assert.equal(classifyNavigationTransition(HOME_ROUTE, arcadeAll), 'enter-game');
-  assert.equal(classifyNavigationTransition(arcadeAll, HOME_ROUTE), 'exit-game');
-  assert.equal(classifyNavigationTransition(arcadeVocab, gameHop), 'enter-game');
-  assert.equal(classifyNavigationTransition(gameHop, arcadeVocab), 'exit-game');
+  assert.equal(classifyNavigationTransition(HOME_ROUTE, arcade), 'enter-game');
+  assert.equal(classifyNavigationTransition(arcade, HOME_ROUTE), 'exit-game');
+  assert.equal(classifyNavigationTransition(arcade, gameHop), 'enter-game');
+  assert.equal(classifyNavigationTransition(gameHop, arcade), 'exit-game');
   assert.equal(classifyNavigationTransition(gameHop, HOME_ROUTE), 'exit-game');
   assert.equal(classifyNavigationTransition(gameHop, gameSandhi), 'enter-game');
   assert.equal(classifyNavigationTransition(abhyasaHub, abhyasaPlay), 'enter-game');
   assert.equal(classifyNavigationTransition(abhyasaPlay, abhyasaHub), 'exit-game');
 
-  // Lightweight category filter switches stay on the same transition stage key (zero flicker)
-  assert.equal(getTransitionStageKey(arcadeAll), getTransitionStageKey(arcadeVocab));
   // Entering a game or switching games creates a distinct transition stage key
-  assert.notEqual(getTransitionStageKey(arcadeAll), getTransitionStageKey(gameHop));
+  assert.notEqual(getTransitionStageKey(arcade), getTransitionStageKey(gameHop));
   assert.notEqual(getTransitionStageKey(gameHop), getTransitionStageKey(gameSandhi));
 });
 
-console.log(`\nAll ${passed}/10 ShabdaFun navigation, Back-button & transition tests passed!`);
+// 11. Horizontal sliding directions across all main sections & Android Back button
+runTest('Scenario 11: Smooth horizontal slide directions match forward/backward navigation across all main sections', () => {
+  const arcade: AppRouteState = { view: 'arcade' };
+  const abhyasa: AppRouteState = { view: 'abhyasa', abhyasaSection: null, abhyasaExerciseId: null };
+  const abhyasaPlay: AppRouteState = { view: 'abhyasa', abhyasaSection: 1, abhyasaExerciseId: 'sah-kah' };
+  const ranks: AppRouteState = { view: 'leaderboard' };
+  const words: AppRouteState = { view: 'wordbook', wordCategory: null };
+  const map: AppRouteState = { view: 'map' };
+  const stars: AppRouteState = { view: 'stars', dashboardSubTab: 'study' };
+  const daily: AppRouteState = { view: 'daily' };
+  const gameHop: AppRouteState = { view: 'game', gameId: 'manduka-hop', returnToView: 'arcade' };
+  const gameSandhi: AppRouteState = { view: 'game', gameId: 'sandhi-lab', returnToView: 'arcade' };
+  const speak: AppRouteState = { view: 'speak', speakWordId: null, returnToView: 'arcade' };
+
+  // Forward navigation from Home -> any main section slides in from right (+1)
+  assert.equal(resolveSlideDirection(HOME_ROUTE, arcade), 1);
+  assert.equal(resolveSlideDirection(HOME_ROUTE, abhyasa), 1);
+  assert.equal(resolveSlideDirection(HOME_ROUTE, ranks), 1);
+  assert.equal(resolveSlideDirection(HOME_ROUTE, words), 1);
+  assert.equal(resolveSlideDirection(HOME_ROUTE, map), 1);
+  assert.equal(resolveSlideDirection(HOME_ROUTE, stars), 1);
+  assert.equal(resolveSlideDirection(HOME_ROUTE, daily), 1);
+
+  // Left-to-right bottom tab navigation slides forward (+1)
+  assert.equal(resolveSlideDirection(arcade, abhyasa), 1);
+  assert.equal(resolveSlideDirection(abhyasa, ranks), 1);
+  assert.equal(resolveSlideDirection(ranks, words), 1);
+  assert.equal(resolveSlideDirection(arcade, words), 1);
+
+  // Right-to-left bottom tab navigation slides backward (-1)
+  assert.equal(resolveSlideDirection(words, ranks), -1);
+  assert.equal(resolveSlideDirection(ranks, abhyasa), -1);
+  assert.equal(resolveSlideDirection(abhyasa, arcade), -1);
+  assert.equal(resolveSlideDirection(words, arcade), -1);
+
+  // Returning to Home from any section slides backward (-1, incoming from left)
+  assert.equal(resolveSlideDirection(arcade, HOME_ROUTE), -1);
+  assert.equal(resolveSlideDirection(abhyasa, HOME_ROUTE), -1);
+  assert.equal(resolveSlideDirection(ranks, HOME_ROUTE), -1);
+  assert.equal(resolveSlideDirection(words, HOME_ROUTE), -1);
+  assert.equal(resolveSlideDirection(gameHop, HOME_ROUTE), -1);
+  assert.equal(resolveSlideDirection(abhyasaPlay, HOME_ROUTE), -1);
+
+  // Drilling deeper into games/exercises/speak slides forward (+1); returning slides backward (-1)
+  assert.equal(resolveSlideDirection(arcade, gameHop), 1);
+  assert.equal(resolveSlideDirection(gameHop, arcade), -1);
+  assert.equal(resolveSlideDirection(abhyasa, abhyasaPlay), 1);
+  assert.equal(resolveSlideDirection(abhyasaPlay, abhyasa), -1);
+  assert.equal(resolveSlideDirection(arcade, speak), 1);
+  assert.equal(resolveSlideDirection(speak, arcade), -1);
+  assert.equal(resolveSlideDirection(gameHop, gameSandhi), 1);
+
+  // Explicit backward intent (Android Back button / in-app Back) ALWAYS slides backward (-1)
+  assert.equal(resolveSlideDirection(arcade, abhyasa, 'backward'), -1);
+  assert.equal(resolveSlideDirection(abhyasaPlay, HOME_ROUTE, 'backward'), -1);
+  assert.equal(resolveSlideDirection(words, HOME_ROUTE, 'backward'), -1);
+});
+
+// 12. Android/Mobile device Back button returns directly to Home from any screen and requires 2 presses on Home
+runTest('Scenario 12: Device Back button returns to Home on 1st press and confirms exit on Home', () => {
+  const gameHop: AppRouteState = { view: 'game', gameId: 'manduka-hop', returnToView: 'arcade' };
+  const ranks: AppRouteState = { view: 'leaderboard' };
+  assert.deepEqual(resolveDeviceBackAction(gameHop, 1000, null), { type: 'go-home' });
+  assert.deepEqual(resolveDeviceBackAction(ranks, 1000, null), { type: 'go-home' });
+
+  const firstHome = resolveDeviceBackAction(HOME_ROUTE, 5000, null);
+  assert.equal(firstHome.type, 'arm-exit');
+  if (firstHome.type === 'arm-exit') {
+    assert.deepEqual(resolveDeviceBackAction(HOME_ROUTE, 5800, firstHome.armedUntilMs), {
+      type: 'exit-app',
+    });
+    const expired = resolveDeviceBackAction(HOME_ROUTE, 7500, firstHome.armedUntilMs);
+    assert.equal(expired.type, 'arm-exit');
+  }
+});
+
+console.log(`\nAll ${passed}/12 ShabdaFun navigation, Back-button & slide transition tests passed!`);

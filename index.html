@@ -63,12 +63,325 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Noto+Sans+Devanagari:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Noto+Sans+Devanagari:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Noto+Sans+Devanagari:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
   </head>
   <body class="bg-[#FAF7F0] dark:bg-[#0E131D] text-slate-900 dark:text-[#F4F6FA] antialiased selection:bg-[#1D4ED8]/20 selection:text-slate-900 dark:selection:bg-[#3B82F6]/35 dark:selection:text-white">
-    <div id="root"></div>
+    <div id="root">
+      <div
+        id="sf-boot-splash"
+        role="status"
+        aria-live="polite"
+        style="min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;"
+      >
+        <div id="sf-boot-status" class="sf-bkp-card">
+          <div class="sf-bkp-stage" aria-hidden="true">
+            <div class="sf-bkp-halo"></div>
+            <span id="sf-bkp-emoji" class="sf-bkp-emoji sf-bkp-read">📖</span>
+          </div>
+          <div id="sf-bkp-verb" class="sf-bkp-verb">पठति</div>
+          <div id="sf-bkp-dhatu" class="sf-bkp-dhatu">धातुः : पठ्</div>
+          <div id="sf-bkp-meaning" class="sf-bkp-meaning">Reads</div>
+        </div>
+        <div
+          id="sf-boot-spinner"
+          aria-hidden="true"
+          style="display:flex;align-items:center;justify-content:center;gap:7px;height:14px;margin-top:14px;"
+        >
+          <span class="sf-bkp-dot"></span>
+          <span class="sf-bkp-dot"></span>
+          <span class="sf-bkp-dot"></span>
+        </div>
+        <div
+          id="sf-boot-fallback"
+          style="display:none;max-width:340px;margin-top:18px;padding:16px;border-radius:18px;border:1px solid rgba(148,163,184,0.35);background:rgba(255,255,255,0.92);color:#0f172a;box-shadow:0 8px 24px rgba(15,23,42,0.08);"
+        >
+          <div style="font-size:15px;font-weight:800;margin-bottom:6px;">
+            Taking longer than expected
+          </div>
+          <p style="font-size:13px;line-height:1.45;color:#475569;margin:0 0 14px 0;">
+            Check your internet connection or tap Retry to refresh ShabdaFun. Your saved progress stays safe.
+          </p>
+          <button
+            id="sf-boot-retry"
+            type="button"
+            style="min-height:42px;padding:10px 18px;border:none;border-radius:12px;background:#1D4ED8;color:#ffffff;font-size:14px;font-weight:700;cursor:pointer;width:100%;"
+          >
+            Retry Loading ShabdaFun
+          </button>
+        </div>
+      </div>
+      <style>
+        .sf-bkp-card {
+          display:flex;flex-direction:column;align-items:center;justify-content:center;
+          min-width:196px;padding:18px 24px 16px;border-radius:22px;
+          background:rgba(255,255,255,0.78);border:1px solid rgba(29,78,216,0.12);
+          box-shadow:0 12px 28px -18px rgba(15,23,42,0.22);
+          transition:opacity 180ms ease,transform 180ms ease;
+        }
+        .dark .sf-bkp-card {
+          background:rgba(24,34,54,0.82);border-color:rgba(148,163,184,0.18);
+          box-shadow:0 14px 30px -18px rgba(0,0,0,0.55);
+        }
+        .sf-bkp-swap-out { opacity:0;transform:translate3d(0,6px,0) scale(0.97); }
+        .sf-bkp-stage { position:relative;display:flex;align-items:center;justify-content:center;width:72px;height:72px;margin-bottom:10px; }
+        .sf-bkp-halo {
+          position:absolute;inset:4px;border-radius:9999px;pointer-events:none;
+          background:radial-gradient(circle,rgba(245,158,11,0.20) 0%,rgba(29,78,216,0.10) 52%,transparent 76%);
+        }
+        .dark .sf-bkp-halo {
+          background:radial-gradient(circle,rgba(251,191,36,0.18) 0%,rgba(96,165,250,0.12) 52%,transparent 76%);
+        }
+        .sf-bkp-emoji { position:relative;display:inline-block;font-size:clamp(34px,7.5vw,42px);line-height:1;user-select:none;will-change:transform,opacity;transform-origin:center center; }
+        .sf-bkp-verb { font-family:'Noto Sans Devanagari','Plus Jakarta Sans',system-ui,sans-serif;font-size:clamp(22px,5vw,27px);font-weight:800;line-height:1.25;letter-spacing:0.01em;color:#0f172a; }
+        .dark .sf-bkp-verb { color:#f8fafc; }
+        .sf-bkp-dhatu { font-family:'Noto Sans Devanagari','Plus Jakarta Sans',system-ui,sans-serif;margin-top:3px;font-size:clamp(12.5px,3vw,13.5px);font-weight:700;line-height:1.3;color:#1d4ed8; }
+        .dark .sf-bkp-dhatu { color:#93c5fd; }
+        .sf-bkp-meaning { margin-top:2px;font-size:clamp(12px,2.8vw,13px);font-weight:600;line-height:1.3;color:#475569; }
+        .dark .sf-bkp-meaning { color:#cbd5e1; }
+        .sf-bkp-dot { width:6px;height:6px;border-radius:9999px;background:#1D4ED8;opacity:0.35;will-change:transform,opacity;animation:sfBkpDot 1.3s ease-in-out infinite; }
+        .dark .sf-bkp-dot { background:#60A5FA; }
+        .sf-bkp-dot:nth-child(2){animation-delay:0.18s;}
+        .sf-bkp-dot:nth-child(3){animation-delay:0.36s;}
+        @keyframes sfBkpDot{0%,80%,100%{transform:translate3d(0,0,0) scale(0.85);opacity:0.28;}40%{transform:translate3d(0,-3px,0) scale(1.1);opacity:0.95;}}
+        @keyframes sfBkpRead{0%,100%{transform:perspective(160px) rotateY(0deg) rotateZ(0deg);}25%{transform:perspective(160px) rotateY(-12deg) rotateZ(-3deg) scale(1.04);}50%{transform:perspective(160px) rotateY(10deg) rotateZ(0deg) scale(1.06);}75%{transform:perspective(160px) rotateY(-6deg) rotateZ(3deg) scale(1.02);}}
+        @keyframes sfBkpWrite{0%,100%{transform:translate3d(-6px,0,0) rotate(-6deg);}25%{transform:translate3d(0,-2px,0) rotate(2deg);}50%{transform:translate3d(7px,0,0) rotate(-4deg);}75%{transform:translate3d(1px,2px,0) rotate(3deg);}}
+        @keyframes sfBkpWalk{0%,100%{transform:translate3d(-7px,0,0) rotate(-4deg);}25%{transform:translate3d(-2px,-4px,0) rotate(2deg);}50%{transform:translate3d(7px,0,0) rotate(4deg);}75%{transform:translate3d(2px,-4px,0) rotate(-2deg);}}
+        @keyframes sfBkpRun{0%,100%{transform:translate3d(-9px,0,0) rotate(-8deg) scale(1.02);}25%{transform:translate3d(-3px,-7px,0) rotate(-12deg) scale(1.05);}50%{transform:translate3d(9px,0,0) rotate(-6deg) scale(1.02);}75%{transform:translate3d(3px,-7px,0) rotate(-12deg) scale(1.05);}}
+        @keyframes sfBkpPlay{0%,100%{transform:translate3d(-5px,3px,0) rotate(0deg);}35%{transform:translate3d(4px,-11px,0) rotate(120deg);}70%{transform:translate3d(6px,3px,0) rotate(240deg);}}
+        @keyframes sfBkpDance{0%,100%{transform:translate3d(-5px,0,0) rotate(-10deg) scale(1.02);}25%{transform:translate3d(0,-6px,0) rotate(0deg) scale(1.06);}50%{transform:translate3d(5px,0,0) rotate(10deg) scale(1.02);}75%{transform:translate3d(0,-6px,0) rotate(0deg) scale(1.06);}}
+        @keyframes sfBkpSing{0%,100%{transform:rotate(-7deg) translate3d(0,1px,0);}50%{transform:rotate(8deg) translate3d(0,-5px,0) scale(1.06);}}
+        @keyframes sfBkpLaugh{0%,100%{transform:scale(1) rotate(0deg);}20%{transform:scale(1.1) translate3d(0,-4px,0) rotate(-6deg);}40%{transform:scale(1.04) translate3d(0,0,0) rotate(5deg);}60%{transform:scale(1.11) translate3d(0,-4px,0) rotate(-5deg);}80%{transform:scale(1.03) translate3d(0,0,0) rotate(4deg);}}
+        @keyframes sfBkpEat{0%,100%{transform:translate3d(0,5px,0) rotate(-6deg) scale(1);}45%{transform:translate3d(0,-5px,0) rotate(8deg) scale(1.06);}60%{transform:translate3d(0,-3px,0) rotate(-2deg) scale(0.96);}}
+        @keyframes sfBkpDrink{0%,100%{transform:rotate(0deg) translate3d(0,3px,0);}45%{transform:rotate(-22deg) translate3d(-2px,-5px,0);}65%{transform:rotate(-16deg) translate3d(-1px,-4px,0);}}
+        @keyframes sfBkpSee{0%,100%{transform:translate3d(0,0,0) scale(1);}30%{transform:translate3d(-6px,0,0) scale(1.05);}70%{transform:translate3d(6px,0,0) scale(1.05);}}
+        @keyframes sfBkpSpeak{0%,100%{transform:scale(1) translate3d(0,0,0);}30%{transform:scale(1.08) translate3d(3px,-2px,0);}60%{transform:scale(1.02) translate3d(0,0,0);}80%{transform:scale(1.07) translate3d(2px,-1px,0);}}
+        @keyframes sfBkpListen{0%,100%{transform:rotate(0deg) translate3d(0,0,0);}40%,60%{transform:rotate(-10deg) translate3d(-4px,-1px,0) scale(1.05);}}
+        @keyframes sfBkpGlow{0%,100%{transform:scale(0.95);opacity:0.85;}50%{transform:scale(1.1);opacity:1;}}
+        @keyframes sfBkpGrow{0%{transform:translate3d(0,7px,0) scale(0.76);transform-origin:bottom center;}65%{transform:translate3d(0,0,0) scale(1.06);transform-origin:bottom center;}100%{transform:translate3d(0,0,0) scale(1);transform-origin:bottom center;}}
+        @keyframes sfBkpWork{0%,100%{transform:rotate(-18deg) translate3d(0,-2px,0);transform-origin:bottom right;}35%{transform:rotate(12deg) translate3d(0,2px,0);transform-origin:bottom right;}55%{transform:rotate(-10deg) translate3d(0,-1px,0);transform-origin:bottom right;}75%{transform:rotate(10deg) translate3d(0,2px,0);transform-origin:bottom right;}}
+        @keyframes sfBkpBow{0%,100%{transform:translate3d(0,0,0) rotate(0deg);}45%,60%{transform:translate3d(0,5px,0) rotate(12deg) scale(0.96);}}
+        @keyframes sfBkpStand{0%,15%{transform:translate3d(0,8px,0) scaleY(0.84);transform-origin:bottom center;}55%,85%{transform:translate3d(0,-2px,0) scaleY(1.05);transform-origin:bottom center;}100%{transform:translate3d(0,0,0) scaleY(1);transform-origin:bottom center;}}
+        @keyframes sfBkpSit{0%,15%{transform:translate3d(0,-6px,0) scaleY(1.04);transform-origin:bottom center;}55%,88%{transform:translate3d(0,5px,0) scaleY(0.92);transform-origin:bottom center;}100%{transform:translate3d(0,4px,0) scaleY(0.94);transform-origin:bottom center;}}
+        @keyframes sfBkpSleep{0%,100%{transform:translate3d(0,0,0) rotate(-4deg) scale(0.98);}50%{transform:translate3d(0,-4px,0) rotate(4deg) scale(1.03);}}
+        @keyframes sfBkpWake{0%{transform:translate3d(0,7px,0) scale(0.9);opacity:0.78;}55%,85%{transform:translate3d(0,-4px,0) scale(1.07);opacity:1;}100%{transform:translate3d(0,-2px,0) scale(1.04);opacity:1;}}
+        @keyframes sfBkpFall{0%{transform:translate3d(-4px,-11px,0) rotate(-18deg);opacity:0.35;}35%{transform:translate3d(5px,-2px,0) rotate(14deg);opacity:1;}75%{transform:translate3d(-4px,7px,0) rotate(-12deg);opacity:0.9;}100%{transform:translate3d(2px,11px,0) rotate(18deg);opacity:0.25;}}
+        @keyframes sfBkpLead{0%,100%{transform:rotate(-20deg);}50%{transform:rotate(22deg) scale(1.05);}}
+        @keyframes sfBkpGive{0%,100%{transform:translate3d(-5px,2px,0) scale(0.98);}50%{transform:translate3d(5px,-3px,0) scale(1.06);}}
+        @keyframes sfBkpWave{0%,100%{transform:rotate(0deg);transform-origin:70% 70%;}25%{transform:rotate(-16deg);transform-origin:70% 70%;}50%{transform:rotate(14deg);transform-origin:70% 70%;}75%{transform:rotate(-12deg);transform-origin:70% 70%;}}
+        @keyframes sfBkpGuard{0%,100%{transform:scale(1);}50%{transform:scale(1.09) translate3d(0,-2px,0);}}
+        @keyframes sfBkpThink{0%,100%{transform:rotate(0deg) translate3d(0,0,0);}45%,65%{transform:rotate(-8deg) translate3d(0,-3px,0);}}
+        @keyframes sfBkpWin{0%,100%{transform:translate3d(0,2px,0) scale(1) rotate(0deg);}35%{transform:translate3d(0,-7px,0) scale(1.1) rotate(-4deg);}65%{transform:translate3d(0,-5px,0) scale(1.08) rotate(4deg);}}
+        @keyframes sfBkpVanish{0%,15%{transform:translate3d(-4px,0,0) scale(1);opacity:1;}70%{transform:translate3d(10px,-4px,0) scale(0.84);opacity:0.25;}100%{transform:translate3d(-4px,0,0) scale(1);opacity:0.95;}}
+        @keyframes sfBkpHome{0%,100%{transform:scale(1) translate3d(0,0,0);}50%{transform:scale(1.05) translate3d(0,-2px,0);}}
+        @keyframes sfBkpThrow{0%,100%{transform:translate3d(-8px,4px,0) rotate(-18deg);}45%{transform:translate3d(9px,-9px,0) rotate(24deg) scale(1.05);}75%{transform:translate3d(2px,0,0) rotate(8deg);}}
+        @keyframes sfBkpPoint{0%,100%{transform:translate3d(0,2px,0);}45%{transform:translate3d(0,-7px,0) scale(1.06);}}
+        @keyframes sfBkpClean{0%,100%{transform:translate3d(-6px,0,0) rotate(-12deg);transform-origin:top center;}50%{transform:translate3d(6px,0,0) rotate(12deg);transform-origin:top center;}}
+        @keyframes sfBkpCook{0%,100%{transform:translate3d(0,0,0) rotate(0deg);}35%{transform:translate3d(0,-5px,0) rotate(-8deg);}65%{transform:translate3d(0,-2px,0) rotate(6deg);}}
+        @keyframes sfBkpSpin{from{transform:rotate(0deg);}to{transform:rotate(360deg);}}
+        .sf-bkp-read{animation:sfBkpRead 1.8s ease-in-out infinite;}
+        .sf-bkp-write{animation:sfBkpWrite 1.5s ease-in-out infinite;}
+        .sf-bkp-walk{animation:sfBkpWalk 1.4s ease-in-out infinite;}
+        .sf-bkp-run{animation:sfBkpRun 0.85s ease-in-out infinite;}
+        .sf-bkp-play{animation:sfBkpPlay 1.3s cubic-bezier(0.28,0.84,0.42,1) infinite;}
+        .sf-bkp-dance{animation:sfBkpDance 1.2s ease-in-out infinite;}
+        .sf-bkp-sing{animation:sfBkpSing 1.4s ease-in-out infinite;}
+        .sf-bkp-laugh{animation:sfBkpLaugh 1.2s ease-in-out infinite;}
+        .sf-bkp-eat{animation:sfBkpEat 1.3s ease-in-out infinite;}
+        .sf-bkp-drink{animation:sfBkpDrink 1.6s ease-in-out infinite;}
+        .sf-bkp-see{animation:sfBkpSee 1.8s ease-in-out infinite;}
+        .sf-bkp-speak{animation:sfBkpSpeak 1.1s ease-in-out infinite;}
+        .sf-bkp-listen{animation:sfBkpListen 1.8s ease-in-out infinite;}
+        .sf-bkp-glow{animation:sfBkpGlow 1.8s ease-in-out infinite;}
+        .sf-bkp-grow{animation:sfBkpGrow 1.8s ease-out infinite;}
+        .sf-bkp-work{animation:sfBkpWork 1.1s ease-in-out infinite;}
+        .sf-bkp-bow{animation:sfBkpBow 1.9s ease-in-out infinite;}
+        .sf-bkp-stand{animation:sfBkpStand 2s ease-in-out infinite;}
+        .sf-bkp-sit{animation:sfBkpSit 2s ease-in-out infinite;}
+        .sf-bkp-sleep{animation:sfBkpSleep 2.6s ease-in-out infinite;}
+        .sf-bkp-wake{animation:sfBkpWake 2s ease-out infinite;}
+        .sf-bkp-fall{animation:sfBkpFall 1.9s ease-in-out infinite;}
+        .sf-bkp-lead{animation:sfBkpLead 1.8s ease-in-out infinite;}
+        .sf-bkp-give{animation:sfBkpGive 1.5s ease-in-out infinite;}
+        .sf-bkp-wave{animation:sfBkpWave 1.4s ease-in-out infinite;}
+        .sf-bkp-guard{animation:sfBkpGuard 1.6s ease-in-out infinite;}
+        .sf-bkp-think{animation:sfBkpThink 2s ease-in-out infinite;}
+        .sf-bkp-win{animation:sfBkpWin 1.4s ease-in-out infinite;}
+        .sf-bkp-vanish{animation:sfBkpVanish 1.8s ease-in-out infinite;}
+        .sf-bkp-home{animation:sfBkpHome 2.2s ease-in-out infinite;}
+        .sf-bkp-throw{animation:sfBkpThrow 1.4s ease-in-out infinite;}
+        .sf-bkp-point{animation:sfBkpPoint 1.3s ease-in-out infinite;}
+        .sf-bkp-clean{animation:sfBkpClean 1.2s ease-in-out infinite;}
+        .sf-bkp-cook{animation:sfBkpCook 1.3s ease-in-out infinite;}
+        .sf-bkp-spin{animation:sfBkpSpin 2.8s linear infinite;}
+        @media (prefers-reduced-motion: reduce){
+          .sf-bkp-emoji,.sf-bkp-dot{animation:none!important;}
+          .sf-bkp-dot{opacity:0.6;}
+        }
+      </style>
+    </div>
+    <script>
+      (function () {
+        var ITEMS = [
+          ['पठति','पठ्','Reads','📖','read'],
+          ['लिखति','लिख्','Writes','✍️','write'],
+          ['गच्छति','गम्','Goes','🚶','walk'],
+          ['आगच्छति','आ + गम्','Comes','👣','walk'],
+          ['धावति','धाव्','Runs','🏃','run'],
+          ['क्रीडति','क्रीड्','Plays','⚽','play'],
+          ['नृत्यति','नृत्','Dances','💃','dance'],
+          ['गायति','गै','Sings','🎤','sing'],
+          ['हसति','हस्','Laughs','😄','laugh'],
+          ['खादति','खाद्','Eats','🍎','eat'],
+          ['पिबति','पा','Drinks','🥛','drink'],
+          ['पश्यति','दृश्','Sees','👀','see'],
+          ['वदति','वद्','Speaks','🗣️','speak'],
+          ['शृणोति','श्रु','Listens','👂','listen'],
+          ['अस्ति','अस्','Is','✨','glow'],
+          ['भवति','भू','Becomes','🌱','grow'],
+          ['करोति','कृ','Does','🛠️','work'],
+          ['नमति','नम्','Bows','🙏','bow'],
+          ['तिष्ठति','स्था','Stands','🧍','stand'],
+          ['आस्ते','आस्','Sits','🪑','sit'],
+          ['उपविशति','उप + विश्','Sits down','🪑','sit'],
+          ['स्वपिति','स्वप्','Sleeps','😴','sleep'],
+          ['जागर्ति','जागृ','Wakes up','🌅','wake'],
+          ['उत्तिष्ठति','उत् + स्था','Gets up','🧍','stand'],
+          ['पतति','पत्','Falls','🍂','fall'],
+          ['चलति','चल्','Moves','🚶','walk'],
+          ['नयति','नी','Leads','🧭','lead'],
+          ['क्रीणाति','क्री','Buys','🛍️','give'],
+          ['ददाति','दा','Gives','🎁','give'],
+          ['गृह्णाति','ग्रह्','Takes','🤲','give'],
+          ['त्यजति','त्यज्','Leaves','👋','wave'],
+          ['रक्षति','रक्ष्','Protects','🛡️','guard'],
+          ['पूजयति','पूज्','Worships','🪔','glow'],
+          ['वन्दते','वन्द्','Salutes','🙏','bow'],
+          ['सेवते','सेव्','Serves','🤝','wave'],
+          ['मिलति','मिल्','Meets','🤝','wave'],
+          ['कथयति','कथ्','Tells','💬','speak'],
+          ['स्मरति','स्मृ','Remembers','🧠','think'],
+          ['चिन्तयति','चिन्त्','Thinks','🤔','think'],
+          ['जानाति','ज्ञा','Knows','💡','glow'],
+          ['जयति','जि','Wins','🏆','win'],
+          ['नश्यति','नश्','Disappears','💨','vanish'],
+          ['वसति','वस्','Lives','🏠','home'],
+          ['तुदति','तुद्','Strikes','🔨','work'],
+          ['क्षिपति','क्षिप्','Throws','🥎','throw'],
+          ['स्पृशति','स्पृश्','Touches','👆','point'],
+          ['मार्ष्टि','मृज्','Cleans','🧹','clean'],
+          ['पचति','पच्','Cooks','🍳','cook'],
+          ['हरति','हृ','Carries away','🎒','give'],
+          ['रोहति','रुह्','Grows','🌿','grow'],
+          ['वर्तते','वृत्','Exists','🔄','spin']
+        ];
+        var KEY = 'shabdafun_kp_last_idx';
+        var len = ITEMS.length;
+        function pickNext(curr) {
+          var n = Math.floor(Math.random() * (len - 1));
+          if (n >= curr && curr >= 0) n += 1;
+          return n;
+        }
+        var last = -1;
+        try {
+          var raw = window.sessionStorage && window.sessionStorage.getItem(KEY);
+          if (raw !== null) {
+            var p = parseInt(raw, 10);
+            if (p >= 0 && p < len) last = p;
+          }
+        } catch (e) {}
+        var idx = pickNext(last);
+        var card = document.getElementById('sf-boot-status');
+        var emojiEl = document.getElementById('sf-bkp-emoji');
+        var verbEl = document.getElementById('sf-bkp-verb');
+        var dhatuEl = document.getElementById('sf-bkp-dhatu');
+        var meaningEl = document.getElementById('sf-bkp-meaning');
+        function render(i) {
+          var it = ITEMS[i];
+          if (!it || !emojiEl || !verbEl || !dhatuEl || !meaningEl) return;
+          emojiEl.textContent = it[3];
+          emojiEl.className = 'sf-bkp-emoji sf-bkp-' + it[4];
+          verbEl.textContent = it[0];
+          dhatuEl.textContent = 'धातुः : ' + it[1];
+          meaningEl.textContent = it[2];
+          try { window.sessionStorage && window.sessionStorage.setItem(KEY, String(i)); } catch (e) {}
+        }
+        render(idx);
+        var swapTimer = null;
+        var rotateTimer = window.setInterval(function () {
+          if (window.__sfAppMounted || !card) {
+            stop();
+            return;
+          }
+          card.classList.add('sf-bkp-swap-out');
+          swapTimer = window.setTimeout(function () {
+            if (window.__sfAppMounted || !card) {
+              stop();
+              return;
+            }
+            idx = pickNext(idx);
+            render(idx);
+            card.classList.remove('sf-bkp-swap-out');
+          }, 180);
+        }, 2500);
+        function stop() {
+          if (rotateTimer !== null) { window.clearInterval(rotateTimer); rotateTimer = null; }
+          if (swapTimer !== null) { window.clearTimeout(swapTimer); swapTimer = null; }
+        }
+        window.__sfStopBootSplash = stop;
+
+        var shown = false;
+        function showBootFallback() {
+          if (shown || window.__sfAppMounted) return;
+          shown = true;
+          stop();
+          var sp = document.getElementById('sf-boot-spinner');
+          var st = document.getElementById('sf-boot-status');
+          var fb = document.getElementById('sf-boot-fallback');
+          if (sp) sp.style.display = 'none';
+          if (st) st.style.display = 'none';
+          if (fb) fb.style.display = 'block';
+        }
+        var btn = document.getElementById('sf-boot-retry');
+        if (btn) {
+          btn.addEventListener('click', function () {
+            btn.disabled = true;
+            btn.textContent = 'Refreshing…';
+            var done = function () { window.location.reload(); };
+            try {
+              if ('caches' in window) {
+                window.caches.keys().then(function (keys) {
+                  return Promise.all(
+                    keys
+                      .filter(function (k) {
+                        return k.indexOf('workbox-precache') === 0 || k.indexOf('shabdafun-sw-pages') === 0;
+                      })
+                      .map(function (k) { return window.caches.delete(k).catch(function () {}); })
+                  );
+                }).finally(done);
+                return;
+              }
+            } catch (e) {}
+            done();
+          });
+        }
+        window.addEventListener('error', function (ev) {
+          if (!window.__sfAppMounted && ev && ev.target && ev.target.tagName === 'SCRIPT') {
+            showBootFallback();
+          }
+        }, true);
+        window.setTimeout(showBootFallback, 12000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

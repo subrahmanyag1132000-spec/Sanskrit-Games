@@ -791,8 +791,9 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
               <p className="text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-300">
                 Word Recognition <span aria-hidden="true">·</span> {eligibleInTopic}/{totalInTopic} Fresh Ready <span aria-hidden="true">·</span> 6h No-Repeat
               </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-1">
-                Manduka Hop <span className="font-devanagari font-semibold text-emerald-700 dark:text-emerald-300 text-xl sm:text-2xl ml-1">मण्डूक प्लवन</span>
+              <h2 className="text-2xl sm:text-3xl font-extrabold mt-1 leading-relaxed flex flex-wrap items-baseline gap-2">
+                <span lang="sa" className="sf-sanskrit-title">मण्डूकप्लवनम्</span>
+                <span className="font-display text-sm sm:text-base font-semibold text-slate-500 dark:text-slate-400">Manduka Hop</span>
               </h2>
               <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5 leading-relaxed">
                 Help Manduka leap across the pond from one Sanskrit word lily pad to the next! Words you see rest for 6 hours so every session stays fresh.

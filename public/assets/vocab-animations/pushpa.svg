@@ -1,59 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Blooming swaying flower">
-  <defs>
-    <linearGradient id="petalPink" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#FF9EB5"/>
-      <stop offset="100%" stop-color="#F25C84"/>
-    </linearGradient>
-    <linearGradient id="leafGreen" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#86DF8C"/>
-      <stop offset="100%" stop-color="#3FA95B"/>
-    </linearGradient>
-    <style>
-      .sway{transform-origin:100px 176px;animation:flowerSway 3.4s ease-in-out infinite}
-      .bloom{transform-origin:100px 78px;animation:petalBloom 3.4s ease-in-out infinite}
-      .spark{animation:sparkle 3s ease-in-out infinite}
-      @keyframes flowerSway{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
-      @keyframes petalBloom{0%,100%{transform:scale(0.95) rotate(0deg)}50%{transform:scale(1.06) rotate(6deg)}}
-      @keyframes sparkle{0%,100%{opacity:0.25;transform:scale(0.85)}50%{opacity:0.95;transform:scale(1.15)}}
-      @media(prefers-reduced-motion:reduce){*{animation:none!important}}
-    </style>
-  </defs>
-
-  <ellipse cx="100" cy="178" rx="34" ry="6" fill="#8C7B96" opacity="0.15"/>
-
-  <g class="sway">
-    <!-- Stem -->
-    <path d="M100 176c-2-28-3-58 0-88" fill="none" stroke="#1E2430" stroke-width="9" stroke-linecap="round"/>
-    <path d="M100 176c-2-28-3-58 0-88" fill="none" stroke="#4DB867" stroke-width="4.5" stroke-linecap="round"/>
-
-    <!-- Leaves -->
-    <path d="M98 144c-20-2-36-16-36-30 16-2 32 10 36 30z" fill="url(#leafGreen)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M96 141c-10-6-18-14-24-21" fill="none" stroke="#1E2430" stroke-width="1.6" stroke-linecap="round"/>
-    <path d="M102 134c20-4 35-18 35-32-16-2-31 11-35 32z" fill="url(#leafGreen)" stroke="#1E2430" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M104 131c10-6 18-14 23-22" fill="none" stroke="#1E2430" stroke-width="1.6" stroke-linecap="round"/>
-
-    <!-- Blooming petals -->
-    <g class="bloom">
-      <ellipse cx="100" cy="44" rx="17" ry="26" fill="url(#petalPink)" stroke="#1E2430" stroke-width="2.6"/>
-      <ellipse cx="100" cy="112" rx="17" ry="26" fill="url(#petalPink)" stroke="#1E2430" stroke-width="2.6"/>
-      <ellipse cx="68" cy="60" rx="17" ry="25" transform="rotate(-60 68 60)" fill="url(#petalPink)" stroke="#1E2430" stroke-width="2.6"/>
-      <ellipse cx="132" cy="60" rx="17" ry="25" transform="rotate(60 132 60)" fill="url(#petalPink)" stroke="#1E2430" stroke-width="2.6"/>
-      <ellipse cx="68" cy="96" rx="17" ry="25" transform="rotate(60 68 96)" fill="url(#petalPink)" stroke="#1E2430" stroke-width="2.6"/>
-      <ellipse cx="132" cy="96" rx="17" ry="25" transform="rotate(-60 132 96)" fill="url(#petalPink)" stroke="#1E2430" stroke-width="2.6"/>
-
-      <!-- Sunny golden center with friendly smile -->
-      <circle cx="100" cy="78" r="21" fill="#FFD95A" stroke="#1E2430" stroke-width="2.6"/>
-      <circle cx="93" cy="75" r="2.5" fill="#1E2430"/>
-      <circle cx="107" cy="75" r="2.5" fill="#1E2430"/>
-      <ellipse cx="87" cy="80" rx="3.5" ry="2.2" fill="#F2728C" opacity="0.65"/>
-      <ellipse cx="113" cy="80" rx="3.5" ry="2.2" fill="#F2728C" opacity="0.65"/>
-      <path d="M94 83c3 3.5 9 3.5 12 0" fill="none" stroke="#1E2430" stroke-width="2.1" stroke-linecap="round"/>
-    </g>
-  </g>
-
-  <!-- Gentle sparkles -->
-  <g class="spark" fill="#FBBF24" stroke="#1E2430" stroke-width="1.2">
-    <path d="M46 44l3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>
-    <path d="M156 48l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="पुष्पम् — Flower"><style>@media(prefers-reduced-motion:reduce){*{animation:none!important}}.sw{transform-origin:48px 80px;animation:sway 3.2s ease-in-out infinite} .pt{transform-origin:48px 44px;animation:blm 3.2s ease-in-out infinite} @keyframes sway{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}} @keyframes blm{0%,100%{transform:scale(.9)}50%{transform:scale(1.08)}}</style><rect x="2" y="2" width="92" height="92" rx="22" fill="#FFF1F2"/><path class="sw" d="M48 48 Q45 65 48 83" stroke="#16A34A" stroke-width="5" stroke-linecap="round" fill="none"/><ellipse class="sw" cx="37" cy="69" rx="10" ry="5" transform="rotate(-24 37 69)" fill="#22C55E"/><ellipse class="sw" cx="59" cy="66" rx="10" ry="5" transform="rotate(24 59 66)" fill="#22C55E"/>
+<g class="sw">
+<g class="pt">
+<ellipse cx="48" cy="30" rx="8.5" ry="15" transform="rotate(0 48 44)" fill="#FB7185"/><ellipse cx="48" cy="30" rx="8.5" ry="15" transform="rotate(60 48 44)" fill="#F43F5E"/><ellipse cx="48" cy="30" rx="8.5" ry="15" transform="rotate(120 48 44)" fill="#FB7185"/><ellipse cx="48" cy="30" rx="8.5" ry="15" transform="rotate(180 48 44)" fill="#F43F5E"/><ellipse cx="48" cy="30" rx="8.5" ry="15" transform="rotate(240 48 44)" fill="#FB7185"/><ellipse cx="48" cy="30" rx="8.5" ry="15" transform="rotate(300 48 44)" fill="#F43F5E"/>
+<circle cx="48" cy="44" r="9.5" fill="#FACC15"/>
+<circle cx="45" cy="42" r="1.5" fill="#CA8A04"/><circle cx="51" cy="43" r="1.5" fill="#CA8A04"/><circle cx="48" cy="47" r="1.5" fill="#CA8A04"/>
+</g>
+</g></svg>

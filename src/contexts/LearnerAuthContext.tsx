@@ -63,7 +63,7 @@ import {
   recordShownWordsInHistory,
   type WordRecognitionHistoryState,
 } from '../../shared/wordRecognitionHistory';
-import { createSeedAbhyasaExercises } from '../../shared/abhyasaSeedData';
+import type { AbhyasaExercise } from '../../shared/abhyasaTypes';
 
 export type AuthModalTab = 'login' | 'register' | 'reset' | 'onboarding' | 'settings';
 
@@ -227,7 +227,7 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState<AuthModalTab>('login');
 
-  const seedExercises = useMemo(() => createSeedAbhyasaExercises(), []);
+  const [seedExercises, setSeedExercises] = useState<AbhyasaExercise[]>([]);
   const activeUidRef = useRef<string | null>(null);
   const profileRef = useRef<LearnerProfile | null>(null);
   const wordRecogHistoryRef = useRef<WordRecognitionHistoryState>(wordRecognitionHistory);
@@ -263,8 +263,26 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
       !profileLoadError,
   );
 
+  // Lazy-load Abhyāsa curriculum metadata strictly for signed-in learners (never bloats guest/Home startup)
+  useEffect(() => {
+    if (!profile || seedExercises.length > 0) return;
+    let cancelled = false;
+    void import('../../shared/abhyasaSeedData')
+      .then((mod) => {
+        if (!cancelled) {
+          setSeedExercises(mod.createSeedAbhyasaExercises());
+        }
+      })
+      .catch(() => {
+        // Non-critical fallback: continueTarget resolves safely without seed metadata
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile, seedExercises.length]);
+
   const continueTarget = useMemo<ContinueLearningTarget | null>(() => {
-    if (!profile) return null;
+    if (!profile || seedExercises.length === 0) return null;
     return resolveContinueLearningTarget(profile, attempts, seedExercises);
   }, [profile, attempts, seedExercises]);
 
@@ -280,7 +298,7 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, []);
 
   const loadAccountData = useCallback(
-    async (user: User) => {
+    async (user: User, options?: { skipInitialListFetch?: boolean }) => {
       setProfileLoading(true);
       setProfileLoadError(null);
       setCloudArcadeLoadError(null);
@@ -312,17 +330,21 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
             setProfile(loadedProfile);
           }
 
-          // Load attempts, rewards, arcade progress, pronunciation, and 6h word recognition history
-          // CRITICAL: Never swallow fetchCloudArcadeProgress errors as `null` — track load errors explicitly!
+          // Load word recognition history (and optionally attempts/rewards/pronunciation on explicit refresh).
+          // On initial auth boot, real-time onSnapshot listeners attach immediately after setProfile(),
+          // so skipping the duplicate getDocs saves up to ~150 Firestore read units per login.
           let arcadeDoc: CloudArcadeProgress | null = null;
           let arcadeFailed = false;
+          const skipLists = Boolean(options?.skipInitialListFetch);
           const [attPage, rewardList, pronList, wordRecogDoc] = await Promise.all([
-            fetchLearnerAttempts(user.uid, 50),
-            fetchLearnerRewards(user.uid),
-            fetchPronunciationHistory(user.uid, 40).catch((err) => {
-              console.warn('[LearnerAuth] Pronunciation history read failed:', err);
-              return [] as PronunciationAttemptRecord[];
-            }),
+            skipLists ? Promise.resolve(null) : fetchLearnerAttempts(user.uid, 50),
+            skipLists ? Promise.resolve(null) : fetchLearnerRewards(user.uid),
+            skipLists
+              ? Promise.resolve(null)
+              : fetchPronunciationHistory(user.uid, 40).catch((err) => {
+                  console.warn('[LearnerAuth] Pronunciation history read failed:', err);
+                  return [] as PronunciationAttemptRecord[];
+                }),
             fetchWordRecognitionHistory(user.uid).catch((err) => {
               console.warn('[LearnerAuth] Word recognition read failed:', err);
               return null;
@@ -359,14 +381,14 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
           }
 
           if (activeUidRef.current !== user.uid) return;
-          setAttempts(attPage.attempts);
-          setRewards(rewardList);
+          if (attPage) setAttempts(attPage.attempts);
+          if (rewardList) setRewards(rewardList);
           if (!arcadeFailed) {
             setCloudArcadeProgress(arcadeDoc);
             setCloudArcadeLoaded(true);
             setCloudArcadeLoadError(null);
           }
-          setPronunciationHistory(pronList);
+          if (pronList) setPronunciationHistory(pronList);
           const localUidHistory = loadLocalWordRecogHistory(user.uid);
           const mergedWordRecog = mergeWordRecognitionHistories(
             wordRecogDoc,
@@ -435,7 +457,7 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
         setWordRecognitionLoaded(false);
         setWordRecognitionHistory(loadLocalWordRecogHistory(user.uid));
         setPendingArcadeSync(Boolean(loadPendingArcadeSync(user.uid)));
-        void loadAccountData(user);
+        void loadAccountData(user, { skipInitialListFetch: user.emailVerified });
       } else {
         setProfile(null);
         setProfileConfirmedMissing(false);

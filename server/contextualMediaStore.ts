@@ -13,6 +13,7 @@ import type {
   RecycleBinEntry,
 } from '../shared/contextualMediaTypes.ts';
 import { detectRecordingMagicBytes } from './devVoiceRecordingStore.ts';
+import { safeAtomicWriteText, safeMkdirSync, safeReadTextFile } from './safeFs.ts';
 
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024; // 12 MB
 const MAX_VIDEO_BYTES = 40 * 1024 * 1024; // 40 MB
@@ -157,20 +158,21 @@ export class ContextualMediaStore {
     this.publicAnimationsDir = path.join(this.publicBaseDir, 'animations');
     this.publicAudioDir = path.join(this.publicBaseDir, 'audio');
 
-    fs.mkdirSync(this.dataDir, { recursive: true });
-    fs.mkdirSync(this.recycleDir, { recursive: true });
-    fs.mkdirSync(this.publicImagesDir, { recursive: true });
-    fs.mkdirSync(this.publicVideosDir, { recursive: true });
-    fs.mkdirSync(this.publicAnimationsDir, { recursive: true });
-    fs.mkdirSync(this.publicAudioDir, { recursive: true });
+    safeMkdirSync(this.dataDir);
+    safeMkdirSync(this.recycleDir);
+    safeMkdirSync(this.publicImagesDir);
+    safeMkdirSync(this.publicVideosDir);
+    safeMkdirSync(this.publicAnimationsDir);
+    safeMkdirSync(this.publicAudioDir);
 
     this.state = this.load();
   }
 
   private load(): PersistedContextualState {
     try {
-      if (fs.existsSync(this.stateFile)) {
-        const parsed = JSON.parse(fs.readFileSync(this.stateFile, 'utf8')) as Partial<PersistedContextualState>;
+      const rawText = safeReadTextFile(this.stateFile);
+      if (rawText) {
+        const parsed = JSON.parse(rawText) as Partial<PersistedContextualState>;
         if (parsed && typeof parsed === 'object') {
           return {
             version: 1,
@@ -194,9 +196,7 @@ export class ContextualMediaStore {
 
   private save(): void {
     this.state.updatedAt = new Date().toISOString();
-    const tmp = `${this.stateFile}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2), 'utf8');
-    fs.renameSync(tmp, this.stateFile);
+    safeAtomicWriteText(this.stateFile, JSON.stringify(this.state, null, 2));
   }
 
   private getPublicDirForKind(kind: ContextualMediaKind): string {

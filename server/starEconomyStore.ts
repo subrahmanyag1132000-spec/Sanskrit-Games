@@ -11,6 +11,7 @@ import {
   type UnlockClueInsufficientResponse,
   type UnlockClueSuccessResponse,
 } from '../shared/starEconomyTypes.ts';
+import { safeAtomicWriteText, safeMkdirSync, safeReadTextFile } from './safeFs.ts';
 
 interface ClueUnlockRecord {
   unlockKey: string;
@@ -112,19 +113,20 @@ export class StarEconomyStore {
 
   constructor(rootDir: string) {
     const libraryDir = path.resolve(rootDir, 'abhyasa-library');
-    fs.mkdirSync(libraryDir, { recursive: true });
+    safeMkdirSync(libraryDir);
     this.filePath = path.join(libraryDir, 'star-economy.json');
     this.state = this.load();
   }
 
   private load(): StarEconomyState {
-    if (!fs.existsSync(this.filePath)) {
+    const rawText = safeReadTextFile(this.filePath);
+    if (!rawText) {
       const initial = createInitialState();
       this.writeState(initial);
       return initial;
     }
     try {
-      const raw = JSON.parse(fs.readFileSync(this.filePath, 'utf8')) as Partial<StarEconomyState>;
+      const raw = JSON.parse(rawText) as Partial<StarEconomyState>;
       const defaultPricing = createDefaultPricing();
       const rawPricing = raw.pricing;
       const cleanPerClue: Record<string, number> = {};
@@ -188,9 +190,7 @@ export class StarEconomyStore {
   }
 
   private writeState(state: StarEconomyState): void {
-    const tmp = `${this.filePath}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8');
-    fs.renameSync(tmp, this.filePath);
+    safeAtomicWriteText(this.filePath, JSON.stringify(state, null, 2));
   }
 
   private persist(): void {

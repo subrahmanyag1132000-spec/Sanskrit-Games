@@ -256,9 +256,9 @@ function buildTopic26Questions(): AbhyasaQuestion[] {
         grammarNote: `Use अहम् / अहं for "I" regardless of gender: "${correctSentence}" (I am a ${role.en}).`,
       });
     } else if (pattern === 1) {
-      const m = males[i % males.length];
-      const m2 = males[(i + 4) % males.length];
-      const f1 = females[i % females.length];
+      const m = males[Math.floor(i / 3) % males.length];
+      const m2 = males[(Math.floor(i / 3) + 4) % males.length];
+      const f1 = females[Math.floor(i / 3) % females.length];
       const correctSentence = `भवान् ${m.dev}।`;
 
       const rawOptions: AbhyasaOption[] = [
@@ -340,9 +340,9 @@ function buildTopic26Questions(): AbhyasaQuestion[] {
         grammarNote: `Use भवान् (respectful "you") when speaking directly to a boy or man: "${correctSentence}"`,
       });
     } else {
-      const f = females[i % females.length];
-      const f2 = females[(i + 5) % females.length];
-      const m1 = males[i % males.length];
+      const f = females[Math.floor(i / 3) % females.length];
+      const f2 = females[(Math.floor(i / 3) + 5) % females.length];
+      const m1 = males[Math.floor(i / 3) % males.length];
       const correctSentence = `भवती ${f.dev}।`;
 
       const rawOptions: AbhyasaOption[] = [
@@ -1631,7 +1631,7 @@ export function createSection2Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'अहम्, भवान्, भवती',
       titleEnglish: 'I and Respectful You (Male & Female)',
       subtitle: '25 visual dialogues distinguishing अहम् (I), भवान् (you – male), and भवती (you – female)',
-      coverImageUrl: '/src/assets/images/abhyasa_intro_dialogue_1796215794324.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_aham_bhavan_bhavati_1798087526188.jpg',
       accentTheme: 'sky',
       status: 'draft',
       targetQuestionCount: 25,
@@ -1646,7 +1646,7 @@ export function createSection2Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'आम्, न, वा',
       titleEnglish: 'Yes, No, and Question Particle (वा?)',
       subtitle: '25 visual confirmation, negation, and yes/no question scenes using आम्, न, and वा?',
-      coverImageUrl: '/src/assets/images/abhyasa_nearby_scene_1796215791154.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_aam_na_vaa_1798087528117.jpg',
       accentTheme: 'amber',
       status: 'draft',
       targetQuestionCount: 25,
@@ -1666,7 +1666,7 @@ export function createSection3Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'वस्तूनां नामानि',
       titleEnglish: 'Names of Everyday Objects',
       subtitle: '25 visual object-naming scenes covering masculine, feminine, and neuter everyday items',
-      coverImageUrl: '/src/assets/images/abhyasa_distant_object_1796215796746.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_everyday_objects_1798087527654.jpg',
       accentTheme: 'amber',
       status: 'draft',
       targetQuestionCount: 25,
@@ -1681,7 +1681,7 @@ export function createSection3Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'अस्ति, नास्ति',
       titleEnglish: 'Presence and Absence (Is / Is Not)',
       subtitle: '25 clear visual container scenes teaching अस्ति (present) and नास्ति (absent)',
-      coverImageUrl: '/src/assets/images/abhyasa_nearby_scene_1796215791154.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_asti_nasti_compare_1798080229740.jpg',
       accentTheme: 'emerald',
       status: 'draft',
       targetQuestionCount: 25,
@@ -1696,7 +1696,7 @@ export function createSection3Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'अत्र, तत्र, कुत्र, अन्यत्र, सर्वत्र',
       titleEnglish: 'Here, There, Where, Elsewhere, Everywhere',
       subtitle: '25 spatial location scenes contrasting अत्र, तत्र, कुत्र, अन्यत्र, and सर्वत्र',
-      coverImageUrl: '/src/assets/images/abhyasa_distant_scene_1796215792081.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_atra_tatra_kutra_1798080229504.jpg',
       accentTheme: 'sky',
       status: 'draft',
       targetQuestionCount: 25,
@@ -1711,7 +1711,7 @@ export function createSection3Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'तस्य, एतस्य, कस्य',
       titleEnglish: 'His / Its (Far, Near & Whose?)',
       subtitle: '25 visual ownership scenes teaching masculine & neuter genitives तस्य, एतस्य, and कस्य',
-      coverImageUrl: '/src/assets/images/abhyasa_distant_scene_1796215792081.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_possession_link_1798087529963.jpg',
       accentTheme: 'violet',
       status: 'draft',
       targetQuestionCount: 25,
@@ -1726,7 +1726,7 @@ export function createSection3Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'तस्याः, एतस्याः, कस्याः',
       titleEnglish: 'Her (Far, Near & Whose?)',
       subtitle: '25 visual ownership scenes teaching feminine genitives तस्याः, एतस्याः, and कस्याः',
-      coverImageUrl: '/src/assets/images/abhyasa_distant_female_1796215792214.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_possession_link_1798087529963.jpg',
       accentTheme: 'rose',
       status: 'draft',
       targetQuestionCount: 25,
@@ -1741,7 +1741,7 @@ export function createSection3Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'रामः – रामस्य, पुस्तकम् – पुस्तकस्य',
       titleEnglish: 'Masculine & Neuter Nominative to Genitive (-स्य)',
       subtitle: '25 visual relationship scenes teaching रामः → रामस्य and पुस्तकम् → पुस्तकस्य',
-      coverImageUrl: '/src/assets/images/abhyasa_distant_object_1796215796746.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_possession_link_1798087529963.jpg',
       accentTheme: 'teal',
       status: 'draft',
       targetQuestionCount: 25,
@@ -1756,7 +1756,7 @@ export function createSection3Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'सीता – सीतायाः, जननी – जनन्याः',
       titleEnglish: 'Feminine Nominative to Genitive (-आयाः / -्याः)',
       subtitle: '25 visual relationship scenes teaching सीता → सीतायाः and जननी → जनन्याः',
-      coverImageUrl: '/src/assets/images/abhyasa_distant_female_1796215792214.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_possession_link_1798087529963.jpg',
       accentTheme: 'orange',
       status: 'draft',
       targetQuestionCount: 25,

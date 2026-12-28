@@ -47,8 +47,17 @@ function formatFirebaseAuthError(err: unknown): string {
   if (raw.includes('auth/weak-password')) {
     return 'Please choose a stronger password (at least 6 characters).';
   }
-  if (raw.includes('auth/popup-closed-by-user')) {
+  if (raw.includes('auth/popup-closed-by-user') || raw.includes('auth/cancelled-popup-request')) {
     return 'Sign-in window was closed before finishing. Tap Continue with Google to try again.';
+  }
+  if (raw.includes('auth/popup-blocked')) {
+    return 'Your browser blocked the Google sign-in window. If you opened ShabdaFun inside WhatsApp or Instagram, open it in Google Chrome and try again.';
+  }
+  if (raw.includes('auth/unauthorized-domain')) {
+    return 'Google sign-in is not enabled on this preview domain. Please open the main ShabdaFun link in Chrome or sign in with Email.';
+  }
+  if (raw.includes('auth/network-request-failed')) {
+    return 'Unable to reach Google right now. Please check your internet connection and try again.';
   }
   if (raw.includes('auth/too-many-requests')) {
     return 'Too many attempts right now. Please wait a minute and try again.';
@@ -289,7 +298,7 @@ export const LearnerAuthModal: React.FC = () => {
           </button>
         </div>
 
-        <div className="p-6 space-y-5 max-h-[78vh] overflow-y-auto">
+        <div className="p-5 sm:p-6 space-y-5 max-h-[82dvh] overflow-y-auto">
           {error && (
             <div className="rounded-2xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/35 px-4 py-3 text-xs font-semibold text-rose-800 dark:text-rose-200 leading-relaxed">
               {error}

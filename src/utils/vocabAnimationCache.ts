@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react';
 
-const CACHE_NAME = 'shabdafun-vocab-anim-v2';
+const CACHE_NAME = 'shabdafun-vocab-anim-v3';
+const LEGACY_CACHE_NAMES = ['shabdafun-vocab-anim-v1', 'shabdafun-vocab-anim-v2'];
 const DATA_SAVER_STORAGE_KEY = 'shabdafun_vocab_anim_mode_v1';
+
+let legacyCachesPurged = false;
+function purgeLegacyVocabCachesOnce(): void {
+  if (legacyCachesPurged || typeof window === 'undefined' || !('caches' in window)) return;
+  legacyCachesPurged = true;
+  for (const oldName of LEGACY_CACHE_NAMES) {
+    void window.caches.delete(oldName).catch(() => undefined);
+  }
+}
 
 export type VocabAnimPreference = 'auto' | 'enabled' | 'saver';
 
@@ -12,9 +22,45 @@ interface NetworkInformationLike {
   removeEventListener?: (type: string, listener: () => void) => void;
 }
 
+const IS_MOBILE_DEVICE =
+  typeof navigator !== 'undefined' && /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent);
+const MAX_MEMORY_BLOB_URLS = IS_MOBILE_DEVICE ? 45 : 80;
+const VOCAB_FETCH_TIMEOUT_MS = 10_000;
+
 const memoryBlobUrls = new Map<string, string>();
 const inflightRequests = new Map<string, Promise<string | null>>();
 const prefListeners = new Set<() => void>();
+
+function setMemoryBlobUrl(assetUrl: string, objectUrl: string): void {
+  if (memoryBlobUrls.has(assetUrl)) {
+    const prev = memoryBlobUrls.get(assetUrl);
+    if (prev && prev !== objectUrl) {
+      URL.revokeObjectURL(prev);
+    }
+    memoryBlobUrls.delete(assetUrl);
+  } else if (memoryBlobUrls.size >= MAX_MEMORY_BLOB_URLS) {
+    const oldest = memoryBlobUrls.entries().next().value;
+    if (oldest) {
+      const [oldKey, oldUrl] = oldest;
+      memoryBlobUrls.delete(oldKey);
+      URL.revokeObjectURL(oldUrl);
+    }
+  }
+  memoryBlobUrls.set(assetUrl, objectUrl);
+}
+
+async function fetchWithTimeout(url: string, timeoutMs = VOCAB_FETCH_TIMEOUT_MS): Promise<Response> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    return await fetch(url, {
+      credentials: 'same-origin',
+      signal: controller?.signal,
+    });
+  } finally {
+    if (timer !== null) window.clearTimeout(timer);
+  }
+}
 
 function isSafeLocalAssetUrl(url: string): boolean {
   return typeof url === 'string' && (url.startsWith('/assets/') || url.startsWith('/media/'));
@@ -142,11 +188,12 @@ export async function loadCachedVocabAnimation(assetUrl: string): Promise<string
       const canUseCacheApi = typeof window !== 'undefined' && 'caches' in window;
 
       if (canUseCacheApi) {
+        purgeLegacyVocabCachesOnce();
         try {
           const cache = await window.caches.open(CACHE_NAME);
           response = (await cache.match(assetUrl)) ?? undefined;
           if (!response) {
-            const fetched = await fetch(assetUrl, { credentials: 'same-origin' });
+            const fetched = await fetchWithTimeout(assetUrl);
             if (fetched.ok) {
               await cache.put(assetUrl, fetched.clone());
               response = fetched;
@@ -158,7 +205,7 @@ export async function loadCachedVocabAnimation(assetUrl: string): Promise<string
       }
 
       if (!response) {
-        const fetched = await fetch(assetUrl, { credentials: 'same-origin' });
+        const fetched = await fetchWithTimeout(assetUrl);
         if (!fetched.ok) return null;
         response = fetched;
       }
@@ -166,7 +213,7 @@ export async function loadCachedVocabAnimation(assetUrl: string): Promise<string
       const blob = await response.blob();
       if (!blob || blob.size === 0) return null;
       const objectUrl = URL.createObjectURL(blob);
-      memoryBlobUrls.set(assetUrl, objectUrl);
+      setMemoryBlobUrl(assetUrl, objectUrl);
       return objectUrl;
     } catch {
       return null;

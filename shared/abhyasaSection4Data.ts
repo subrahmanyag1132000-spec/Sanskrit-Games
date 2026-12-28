@@ -42,6 +42,10 @@ function ahamJoin(verb: string): string {
   return /^[अआइईउऊऋएऐओऔ]/.test(verb.trim()) ? `अहम् ${verb}` : `अहं ${verb}`;
 }
 
+function ahamJoinIast(word: string): string {
+  return /^[aāiīuūṛeaiōauo]/i.test(word.trim()) ? `aham ${word}` : `ahaṁ ${word}`;
+}
+
 function withValidatedStatus(exercise: AbhyasaExercise): AbhyasaExercise {
   const report = validateAbhyasaExercise(exercise);
   return {
@@ -104,6 +108,24 @@ const VERB_ACTORS: ActorSeed[] = [
   { id: 'male-lekhakah', dev: 'लेखकः', iast: 'lekhakaḥ', en: 'writer', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
   { id: 'female-lekhika', dev: 'लेखिका', iast: 'lekhikā', en: 'female writer', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
 ];
+
+const EXTRA_MALE_ACTOR_IDS = [
+  'male-balakah', 'male-shikshakah', 'male-vaidyah', 'male-kridakah', 'male-lekhakah',
+  'male-arakshakah', 'male-krishakah', 'male-gayakah', 'male-chalakah', 'male-chitrakarah',
+  'male-pachakah', 'male-sainikah', 'male-vaijnanikah', 'male-navikah', 'male-mali',
+];
+const EXTRA_FEMALE_ACTOR_IDS = [
+  'female-balika', 'female-chhatra', 'female-shikshika', 'female-gayika', 'female-lekhika',
+  'female-vaidya', 'female-nartaki', 'female-pachika', 'female-krishika', 'female-arakshika',
+  'female-adhyapika', 'female-vaijnanika', 'female-sakhi', 'female-malini', 'female-nayika',
+];
+
+function pickDiverseActorId(actor: ActorSeed, i: number, allowSwap: boolean): string {
+  if (!allowSwap || i < 10) return actor.id;
+  const pool = actor.isFemale ? EXTRA_FEMALE_ACTOR_IDS : EXTRA_MALE_ACTOR_IDS;
+  const shift = Math.floor(i / 2) + 4;
+  return pool[(i + shift) % pool.length];
+}
 
 function pickFourVerbs(mainIdx: number, seed: number): VerbSeed[] {
   const main = TEN_VERBS[mainIdx];
@@ -171,8 +193,9 @@ function buildTopic41AQuestions(): AbhyasaQuestion[] {
         type: 'illustration',
         spatialMode: 'action-present',
         actionVerb: verb.key,
-        subjectId: actor.id,
+        subjectId: pickDiverseActorId(actor, i, i >= 15),
         settingId: setting,
+        characterVariant: i,
         alt: `Visual scene showing ${subjectEn} ${verb.englishPresent}`,
         animatedClip: i === 0,
       },
@@ -185,7 +208,7 @@ function buildTopic41AQuestions(): AbhyasaQuestion[] {
 }
 
 // =============================================================================
-// 4.1B: क्रियापदानि – आदेशात्मक रूपम् (25 Questions covering ALL 10 verbs)
+// 4.1B: क्रियापदानि – आदेशात्मकं रूपम् (25 Questions covering ALL 10 verbs)
 // =============================================================================
 
 function buildTopic41BQuestions(): AbhyasaQuestion[] {
@@ -235,14 +258,15 @@ function buildTopic41BQuestions(): AbhyasaQuestion[] {
         type: 'illustration',
         spatialMode: 'action-imperative',
         actionVerb: verb.key,
-        subjectId: actor.id,
+        subjectId: pickDiverseActorId(actor, i, i % 2 === 0),
         settingId: setting,
+        characterVariant: i,
         alt: `Imperative scene instructing ${actor.en} to ${verb.englishBase}`,
         animatedClip: i === 0,
       },
       options,
       correctIndex,
-      grammarNote: `आदेशात्मक रूपम् (Imperative -तु): ${verb.imperative} (${verb.englishImperative}) — "${subjectWord} ${verb.imperative}।"`,
+      grammarNote: `आदेशात्मकं रूपम् (Imperative -तु): ${verb.imperative} (${verb.englishImperative}) — "${subjectWord} ${verb.imperative}।"`,
     });
   }
   return questions;
@@ -301,8 +325,9 @@ function buildTopic41CQuestions(): AbhyasaQuestion[] {
         type: 'illustration',
         spatialMode: 'action-self',
         actionVerb: verb.key,
-        subjectId: actor.id,
+        subjectId: pickDiverseActorId(actor, i, true),
         settingId: setting,
+        characterVariant: i,
         alt: `Speaker inside golden self halo showing ${verb.englishFirstPerson}`,
         animatedClip: i === 0,
       },
@@ -348,12 +373,12 @@ function buildTopic42Questions(): AbhyasaQuestion[] {
     const isSelf = i % 2 === 0; // Alternate अहं ... गच्छामि vs भवान्/भवती/सः/सा ... गच्छतु
 
     if (isSelf) {
-      const correctSent = i < 6 ? 'अहं गच्छामि।' : `अहं ${place.loc} गच्छामि।`;
+      const correctSent = i < 6 ? 'अहं गच्छामि।' : `${ahamJoin(`${place.loc} गच्छामि`)}।`;
       const rawOptions: AbhyasaOption[] = [
         {
           id: `t42-q${qNum}-a`,
           sentence: correctSent,
-          iast: i < 6 ? 'ahaṁ gacchāmi.' : `ahaṁ ${place.iast} gacchāmi.`,
+          iast: i < 6 ? 'ahaṁ gacchāmi.' : `${ahamJoinIast(`${place.iast} gacchāmi`)}.`,
           englishHint: i < 6 ? 'I go.' : `I go ${place.en}.`,
           media: { type: 'illustration', spatialMode: 'action-self', actionVerb: 'go', subjectId: actor.id, settingId: place.backdrop, alt: `Speaker pointing to self going ${place.en}` },
         },
@@ -383,14 +408,14 @@ function buildTopic42Questions(): AbhyasaQuestion[] {
       questions.push({
         id: `t42-q-${qNum}`,
         order: qNum,
-        questionSentence: i < 6 ? 'अहं ______।' : `अहं ${place.loc} ______।`,
-        questionIast: 'ahaṁ ______.',
+        questionSentence: i < 6 ? 'अहं ______।' : `${ahamJoin(`${place.loc} ______`)}।`,
+        questionIast: i < 6 ? 'ahaṁ ______.' : `${ahamJoinIast(`${place.iast} ______`)}.`,
         instructionEn: 'Golden self-focus halo means "I (अहम्)". Does "I" use गच्छामि or गच्छतु?',
         audioText:
           i < 6
             ? 'अहम्। योग्यं क्रियापदं चिनुत।'
-            : `अहं ${place.loc}। योग्यं क्रियापदं चिनुत।`,
-        questionMedia: { type: 'illustration', spatialMode: 'action-self', actionVerb: 'go', subjectId: actor.id, settingId: place.backdrop, alt: `Self-focused speaker going ${place.en}`, animatedClip: i === 0 },
+            : `${ahamJoin(place.loc)}। योग्यं क्रियापदं चिनुत।`,
+        questionMedia: { type: 'illustration', spatialMode: 'action-self', actionVerb: 'go', subjectId: pickDiverseActorId(actor, i, true), settingId: place.backdrop, characterVariant: i, alt: `Self-focused speaker going ${place.en}`, animatedClip: i === 0 },
         options,
         correctIndex,
         grammarNote: `गच्छामि always pairs with अहम् ("I go"): "${correctSent}"`,
@@ -410,8 +435,8 @@ function buildTopic42Questions(): AbhyasaQuestion[] {
         },
         {
           id: `t42-q${qNum}-b`,
-          sentence: `अहं ${place.loc} गच्छामि।`,
-          iast: `ahaṁ ${place.iast} gacchāmi.`,
+          sentence: `${ahamJoin(`${place.loc} गच्छामि`)}।`,
+          iast: `${ahamJoinIast(`${place.iast} gacchāmi`)}.`,
           englishHint: `I go ${place.en}.`,
           media: { type: 'illustration', spatialMode: 'action-self', actionVerb: 'go', subjectId: actor.id, settingId: place.backdrop, alt: `Speaker pointing to self going ${place.en}` },
         },
@@ -441,7 +466,7 @@ function buildTopic42Questions(): AbhyasaQuestion[] {
           i < 6
             ? `${subj}। योग्यं क्रियापदं चिनुत।`
             : `${subj} ${place.loc}। योग्यं क्रियापदं चिनुत।`,
-        questionMedia: { type: 'illustration', spatialMode: 'action-imperative', actionVerb: 'go', subjectId: actor.id, settingId: place.backdrop, alt: `Guide respectfully telling ${actor.en} to go ${place.en}` },
+        questionMedia: { type: 'illustration', spatialMode: 'action-imperative', actionVerb: 'go', subjectId: pickDiverseActorId(actor, i, true), settingId: place.backdrop, characterVariant: i, alt: `Guide respectfully telling ${actor.en} to go ${place.en}` },
         options,
         correctIndex,
         grammarNote: `गच्छतु means "Please go / Let him or her go" (imperative): "${correctSent}"`,
@@ -771,6 +796,7 @@ function buildSingularPluralDemonstrativeQuestions(config: {
         spatialMode: isPlural ? plMode : sgMode,
         subjectId: item.id,
         settingId: setting,
+        characterVariant: i,
         alt: `${config.isNearby ? 'Nearby' : 'Distant'} scene with ${isPlural ? 'three' : 'one'} ${item.en}`,
         animatedClip: i === 0,
       },
@@ -796,7 +822,7 @@ export function createSection4Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'क्रियापदानि (चयनितानि दश) – वर्तमानकालः',
       titleEnglish: 'Ten Selected Verbs — Present Tense (-ति)',
       subtitle: '25 action scenes covering all 10 present-tense verbs: गच्छति–आगच्छति, पठति–लिखति, खादति–पिबति, उत्तिष्ठति–उपविशति, क्रीडति–धावति',
-      coverImageUrl: '/src/assets/images/abhyasa_nearby_scene_1796215791154.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_kriyapadani_actions_1798080231541.jpg',
       accentTheme: 'sky',
       status: 'draft',
       targetQuestionCount: 25,
@@ -808,10 +834,10 @@ export function createSection4Exercises(): AbhyasaExercise[] {
       number: 16,
       section: 4,
       code: '4.1B',
-      titleDevanagari: 'क्रियापदानि (चयनितानि दश) – आदेशात्मक रूपम्',
+      titleDevanagari: 'क्रियापदानि (चयनितानि दश) – आदेशात्मकं रूपम्',
       titleEnglish: 'Ten Selected Verbs — Imperative Form (-तु)',
       subtitle: '25 interactive scenes covering all 10 imperative verbs: गच्छतु–आगच्छतु, पठतु–लिखतु, खादतु–पिबतु, उत्तिष्ठतु–उपविशतु, क्रीडतु–धावतु',
-      coverImageUrl: '/src/assets/images/abhyasa_intro_dialogue_1796215794324.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_imperative_guide_1798087529990.jpg',
       accentTheme: 'violet',
       status: 'draft',
       targetQuestionCount: 25,
@@ -826,7 +852,7 @@ export function createSection4Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'क्रियापदानि (चयनितानि दश) – उत्तमपुरुषः',
       titleEnglish: 'Ten Selected Verbs — First Person (-मि)',
       subtitle: '25 self-action scenes covering all 10 first-person verbs: गच्छामि–आगच्छामि, पठामि–लिखामि, खादामि–पिबामि, उत्तिष्ठामि–उपविशामि, क्रीडामि–धावामि',
-      coverImageUrl: '/src/assets/images/abhyasa_nearby_scene_1796215791154.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_kriyapadani_actions_1798080231541.jpg',
       accentTheme: 'emerald',
       status: 'draft',
       targetQuestionCount: 25,
@@ -841,7 +867,7 @@ export function createSection4Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'गच्छामि, गच्छतु',
       titleEnglish: 'I Go vs. Please Go / Let Him or Her Go',
       subtitle: '25 visual contrast scenes distinguishing अहं गच्छामि (I go) from भवान्/सः/सा गच्छतु (Let him/her go)',
-      coverImageUrl: '/src/assets/images/abhyasa_intro_dialogue_1796215794324.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_imperative_guide_1798087529990.jpg',
       accentTheme: 'amber',
       status: 'draft',
       targetQuestionCount: 25,
@@ -856,7 +882,7 @@ export function createSection4Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'वस्तूनां लिङ्गभेदः',
       titleEnglish: 'Grammatical Gender of Everyday Objects',
       subtitle: '25 visual classification scenes distinguishing पुल्लिङ्गम्, स्त्रीलिङ्गम्, and नपुंसकलिङ्गम् objects',
-      coverImageUrl: '/src/assets/images/abhyasa_distant_object_1796215796746.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_everyday_objects_1798087527654.jpg',
       accentTheme: 'teal',
       status: 'draft',
       targetQuestionCount: 25,
@@ -871,7 +897,7 @@ export function createSection4Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'वस्तूनां बहुवचनपाठः',
       titleEnglish: 'Plural Forms of Everyday Objects',
       subtitle: '25 visual singular-to-plural (1 → 3) transformations across all three genders — zero द्विवचनम्',
-      coverImageUrl: '/src/assets/images/abhyasa_distant_object_1796215796746.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_plural_one_to_three_1798087530858.jpg',
       accentTheme: 'orange',
       status: 'draft',
       targetQuestionCount: 25,
@@ -886,7 +912,7 @@ export function createSection4Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'सः – ते, के?',
       titleEnglish: 'Distant Masculine Singular & Plural',
       subtitle: '25 distant pointing scenes contrasting सः (one distant male) with ते (many distant males)',
-      coverImageUrl: '/src/assets/images/abhyasa_distant_scene_1796215792081.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_plural_one_to_three_1798087530858.jpg',
       accentTheme: 'emerald',
       status: 'draft',
       targetQuestionCount: 25,
@@ -912,7 +938,7 @@ export function createSection4Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'एषः – एते, के?',
       titleEnglish: 'Nearby Masculine Singular & Plural',
       subtitle: '25 foreground close-up scenes contrasting एषः (one nearby male) with एते (many nearby males)',
-      coverImageUrl: '/src/assets/images/abhyasa_nearby_scene_1796215791154.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_plural_one_to_three_1798087530858.jpg',
       accentTheme: 'violet',
       status: 'draft',
       targetQuestionCount: 25,
@@ -938,7 +964,7 @@ export function createSection4Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'सा – ताः, काः?',
       titleEnglish: 'Distant Feminine Singular & Plural',
       subtitle: '25 distant pointing scenes contrasting सा (one distant female) with ताः (many distant females)',
-      coverImageUrl: '/src/assets/images/abhyasa_distant_female_1796215792214.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_plural_one_to_three_1798087530858.jpg',
       accentTheme: 'rose',
       status: 'draft',
       targetQuestionCount: 25,
@@ -964,7 +990,7 @@ export function createSection4Exercises(): AbhyasaExercise[] {
       titleDevanagari: 'तत् – तानि, कानि?',
       titleEnglish: 'Distant Neuter Singular & Plural',
       subtitle: '25 distant object scenes contrasting तत् (one neuter object) with तानि (many neuter objects)',
-      coverImageUrl: '/src/assets/images/abhyasa_distant_object_1796215796746.jpg',
+      coverImageUrl: '/src/assets/images/abhyasa_plural_one_to_three_1798087530858.jpg',
       accentTheme: 'amber',
       status: 'draft',
       targetQuestionCount: 25,
