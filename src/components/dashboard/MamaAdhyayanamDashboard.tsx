@@ -3,15 +3,19 @@ import { motion } from 'motion/react';
 import {
   Award,
   BookOpenCheck,
+  Check,
   CheckCircle2,
   Clock,
   Cloud,
   CloudOff,
+  Copy,
   Flame,
+  HeartHandshake,
   Mic,
   Play,
   RefreshCw,
   Settings,
+  Sparkles,
   Star,
   Swords,
   TrendingUp,
@@ -30,6 +34,7 @@ import { fetchLearnerAttempts, flushOfflineAttemptQueue } from '../../services/l
 import { MandukaFrog } from '../MandukaFrog';
 import { CARD_MOTION_TRANSITION } from '../../utils/motionTokens';
 import { playPop } from '../../utils/sound';
+import { loadOfflineLessons, saveOfflineLessons } from '../../utils/offlineDb';
 
 const AVATAR_EMBLEMS = ['🐸', '🪷', '☀️', '🦚', '🐘', '🌙', '⭐', '📚'];
 
@@ -65,18 +70,30 @@ export const MamaAdhyayanamDashboard: React.FC<MamaAdhyayanamDashboardProps> = (
   const [extraAttempts, setExtraAttempts] = useState<ExerciseAttemptRecord[]>([]);
   const [loadingMore, setLoadingMore] = useState(false);
   const [syncingOffline, setSyncingOffline] = useState(false);
+  const [copiedSummary, setCopiedSummary] = useState(false);
 
   useEffect(() => {
     let mounted = true;
+    void loadOfflineLessons().then((cached) => {
+      if (mounted && cached.length > 0) {
+        setExercises(cached);
+      }
+    });
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return () => {
+        mounted = false;
+      };
+    }
     fetch('/api/abhyasa/exercises')
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { exercises?: AbhyasaExercise[] } | null) => {
         if (mounted && data?.exercises && data.exercises.length > 0) {
           setExercises(data.exercises);
+          void saveOfflineLessons(data.exercises);
         }
       })
       .catch(() => {
-        // Seed fallback already loaded
+        // IndexedDB/seed fallback already loaded
       });
     return () => {
       mounted = false;
@@ -282,8 +299,44 @@ export const MamaAdhyayanamDashboard: React.FC<MamaAdhyayanamDashboardProps> = (
         }
       : null;
 
+  const publishedAnalytics = perExerciseAnalytics.filter((e) => e.exercise.status === 'published');
+  const completedLessonsCount = publishedAnalytics.filter((e) => e.status === 'completed').length;
+  const publishedLessonsCount = publishedAnalytics.length;
+  const topStrength = strongestTopics[0] ?? null;
+  const suggestedNextFocus =
+    publishedAnalytics.find((e) => e.status === 'in_progress') ??
+    publishedAnalytics.find((e) => e.status !== 'completed') ??
+    revisionTopics[0] ??
+    null;
+
+  const handleCopyParentSummary = async () => {
+    const lines = [
+      `ShabdaFun Progress Summary — ${profile.nickname}`,
+      `Lessons completed: ${completedLessonsCount}/${publishedLessonsCount}`,
+      `Overall accuracy: ${profile.overallAccuracy}%`,
+      `Current streak: ${profile.currentStreak ?? 0} day${(profile.currentStreak ?? 0) === 1 ? '' : 's'}`,
+      `Stars earned: ${profile.totalStars}`,
+      topStrength
+        ? `Strongest topic: ${topStrength.exercise.titleDevanagari} (${topStrength.exercise.titleEnglish}) — ${topStrength.bestAccuracy}%`
+        : 'Strongest topic: Getting started!',
+      suggestedNextFocus
+        ? `Suggested next focus: ${suggestedNextFocus.exercise.titleDevanagari} (${suggestedNextFocus.exercise.titleEnglish})`
+        : 'Suggested next focus: Keep revising favorite lessons!',
+    ];
+    const summaryText = lines.join('\n');
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(summaryText);
+      }
+      setCopiedSummary(true);
+      window.setTimeout(() => setCopiedSummary(false), 2000);
+    } catch {
+      setCopiedSummary(false);
+    }
+  };
+
   return (
-    <div className="space-y-5 sm:space-y-7">
+    <div className="space-y-4 sm:space-y-6">
       {/* Compact Top Learner Profile Hero Card */}
       <section className="bevel-highlight bg-white dark:bg-[#182030] border-2 border-slate-200/90 dark:border-slate-700/80 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_5px_0_rgba(148,163,184,0.25)] dark:shadow-[0_5px_0_rgba(0,0,0,0.45)] space-y-4 sm:space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -422,6 +475,103 @@ export const MamaAdhyayanamDashboard: React.FC<MamaAdhyayanamDashboardProps> = (
             </div>
             <div className="text-[10px] sm:text-[11px] font-semibold text-slate-500 dark:text-slate-400">
               Practice {profile.practicePoints} · Chall. {profile.challengePoints}
+            </div>
+          </div>
+        </div>
+
+        {/* Parent & Teacher Summary Card (अभिभावक-सारांशः) */}
+        <div className="rounded-2xl bg-gradient-to-br from-[#F0F9FF] via-white to-[#F0FDFA] dark:from-[#12253A]/85 dark:via-[#1B2537] dark:to-[#102A2A]/80 border border-sky-200/90 dark:border-sky-500/30 p-3.5 sm:p-4.5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span
+                aria-hidden="true"
+                className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0284C7] to-[#0D9488] text-white flex items-center justify-center shrink-0 shadow-xs"
+              >
+                <HeartHandshake className="w-4.5 h-4.5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight flex flex-wrap items-baseline gap-1.5">
+                  <span lang="sa" className="font-devanagari text-[#0369A1] dark:text-sky-300">
+                    अभिभावक-सारांशः
+                  </span>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-600 text-xs">·</span>
+                  <span className="font-display text-xs sm:text-sm font-bold">Parent &amp; Teacher Summary</span>
+                </h2>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                  A quick home snapshot of {profile.nickname}&apos;s Sanskrit practice.
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleCopyParentSummary()}
+              className="arcade-press min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#182030] border border-sky-200 dark:border-sky-500/35 hover:border-sky-400 text-[#0369A1] dark:text-sky-300 text-xs font-extrabold cursor-pointer shrink-0"
+            >
+              {copiedSummary ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  Copied!
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy Summary
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+            <div className="rounded-xl bg-white/90 dark:bg-[#151E2E] border border-slate-200/80 dark:border-white/10 p-2.5 space-y-0.5">
+              <div className="text-[10.5px] font-bold text-slate-500 dark:text-slate-400">Progress at a Glance</div>
+              <div className="font-extrabold text-slate-900 dark:text-white tabular-nums">
+                {completedLessonsCount}/{publishedLessonsCount} lessons · {profile.overallAccuracy}% accuracy
+              </div>
+              <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 tabular-nums">
+                {profile.currentStreak ?? 0}-day streak · {pronunciationHistory.length} mic checks
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-white/90 dark:bg-[#151E2E] border border-slate-200/80 dark:border-white/10 p-2.5 space-y-0.5">
+              <div className="text-[10.5px] font-bold text-[#15803D] dark:text-emerald-400">Strongest Topic</div>
+              <div className="font-devanagari font-extrabold text-slate-900 dark:text-white truncate">
+                {topStrength ? topStrength.exercise.titleDevanagari : 'Ready to begin'}
+              </div>
+              <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
+                {topStrength
+                  ? `${topStrength.exercise.titleEnglish} · ${topStrength.bestAccuracy}%`
+                  : 'Complete a lesson to see strengths.'}
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-white/90 dark:bg-[#151E2E] border border-slate-200/80 dark:border-white/10 p-2.5 flex items-center justify-between gap-2">
+              <div className="min-w-0 space-y-0.5">
+                <div className="text-[10.5px] font-bold text-[#B45309] dark:text-amber-300 inline-flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" aria-hidden="true" />
+                  Suggested Next Focus
+                </div>
+                <div className="font-devanagari font-extrabold text-slate-900 dark:text-white truncate">
+                  {suggestedNextFocus ? suggestedNextFocus.exercise.titleDevanagari : 'Keep Practicing'}
+                </div>
+                <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
+                  {suggestedNextFocus
+                    ? suggestedNextFocus.exercise.titleEnglish
+                    : 'All published topics completed!'}
+                </div>
+              </div>
+              {suggestedNextFocus && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playPop();
+                    onOpenExercise(suggestedNextFocus.exercise.id);
+                  }}
+                  className="arcade-press min-h-[38px] px-2.5 py-1.5 rounded-lg bg-[#0284C7] hover:bg-[#0369A1] text-white text-[11px] font-extrabold cursor-pointer shrink-0"
+                >
+                  Practice
+                </button>
+              )}
             </div>
           </div>
         </div>

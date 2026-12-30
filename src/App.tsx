@@ -9,6 +9,7 @@ import {
   Coins,
   Compass,
   Gamepad2,
+  Info,
   RefreshCw,
   Star,
   Trophy,
@@ -37,6 +38,8 @@ import { DeveloperEditTrigger } from './components/developer/DeveloperEditTrigge
 import { useDeveloperMode } from './contexts/DeveloperModeContext';
 import { useStarEconomy } from './contexts/StarEconomyContext';
 import { lazyWithRetry } from './utils/lazyWithRetry';
+import { PRONUNCIATION_STUDIO_ENABLED } from './utils/featureFlags';
+import { PronunciationStudioComingSoon } from './components/PronunciationStudioComingSoon';
 
 const ArcadeHubView = lazyWithRetry(() =>
   import('./components/ArcadeHubView').then((m) => ({ default: m.ArcadeHubView })),
@@ -120,11 +123,14 @@ const OwnerApprovalDashboardModal = lazyWithRetry(() =>
 import type { PublicSiteConfigResponse } from '../shared/developerTypes';
 import { StarConfettiOverlay, type CelebrationEvent } from './components/StarConfettiOverlay';
 import { HomeWordSpotlightCard } from './components/HomeWordSpotlightCard';
+import { HomeDailyPathCard } from './components/HomeDailyPathCard';
 import { OfflineIndicator } from './components/OfflineIndicator';
+import { OfflineCenterModal } from './components/OfflineCenterModal';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { KriyapadaLoader } from './components/KriyapadaLoader';
 import { PWAUpdateBanner } from './components/PWAUpdateBanner';
 import { getPWASnapshot } from './utils/pwaManager';
+import { getPublicAppVersion } from './utils/appVersion';
 import {
   ARCADE_TILE_SPRING,
   EarnedStarsRow,
@@ -190,6 +196,7 @@ import {
 
 const GUEST_SESSION_STORAGE_KEY = 'shabdafun_guest_session_v1';
 const NAV_DOUBLE_TAP_DEBOUNCE_MS = 85;
+const PUBLIC_APP_VERSION = getPublicAppVersion();
 
 function MobileViewLoader() {
   return <KriyapadaLoader />;
@@ -427,8 +434,32 @@ export default function App() {
 
   const stageKey = getTransitionStageKey(route);
 
+  const [offlineCenterOpen, setOfflineCenterOpen] = useState(false);
+
+  const [wordbookVisitedToday, setWordbookVisitedToday] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('shabdafun_daily_wordbook_visit_v1') === getLocalDateKey();
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const openHandler = () => setOfflineCenterOpen(true);
+    window.addEventListener('shabdafun:open-offline-center', openHandler);
+    return () => window.removeEventListener('shabdafun:open-offline-center', openHandler);
+  }, []);
+
   useEffect(() => {
     routeRef.current = route;
+    if (route.view === 'wordbook') {
+      try {
+        window.localStorage.setItem('shabdafun_daily_wordbook_visit_v1', getLocalDateKey());
+      } catch {
+        // ignore storage errors
+      }
+      setWordbookVisitedToday(true);
+    }
   }, [route]);
 
   // Synchronize scroll position before the browser paints Frame 1 of the incoming screen slide
@@ -652,18 +683,6 @@ export default function App() {
 
     const handlePopState = (event: PopStateEvent) => {
       if (isExitingAppRef.current) return;
-
-      // Mandatory version update lock: Android/browser Back must NEVER dismiss the update screen
-      if (getPWASnapshot().needRefresh) {
-        const activeRoute = routeRef.current;
-        const lockedEntry: ShabdaHistoryEntry = {
-          __sf: 'route',
-          key: getRouteKey(activeRoute),
-          route: activeRoute,
-        };
-        window.history.pushState(lockedEntry, '', buildHashUrl(activeRoute));
-        return;
-      }
 
       if (programmaticPopRef.current) {
         programmaticPopRef.current = false;
@@ -1198,6 +1217,7 @@ export default function App() {
           returnToView: 'map',
         });
       } else if (realm.target.type === 'speak') {
+        if (!PRONUNCIATION_STUDIO_ENABLED) return;
         navigateTo({ view: 'speak', speakWordId: null, returnToView: 'map' });
       } else {
         navigateTo({ view: 'wordbook', wordCategory: null });
@@ -1657,6 +1677,7 @@ export default function App() {
         <Header
           activeView={activeView}
           navLabels={siteConfig?.settings.navLabels}
+          onOpenOfflineCenter={() => setOfflineCenterOpen(true)}
           onNavigate={(view) => {
             playPop();
             if (view === 'home') {
@@ -1763,7 +1784,7 @@ export default function App() {
             );
 
             return (
-            <div className="space-y-4 sm:space-y-6">
+            <div className="space-y-3 sm:space-y-5">
               {showAnnouncement && announcement && (
                 <div
                   role="status"
@@ -2037,6 +2058,85 @@ export default function App() {
                   onNextWord={handleNextSpotlight}
                 />
               </section>
+
+              {/* Compact App Development Notice (सूचना) */}
+              <aside
+                aria-label="Development Notice"
+                className="rounded-2xl border border-amber-200/90 dark:border-amber-500/35 bg-gradient-to-r from-[#FFFBEB] via-[#FFF7ED] to-[#F0F9FF] dark:from-[#2B2113]/85 dark:via-[#261D17]/85 dark:to-[#132234]/85 px-3.5 py-3 sm:px-4 sm:py-3.5 shadow-[0_6px_18px_-12px_rgba(217,119,6,0.28)] flex items-start gap-3"
+              >
+                <span
+                  aria-hidden="true"
+                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-[#F59E0B] to-[#EA580C] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_2px_0_#B45309] flex items-center justify-center shrink-0 mt-0.5"
+                >
+                  <Info className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                </span>
+                <div className="min-w-0 space-y-0.5">
+                  <h2
+                    lang="sa"
+                    className="font-devanagari text-sm sm:text-[15px] font-extrabold text-[#B45309] dark:text-amber-300 leading-snug"
+                  >
+                    सूचना
+                  </h2>
+                  <p className="text-xs sm:text-[13px] font-medium text-slate-700 dark:text-slate-200 leading-relaxed">
+                    ShabdaFun is currently under development. Some features may not work as expected, and you may occasionally experience errors. We are working to improve your learning experience. Thank you for your patience!
+                  </p>
+                </div>
+              </aside>
+
+              {/* Guided Daily Learning Path (अद्यतनः पाठः · Today's Path) */}
+              {(() => {
+                const summaries = Object.values(profile?.exerciseSummaries ?? {});
+                const lessonStepDone = summaries.some(
+                  (s) =>
+                    s?.status === 'completed' &&
+                    typeof s.lastAttemptAtIso === 'string' &&
+                    s.lastAttemptAtIso.startsWith(todayDateKey),
+                );
+                const lessonStepLabel = continueTarget
+                  ? continueTarget.titleDevanagari
+                  : 'Start an Abhyāsa';
+                const lessonStepSub = continueTarget
+                  ? continueTarget.kind === 'resume_attempt' && continueTarget.nextQuestionNumber
+                    ? `Resume Q${continueTarget.nextQuestionNumber}/${continueTarget.totalQuestions ?? 25}`
+                    : continueTarget.titleEnglish
+                  : `${completedAbhyasaCount}/${publishedTopicsCount} completed`;
+
+                return (
+                  <HomeDailyPathCard
+                    lessonStepDone={lessonStepDone}
+                    lessonStepLabel={lessonStepLabel}
+                    lessonStepSub={lessonStepSub}
+                    wordsStepDone={wordbookVisitedToday}
+                    learnedWordCount={progress.learnedWordIds.length}
+                    dailyQuizDone={isDailyDoneToday}
+                    dailyStreak={dailyStreak}
+                    onStartLesson={() => {
+                      if (continueTarget) {
+                        const targetSection =
+                          findExerciseSection(continueTarget.topicId) ??
+                          (continueTarget.section as 1 | 2 | 3 | 4);
+                        navigateTo({
+                          view: 'abhyasa',
+                          abhyasaSection: targetSection,
+                          abhyasaExerciseId: continueTarget.topicId,
+                        });
+                      } else {
+                        navigateTo({
+                          view: 'abhyasa',
+                          abhyasaSection: null,
+                          abhyasaExerciseId: null,
+                        });
+                      }
+                    }}
+                    onExploreWords={() => {
+                      navigateTo({ view: 'wordbook', wordCategory: null });
+                    }}
+                    onStartDailyQuiz={() => {
+                      navigateTo({ view: 'daily', returnToView: 'home' });
+                    }}
+                  />
+                );
+              })()}
 
               {/* Quick Access — Clean 4-Tile Colourful Hub (अभ्यासः, क्रीडाङ्गणम्, शब्दाः, श्रेणीः) */}
               <section aria-label="Quick Access" className="space-y-2.5">
@@ -2330,16 +2430,19 @@ export default function App() {
           )}
 
           {/* Pronunciation Practice Studio View */}
-          {activeView === 'speak' && (
-            <PronunciationStudioView
-              initialWordId={speakWordId}
-              practicedWordIds={progress.practicedPronunciationIds}
-              onPronunciationSuccess={handlePronunciationSuccess}
-              onPronunciationAttempt={handlePronunciationAttempt}
-              onPronunciationResult={handlePronunciationResult}
-              onBackHome={navigateBack}
-            />
-          )}
+          {activeView === 'speak' &&
+            (PRONUNCIATION_STUDIO_ENABLED ? (
+              <PronunciationStudioView
+                initialWordId={speakWordId}
+                practicedWordIds={progress.practicedPronunciationIds}
+                onPronunciationSuccess={handlePronunciationSuccess}
+                onPronunciationAttempt={handlePronunciationAttempt}
+                onPronunciationResult={handlePronunciationResult}
+                onBackHome={navigateBack}
+              />
+            ) : (
+              <PronunciationStudioComingSoon variant="page" onBack={navigateBack} />
+            ))}
 
           {/* Active Game Stage View */}
           {activeView === 'game' && activeGameId && activeGameMeta && (
@@ -2501,9 +2604,13 @@ export default function App() {
               practicedWordIds={progress.practicedPronunciationIds}
               onToggleLearned={handleToggleLearned}
               onToggleFavorite={handleToggleFavorite}
-              onPracticeWord={(wordId) => {
-                navigateTo({ view: 'speak', speakWordId: wordId, returnToView: 'wordbook' });
-              }}
+              onPracticeWord={
+                PRONUNCIATION_STUDIO_ENABLED
+                  ? (wordId) => {
+                      navigateTo({ view: 'speak', speakWordId: wordId, returnToView: 'wordbook' });
+                    }
+                  : undefined
+              }
             />
           )}
 
@@ -2587,10 +2694,14 @@ export default function App() {
                   progress={progress}
                   onLaunchGame={(id) => launchGame(id, { returnToView: 'arcade' })}
                   onUpdateStudentName={handleUpdateStudentName}
-                  onOpenSpeak={() => {
-                    playPop();
-                    navigateTo({ view: 'speak', speakWordId: null, returnToView: 'stars' });
-                  }}
+                  onOpenSpeak={
+                    PRONUNCIATION_STUDIO_ENABLED
+                      ? () => {
+                          playPop();
+                          navigateTo({ view: 'speak', speakWordId: null, returnToView: 'stars' });
+                        }
+                      : undefined
+                  }
                   onOpenMap={() => {
                     playPop();
                     navigateTo({ view: 'map' });
@@ -2787,10 +2898,24 @@ export default function App() {
             <p>Designed and built by Subrahmanya G</p>
             <p>Course Coordinator</p>
             <p>Mukta Swadhyaya Peetham, CSU</p>
+            <p className="mt-1 text-[10px] leading-[1.4] tracking-[0.02em] text-slate-500/70 dark:text-slate-400/60 tabular-nums">
+              Version {PUBLIC_APP_VERSION}
+            </p>
           </div>
         </footer>
-        <PWAUpdateBanner />
-        <OfflineIndicator />
+        <PWAUpdateBanner
+          deferPopup={
+            (activeView === 'abhyasa' && Boolean(abhyasaExerciseId)) ||
+            (activeView === 'game' && Boolean(activeGameId)) ||
+            activeView === 'daily' ||
+            activeView === 'speak'
+          }
+        />
+        <OfflineIndicator onOpenOfflineCenter={() => setOfflineCenterOpen(true)} />
+        <OfflineCenterModal
+          open={offlineCenterOpen}
+          onClose={() => setOfflineCenterOpen(false)}
+        />
       </div>
     </MotionConfig>
   );

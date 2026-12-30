@@ -590,7 +590,15 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
             setCloudArcadeLoaded(true);
             setCloudArcadeLoadError(null);
           }
-          markSyncedNow();
+          if (res.failedCount > 0) {
+            setSyncStatus('error');
+            setSyncError(
+              res.lastError ||
+                `${res.failedCount} offline item(s) could not sync yet — tap Sync to retry.`,
+            );
+          } else {
+            markSyncedNow();
+          }
         } catch (err) {
           console.error('[LearnerAuth] Online reconnect sync failed:', err);
           setSyncStatus('error');

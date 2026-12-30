@@ -105,9 +105,12 @@ export const AutoFitDevanagariWord = React.memo<AutoFitDevanagariWordProps>(
       const label = textRef.current;
       if (!box || !label) return;
 
-      const fitText = () => {
+      let lastBoxWidth = -1;
+      const fitText = (force = false) => {
         const boxWidth = box.clientWidth;
         if (boxWidth <= 0) return;
+        if (!force && Math.abs(boxWidth - lastBoxWidth) < 0.5) return;
+        lastBoxWidth = boxWidth;
 
         const maxUsableWidth = Math.max(96, boxWidth - 4);
         let sizePx = computeIdealDevanagariFontPx(text, maxUsableWidth, maxFontPx);
@@ -135,12 +138,17 @@ export const AutoFitDevanagariWord = React.memo<AutoFitDevanagariWordProps>(
         }
       };
 
-      fitText();
+      fitText(true);
 
+      let rafId: number | null = null;
       let resizeObserver: ResizeObserver | null = null;
       if (typeof ResizeObserver !== 'undefined') {
         resizeObserver = new ResizeObserver(() => {
-          fitText();
+          if (rafId !== null) return;
+          rafId = window.requestAnimationFrame(() => {
+            rafId = null;
+            fitText(false);
+          });
         });
         resizeObserver.observe(box);
       }
@@ -149,13 +157,16 @@ export const AutoFitDevanagariWord = React.memo<AutoFitDevanagariWordProps>(
       if (typeof document !== 'undefined' && document.fonts?.ready) {
         void document.fonts.ready.then(() => {
           if (!cancelled) {
-            fitText();
+            fitText(true);
           }
         });
       }
 
       return () => {
         cancelled = true;
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+        }
         resizeObserver?.disconnect();
       };
     }, [text, maxFontPx]);

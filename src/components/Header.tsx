@@ -9,6 +9,7 @@ import {
   CloudOff,
   FolderUp,
   Gamepad2,
+  HardDrive,
   LogIn,
   RefreshCw,
   Trophy,
@@ -37,6 +38,7 @@ export type ActiveView =
 interface HeaderProps {
   activeView: ActiveView;
   onNavigate: (view: ActiveView) => void;
+  onOpenOfflineCenter?: () => void;
   navLabels?: Partial<Record<'arcade' | 'abhyasa' | 'leaderboard' | 'wordbook' | 'stars', string>>;
 }
 
@@ -54,7 +56,12 @@ const PRIMARY_NAV_TABS: {
   { id: 'wordbook', label: 'चित्रपदकोशः', ariaLabel: 'चित्रपदकोशः — Picture Wordbook', Icon: BookOpen },
 ];
 
-export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabels }) => {
+export const Header: React.FC<HeaderProps> = ({
+  activeView,
+  onNavigate,
+  onOpenOfflineCenter,
+  navLabels,
+}) => {
   const {
     firebaseUser,
     profile,
@@ -125,6 +132,18 @@ export const Header: React.FC<HeaderProps> = ({ activeView, onNavigate, navLabel
           {/* Compact Utility Controls: Install App + Developer-Only Audio Controls + Sync Indicator + Learner Account + Daily Challenge */}
           <div className="flex items-center gap-1 sm:gap-2 shrink-0 min-w-0">
             <PWAInstallButton />
+            {onOpenOfflineCenter && (
+              <button
+                type="button"
+                onClick={onOpenOfflineCenter}
+                aria-label="Offline downloads and storage"
+                title="Offline downloads and storage"
+                className="glass-control arcade-press inline-flex items-center justify-center gap-1 min-w-[34px] min-h-[38px] px-2 py-1.5 rounded-xl text-slate-700 dark:text-slate-200 hover:text-[#1D4ED8] dark:hover:text-[#60A5FA] text-[11px] font-bold cursor-pointer whitespace-nowrap"
+              >
+                <HardDrive className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden lg:inline">Offline</span>
+              </button>
+            )}
             {isDeveloperAuthenticated && (
               <>
                 <button

@@ -129,10 +129,81 @@ export class AbhyasaStore {
           merged.push(seedEx);
           continue;
         }
+        // Non-destructively upgrade default media slots across ALL 24 seed lessons to genuine animated WebP URLs
+        // (preserves any custom user uploads, Sanskrit text, options, answers, audio, scoring & ordering)
+        let mergedQuestions = Array.isArray(diskItem.questions) ? diskItem.questions : seedEx.questions;
+        const isBuiltInAnimUrl = (u?: string) =>
+          !u ||
+          /^\/assets\/abhyasa-(anim|l1|l2|l3|l4|l5|l6|l7|l8|l9)\//i.test(u);
+
+        if (Array.isArray(diskItem.questions)) {
+          mergedQuestions = diskItem.questions.map((diskQ) => {
+            const seedQ = seedEx.questions.find((sq) => sq.id === diskQ.id);
+            if (!seedQ) return diskQ;
+
+            let qChanged = false;
+            let nextQuestionMedia = diskQ.questionMedia;
+            if (
+              seedQ.questionMedia.type === 'image' &&
+              seedQ.questionMedia.url &&
+              diskQ.questionMedia?.type !== 'video' &&
+              diskQ.questionMedia?.subjectId === seedQ.questionMedia.subjectId &&
+              isBuiltInAnimUrl(diskQ.questionMedia?.url) &&
+              (diskQ.questionMedia?.type !== 'image' ||
+                diskQ.questionMedia.url !== seedQ.questionMedia.url ||
+                !diskQ.questionMedia.animatedClip)
+            ) {
+              qChanged = true;
+              nextQuestionMedia = {
+                ...diskQ.questionMedia,
+                type: 'image',
+                url: seedQ.questionMedia.url,
+                animatedClip: true,
+              };
+            }
+
+            const nextOptions = Array.isArray(diskQ.options)
+              ? (diskQ.options.map((diskOpt) => {
+                  const seedOpt = seedQ.options.find((so) => so.id === diskOpt.id);
+                  if (
+                    seedOpt &&
+                    seedOpt.media.type === 'image' &&
+                    seedOpt.media.url &&
+                    diskOpt.media?.type !== 'video' &&
+                    diskOpt.media?.subjectId === seedOpt.media.subjectId &&
+                    isBuiltInAnimUrl(diskOpt.media?.url) &&
+                    (diskOpt.media?.type !== 'image' ||
+                      diskOpt.media.url !== seedOpt.media.url ||
+                      !diskOpt.media.animatedClip)
+                  ) {
+                    qChanged = true;
+                    return {
+                      ...diskOpt,
+                      media: {
+                        ...diskOpt.media,
+                        type: 'image',
+                        url: seedOpt.media.url,
+                        animatedClip: true,
+                      },
+                    };
+                  }
+                  return diskOpt;
+                }) as typeof diskQ.options)
+              : diskQ.options;
+
+            if (!qChanged) return diskQ;
+            needsSave = true;
+            return {
+              ...diskQ,
+              questionMedia: nextQuestionMedia,
+              options: nextOptions,
+            };
+          });
+        }
         merged.push({
           ...seedEx,
           ...diskItem,
-          questions: Array.isArray(diskItem.questions) ? diskItem.questions : seedEx.questions,
+          questions: mergedQuestions,
         });
       }
 

@@ -10,6 +10,8 @@ import {
 } from './developerAccessControl.ts';
 import { TempDeveloperStore } from './tempDeveloperStore.ts';
 import { registerTempDeveloperRoutes } from './tempDeveloperRoutes.ts';
+import { VersionControlStore } from './versionControlStore.ts';
+import { registerVersionControlRoutes } from './versionControlRoutes.ts';
 import { AudioLibraryStore } from './audioLibraryStore.ts';
 import { extractAudioEntriesFromZip } from './wavAndZipUtils.ts';
 import { getVexylTtsAdapter } from './ttsProviderAdapter.ts';
@@ -167,6 +169,7 @@ export async function mountShabdaFunBackend(
   const contextualMediaStore = new ContextualMediaStore(__dirname);
   const starEconomyStore = new StarEconomyStore(__dirname);
   const tempDevStore = new TempDeveloperStore(__dirname);
+  const versionControlStore = new VersionControlStore(__dirname);
   const syncLiveAudioInventory = (autoEnqueueChanges = false) => {
     const summary = audioStore.syncCompleteInventory({
       liveAbhyasaExercises: abhyasaStore.listExercisesWithValidation().map((item) => item.exercise),
@@ -255,6 +258,27 @@ export async function mountShabdaFunBackend(
     res.status(200).send(buffer);
   };
 
+  // Strictly block direct HTTP access to internal backup vault, staging area, Git history, and private config files
+  app.use((req, res, next) => {
+    const reqPath = (req.path || '').replace(/\\/g, '/').toLowerCase();
+    if (
+      reqPath === '/version-backups' ||
+      reqPath.startsWith('/version-backups/') ||
+      reqPath === '/developer-staging' ||
+      reqPath.startsWith('/developer-staging/') ||
+      reqPath === '/.git' ||
+      reqPath.startsWith('/.git/') ||
+      reqPath === '/.env' ||
+      reqPath.startsWith('/.env.') ||
+      reqPath === '/audio-library/admin-auth.json'
+    ) {
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(403).type('text/plain').send('Forbidden');
+      return;
+    }
+    next();
+  });
+
   // Serve canonical permanent ShabdaFun audio library (/shabdafun-audio/*) with strong caching & Range support
   app.use(
     '/shabdafun-audio',
@@ -305,6 +329,21 @@ export async function mountShabdaFunBackend(
   );
 
   const readDeployedVersionManifest = () => {
+    const publishedRelease = versionControlStore.getCurrentPublished();
+    const releaseMeta = publishedRelease
+      ? {
+          releaseStage: publishedRelease.stage,
+          releaseTitle: publishedRelease.title,
+          releaseNotes: publishedRelease.summary || publishedRelease.changes.slice(0, 2).join(' · '),
+          publishedAt: publishedRelease.publishedAt || publishedRelease.createdAt,
+        }
+      : {
+          releaseStage: 'published' as const,
+          releaseTitle: undefined,
+          releaseNotes: undefined,
+          publishedAt: undefined,
+        };
+
     const distVersionPath = path.resolve(__dirname, 'dist', 'version.json');
     if (IS_PROD && fs.existsSync(distVersionPath)) {
       try {
@@ -316,9 +355,10 @@ export async function mountShabdaFunBackend(
         };
         if (parsed.buildId && typeof parsed.buildId === 'string') {
           return {
-            version: parsed.version || '1.0.0',
-            buildId: parsed.buildId,
-            builtAt: parsed.builtAt || '',
+            version: publishedRelease?.version || parsed.version || '1.0.0',
+            buildId: publishedRelease ? `${publishedRelease.version}-${publishedRelease.contentDigest.slice(0, 8)}` : parsed.buildId,
+            builtAt: publishedRelease?.publishedAt || parsed.builtAt || '',
+            ...releaseMeta,
           };
         }
       } catch {
@@ -326,12 +366,12 @@ export async function mountShabdaFunBackend(
       }
     }
 
-    let pkgVersion = '1.0.0';
+    let pkgVersion = publishedRelease?.version || '1.0.0';
     try {
       const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')) as {
         version?: string;
       };
-      if (pkg.version && pkg.version !== '0.0.0') {
+      if (!publishedRelease && pkg.version && pkg.version !== '0.0.0') {
         pkgVersion = pkg.version;
       }
     } catch {
@@ -342,7 +382,8 @@ export async function mountShabdaFunBackend(
       return {
         version: pkgVersion,
         buildId: process.env.SHABDAFUN_DEV_BUILD_ID?.trim() || 'dev-local',
-        builtAt: '',
+        builtAt: publishedRelease?.publishedAt || '',
+        ...releaseMeta,
       };
     }
 
@@ -352,8 +393,9 @@ export async function mountShabdaFunBackend(
       `${pkgVersion}-prod`;
     return {
       version: pkgVersion,
-      buildId: fallbackRev,
-      builtAt: '',
+      buildId: publishedRelease ? `${publishedRelease.version}-${publishedRelease.contentDigest.slice(0, 8)}` : fallbackRev,
+      builtAt: publishedRelease?.publishedAt || '',
+      ...releaseMeta,
     };
   };
 
@@ -1725,6 +1767,12 @@ export async function mountShabdaFunBackend(
     (req, res) => {
       const exerciseId = String(req.params.exerciseId || '');
       const questionId = String(req.params.questionId || '');
+      const actorEmail =
+        (req as DeveloperAuthorizedRequest).authorizedDeveloper?.email || 'authorized-developer';
+      versionControlStore.autoBackupBeforeChange(
+        `Delete question ${exerciseId}/${questionId}`,
+        actorEmail,
+      );
       const result = abhyasaStore.deleteQuestion(exerciseId, questionId);
       if (!result.ok) {
         res.status(result.status).json({ error: result.error });
@@ -2190,6 +2238,7 @@ export async function mountShabdaFunBackend(
   });
 
   app.put('/api/dev/topics/:exerciseId', requireAdminAuth, express.json({ limit: '64kb' }), (req, res) => {
+    versionControlStore.autoBackupBeforeChange(`Update topic ${String(req.params.exerciseId)}`, devActor(req));
     const result = abhyasaStore.updateTopicMeta(String(req.params.exerciseId), {
       section: typeof req.body?.section === 'number' ? (req.body.section as 1 | 2 | 3 | 4) : undefined,
       code: req.body?.code,
@@ -2265,6 +2314,7 @@ export async function mountShabdaFunBackend(
   });
 
   app.delete('/api/dev/topics/:exerciseId', requireAdminAuth, (req, res) => {
+    versionControlStore.autoBackupBeforeChange(`Delete topic ${String(req.params.exerciseId)}`, devActor(req));
     const result = abhyasaStore.deleteTopic(String(req.params.exerciseId));
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
@@ -2323,6 +2373,7 @@ export async function mountShabdaFunBackend(
   });
 
   app.post('/api/dev/media/:assetId/replace', requireAdminAuth, express.json({ limit: '36mb' }), (req, res) => {
+    versionControlStore.autoBackupBeforeChange(`Replace media asset ${String(req.params.assetId)}`, devActor(req));
     const result = abhyasaStore.replaceMediaAsset(String(req.params.assetId), {
       base64Data: typeof req.body?.base64Data === 'string' ? req.body.base64Data : '',
       label: typeof req.body?.label === 'string' ? req.body.label : undefined,
@@ -2344,6 +2395,7 @@ export async function mountShabdaFunBackend(
 
   app.delete('/api/dev/media/:assetId', requireAdminAuth, (req, res) => {
     const force = req.query.force === 'true';
+    versionControlStore.autoBackupBeforeChange(`Delete media asset ${String(req.params.assetId)}`, devActor(req));
     const result = abhyasaStore.deleteMediaAsset(String(req.params.assetId), force);
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
@@ -2544,6 +2596,273 @@ export async function mountShabdaFunBackend(
     res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, settings: result.settings });
   });
+
+  // ---- Developer-Only Global Question Preview & Asset Mapping Inspector (/api/dev/preview/*) ----
+  app.get('/api/dev/preview/abhyasa', requireAdminAuth, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ items: abhyasaStore.listExercisesWithValidation() });
+  });
+
+  app.post(
+    '/api/dev/preview/inspect-assets',
+    requireAdminAuth,
+    express.json({ limit: '64kb' }),
+    (req, res) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const rawImageUrls = Array.isArray(req.body?.imageUrls) ? req.body.imageUrls : [];
+      const rawAudioTexts = Array.isArray(req.body?.audioTexts) ? req.body.audioTexts : [];
+
+      const imageUrls = rawImageUrls
+        .filter((u: unknown): u is string => typeof u === 'string' && u.trim().length > 0 && u.length <= 500)
+        .slice(0, 80);
+      const audioTexts = rawAudioTexts
+        .filter(
+          (item: unknown): item is { text: string; kind?: string; lang?: string; itemKey?: string; label?: string } =>
+            Boolean(item) &&
+            typeof item === 'object' &&
+            typeof (item as { text?: unknown }).text === 'string' &&
+            ((item as { text: string }).text.trim().length > 0) &&
+            ((item as { text: string }).text.length <= 800),
+        )
+        .slice(0, 80);
+
+      const publicRoot = path.resolve(__dirname, 'public');
+      const srcAssetsRoot = path.resolve(__dirname, 'src', 'assets');
+      const abhyasaFilesRoot = path.resolve(abhyasaStore.filesDir);
+
+      const isInsideRoot = (candidate: string, root: string): boolean =>
+        candidate === root || candidate.startsWith(root + path.sep);
+
+      const imageResults = imageUrls.map((rawUrl: string) => {
+        const cleanUrl = rawUrl.trim().split('?')[0].split('#')[0];
+        if (/^https?:\/\//i.test(cleanUrl)) {
+          return {
+            url: rawUrl,
+            status: 'external-unverified' as const,
+            exists: false,
+            isAnimatedWebp: false,
+            frameCount: 0,
+            sizeBytes: 0,
+            note: 'External URL (not checked by server)',
+          };
+        }
+        if (!cleanUrl.startsWith('/') || cleanUrl.includes('\0') || cleanUrl.includes('..')) {
+          return {
+            url: rawUrl,
+            status: 'invalid' as const,
+            exists: false,
+            isAnimatedWebp: false,
+            frameCount: 0,
+            sizeBytes: 0,
+            note: 'Invalid or disallowed asset path',
+          };
+        }
+
+        let resolvedPath: string | null = null;
+        if (cleanUrl.startsWith('/api/abhyasa/assets/')) {
+          const filename = path.basename(cleanUrl.slice('/api/abhyasa/assets/'.length));
+          const candidate = path.resolve(abhyasaFilesRoot, filename);
+          if (filename && isInsideRoot(candidate, abhyasaFilesRoot)) {
+            resolvedPath = candidate;
+          }
+        } else if (cleanUrl.startsWith('/src/assets/')) {
+          const rel = cleanUrl.slice('/src/assets/'.length);
+          const candidate = path.resolve(srcAssetsRoot, rel);
+          if (isInsideRoot(candidate, srcAssetsRoot)) {
+            resolvedPath = candidate;
+          }
+        } else if (cleanUrl.startsWith('/assets/') || cleanUrl.startsWith('/media/')) {
+          const rel = cleanUrl.slice(1);
+          const candidate = path.resolve(publicRoot, rel);
+          if (isInsideRoot(candidate, publicRoot)) {
+            resolvedPath = candidate;
+          }
+        }
+
+        if (!resolvedPath || !fs.existsSync(resolvedPath)) {
+          return {
+            url: rawUrl,
+            status: 'missing' as const,
+            exists: false,
+            isAnimatedWebp: false,
+            frameCount: 0,
+            sizeBytes: 0,
+            note: 'File not found on disk',
+          };
+        }
+
+        try {
+          const stat = fs.statSync(resolvedPath);
+          if (!stat.isFile()) {
+            return {
+              url: rawUrl,
+              status: 'invalid' as const,
+              exists: false,
+              isAnimatedWebp: false,
+              frameCount: 0,
+              sizeBytes: 0,
+              note: 'Target is not a regular file',
+            };
+          }
+          const ext = path.extname(resolvedPath).toLowerCase();
+          if (ext === '.webp') {
+            const buf = fs.readFileSync(resolvedPath);
+            const isRiffWebp =
+              buf.length >= 12 &&
+              buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+              buf.subarray(8, 12).toString('ascii') === 'WEBP';
+            const hasAnim = isRiffWebp && buf.includes(Buffer.from('ANIM'));
+            let frameCount = 0;
+            if (isRiffWebp) {
+              const needle = Buffer.from('ANMF');
+              let idx = 0;
+              while ((idx = buf.indexOf(needle, idx)) !== -1) {
+                frameCount += 1;
+                idx += 4;
+              }
+            }
+            const isAnimWebp = isRiffWebp && hasAnim && frameCount >= 2;
+            return {
+              url: rawUrl,
+              status: isAnimWebp ? ('ok-animated-webp' as const) : isRiffWebp ? ('static-webp' as const) : ('invalid' as const),
+              exists: true,
+              isAnimatedWebp: isAnimWebp,
+              frameCount,
+              sizeBytes: stat.size,
+              note: isAnimWebp
+                ? `Animated WebP (${frameCount} frames)`
+                : isRiffWebp
+                  ? 'Static single-frame WebP'
+                  : 'Corrupt WebP header',
+            };
+          }
+          if (ext === '.mp4' || ext === '.webm') {
+            return {
+              url: rawUrl,
+              status: 'ok-video' as const,
+              exists: true,
+              isAnimatedWebp: false,
+              frameCount: 0,
+              sizeBytes: stat.size,
+              note: `Video (${ext.slice(1).toUpperCase()})`,
+            };
+          }
+          return {
+            url: rawUrl,
+            status: 'ok-image' as const,
+            exists: true,
+            isAnimatedWebp: false,
+            frameCount: 0,
+            sizeBytes: stat.size,
+            note: ext === '.svg' ? 'SVG illustration' : `Static image (${ext.slice(1).toUpperCase() || 'IMG'})`,
+          };
+        } catch {
+          return {
+            url: rawUrl,
+            status: 'invalid' as const,
+            exists: false,
+            isAnimatedWebp: false,
+            frameCount: 0,
+            sizeBytes: 0,
+            note: 'Could not read asset file',
+          };
+        }
+      });
+
+      const publishedDevByKey = new Map<string, { publicUrl: string; assetId: string; version: number }>();
+      const publishedDevByText = new Map<string, { publicUrl: string; assetId: string; version: number }>();
+      for (const entry of devVoiceStore.getPublishedVoiceManifest()) {
+        publishedDevByKey.set(entry.itemKey, entry);
+        publishedDevByText.set(entry.sanskritText.trim(), entry);
+      }
+      const contextualByKey = new Map<string, { publicUrl: string; assetId: string; version: number }>();
+      for (const ctxEntry of contextualMediaStore.getPublishedAudioOverrides()) {
+        contextualByKey.set(ctxEntry.itemKey, ctxEntry);
+      }
+
+      const audioResults = audioTexts.map(
+        (item: { text: string; kind?: string; lang?: string; itemKey?: string; label?: string }) => {
+        const trimmed = item.text.trim();
+        const rawKind = typeof item.kind === 'string' ? item.kind : 'sanskrit';
+        const kind: TtsKind = VALID_TTS_KINDS.has(rawKind as TtsKind) ? (rawKind as TtsKind) : 'sanskrit';
+        const language = detectSpeechLanguage(trimmed, kind, item.lang);
+
+        const ctxHit = item.itemKey ? contextualByKey.get(item.itemKey) : undefined;
+        if (ctxHit) {
+          return {
+            text: trimmed,
+            label: item.label || trimmed,
+            itemKey: item.itemKey || null,
+            status: 'mapped-dev-recording' as const,
+            source: 'contextual-override',
+            assetId: ctxHit.assetId,
+            voiceName: 'Developer Custom Audio',
+            publicUrl: ctxHit.publicUrl,
+            fileSizeBytes: 0,
+            durationSec: null as number | null,
+            approvalStatus: 'published',
+          };
+        }
+
+        const devHit = (item.itemKey ? publishedDevByKey.get(item.itemKey) : undefined) || publishedDevByText.get(trimmed);
+        if (devHit) {
+          return {
+            text: trimmed,
+            label: item.label || trimmed,
+            itemKey: item.itemKey || null,
+            status: 'mapped-dev-recording' as const,
+            source: 'developer-voice',
+            assetId: devHit.assetId,
+            voiceName: 'Developer Voice Recording',
+            publicUrl: devHit.publicUrl,
+            fileSizeBytes: 0,
+            durationSec: null as number | null,
+            approvalStatus: 'published',
+          };
+        }
+
+        const stored = audioStore.getStoredPlayableAssetByText({
+          sourceText: trimmed,
+          languageCode: language,
+          kind,
+        });
+        if (stored) {
+          return {
+            text: trimmed,
+            label: item.label || trimmed,
+            itemKey: item.itemKey || null,
+            status: 'mapped-stored' as const,
+            source: 'stored-library',
+            assetId: stored.asset.id,
+            voiceName: stored.asset.voiceName || 'Stored Library',
+            publicUrl: stored.asset.publicUrl || `/api/audio/by-id/${encodeURIComponent(stored.asset.id)}`,
+            fileSizeBytes: stored.asset.fileSizeBytes || 0,
+            durationSec: stored.asset.durationSec ?? null,
+            approvalStatus: stored.asset.approvalStatus || 'approved',
+          };
+        }
+
+        return {
+          text: trimmed,
+          label: item.label || trimmed,
+          itemKey: item.itemKey || null,
+          status: 'missing' as const,
+          source: 'none',
+          assetId: null as string | null,
+          voiceName: null as string | null,
+          publicUrl: null as string | null,
+          fileSizeBytes: 0,
+          durationSec: null as number | null,
+          approvalStatus: 'missing',
+        };
+      });
+
+      res.json({
+        images: imageResults,
+        audio: audioResults,
+      });
+    },
+  );
 
   // ---- Developer-Only Star Economy & Clue Cost Controls (/api/dev/stars/*) ----
   app.get('/api/dev/stars/config', requireAdminAuth, (_req, res) => {
@@ -2938,6 +3257,19 @@ export async function mountShabdaFunBackend(
     abhyasaStore,
     requireSuperAdmin: requireAdminAuth,
     syncLiveAudioInventory,
+  });
+
+  // =========================================================================
+  // Application Version Control, Backup Vault & Safe Rollback (/api/dev/versions/*)
+  // =========================================================================
+  registerVersionControlRoutes(app, {
+    rootDir: __dirname,
+    versionStore: versionControlStore,
+    tempDevStore,
+    requireSuperAdmin: requireAdminAuth,
+    onAfterRestore: () => {
+      syncLiveAudioInventory(false);
+    },
   });
 
   // =========================================================================

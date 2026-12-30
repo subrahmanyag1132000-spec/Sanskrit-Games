@@ -6,6 +6,10 @@ import type {
 } from './abhyasaTypes.ts';
 import { createSection2Exercises, createSection3Exercises } from './abhyasaSection2And3Data.ts';
 import { createSection4Exercises } from './abhyasaSection4Data.ts';
+import {
+  ABHYASA_ANIM_OPTION_URLS,
+  ABHYASA_ANIM_QUESTION_URLS,
+} from './abhyasaAnimManifest.ts';
 
 const NOW_ISO = '2026-12-03T00:00:00.000Z';
 
@@ -464,8 +468,52 @@ function buildTopic1Questions(): AbhyasaQuestion[] {
     },
   ];
 
+  const lesson1WebpByOrder: Record<number, string> = {
+    1: '/assets/abhyasa-l1/q1-girl-asks-boy.webp',
+    2: '/assets/abhyasa-l1/q2-rama-intro-self.webp',
+    3: '/assets/abhyasa-l1/q3-boy-asks-girl.webp',
+    4: '/assets/abhyasa-l1/q4-sita-intro-self.webp',
+    5: '/assets/abhyasa-l1/q5-boy-asks-friend.webp',
+    6: '/assets/abhyasa-l1/q6-girl-asks-friend.webp',
+  };
+
+  const resolveOptionMediaUrl = (
+    sentence: string,
+    speakerRole: 'boy' | 'girl',
+    addresseeRole: 'boy' | 'girl',
+    pose: 'ask-male' | 'ask-female' | 'self-intro',
+  ): string | undefined => {
+    if (pose === 'ask-male') {
+      return speakerRole === 'boy' && addresseeRole === 'boy'
+        ? '/assets/abhyasa-l1/q5-boy-asks-friend.webp'
+        : '/assets/abhyasa-l1/q1-girl-asks-boy.webp';
+    }
+    if (pose === 'ask-female') {
+      return speakerRole === 'girl' && addresseeRole === 'girl'
+        ? '/assets/abhyasa-l1/q6-girl-asks-friend.webp'
+        : '/assets/abhyasa-l1/q3-boy-asks-girl.webp';
+    }
+    if (sentence.includes('रामः')) return '/assets/abhyasa-l1/q2-rama-intro-self.webp';
+    if (sentence.includes('सीता')) return '/assets/abhyasa-l1/q4-sita-intro-self.webp';
+    if (sentence.includes('कृष्णः')) return '/assets/abhyasa-l1/opt-krishna.webp';
+    if (sentence.includes('अर्जुनः')) return '/assets/abhyasa-l1/opt-arjuna.webp';
+    if (sentence.includes('गीता')) return '/assets/abhyasa-l1/opt-gita.webp';
+    if (sentence.includes('मोहनः')) return '/assets/abhyasa-l1/opt-mohana.webp';
+    if (sentence.includes('राधा')) return '/assets/abhyasa-l1/opt-radha.webp';
+    if (sentence.includes('मीरा')) return '/assets/abhyasa-l1/opt-mira.webp';
+    if (sentence.includes('गणेशः')) return '/assets/abhyasa-l1/opt-ganesha.webp';
+    return undefined;
+  };
+
   return curatedConfigs.map((cfg, idx) => {
     const qNum = idx + 1;
+    const webpUrl = lesson1WebpByOrder[qNum];
+    const correctOptUrl = resolveOptionMediaUrl(
+      cfg.correct.sentence,
+      cfg.speakerRole,
+      cfg.addresseeRole,
+      cfg.correctPose,
+    );
     const rawOptions: AbhyasaOption[] = [
       {
         id: `t1-q${qNum}-a`,
@@ -473,7 +521,9 @@ function buildTopic1Questions(): AbhyasaQuestion[] {
         iast: cfg.correct.iast,
         englishHint: cfg.correct.englishHint,
         media: {
-          type: 'illustration',
+          type: correctOptUrl ? 'image' : 'illustration',
+          url: correctOptUrl,
+          animatedClip: Boolean(correctOptUrl),
           spatialMode: 'dialogue',
           speakerRole: cfg.speakerRole,
           addresseeRole: cfg.addresseeRole,
@@ -483,22 +533,27 @@ function buildTopic1Questions(): AbhyasaQuestion[] {
           alt: `Matching conversation scene for ${cfg.correct.iast}`,
         },
       },
-      ...cfg.distractors.map((d, dIdx) => ({
-        id: `t1-q${qNum}-${String.fromCharCode(98 + dIdx)}`,
-        sentence: d.sentence,
-        iast: d.iast,
-        englishHint: d.englishHint,
-        media: {
-          type: 'illustration' as const,
-          spatialMode: 'dialogue' as const,
-          speakerRole: d.speakerRole,
-          addresseeRole: d.addresseeRole,
-          dialoguePose: d.pose,
-          characterVariant: d.variant,
-          settingId: BACKDROPS[(idx + dIdx + 1) % BACKDROPS.length],
-          alt: `Alternative conversation scene for ${d.iast}`,
-        },
-      })),
+      ...cfg.distractors.map((d, dIdx) => {
+        const optUrl = resolveOptionMediaUrl(d.sentence, d.speakerRole, d.addresseeRole, d.pose);
+        return {
+          id: `t1-q${qNum}-${String.fromCharCode(98 + dIdx)}`,
+          sentence: d.sentence,
+          iast: d.iast,
+          englishHint: d.englishHint,
+          media: {
+            type: (optUrl ? 'image' : 'illustration') as 'image' | 'illustration',
+            url: optUrl,
+            animatedClip: Boolean(optUrl),
+            spatialMode: 'dialogue' as const,
+            speakerRole: d.speakerRole,
+            addresseeRole: d.addresseeRole,
+            dialoguePose: d.pose,
+            characterVariant: d.variant,
+            settingId: BACKDROPS[(idx + dIdx + 1) % BACKDROPS.length],
+            alt: `Conversation scene for ${d.iast}`,
+          },
+        };
+      }),
     ];
 
     const { options, correctIndex } = rotateOptions(rawOptions, qNum * 3 + 1);
@@ -511,7 +566,9 @@ function buildTopic1Questions(): AbhyasaQuestion[] {
       instructionEn: cfg.instructionEn,
       audioText: cfg.questionSentence,
       questionMedia: {
-        type: 'illustration',
+        type: webpUrl ? 'image' : 'illustration',
+        url: webpUrl,
+        animatedClip: Boolean(webpUrl),
         spatialMode: 'dialogue',
         speakerRole: cfg.speakerRole,
         addresseeRole: cfg.addresseeRole,
@@ -531,6 +588,15 @@ function buildTopic1Questions(): AbhyasaQuestion[] {
 // TOPICS 2, 3, 4: Distant Demonstratives (सः कः? / सा का? / तत् किम्?)
 // =============================================================================
 
+const SAH_QUESTION_MEDIA_URLS: Record<string, string> = {
+  'male-balakah': '/assets/abhyasa-l2/q1-balakah.webp',
+  'male-vaidyah': '/assets/abhyasa-l2/q2-vaidyah.webp',
+  'male-arakshakah': '/assets/abhyasa-l2/q3-arakshakah.webp',
+  'male-shikshakah': '/assets/abhyasa-l2/q4-shikshakah.webp',
+  'male-krishakah': '/assets/abhyasa-l2/q5-krishakah.webp',
+  'male-gayakah': '/assets/abhyasa-l2/q6-gayakah.webp',
+};
+
 function buildDistantTopicQuestions(
   prefix: 'sah' | 'saa' | 'tat',
   questionPrompt: string,
@@ -540,6 +606,7 @@ function buildDistantTopicQuestions(
   subjects: RoleSeed[],
   grammarTip: string,
 ): AbhyasaQuestion[] {
+  const isSahLesson = prefix === 'sah';
   return subjects.map((subject, idx) => {
     const qNum = idx + 1;
     const setting = BACKDROPS[idx % BACKDROPS.length];
@@ -556,10 +623,12 @@ function buildDistantTopicQuestions(
           spatialMode: 'portrait',
           subjectId: item.id,
           alt: `Picture of a ${item.english}`,
+          ...(isSahLesson ? { animatedClip: true } : {}),
         },
       };
     });
     const { options, correctIndex } = rotateOptions(rawOptions, idx + (prefix === 'saa' ? 1 : prefix === 'tat' ? 2 : 0));
+    const sahWebpUrl = isSahLesson ? SAH_QUESTION_MEDIA_URLS[subject.id] : undefined;
 
     return {
       id: `${prefix}-q-${qNum}`,
@@ -569,12 +638,13 @@ function buildDistantTopicQuestions(
       instructionEn: `Look far away where the child is pointing! Tap the matching picture and Sanskrit sentence.`,
       audioText: questionPrompt,
       questionMedia: {
-        type: 'illustration',
+        type: sahWebpUrl ? 'image' : 'illustration',
+        ...(sahWebpUrl ? { url: sahWebpUrl } : {}),
         spatialMode: 'distant',
         subjectId: subject.id,
         settingId: setting,
         alt: `Foreground child pointing across the ${setting} toward a distant ${subject.english}`,
-        animatedClip: idx % 6 === 0,
+        animatedClip: isSahLesson ? true : idx % 6 === 0,
       },
       options,
       correctIndex,
@@ -777,10 +847,45 @@ export function createSeedAbhyasaExercises(): AbhyasaExercise[] {
     },
   ];
 
-  return [
+  const allExercises = [
     ...section1,
     ...createSection2Exercises(),
     ...createSection3Exercises(),
     ...createSection4Exercises(),
   ];
+
+  return allExercises.map((ex) => ({
+    ...ex,
+    questions: ex.questions.map((q) => {
+      const qAnimUrl = ABHYASA_ANIM_QUESTION_URLS[`${ex.id}::${q.id}`];
+      const nextQuestionMedia = qAnimUrl
+        ? {
+            ...q.questionMedia,
+            type: 'image' as const,
+            url: qAnimUrl,
+            animatedClip: true,
+          }
+        : q.questionMedia;
+
+      const nextOptions = q.options.map((opt) => {
+        const oAnimUrl = ABHYASA_ANIM_OPTION_URLS[`${ex.id}::${q.id}::${opt.id}`];
+        if (!oAnimUrl) return opt;
+        return {
+          ...opt,
+          media: {
+            ...opt.media,
+            type: 'image' as const,
+            url: oAnimUrl,
+            animatedClip: true,
+          },
+        };
+      }) as typeof q.options;
+
+      return {
+        ...q,
+        questionMedia: nextQuestionMedia,
+        options: nextOptions,
+      };
+    }),
+  }));
 }

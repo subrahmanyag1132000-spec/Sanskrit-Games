@@ -1,13 +1,18 @@
 import { registerSW } from 'virtual:pwa-register';
 import {
+  clearDismissedUpdateRecord,
   clearPendingUpdateRecord,
   evaluatePendingUpdateOnBoot,
   getRunningAppVersion,
   isNewerBuildAvailable,
+  isUpdateDismissed,
   parseVersionManifest,
+  readDismissedUpdateRecord,
   readPendingUpdateRecord,
   shouldDeleteCacheOnAppUpdate,
+  VERSION_CHECK_COOLDOWN_MS,
   VERSION_CHECK_INTERVAL_MS,
+  writeDismissedUpdateRecord,
   writePendingUpdateRecord,
   type AppVersionManifest,
 } from './appVersion';
@@ -24,7 +29,7 @@ export type PWAInstallStatus =
   | 'installed'
   | 'dismissed';
 
-export type PWAUpdateStatus = 'idle' | 'available' | 'updating' | 'failed';
+export type PWAUpdateStatus = 'idle' | 'available' | 'dismissed' | 'updating' | 'failed';
 
 export interface PWASnapshot {
   isInstallable: boolean;
@@ -45,6 +50,8 @@ export interface PWASnapshot {
   currentBuildId: string;
   latestVersion: string | null;
   latestBuildId: string | null;
+  latestReleaseTitle: string | null;
+  latestReleaseNotes: string | null;
 }
 
 declare global {
@@ -84,6 +91,8 @@ let snapshot: PWASnapshot = {
   currentBuildId: runningVersion.buildId,
   latestVersion: null,
   latestBuildId: null,
+  latestReleaseTitle: null,
+  latestReleaseNotes: null,
 };
 
 function emitChange(): void {
@@ -157,77 +166,89 @@ async function fetchLiveVersionManifest(timeoutMs = 7000): Promise<AppVersionMan
 }
 
 /**
- * Checks both the live deployed /version.json manifest AND any waiting Service Worker.
- * Safe to invoke repeatedly — deduplicates concurrent checks.
+ * Checks the live deployed /version.json manifest (and probes any waiting Service Worker).
+ * - Shows `needRefresh: true` ONLY when a genuinely newer, non-dismissed version is confirmed.
+ * - NEVER triggers false popups from stale SW states, matching versions, or older cached manifests.
+ * - Deduplicates concurrent checks and avoids disrupting an in-progress update.
  */
 export async function checkForAppUpdate(options?: { force?: boolean }): Promise<boolean> {
   if (typeof window === 'undefined') return false;
+  if (reloadInitiated || snapshot.isUpdating) return snapshot.needRefresh;
   if (versionCheckInFlight) return versionCheckInFlight;
 
   const now = Date.now();
-  if (!options?.force && now - lastVersionCheckAt < 10_000) {
+  if (!options?.force && now - lastVersionCheckAt < VERSION_CHECK_COOLDOWN_MS) {
     return snapshot.needRefresh;
   }
   lastVersionCheckAt = now;
 
   versionCheckInFlight = (async () => {
     try {
-      // 1. Trigger a Service Worker update probe in parallel when registered
-      if (swRegistration) {
-        try {
-          await swRegistration.update();
-          if (swRegistration.waiting) {
-            patchSnapshot({
-              needRefresh: true,
-              updateStatus: snapshot.isUpdating ? 'updating' : 'available',
-            });
-          }
-        } catch {
-          // Offline or transient SW check failure — never crash
-        }
-      }
-
-      // 2. Compare deployed version manifest with the running bundle's buildId
+      // 1. Compare deployed version manifest with the running bundle's buildId & builtAt
       const remote = await fetchLiveVersionManifest();
+
+      // 2. If offline or server unreachable, never pop up an unverified update notification
       if (!remote) {
         return snapshot.needRefresh;
       }
 
-      if (isNewerBuildAvailable(runningVersion.buildId, remote)) {
+      // 3. Running build matches live server (or server returned older cached metadata)
+      if (!isNewerBuildAvailable(runningVersion, remote)) {
+        clearPendingUpdateRecord();
+        const dismissed = readDismissedUpdateRecord();
+        if (dismissed && dismissed.updateId === runningVersion.buildId) {
+          clearDismissedUpdateRecord();
+        }
         patchSnapshot({
-          needRefresh: true,
+          needRefresh: false,
+          isUpdating: false,
+          updateStatus: 'idle',
+          updateError: null,
           latestVersion: remote.version,
           latestBuildId: remote.buildId,
-          updateStatus: snapshot.isUpdating
-            ? 'updating'
-            : snapshot.updateStatus === 'failed'
-              ? 'failed'
-              : 'available',
         });
-        return true;
+        return false;
       }
 
-      // Running build matches live server AND no waiting SW exists -> verified up-to-date
-      if (!swRegistration?.waiting) {
-        clearPendingUpdateRecord();
-        if (snapshot.needRefresh) {
-          patchSnapshot({
-            needRefresh: false,
-            isUpdating: false,
-            updateStatus: 'idle',
-            updateError: null,
-            latestVersion: remote.version,
-            latestBuildId: remote.buildId,
-          });
-        } else {
-          patchSnapshot({
-            latestVersion: remote.version,
-            latestBuildId: remote.buildId,
-          });
+      // 4. A genuinely newer version is available — probe SW so update is ready when user taps Update Now
+      if (swRegistration) {
+        try {
+          await swRegistration.update();
+        } catch {
+          // Non-fatal: version update can still proceed via manifest check
         }
       }
 
-      return snapshot.needRefresh;
+      // 5. Respect persisted "Update Later" decision for this exact version across refreshes/restarts
+      if (isUpdateDismissed(remote.buildId)) {
+        patchSnapshot({
+          needRefresh: false,
+          isUpdating: false,
+          updateStatus: 'dismissed',
+          updateError: null,
+          latestVersion: remote.version,
+          latestBuildId: remote.buildId,
+        });
+        return false;
+      }
+
+      // 6. Do not clobber an in-progress or failed update state with a duplicate notification
+      if (reloadInitiated || snapshot.isUpdating) {
+        return snapshot.needRefresh;
+      }
+
+      patchSnapshot({
+        needRefresh: true,
+        latestVersion: remote.version,
+        latestBuildId: remote.buildId,
+        latestReleaseTitle: remote.releaseTitle ?? null,
+        latestReleaseNotes: remote.releaseNotes ?? null,
+        updateStatus:
+          snapshot.updateStatus === 'failed' && snapshot.latestBuildId === remote.buildId
+            ? 'failed'
+            : 'available',
+      });
+      return true;
     } finally {
       versionCheckInFlight = null;
     }
@@ -326,15 +347,19 @@ export function initPWAManager(): void {
   const bootEval = evaluatePendingUpdateOnBoot(runningVersion.buildId, pendingBoot, Date.now());
   if (bootEval === 'verified') {
     clearPendingUpdateRecord();
+    clearDismissedUpdateRecord();
   } else if (bootEval === 'loop_blocked' && pendingBoot) {
-    // Never auto-reload in a loop; keep the mandatory modal open with a clear retry message
-    patchSnapshot({
-      needRefresh: true,
-      latestBuildId: pendingBoot.targetBuildId,
-      updateStatus: 'failed',
-      updateError:
-        'Your device is still loading the previous version. Check your internet connection and tap Retry Update.',
-    });
+    const blockedId = pendingBoot.targetBuildId;
+    if (!isUpdateDismissed(blockedId)) {
+      // Never auto-reload in a loop; keep a single retry prompt open with clear error
+      patchSnapshot({
+        needRefresh: true,
+        latestBuildId: blockedId,
+        updateStatus: 'failed',
+        updateError:
+          'Your device is still loading the previous version. Check your internet connection and tap Retry Update.',
+      });
+    }
   }
 
   const ua = window.navigator.userAgent.toLowerCase();
@@ -435,13 +460,13 @@ export function initPWAManager(): void {
   const handleOnline = () => {
     patchSnapshot({
       isOnline: true,
-      updateError: snapshot.needRefresh ? null : snapshot.updateError,
+      updateError: snapshot.needRefresh && snapshot.updateStatus === 'failed' ? null : snapshot.updateError,
       updateStatus:
-        snapshot.needRefresh && snapshot.updateStatus === 'failed'
+        snapshot.needRefresh && snapshot.updateStatus === 'failed' && !snapshot.isUpdating
           ? 'available'
           : snapshot.updateStatus,
     });
-    // Automatically retry version check the moment connectivity returns
+    // Recheck version once connectivity returns (still respects persisted dismissal!)
     void checkForAppUpdate({ force: true });
   };
 
@@ -457,23 +482,18 @@ export function initPWAManager(): void {
   window.addEventListener('offline', handleOffline);
   standaloneQuery?.addEventListener?.('change', handleStandaloneChange);
 
-  // Register Service Worker in strict prompt mode (ZERO silent reload loops, ZERO mixed chunks)
+  // Register Service Worker in strict prompt mode (ZERO silent reload loops, ZERO false popups)
   updateSWFn = registerSW({
     immediate: true,
     onNeedRefresh() {
-      patchSnapshot({
-        needRefresh: true,
-        updateStatus: snapshot.isUpdating ? 'updating' : 'available',
-      });
+      // Verify against live server version manifest & persisted dismissal before showing any popup
+      void checkForAppUpdate({ force: true });
     },
     onNeedReload() {
       if (reloadInitiated) {
         window.location.reload();
       } else {
-        patchSnapshot({
-          needRefresh: true,
-          updateStatus: 'available',
-        });
+        void checkForAppUpdate({ force: true });
       }
     },
     onOfflineReady() {
@@ -484,10 +504,7 @@ export function initPWAManager(): void {
       swRegistration = registration;
 
       if (registration.waiting) {
-        patchSnapshot({
-          needRefresh: true,
-          updateStatus: snapshot.isUpdating ? 'updating' : 'available',
-        });
+        void checkForAppUpdate({ force: true });
       }
 
       registration.addEventListener('updatefound', () => {
@@ -495,15 +512,11 @@ export function initPWAManager(): void {
         if (!installing) return;
         installing.addEventListener('statechange', () => {
           if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-            patchSnapshot({
-              needRefresh: true,
-              updateStatus: snapshot.isUpdating ? 'updating' : 'available',
-            });
+            void checkForAppUpdate({ force: true });
           }
         });
       });
 
-      void registration.update().catch(() => {});
       void warmOfflineStartPage();
     },
     onRegisterError(error) {
@@ -511,7 +524,7 @@ export function initPWAManager(): void {
     },
   });
 
-  // Check immediately on app open
+  // Check once on app open
   void checkForAppUpdate({ force: true });
 
   // Periodic background version check while the app is open (every 60 seconds when visible)
@@ -548,6 +561,28 @@ export function subscribePWA(listener: Listener): () => void {
   return () => {
     listeners.delete(listener);
   };
+}
+
+/**
+ * Persists the user's "Update Later" dismissal for the currently offered version
+ * so the same notification will NOT reappear after refresh, restart, or navigation.
+ * A genuinely newer version with a different buildId will still notify once.
+ */
+export function dismissPendingPWAUpdate(): void {
+  if (reloadInitiated || snapshot.isUpdating) return;
+  const updateId = snapshot.latestBuildId?.trim();
+  if (updateId) {
+    writeDismissedUpdateRecord({
+      updateId,
+      version: snapshot.latestVersion || snapshot.currentVersion,
+      dismissedAt: Date.now(),
+    });
+  }
+  patchSnapshot({
+    needRefresh: false,
+    updateStatus: 'dismissed',
+    updateError: null,
+  });
 }
 
 /**
@@ -618,6 +653,22 @@ export async function applyPendingPWAUpdate(): Promise<void> {
     }
 
     const targetBuildId = liveManifest?.buildId ?? snapshot.latestBuildId ?? null;
+
+    // If the server already matches the running build and no newer worker is waiting, finish cleanly
+    if (liveManifest && !isNewerBuildAvailable(runningVersion, liveManifest)) {
+      reloadInitiated = false;
+      clearPendingUpdateRecord();
+      clearDismissedUpdateRecord();
+      patchSnapshot({
+        needRefresh: false,
+        isUpdating: false,
+        updateStatus: 'idle',
+        updateError: null,
+        latestVersion: liveManifest.version,
+        latestBuildId: liveManifest.buildId,
+      });
+      return;
+    }
 
     // 2. Record pending update attempt with loop guard before reloading
     const existingPending = readPendingUpdateRecord();

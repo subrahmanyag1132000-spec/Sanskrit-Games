@@ -2,6 +2,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import {
   applyPendingPWAUpdate,
   checkForAppUpdate,
+  dismissPendingPWAUpdate,
   getPWASnapshot,
   initPWAManager,
   subscribePWA,
@@ -23,6 +24,10 @@ export function usePWAInstall() {
     await applyPendingPWAUpdate();
   }, []);
 
+  const dismissUpdate = useCallback(() => {
+    dismissPendingPWAUpdate();
+  }, []);
+
   const checkForUpdate = useCallback(async () => {
     return checkForAppUpdate({ force: true });
   }, []);
@@ -31,6 +36,7 @@ export function usePWAInstall() {
     ...state,
     install,
     applyUpdate,
+    dismissUpdate,
     checkForUpdate,
   };
 }

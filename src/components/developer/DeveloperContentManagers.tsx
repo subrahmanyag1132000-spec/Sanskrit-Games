@@ -7,6 +7,7 @@ import {
   BookOpen,
   CheckCircle2,
   Copy,
+  Eye,
   FileImage,
   Gamepad2,
   Globe,
@@ -192,9 +193,10 @@ export const DevOverviewView: React.FC<{
         <div className="text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
           Quick Launch
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
           {(
             [
+              { id: 'question-preview', label: 'Preview Question', icon: Eye },
               { id: 'voice-studio', label: 'Record Voice', icon: Mic },
               { id: 'topics', label: 'Manage Topics', icon: Layers },
               { id: 'qa-editor', label: 'Edit Q & A', icon: BookOpen },

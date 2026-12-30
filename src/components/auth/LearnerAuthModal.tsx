@@ -772,7 +772,20 @@ export const LearnerAuthModal: React.FC = () => {
                 </label>
               </div>
 
-              {tab === 'settings' && <PWAInstallButton variant="settings" />}
+              {tab === 'settings' && (
+                <div className="space-y-2">
+                  <PWAInstallButton variant="settings" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      window.dispatchEvent(new CustomEvent('shabdafun:open-offline-center'));
+                    }}
+                    className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl border border-sky-200 dark:border-sky-500/35 bg-sky-50 dark:bg-sky-950/35 hover:bg-sky-100 dark:hover:bg-sky-900/45 text-[#1D4ED8] dark:text-sky-300 text-xs sm:text-sm font-extrabold cursor-pointer"
+                  >
+                    Manage Offline Lessons, Audio &amp; Storage
+                  </button>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 <button

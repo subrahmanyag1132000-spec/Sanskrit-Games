@@ -54,6 +54,12 @@ import {
   mergeWordRecognitionHistories,
   type WordRecognitionHistoryState,
 } from '../../shared/wordRecognitionHistory';
+import {
+  listSyncQueueEntries,
+  markSyncQueueEntryError,
+  removeSyncQueueEntry,
+  upsertSyncQueueEntry,
+} from '../utils/offlineDb';
 
 const OFFLINE_QUEUE_KEY = 'shabdafun_offline_abhyasa_queue_v1';
 
@@ -1195,31 +1201,93 @@ export function loadOfflineQueue(): OfflineQueuedAttempt[] {
 export function enqueueOfflineAttempt(uid: string, payload: FinalizeAttemptPayload): void {
   if (typeof window === 'undefined') return;
   const current = loadOfflineQueue();
-  if (current.some((item) => item.payload.attemptId === payload.attemptId)) return;
-  const next = [...current, { uid, payload, queuedAtIso: new Date().toISOString() }];
-  window.localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(next));
+  const alreadyQueued = current.some((item) => item.payload.attemptId === payload.attemptId);
+  const nowIso = new Date().toISOString();
+  if (!alreadyQueued) {
+    const next = [...current, { uid, payload, queuedAtIso: nowIso }];
+    try {
+      window.localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(next));
+    } catch {
+      // Fall back to IndexedDB below even if localStorage is full
+    }
+  }
+  // Mirror into durable IndexedDB queue keyed by deterministic idempotency ID
+  void upsertSyncQueueEntry({
+    activityId: `att_${payload.attemptId}`,
+    uid,
+    type: 'abhyasa_attempt',
+    payload,
+    createdAtIso: nowIso,
+    attempts: 0,
+    status: 'pending',
+    lastError: null,
+  });
 }
 
 export async function flushOfflineAttemptQueue(
   profile: LearnerProfile,
-): Promise<{ syncedCount: number; updatedProfile: LearnerProfile }> {
+): Promise<{
+  syncedCount: number;
+  failedCount: number;
+  lastError: string | null;
+  updatedProfile: LearnerProfile;
+}> {
   if (typeof window === 'undefined' || !navigator.onLine) {
-    return { syncedCount: 0, updatedProfile: profile };
+    return { syncedCount: 0, failedCount: 0, lastError: null, updatedProfile: profile };
   }
-  const all = loadOfflineQueue();
-  const mine = all.filter((item) => item.uid === profile.uid);
-  if (mine.length === 0) return { syncedCount: 0, updatedProfile: profile };
+
+  // Merge legacy localStorage queue AND durable IndexedDB queue (deduped by attemptId)
+  const localAll = loadOfflineQueue();
+  const idbAll = await listSyncQueueEntries(profile.uid);
+
+  const byAttemptId = new Map<string, OfflineQueuedAttempt>();
+  for (const item of localAll) {
+    if (item.uid === profile.uid && item.payload?.attemptId) {
+      byAttemptId.set(item.payload.attemptId, item);
+      // Ensure legacy entry is backed up in IndexedDB
+      void upsertSyncQueueEntry({
+        activityId: `att_${item.payload.attemptId}`,
+        uid: item.uid,
+        type: 'abhyasa_attempt',
+        payload: item.payload,
+        createdAtIso: item.queuedAtIso || new Date().toISOString(),
+        attempts: 0,
+        status: 'pending',
+      });
+    }
+  }
+  for (const row of idbAll) {
+    if (row.type !== 'abhyasa_attempt') continue;
+    const payload = row.payload as FinalizeAttemptPayload;
+    if (!payload?.attemptId) continue;
+    if (!byAttemptId.has(payload.attemptId)) {
+      byAttemptId.set(payload.attemptId, {
+        uid: row.uid,
+        payload,
+        queuedAtIso: row.createdAtIso,
+      });
+    }
+  }
+
+  const mine = Array.from(byAttemptId.values());
+  if (mine.length === 0) {
+    return { syncedCount: 0, failedCount: 0, lastError: null, updatedProfile: profile };
+  }
 
   let currentProfile = profile;
   let syncedCount = 0;
-  const remaining: OfflineQueuedAttempt[] = all.filter((item) => item.uid !== profile.uid);
+  let failedCount = 0;
+  let lastError: string | null = null;
+  const remaining: OfflineQueuedAttempt[] = localAll.filter((item) => item.uid !== profile.uid);
 
   for (const item of mine) {
+    const activityId = `att_${item.payload.attemptId}`;
     try {
-      // Check if already completed in Firestore to avoid duplicates
+      // Idempotency guard: check if already completed in Firestore to avoid duplicate scores/stars
       const existingSnap = await getDoc(doc(db, 'exerciseAttempts', item.payload.attemptId));
       if (existingSnap.exists() && existingSnap.data()?.status === 'completed') {
         syncedCount += 1;
+        await removeSyncQueueEntry(activityId);
         continue;
       }
       if (!existingSnap.exists()) {
@@ -1250,13 +1318,23 @@ export async function flushOfflineAttemptQueue(
       const res = await finalizeAndPersistAttempt(currentProfile, item.payload);
       currentProfile = res.updatedProfile;
       syncedCount += 1;
-    } catch {
+      await removeSyncQueueEntry(activityId);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : 'Could not sync offline lesson yet. Will retry automatically.';
+      lastError = msg;
+      failedCount += 1;
       remaining.push(item);
+      await markSyncQueueEntryError(activityId, msg);
     }
   }
 
-  window.localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(remaining));
-  return { syncedCount, updatedProfile: currentProfile };
+  try {
+    window.localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(remaining));
+  } catch {
+    // IndexedDB retains remaining entries even if localStorage is unavailable
+  }
+  return { syncedCount, failedCount, lastError, updatedProfile: currentProfile };
 }
 
 // =============================================================================

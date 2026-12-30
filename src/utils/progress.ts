@@ -1,4 +1,5 @@
 import type { GameId } from '../data/sanskritData';
+import { saveOfflineProgressSnapshot } from './offlineDb';
 
 export interface DailyChallengeRecord {
   score: number;
@@ -152,6 +153,9 @@ export function saveProgress(progress: PlayerProgress, uid?: string | null): voi
   } catch {
     // Ignore storage quota issues
   }
+  void saveOfflineProgressSnapshot(progress, uid).catch(() => {
+    // Non-blocking IndexedDB mirror
+  });
 }
 
 export function hasSubstantiveProgress(p: PlayerProgress): boolean {

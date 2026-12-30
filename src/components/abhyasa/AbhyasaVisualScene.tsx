@@ -1159,6 +1159,7 @@ function renderSpeechBubble(
 function renderForegroundPointer(
   isNearby: boolean,
   bubbleKind: 'ask' | 'yes' | 'no' | 'reply' | 'none' = 'ask',
+  hideSightline = false,
 ) {
   if (isNearby) {
     // Close-up speaker standing right next to subject on the left, looking right & gesturing
@@ -1193,24 +1194,28 @@ function renderForegroundPointer(
         <path d="M18 22 L62 -10" stroke="#DDA074" strokeWidth="8" strokeLinecap="round" />
       </g>
       {/* Animated dotted sightline arrow reinforcing distance (zero text!) */}
-      <path
-        d="M78 -28 L165 -68"
-        stroke="#FFFFFF"
-        strokeOpacity="0.92"
-        strokeWidth="3.2"
-        strokeDasharray="6 7"
-        strokeLinecap="round"
-        className="sf-ab-dash-flow"
-      />
-      <polygon points="172,-71 159,-72 165,-60" fill="#FFFFFF" opacity="0.96" className="sf-ab-badge-pop" />
+      {!hideSightline && (
+        <>
+          <path
+            d="M78 -28 L165 -68"
+            stroke="#FFFFFF"
+            strokeOpacity="0.92"
+            strokeWidth="3.2"
+            strokeDasharray="6 7"
+            strokeLinecap="round"
+            className="sf-ab-dash-flow"
+          />
+          <polygon points="172,-71 159,-72 165,-60" fill="#FFFFFF" opacity="0.96" className="sf-ab-badge-pop" />
+        </>
+      )}
       {/* Back/side torso of pointing child */}
       <path d="M-24 48 L-18 6 Q0 0 18 8 L24 48 Z" fill="#F97316" />
       <circle cx="0" cy="-16" r="19" fill="#E6A87C" />
-      <path d="M-20 -18 Q-18 -38 0 -36 Q18 -38 20 -14 Q4 -12 -14 -12 Z" fill="#1E293B" />
+      <path d="M-20 -18 Q-18 -38 0 -36 Q18 -38 20 -21 Q6 -27 -10 -24 Q-16 -22 -20 -18 Z" fill="#1E293B" />
       {/* Gaze clearly directed toward upper-right target */}
-      <circle cx="5" cy="-17" r="2.1" fill="#0F172A" />
-      <circle cx="13" cy="-17" r="2.1" fill="#0F172A" />
-      <path d="M4 -10 Q9 -7 13 -10" fill="none" stroke="#7C2D12" strokeWidth="1.9" strokeLinecap="round" />
+      <circle cx="5" cy="-15" r="2.2" fill="#0F172A" />
+      <circle cx="13" cy="-15" r="2.2" fill="#0F172A" />
+      <path d="M4 -8 Q9 -4 13 -8" fill="none" stroke="#7C2D12" strokeWidth="1.9" strokeLinecap="round" />
       {bubbleKind !== 'none' && renderSpeechBubble(18, -56, bubbleKind, '#EA580C', 'down-left', 0.74)}
     </g>
   );
@@ -2375,10 +2380,68 @@ export const AbhyasaVisualScene: React.FC<AbhyasaVisualSceneProps> = ({
           {renderBackdrop(media.settingId ?? 'garden', false)}
           {/* Soft sunlit highlight behind the distant subject so it's unmistakable even on phones */}
           <circle cx="294" cy="108" r="46" fill="#FFFFFF" opacity="0.52" className="sf-ab-near-pulse" />
+          {/* Enhanced Lesson 1.2 distant-focus ring, ground ripple & curved sightline arc */}
+          {media.animatedClip && (
+            <g>
+              <ellipse
+                cx="294"
+                cy="154"
+                rx="38"
+                ry="9"
+                fill="none"
+                stroke="#0284C7"
+                strokeWidth="2.5"
+                opacity="0.55"
+                className="sf-ab-story-ring"
+              />
+              <circle
+                cx="294"
+                cy="108"
+                r="52"
+                fill="none"
+                stroke="#0284C7"
+                strokeWidth="3.2"
+                opacity="0.7"
+                className="sf-ab-story-ring"
+              />
+              <circle
+                cx="294"
+                cy="108"
+                r="45"
+                fill="#BAE6FD"
+                opacity="0.22"
+                className="sf-ab-story-glow"
+              />
+              <path
+                d="M 152 146 Q 204 66 254 84"
+                fill="none"
+                stroke="#FFFFFF"
+                strokeWidth="6.5"
+                strokeLinecap="round"
+                opacity="0.72"
+              />
+              <path
+                d="M 152 146 Q 204 66 254 84"
+                fill="none"
+                stroke="#0284C7"
+                strokeWidth="3.6"
+                strokeLinecap="round"
+                strokeDasharray="8 7"
+                className="sf-ab-dash-flow"
+              />
+              <polygon
+                points="262,88 247,89 253,76"
+                fill="#0284C7"
+                stroke="#FFFFFF"
+                strokeWidth="1.6"
+                strokeLinejoin="round"
+              />
+            </g>
+          )}
           {/* Distant subject scaled smaller in the upper-right background */}
           <g className="sf-ab-far-bob">{renderSubject(media.subjectId, 0.72, 294, 108)}</g>
           {/* Foreground child in lower-left pointing clearly toward the distant subject */}
-          {renderForegroundPointer(false)}
+          {renderForegroundPointer(false, 'ask', Boolean(media.animatedClip))}
         </g>
       )}
 
@@ -2419,7 +2482,21 @@ export const AbhyasaVisualScene: React.FC<AbhyasaVisualSceneProps> = ({
             </defs>
             <rect width="400" height="240" fill={`url(#port-bg-${key})`} />
             <circle cx="200" cy="122" r="88" fill="#FFFFFF" opacity="0.78" />
-            {renderSubject(media.subjectId, compact ? 1.82 : 1.72, 200, 132)}
+            {media.animatedClip && (
+              <circle
+                cx="200"
+                cy="122"
+                r="88"
+                fill="none"
+                stroke="#FFFFFF"
+                strokeWidth="5"
+                opacity="0.75"
+                className="sf-ab-story-glow"
+              />
+            )}
+            <g className={media.animatedClip ? 'sf-ab-speaker-bob' : undefined}>
+              {renderSubject(media.subjectId, compact ? 1.82 : 1.72, 200, 132)}
+            </g>
           </g>
         );
       })()}

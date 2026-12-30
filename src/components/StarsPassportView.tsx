@@ -48,7 +48,7 @@ interface StarsPassportViewProps {
   progress: PlayerProgress;
   onLaunchGame: (id: GameId) => void;
   onUpdateStudentName: (name: string) => void;
-  onOpenSpeak: () => void;
+  onOpenSpeak?: () => void;
   onOpenMap: () => void;
   onResetProgress?: () => void;
 }
@@ -189,14 +189,16 @@ export const StarsPassportView: React.FC<StarsPassportViewProps> = ({
               <Compass className="w-4 h-4" />
               Map
             </button>
-            <button
-              type="button"
-              onClick={onOpenSpeak}
-              className="arcade-press bevel-highlight flex-1 sm:flex-initial min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-gradient-to-b from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white text-xs font-extrabold rounded-xl shadow-[0_3px_0_#BE123C] cursor-pointer"
-            >
-              <Mic className="w-4 h-4" />
-              Speak
-            </button>
+            {onOpenSpeak && (
+              <button
+                type="button"
+                onClick={onOpenSpeak}
+                className="arcade-press bevel-highlight flex-1 sm:flex-initial min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-gradient-to-b from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white text-xs font-extrabold rounded-xl shadow-[0_3px_0_#BE123C] cursor-pointer"
+              >
+                <Mic className="w-4 h-4" />
+                Speak
+              </button>
+            )}
           </div>
         </div>
 

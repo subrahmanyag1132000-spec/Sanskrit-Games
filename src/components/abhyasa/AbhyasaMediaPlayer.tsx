@@ -176,12 +176,13 @@ export const AbhyasaMediaPlayer: React.FC<AbhyasaMediaPlayerProps> = ({
 
   if (media.type === 'image' && media.url && !imgFailed) {
     return (
-      <div className={`relative w-full h-full overflow-hidden bg-slate-100 dark:bg-zinc-800 ${className}`}>
+      <div className={`relative w-full h-full overflow-hidden bg-amber-50/40 dark:bg-zinc-900 ${className}`}>
         <img
           src={media.url}
           alt={media.alt}
           loading="lazy"
           decoding="async"
+          referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
           className="w-full h-full object-cover"
         />

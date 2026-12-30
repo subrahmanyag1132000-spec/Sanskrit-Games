@@ -1029,6 +1029,42 @@ export async function preloadCompanionVoices(): Promise<void> {
   ]);
 }
 
+/**
+ * Politely warms up to 3 upcoming manifest-backed Sanskrit audio clips in the background
+ * (e.g., the next Abhyāsa question prompt). Strictly zero live TTS API calls and never
+ * preloads the full library.
+ */
+export function preloadUpcomingSanskritAudio(
+  items: Array<{ text: string; kind?: SanskritSpeechKind; itemKey?: string }>,
+): void {
+  if (typeof window === 'undefined' || !items || items.length === 0) return;
+  const maxItems = Math.min(3, items.length);
+  const run = () => {
+    for (let i = 0; i < maxItems; i++) {
+      const entry = items[i];
+      const clean = (entry?.text ?? '').trim();
+      if (!clean) continue;
+      const hit = lookupStoredAudioMetaFast({
+        text: clean,
+        kind: entry.kind ?? 'sentence',
+        language: 'sa',
+        itemKey: entry.itemKey,
+      });
+      if (hit?.url) {
+        warmStaticUrlInBackground(hit.url);
+      }
+    }
+  };
+
+  if (isAudioManifestReady()) {
+    run();
+  } else {
+    void ensureAudioManifestLoaded()
+      .then(run)
+      .catch(() => {});
+  }
+}
+
 interface PlaybackDiagContext {
   clickT0: number;
   text: string;

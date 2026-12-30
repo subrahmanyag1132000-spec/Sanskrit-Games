@@ -41,6 +41,8 @@ import { playPop } from '../utils/sound';
 import { useLearnerAuth } from '../contexts/LearnerAuthContext';
 import { useDeveloperMode } from '../contexts/DeveloperModeContext';
 import { DeveloperEditTrigger } from './developer/DeveloperEditTrigger';
+import { PRONUNCIATION_STUDIO_ENABLED } from '../utils/featureFlags';
+import { PronunciationStudioComingSoon } from './PronunciationStudioComingSoon';
 
 interface ArcadeHubViewProps {
   progress: PlayerProgress;
@@ -747,37 +749,44 @@ export const ArcadeHubView: React.FC<ArcadeHubViewProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
           {/* Pronunciation Studio Tile */}
-          <motion.button
-            type="button"
-            onClick={() => {
-              playPop();
-              onOpenSpeak();
-            }}
-            whileHover={prefersReducedMotion ? undefined : { y: -2 }}
-            whileTap={prefersReducedMotion ? undefined : { y: 2, scale: 0.985 }}
-            transition={ARCADE_TILE_SPRING}
-            className={`group text-left rounded-[18px] sm:rounded-[22px] border-2 p-3 sm:p-4 flex items-center justify-between gap-3 cursor-pointer ${PALETTE_STYLES.rose.surface} ${PALETTE_STYLES.rose.border} ${PALETTE_STYLES.rose.shadow3D}`}
-          >
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="w-11 h-11 rounded-2xl bg-rose-100 dark:bg-rose-950/80 border-2 border-rose-200 dark:border-rose-700/70 flex items-center justify-center text-[#E11D48] dark:text-rose-300 shrink-0">
-                <Mic className="w-5 h-5" />
-              </span>
-              <div className="min-w-0">
-                <div className="text-[11px] font-bold text-[#BE123C] dark:text-rose-300 truncate">
-                  Pronunciation Studio · {progress.practicedPronunciationIds.length} spoken
+          {PRONUNCIATION_STUDIO_ENABLED ? (
+            <motion.button
+              type="button"
+              onClick={() => {
+                playPop();
+                onOpenSpeak();
+              }}
+              whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+              whileTap={prefersReducedMotion ? undefined : { y: 2, scale: 0.985 }}
+              transition={ARCADE_TILE_SPRING}
+              className={`group text-left rounded-[18px] sm:rounded-[22px] border-2 p-3 sm:p-4 flex items-center justify-between gap-3 cursor-pointer ${PALETTE_STYLES.rose.surface} ${PALETTE_STYLES.rose.border} ${PALETTE_STYLES.rose.shadow3D}`}
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-11 h-11 rounded-2xl bg-rose-100 dark:bg-rose-950/80 border-2 border-rose-200 dark:border-rose-700/70 flex items-center justify-center text-[#E11D48] dark:text-rose-300 shrink-0">
+                  <Mic className="w-5 h-5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="text-[11px] font-bold text-[#BE123C] dark:text-rose-300 truncate">
+                    Pronunciation Studio · {progress.practicedPronunciationIds.length} spoken
+                  </div>
+                  <h3 className="text-sm sm:text-base font-extrabold leading-relaxed">
+                    <span lang="sa" className="sf-sanskrit-title-sm">वाक्-अभ्यासः</span>
+                  </h3>
+                  <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 truncate">
+                    Speak Sanskrit words &amp; check accuracy
+                  </p>
                 </div>
-                <h3 className="text-sm sm:text-base font-extrabold leading-relaxed">
-                  <span lang="sa" className="sf-sanskrit-title-sm">वाक्-अभ्यासः</span>
-                </h3>
-                <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 truncate">
-                  Speak Sanskrit words &amp; check accuracy
-                </p>
               </div>
-            </div>
-            <span className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#E11D48] text-white text-xs font-extrabold whitespace-nowrap shrink-0 inline-flex items-center shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_2px_0_#9F1239]">
-              Speak
-            </span>
-          </motion.button>
+              <span className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#E11D48] text-white text-xs font-extrabold whitespace-nowrap shrink-0 inline-flex items-center shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_2px_0_#9F1239]">
+                Speak
+              </span>
+            </motion.button>
+          ) : (
+            <PronunciationStudioComingSoon
+              variant="tile"
+              practicedCount={progress.practicedPronunciationIds.length}
+            />
+          )}
 
           {/* Daily Sanskrit Challenge Tile */}
           <motion.button

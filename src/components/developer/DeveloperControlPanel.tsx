@@ -7,9 +7,11 @@ import {
   BookOpenCheck,
   CheckCircle2,
   Download,
+  Eye,
   FileAudio,
   FileImage,
   Gamepad2,
+  GitBranch,
   Globe,
   KeyRound,
   Layers,
@@ -53,6 +55,9 @@ import {
 import { AdminAbhyasaManager } from '../abhyasa/AdminAbhyasaManager';
 import { AdminLearnerAnalyticsPanel } from '../admin/AdminLearnerAnalyticsPanel';
 import { VoiceRecordingStudio } from './VoiceRecordingStudio';
+import { DeveloperQuestionPreview } from './DeveloperQuestionPreview';
+import { VersionControlPanel } from './VersionControlPanel';
+import { getRunningAppVersion } from '../../utils/appVersion';
 import {
   DevAccountSecurityView,
   DevGameManagerView,
@@ -276,6 +281,7 @@ const MODULES: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'overview', label: 'Dashboard Overview', shortLabel: 'Overview', group: 'Core', icon: LayoutDashboard },
+  { id: 'question-preview', label: 'Preview Question', shortLabel: 'Preview', group: 'Core', icon: Eye },
   { id: 'voice-studio', label: 'Audio Recording Studio', shortLabel: 'Voice Studio', group: 'Core', icon: Mic },
   { id: 'sections', label: 'Section Manager', shortLabel: 'Sections', group: 'Content', icon: Layers },
   { id: 'topics', label: 'Topic Manager', shortLabel: 'Topics', group: 'Content', icon: BookOpenCheck },
@@ -288,6 +294,7 @@ const MODULES: Array<{
   { id: 'leaderboard-challenges', label: 'Leaderboard & Challenges', shortLabel: 'Ranks', group: 'Learners', icon: Trophy },
   { id: 'audio-library', label: 'Audio Asset Library (AI)', shortLabel: 'AI Audio', group: 'System', icon: FileAudio },
   { id: 'site-settings', label: 'Website Appearance', shortLabel: 'Site', group: 'System', icon: Globe },
+  { id: 'versions', label: 'Version Control & Backups', shortLabel: 'Versions', group: 'System', icon: GitBranch },
   { id: 'account-security', label: 'Account & Security', shortLabel: 'Security', group: 'System', icon: KeyRound },
 ];
 
@@ -2027,6 +2034,9 @@ export const DeveloperControlPanel: React.FC<DeveloperControlPanelProps> = ({
   const [sanskritContent, setSanskritContent] = useState<DevSanskritContentItem[]>([]);
   const [games, setGames] = useState<DevGameConfig[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
+  const [currentAppVersion, setCurrentAppVersion] = useState<string>(
+    () => getRunningAppVersion().version,
+  );
 
   const authHeaders = useCallback((): Record<string, string> => {
     return token ? { Authorization: `Bearer ${token}` } : {};
@@ -2515,8 +2525,18 @@ export const DeveloperControlPanel: React.FC<DeveloperControlPanelProps> = ({
             Exit
           </button>
           <div className="min-w-0">
-            <div className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
-              ShabdaFun Developer Control Panel
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                ShabdaFun Developer Control Panel
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveModule('versions')}
+                title="Open Version Control & Backups"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-extrabold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-500/40 cursor-pointer hover:bg-emerald-100 dark:hover:bg-emerald-500/25 transition-colors"
+              >
+                <GitBranch className="w-3 h-3" />v{currentAppVersion}
+              </button>
             </div>
             <div className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">
               Signed in as <strong>{devUsername}</strong> · {activeMeta.label}
@@ -2623,6 +2643,10 @@ export const DeveloperControlPanel: React.FC<DeveloperControlPanelProps> = ({
             />
           )}
 
+          {activeModule === 'question-preview' && (
+            <DeveloperQuestionPreview authHeaders={authHeaders} />
+          )}
+
           {activeModule === 'voice-studio' && (
             <VoiceRecordingStudio
               authHeaders={authHeaders}
@@ -2707,6 +2731,13 @@ export const DeveloperControlPanel: React.FC<DeveloperControlPanelProps> = ({
             <DevSiteSettingsView
               authHeaders={authHeaders}
               onPublishedSiteConfigChanged={onPublishedSiteConfigChanged}
+            />
+          )}
+
+          {activeModule === 'versions' && (
+            <VersionControlPanel
+              authHeaders={authHeaders}
+              onPublishedVersionChanged={setCurrentAppVersion}
             />
           )}
 

@@ -13,6 +13,7 @@
  */
 
 import type { AudioCacheTier } from './audioDiagnostics';
+import { loadOfflineAudioManifest, saveOfflineAudioManifest } from './offlineDb';
 
 export const APPROVED_CLIENT_VOICE_CONFIG = Object.freeze({
   providerId: 'vexyl-tts' as const,
@@ -409,8 +410,9 @@ export function ensureAudioManifestLoaded(): Promise<void> {
       let indexed = false;
       if (aiRes.status === 'fulfilled' && aiRes.value.ok) {
         const data = (await aiRes.value.json()) as PublicAudioManifestResponse;
-        if (Array.isArray(data.assets)) {
+        if (Array.isArray(data.assets) && data.assets.length > 0) {
           indexManifestAssets(data.assets);
+          void saveOfflineAudioManifest(data.assets);
           indexed = true;
         }
       }
@@ -423,6 +425,8 @@ export function ensureAudioManifestLoaded(): Promise<void> {
           });
           if (staticRes.ok) {
             const staticData = (await staticRes.json()) as {
+              schemaVersion?: string;
+              generatedAt?: string;
               assets?: ManifestAssetEntry[];
               entries?: ManifestAssetEntry[];
             };
@@ -433,8 +437,22 @@ export function ensureAudioManifestLoaded(): Promise<void> {
                 : [];
             if (list.length > 0) {
               indexManifestAssets(list);
+              void saveOfflineAudioManifest(list, staticData.schemaVersion, staticData.generatedAt);
               indexed = true;
             }
+          }
+        } catch {
+          // Non-fatal
+        }
+      }
+
+      // Offline fallback: load canonical manifest snapshot from IndexedDB
+      if (!indexed) {
+        try {
+          const idbSnap = await loadOfflineAudioManifest();
+          if (idbSnap && Array.isArray(idbSnap.entries) && idbSnap.entries.length > 0) {
+            indexManifestAssets(idbSnap.entries as ManifestAssetEntry[]);
+            indexed = true;
           }
         } catch {
           // Non-fatal

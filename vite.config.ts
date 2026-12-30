@@ -63,6 +63,7 @@ export default defineConfig(({ command }) => {
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
+          'offline.html',
         ],
         manifest: {
           id: '/',
@@ -104,9 +105,9 @@ export default defineConfig(({ command }) => {
           skipWaiting: false,
           clientsClaim: true,
           cleanupOutdatedCaches: true,
-          // Precache ONLY the lightweight built JS/CSS app shell chunks (icons come from includeAssets with zero duplicates).
-          // Large images/audio/animations are cached on-demand via runtimeCaching so first-visit mobile install stays fast.
-          globPatterns: ['assets/*.{js,css}'],
+          // Precache lightweight app shell HTML + JS/CSS chunks (icons and offline.html come from includeAssets).
+          // Large images/audio/animations are cached on-demand or via the Offline Download Manager so initial install stays fast.
+          globPatterns: ['index.html', 'assets/*.{js,css}'],
           globIgnores: [
             '**/version.json',
             '**/manifest.webmanifest',
@@ -195,6 +196,19 @@ export default defineConfig(({ command }) => {
                 cacheableResponse: {
                   statuses: [200],
                 },
+                plugins: [
+                  {
+                    handlerDidError: async () => {
+                      const cachedApp = await caches.match('/index.html', { ignoreSearch: true });
+                      if (cachedApp) return cachedApp;
+                      const cachedOffline = await caches.match('/offline.html', {
+                        ignoreSearch: true,
+                      });
+                      if (cachedOffline) return cachedOffline;
+                      return Response.error();
+                    },
+                  },
+                ],
               },
             },
             {
@@ -231,8 +245,8 @@ export default defineConfig(({ command }) => {
               options: {
                 cacheName: 'shabdafun-sw-vocab-anim-v1',
                 expiration: {
-                  maxEntries: 180,
-                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                  maxEntries: 1000,
+                  maxAgeSeconds: 60 * 60 * 24 * 60,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -240,13 +254,27 @@ export default defineConfig(({ command }) => {
               },
             },
             {
-              urlPattern: /\/(assets|src\/assets)\/.*\.(png|jpg|jpeg|webp|svg|ico)$/i,
+              urlPattern: /\/assets\/abhyasa-(anim|l1|l2|l3|l4|l5|l6|l7|l8|l9)\/.*\.webp$/i,
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'shabdafun-sw-abhyasa-anim-v1',
+                expiration: {
+                  maxEntries: 2000,
+                  maxAgeSeconds: 60 * 60 * 24 * 60,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/(assets|src\/assets|media)\/.*\.(png|jpg|jpeg|webp|svg|ico)$/i,
               handler: 'StaleWhileRevalidate',
               options: {
                 cacheName: 'shabdafun-sw-static-images-v1',
                 expiration: {
-                  maxEntries: 120,
-                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                  maxEntries: 350,
+                  maxAgeSeconds: 60 * 60 * 24 * 60,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -259,7 +287,22 @@ export default defineConfig(({ command }) => {
               options: {
                 cacheName: 'shabdafun-sw-vexyl-audio-v2',
                 expiration: {
-                  maxEntries: 350,
+                  maxEntries: 420,
+                  maxAgeSeconds: 60 * 60 * 24 * 60,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
+            {
+              urlPattern: /\/shabdafun-audio\/manifest\/audio-manifest\.json$/i,
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'shabdafun-sw-content-cache-v2',
+                networkTimeoutSeconds: 4,
+                expiration: {
+                  maxEntries: 4,
                   maxAgeSeconds: 60 * 60 * 24 * 30,
                 },
                 cacheableResponse: {
@@ -333,6 +376,7 @@ export default defineConfig(({ command }) => {
       },
     },
     optimizeDeps: {
+      noDiscovery: true,
       include: [
         'react',
         'react-dom',
@@ -367,6 +411,9 @@ export default defineConfig(({ command }) => {
     },
     server: {
       allowedHosts: true as const,
+      fs: {
+        deny: ['.env', '.env.*', '.git', 'version-backups', 'developer-staging', 'audio-library/admin-auth.json'],
+      },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

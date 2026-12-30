@@ -8,3 +8,10 @@ coverage/
 !.env.example
 .tts-cache/
 audio-library/admin-auth.json
+dev-dist/
+version-backups/
+developer-staging/
+.tmp*
+.aistudio/
+firebase-applet-config.json
+

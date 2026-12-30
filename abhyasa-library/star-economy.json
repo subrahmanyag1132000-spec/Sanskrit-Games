@@ -11,16 +11,43 @@
       "uid": "GMlTewbPuqRLsFhtmuTgP8UQ5kl1",
       "email": "subrahmanyag2000@gmail.com",
       "displayName": "सूर्यकिरणः",
-      "balance": 1,
-      "lifetimeEarned": 1,
+      "balance": 5,
+      "lifetimeEarned": 5,
       "lifetimeSpent": 0,
       "legacyMigrated": true,
       "unlockedClues": {},
-      "processedEarnEventIds": [],
-      "updatedAt": "2026-12-12T10:15:42.770Z"
+      "processedEarnEventIds": [
+        "abhyasa:intro-names:1798597563010:34l1wg",
+        "abhyasa:sah-kah:1798634599948:t35kfm"
+      ],
+      "updatedAt": "2026-12-30T12:43:20.239Z"
     }
   },
   "transactions": [
+    {
+      "id": "stx_mya4lnov_48388816",
+      "createdAt": "2026-12-30T12:43:20.239Z",
+      "uid": "GMlTewbPuqRLsFhtmuTgP8UQ5kl1",
+      "type": "earn",
+      "amount": 1,
+      "balanceAfter": 5,
+      "reason": "Completed अभ्यासः 2: सः, कः? (12/25)",
+      "activity": "abhyasa",
+      "idempotencyKey": "abhyasa:sah-kah:1798634599948:t35kfm",
+      "actor": "GMlTewbPuqRLsFhtmuTgP8UQ5kl1"
+    },
+    {
+      "id": "stx_my9ijtn7_3eb81eab",
+      "createdAt": "2026-12-30T02:26:03.091Z",
+      "uid": "GMlTewbPuqRLsFhtmuTgP8UQ5kl1",
+      "type": "earn",
+      "amount": 3,
+      "balanceAfter": 4,
+      "reason": "Completed अभ्यासः 1: मम नाम, भवतः नाम, भवत्याः नाम (6/6)",
+      "activity": "abhyasa",
+      "idempotencyKey": "abhyasa:intro-names:1798597563010:34l1wg",
+      "actor": "GMlTewbPuqRLsFhtmuTgP8UQ5kl1"
+    },
     {
       "id": "stx_mxk9eh82_b6b156b9",
       "createdAt": "2026-12-12T10:15:42.771Z",

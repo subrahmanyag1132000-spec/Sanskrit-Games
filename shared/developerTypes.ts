@@ -6,6 +6,7 @@ export type DevModuleId =
   | 'sections'
   | 'topics'
   | 'qa-editor'
+  | 'question-preview'
   | 'questions'
   | 'media'
   | 'media-manager'
@@ -17,6 +18,7 @@ export type DevModuleId =
   | 'leaderboard-challenges'
   | 'audio-library'
   | 'site-settings'
+  | 'versions'
   | 'security'
   | 'account-security';
 

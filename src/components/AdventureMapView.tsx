@@ -24,6 +24,7 @@ import {
   PALETTE_STYLES,
   TileProgressBar,
 } from './ArcadeTileElements';
+import { PRONUNCIATION_STUDIO_ENABLED } from '../utils/featureFlags';
 
 interface AdventureMapViewProps {
   progress: PlayerProgress;
@@ -278,17 +279,27 @@ export const AdventureMapView: React.FC<AdventureMapViewProps> = ({
                       <span className="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
                         +{realm.rewardCoins} Coins
                       </span>
-                      <motion.button
-                        type="button"
-                        whileHover={{ scale: 1.03 }}
-                        whileTap={{ scale: 0.96 }}
-                        transition={MINI_TILE_SPRING}
-                        onClick={() => onEnterRealm(realm)}
-                        className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-gradient-to-b from-[#1D4ED8] to-[#1E40AF] hover:from-[#1E40AF] hover:to-[#1E3A8A] text-white text-xs font-extrabold rounded-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_3px_0_#172554] cursor-pointer whitespace-nowrap"
-                      >
-                        <Play className="w-3.5 h-3.5 fill-current" />
-                        {completed ? 'Replay' : 'Enter'}
-                      </motion.button>
+                      {realm.target.type === 'speak' && !PRONUNCIATION_STUDIO_ENABLED ? (
+                        <span
+                          aria-disabled="true"
+                          className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-violet-100 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-500/35 text-xs font-extrabold rounded-xl whitespace-nowrap select-none"
+                        >
+                          <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          Coming Soon
+                        </span>
+                      ) : (
+                        <motion.button
+                          type="button"
+                          whileHover={{ scale: 1.03 }}
+                          whileTap={{ scale: 0.96 }}
+                          transition={MINI_TILE_SPRING}
+                          onClick={() => onEnterRealm(realm)}
+                          className="w-full sm:w-auto min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-gradient-to-b from-[#1D4ED8] to-[#1E40AF] hover:from-[#1E40AF] hover:to-[#1E3A8A] text-white text-xs font-extrabold rounded-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_3px_0_#172554] cursor-pointer whitespace-nowrap"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-current" />
+                          {completed ? 'Replay' : 'Enter'}
+                        </motion.button>
+                      )}
                     </div>
                   ) : (
                     <div className="space-y-1.5">

@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import type { AbhyasaExercise, AbhyasaQuestion } from '../../../shared/abhyasaTypes';
-import { AbhyasaVisualScene } from './AbhyasaVisualScene';
+import { AbhyasaMediaPlayer } from './AbhyasaMediaPlayer';
 import { SafeImage } from '../SafeImage';
 
 interface AbhyasaVisualAuditModalProps {
@@ -472,7 +472,7 @@ export const AbhyasaVisualAuditModal: React.FC<AbhyasaVisualAuditModalProps> = (
                             className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-hidden flex flex-col"
                           >
                             <div className="aspect-[5/3] w-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                              <AbhyasaVisualScene media={q.questionMedia} compact />
+                              <AbhyasaMediaPlayer media={q.questionMedia} compact />
                             </div>
                             <div className="p-2.5 space-y-1 text-[11px] flex-1">
                               <div className="flex items-center justify-between gap-1 text-[10px] font-bold text-slate-500 dark:text-slate-400">

@@ -12,8 +12,10 @@ import {
   RotateCcw,
   Square,
   Star,
+  Sparkles,
   XCircle,
 } from 'lucide-react';
+import { PRONUNCIATION_STUDIO_STRICT_SCORING } from '../utils/featureFlags';
 import { SANSKRIT_WORDS, type SanskritWord } from '../data/sanskritData';
 import { getWordSemanticTopic } from '../utils/quizOptions';
 import {
@@ -152,13 +154,21 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
   const [lastRecordingUrl, setLastRecordingUrl] = useState<string | null>(null);
   const [isReplayingSelf, setIsReplayingSelf] = useState(false);
 
+  const simpleMode = !PRONUNCIATION_STUDIO_STRICT_SCORING;
+  const [simpleSavedWordId, setSimpleSavedWordId] = useState<string | null>(null);
+  const [simpleDoneCount, setSimpleDoneCount] = useState(0);
+
   const [companionMood, setCompanionMood] = useState<CompanionMood>('idle');
   const [companionEmotion, setCompanionEmotion] = useState<FrogFeedbackEmotion | undefined>(undefined);
-  const [companionMessage, setCompanionMessage] = useState(
-    'Tap Listen First to hear the Sanskrit word, then press Speak Into Mic!',
+  const [companionMessage, setCompanionMessage] = useState(() =>
+    simpleMode
+      ? 'Tap Listen First, then record your voice and play it back!'
+      : 'Tap Listen First to hear the Sanskrit word, then press Speak Into Mic!',
   );
-  const [companionSubtext, setCompanionSubtext] = useState(
-    'Manduka listens to vowel length, visarga breath, and crisp Sanskrit syllables.',
+  const [companionSubtext, setCompanionSubtext] = useState(() =>
+    simpleMode
+      ? 'Practice at your own pace — compare your voice with the teacher audio anytime.'
+      : 'Manduka listens to vowel length, visarga breath, and crisp Sanskrit syllables.',
   );
   const [reactionKey, setReactionKey] = useState(0);
   const [mouthOpen, setMouthOpen] = useState(0);
@@ -191,6 +201,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
       setSelectedWordId(initialWordId);
       setResult(null);
       setErrorMessage(null);
+      setSimpleSavedWordId(null);
       revokeLastRecording();
     }
   }, [initialWordId, revokeLastRecording]);
@@ -276,6 +287,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
       setSelectedWordId(nextWord.id);
       setResult(null);
       setErrorMessage(null);
+      setSimpleSavedWordId(null);
       revokeLastRecording();
       const nextBlueprint = buildSanskritPhoneticBlueprint(nextWord.devanagari, nextWord.iast);
       if (withCroak) {
@@ -524,23 +536,48 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
           setErrorMessage('Recording was too short—hold for at least 1 second while speaking.');
           return;
         }
+        if (simpleMode) {
+          revokeLastRecording();
+          const objectUrl = URL.createObjectURL(audioBlob);
+          lastRecordingUrlRef.current = objectUrl;
+          setLastRecordingUrl(objectUrl);
+          setSimpleSavedWordId(activeWordSnapshot.id);
+          setSimpleDoneCount((c) => c + 1);
+          onPronunciationAttempt();
+          const selection = speakCompanionFeedback(
+            'correct',
+            (state) => setMouthOpen(state.mouthOpen),
+            { context: 'learning' },
+          );
+          setCompanionMood('correct');
+          setCompanionEmotion(selection.emotion);
+          setReactionKey((k) => k + 1);
+          setCompanionMessage('Nice speaking! Tap Play My Voice to listen.');
+          setCompanionSubtext('Compare your voice with the teacher audio anytime.');
+          return;
+        }
         void evaluateRecording(audioBlob, activeWordSnapshot);
       };
 
       recorderRef.current = recorder;
       recorder.start();
       setIsRecording(true);
+      setSimpleSavedWordId(null);
       setCompanionMood('idle');
       setCompanionEmotion(undefined);
       setCompanionMessage(`Listening… Say "${currentWord.devanagari}" (${wordBlueprint.iast}) clearly!`);
-      setCompanionSubtext('Tap Stop & Check right after you finish speaking (auto-stops in 4.5 seconds).');
+      setCompanionSubtext(
+        simpleMode
+          ? 'Tap Stop & Listen when you finish speaking (auto-stops in 5 seconds).'
+          : 'Tap Stop & Check right after you finish speaking (auto-stops in 4.5 seconds).',
+      );
 
       autoStopTimerRef.current = window.setTimeout(() => {
         if (recorderRef.current && recorderRef.current.state === 'recording') {
           recorderRef.current.stop();
           setIsRecording(false);
         }
-      }, 4500);
+      }, simpleMode ? 5000 : 4500);
     } catch (err: unknown) {
       cleanupRecordingResources();
       const name = (err as { name?: string })?.name ?? '';
@@ -554,7 +591,15 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
         setErrorMessage('Could not start the microphone. Please check your device settings.');
       }
     }
-  }, [cleanupRecordingResources, currentWord, evaluateRecording, wordBlueprint.iast]);
+  }, [
+    cleanupRecordingResources,
+    currentWord,
+    evaluateRecording,
+    onPronunciationAttempt,
+    revokeLastRecording,
+    simpleMode,
+    wordBlueprint.iast,
+  ]);
 
   const filterTabs: { id: StudioFilter; label: string }[] = [
     { id: 'starter', label: 'Starter Favorites' },
@@ -577,13 +622,18 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
         <div>
           <p className="text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-400">
-            Pronunciation Studio <span aria-hidden="true">·</span> {practicedWordIds.length} Sanskrit words spoken accurately
+            Pronunciation Studio <span aria-hidden="true">·</span>{' '}
+            {simpleMode
+              ? `${simpleDoneCount} practice recording${simpleDoneCount === 1 ? '' : 's'} this session`
+              : `${practicedWordIds.length} Sanskrit words spoken accurately`}
           </p>
           <h1 className="text-2xl sm:text-3xl font-extrabold mt-1 leading-relaxed">
             <span lang="sa" className="sf-sanskrit-title">वाक्-अभ्यासः</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 max-w-2xl">
-            Listen to our studio Sanskrit teacher, speak clearly into your microphone, and get real feedback on vowel length, visarga, and syllables!
+            {simpleMode
+              ? 'Listen to our Sanskrit teacher, record your own voice right in the browser, and play it back to practice together—no strict scoring!'
+              : 'Listen to our studio Sanskrit teacher, speak clearly into your microphone, and get real feedback on vowel length, visarga, and syllables!'}
           </p>
         </div>
 
@@ -771,7 +821,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                 {isRecording ? (
                   <>
                     <Square className="w-4 h-4 fill-current" />
-                    Stop &amp; Check
+                    {simpleMode ? 'Stop & Listen' : 'Stop & Check'}
                   </>
                 ) : isAnalyzing ? (
                   <>
@@ -781,7 +831,7 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
                 ) : (
                   <>
                     <Mic className="w-5 h-5" />
-                    Speak Into Mic
+                    {simpleMode ? 'Record My Voice' : 'Speak Into Mic'}
                   </>
                 )}
               </motion.button>
@@ -817,8 +867,69 @@ export const PronunciationStudioView: React.FC<PronunciationStudioViewProps> = (
               </div>
             )}
 
-            {/* Detailed Phonetic Pronunciation Assessment Card */}
-            {result && (
+            {/* Simple Browser Mic Playback & Compare Card */}
+            {simpleMode && lastRecordingUrl && !isRecording && (
+              <motion.div
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="bevel-highlight rounded-2xl border-2 border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/90 dark:bg-emerald-950/35 p-3.5 sm:p-4 space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <div className="inline-flex items-center gap-1.5 font-display text-base sm:text-lg font-extrabold text-emerald-800 dark:text-emerald-200">
+                      <Sparkles className="w-4 h-4 text-amber-500" />
+                      {simpleSavedWordId === currentWord.id ? 'Nice Speaking!' : 'Your Recording Is Ready'}
+                    </div>
+                    <p className="text-xs sm:text-sm font-medium text-emerald-900/80 dark:text-emerald-100/80">
+                      Listen to your voice and compare it with the teacher pronunciation.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={replayLearnerRecording}
+                    className="arcade-press min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-extrabold text-white bg-gradient-to-b from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 rounded-xl shadow-[0_3px_0_#BE123C] cursor-pointer"
+                  >
+                    <Play className="w-4 h-4 fill-current" />
+                    {isReplayingSelf ? 'Playing Yours…' : 'Play My Voice'}
+                  </button>
+
+                  <AudioSpeakerButton
+                    text={currentWord.devanagari}
+                    phoneticHint={currentWord.phonetic}
+                    audioItemKey={`word:${currentWord.id}`}
+                    size="sm"
+                    variant="sky"
+                    label="Replay Teacher"
+                    ariaLabel={`Replay teacher pronunciation of ${currentWord.devanagari}`}
+                    className="min-h-[44px] px-3.5"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => void startRecording()}
+                    className="arcade-press min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-100 bg-white dark:bg-[#182030] border border-slate-200 dark:border-slate-700 hover:border-emerald-400 rounded-xl cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    Record Again
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleNextWord}
+                    className="arcade-press min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-extrabold text-orange-800 dark:text-orange-200 bg-orange-100 dark:bg-orange-950/50 border border-orange-300 dark:border-orange-500/40 rounded-xl cursor-pointer"
+                  >
+                    Next Word
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </motion.div>
+            )}
+
+            {/* Detailed Phonetic Pronunciation Assessment Card (strict scoring mode) */}
+            {!simpleMode && result && (
               <motion.div
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}

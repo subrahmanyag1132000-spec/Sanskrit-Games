@@ -300,24 +300,43 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
   // Keep resting frog anchored accurately above the home lily pad across resizes and rounds
   useLayoutEffect(() => {
     if (phase !== 'PLAYING') return;
+    let rafId: number | null = null;
     const updatePosition = () => {
       const measured = measureHomePoint();
-      if (measured) {
-        setHomePos(measured);
-      }
+      if (!measured) return;
+      setHomePos((prev) => {
+        if (
+          prev &&
+          Math.abs(prev.x - measured.x) < 0.5 &&
+          Math.abs(prev.y - measured.y) < 0.5
+        ) {
+          return prev;
+        }
+        return measured;
+      });
+    };
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        updatePosition();
+      });
     };
     updatePosition();
 
     const arenaEl = arenaRef.current;
     let observer: ResizeObserver | null = null;
     if (arenaEl && typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(updatePosition);
+      observer = new ResizeObserver(scheduleUpdate);
       observer.observe(arenaEl);
     }
-    window.addEventListener('resize', updatePosition);
+    window.addEventListener('resize', scheduleUpdate);
     return () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+      }
       observer?.disconnect();
-      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('resize', scheduleUpdate);
     };
   }, [phase, roundIdx, measureHomePoint]);
 

@@ -57,6 +57,7 @@ import {
   playNextWordFrogCroak,
   playPop,
   playVictory,
+  preloadUpcomingSanskritAudio,
   speakCompanionFeedback,
   speakSanskrit,
   stopActiveSpeech,
@@ -460,6 +461,27 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
   // Always reveal question & options immediately when revisiting an already-answered video question
   const showQuestionAndChoices =
     !isVideoQuestion || videoWatched || videoForceRevealed || isCurrentLocked;
+
+  // Silently warm up manifest-backed audio for the next 2 questions for instant playback
+  useEffect(() => {
+    if (completed) return;
+    const upcoming: Array<{ text: string; kind: 'sentence'; itemKey: string }> = [];
+    for (const offset of [1, 2]) {
+      const nextQ = questionList[currentIdx + offset];
+      if (!nextQ) continue;
+      const text = getQuestionOnlyAudioText(nextQ);
+      if (text) {
+        upcoming.push({
+          text,
+          kind: 'sentence',
+          itemKey: `abhyasa:${exercise.id}:q:${nextQ.id}`,
+        });
+      }
+    }
+    if (upcoming.length > 0) {
+      preloadUpcomingSanskritAudio(upcoming);
+    }
+  }, [completed, currentIdx, exercise.id, questionList]);
 
   const ensureCloudAttemptStarted = useCallback(async (): Promise<ExerciseAttemptRecord | null> => {
     if (isDraftPreview || !firebaseUser || !profile || !firebaseUser.emailVerified || isRevisionMode) {
@@ -1342,9 +1364,9 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
         initial={{ opacity: 0, x: prefersReducedMotion ? 0 : 28 }}
         animate={{ opacity: 1, x: 0 }}
         transition={SCREEN_SLIDE_ENTER_TRANSITION}
-        className="space-y-4 sm:space-y-6"
+        className="space-y-3.5 sm:space-y-5"
       >
-        <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-sm space-y-4 sm:space-y-6">
+        <div className="bg-white dark:bg-[#1C1C1E] border border-slate-200/90 dark:border-white/10 rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 shadow-sm space-y-3.5 sm:space-y-5">
           {/* Save Verification Status Banner (Never lies if save failed!) */}
           {savePhase === 'saving' && (
             <div className="rounded-2xl bg-sky-50 dark:bg-sky-500/15 border border-sky-200 dark:border-sky-500/30 px-4 py-3 flex items-center gap-3 text-sm font-bold text-sky-900 dark:text-sky-200">
@@ -1504,6 +1526,76 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Friendly Review Mistakes Mode Highlight */}
+          {!isChallengeMode && missedOutcomes.length > 0 && (
+            <div className="rounded-2xl bg-gradient-to-br from-amber-50 via-[#FFFBEB] to-orange-50/70 dark:from-[#2B2012]/90 dark:via-[#231B12] dark:to-[#291C16] border-2 border-amber-200/90 dark:border-amber-500/35 p-3.5 sm:p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="min-w-0">
+                  <h2 className="text-sm sm:text-base font-extrabold text-amber-950 dark:text-amber-100 flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-[#D97706] shrink-0" aria-hidden="true" />
+                    <span lang="sa" className="font-devanagari">पुनः अभ्यासः</span>
+                    <span aria-hidden="true" className="text-amber-400">·</span>
+                    <span>Review Mistakes ({missedOutcomes.length})</span>
+                  </h2>
+                  <p className="text-xs font-medium text-amber-900/80 dark:text-amber-200/80 mt-0.5">
+                    Listen to the right answers below, then practice just these questions.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleStartRevision}
+                  className="arcade-press min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs sm:text-sm font-extrabold shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_3px_0_#92400E] cursor-pointer shrink-0"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Review Mistakes ({missedOutcomes.length})
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {missedOutcomes.slice(0, 6).map((item, idx) => {
+                  const correctOpt = item.question.options[item.question.correctIndex];
+                  const answerAudio = (correctOpt?.audioText || correctOpt?.sentence || '').trim();
+                  return (
+                    <div
+                      key={`mistake-preview-${item.question.id}-${idx}`}
+                      className="rounded-xl bg-white/95 dark:bg-[#182030] border border-amber-200/80 dark:border-amber-500/25 px-3 py-2 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-devanagari text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                          {item.question.questionSentence || item.question.instructionEn}
+                        </div>
+                        <div className="text-[11px] font-bold text-[#15803D] dark:text-emerald-300 truncate">
+                          ✓ <span lang="sa" className="font-devanagari">{correctOpt?.sentence || correctOpt?.englishHint}</span>
+                        </div>
+                      </div>
+                      {answerAudio && (
+                        <AudioSpeakerButton
+                          text={answerAudio}
+                          size="xs"
+                          variant="sky"
+                          audioItemKey={`abhyasa:${exercise.id}:q:${item.question.id}:answer`}
+                          ariaLabel={`Listen to correct answer ${answerAudio}`}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              {missedOutcomes.length > 6 && (
+                <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                  +{missedOutcomes.length - 6} more ready inside Review Mistakes mode.
+                </p>
+              )}
+            </div>
+          )}
+
+          {!isChallengeMode && missedOutcomes.length === 0 && totalCount > 0 && (
+            <div className="rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/35 border border-emerald-200/90 dark:border-emerald-500/35 px-4 py-3 flex items-center gap-2.5 text-xs sm:text-sm font-extrabold text-emerald-900 dark:text-emerald-200">
+              <Sparkles className="w-4 h-4 text-amber-500 shrink-0" aria-hidden="true" />
+              <span>First-Try Star! You got every question right on the first try.</span>
+            </div>
+          )}
 
           {/* Challenge Match Result Banner */}
           {completedChallengeMatch && (
@@ -1984,7 +2076,7 @@ export const AbhyasaExercisePlayer: React.FC<AbhyasaExercisePlayerProps> = ({
           >
             {/* Main Question Card: Appropriately Sized Visual Media + Sanskrit Question + Speaker */}
             <div className="bevel-highlight glass-panel rounded-2xl sm:rounded-3xl overflow-hidden shadow-[0_4px_0_rgba(15,23,42,0.06)] dark:shadow-[0_4px_0_rgba(0,0,0,0.35)]">
-              <div className="relative aspect-[16/9] max-h-[185px] sm:max-h-[255px] lg:max-h-[300px] w-full bg-slate-100 dark:bg-[#0E131D] overflow-hidden">
+              <div className="relative aspect-[16/9] max-h-[220px] sm:max-h-[268px] lg:max-h-[312px] w-full bg-slate-100 dark:bg-[#0E131D] overflow-hidden">
                 <AbhyasaMediaPlayer
                   media={currentQuestionMedia ?? currentQuestion.questionMedia}
                   onVideoEnded={() => setVideoWatched(true)}

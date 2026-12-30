@@ -1318,6 +1318,43 @@
 .sf-ab-delay-3 { animation-delay: 1.05s; }
 .sf-ab-delay-4 { animation-delay: 1.4s; }
 
+/* Lightweight compositor-only storytelling overlays for Abhyāsa animated WebP scenes */
+@keyframes sf-ab-story-drift-kf {
+  0%, 100% { transform: scale(1) translate3d(0, 0, 0); }
+  50% { transform: scale(1.032) translate3d(-0.6%, -0.4%, 0); }
+}
+@keyframes sf-ab-story-ring-kf {
+  0% { transform: scale(0.86); opacity: 0.58; }
+  70% { transform: scale(1.16); opacity: 0; }
+  100% { transform: scale(1.16); opacity: 0; }
+}
+@keyframes sf-ab-story-dot-kf {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.55; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+@keyframes sf-ab-story-glow-kf {
+  0%, 100% { opacity: 0.34; transform: scale(0.97); }
+  50% { opacity: 0.58; transform: scale(1.04); }
+}
+.sf-ab-story-drift {
+  transform-origin: 55% 45%;
+  animation: sf-ab-story-drift-kf 9.5s ease-in-out infinite;
+  will-change: transform;
+}
+.sf-ab-story-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sf-ab-story-ring-kf 2.6s ease-out infinite;
+}
+.sf-ab-story-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sf-ab-story-glow-kf 2.8s ease-in-out infinite;
+}
+.sf-ab-story-dot-1 { transform-box: fill-box; transform-origin: center; animation: sf-ab-story-dot-kf 1.4s ease-in-out infinite; }
+.sf-ab-story-dot-2 { transform-box: fill-box; transform-origin: center; animation: sf-ab-story-dot-kf 1.4s ease-in-out 0.18s infinite; }
+.sf-ab-story-dot-3 { transform-box: fill-box; transform-origin: center; animation: sf-ab-story-dot-kf 1.4s ease-in-out 0.36s infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

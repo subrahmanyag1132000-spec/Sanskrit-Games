@@ -25,6 +25,7 @@ import { useLearnerAuth } from '../../contexts/LearnerAuthContext';
 import { useDeveloperMode } from '../../contexts/DeveloperModeContext';
 import { DeveloperEditTrigger } from '../developer/DeveloperEditTrigger';
 import { playPop } from '../../utils/sound';
+import { loadOfflineLessons, saveOfflineLessons } from '../../utils/offlineDb';
 
 const AbhyasaVisualAuditModal = lazy(() =>
   import('./AbhyasaVisualAuditModal').then((m) => ({ default: m.AbhyasaVisualAuditModal })),
@@ -122,6 +123,19 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
 
   useEffect(() => {
     let mounted = true;
+    // Immediately hydrate any structured lessons cached in IndexedDB for fast offline startup
+    void loadOfflineLessons().then((cached) => {
+      if (mounted && cached.length > 0) {
+        setExercises(cached);
+      }
+    });
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return () => {
+        mounted = false;
+      };
+    }
+
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer = controller ? window.setTimeout(() => controller.abort(), 10_000) : null;
     fetch('/api/abhyasa/exercises', { signal: controller?.signal })
@@ -129,10 +143,11 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
       .then((data: { exercises?: AbhyasaExercise[] } | null) => {
         if (mounted && data?.exercises && data.exercises.length > 0) {
           setExercises(data.exercises);
+          void saveOfflineLessons(data.exercises);
         }
       })
       .catch(() => {
-        // Keep seeded fallback cleanly
+        // Keep IndexedDB/seeded fallback cleanly
       })
       .finally(() => {
         if (timer !== null) window.clearTimeout(timer);

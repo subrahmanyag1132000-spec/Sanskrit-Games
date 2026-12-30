@@ -2,6 +2,10 @@ export interface AppVersionManifest {
   version: string;
   buildId: string;
   builtAt: string;
+  releaseStage?: 'development' | 'testing' | 'approved' | 'published';
+  releaseTitle?: string;
+  releaseNotes?: string;
+  publishedAt?: string;
 }
 
 export interface PendingUpdateRecord {
@@ -12,9 +16,17 @@ export interface PendingUpdateRecord {
 }
 
 export const PENDING_UPDATE_STORAGE_KEY = 'shabdafun_pending_app_update_v1';
-export const VERSION_CHECK_INTERVAL_MS = 60_000;
+export const DISMISSED_UPDATE_STORAGE_KEY = 'shabdafun_dismissed_app_update_v1';
+export const VERSION_CHECK_INTERVAL_MS = 5 * 60_000;
+export const VERSION_CHECK_COOLDOWN_MS = 60_000;
 export const RELOAD_LOOP_WINDOW_MS = 20_000;
 export const MAX_RELOADS_PER_WINDOW = 2;
+
+export interface DismissedUpdateRecord {
+  updateId: string;
+  version: string;
+  dismissedAt: number;
+}
 
 declare const __SHABDAFUN_APP_VERSION__: string | undefined;
 declare const __SHABDAFUN_BUILD_ID__: string | undefined;
@@ -42,6 +54,23 @@ export function getRunningAppVersion(): AppVersionManifest {
 }
 
 /**
+ * Extracts a clean public semantic version string (e.g. "1.9.0") with no
+ * pre-release tags, dev labels, or internal build metadata for learner-facing UI.
+ */
+export function formatPublicSemanticVersion(rawVersion: string | null | undefined): string {
+  const cleaned = typeof rawVersion === 'string' ? rawVersion.trim() : '';
+  const match = cleaned.match(/^v?(\d+\.\d+\.\d+)/);
+  return match ? match[1] : '1.0.0';
+}
+
+/**
+ * Returns the learner-facing application version directly from the central build metadata.
+ */
+export function getPublicAppVersion(): string {
+  return formatPublicSemanticVersion(getRunningAppVersion().version);
+}
+
+/**
  * Safely parses a JSON payload from /version.json or /api/app-version.
  */
 export function parseVersionManifest(raw: unknown): AppVersionManifest | null {
@@ -52,23 +81,68 @@ export function parseVersionManifest(raw: unknown): AppVersionManifest | null {
   const version =
     typeof obj.version === 'string' && obj.version.trim() ? obj.version.trim() : '1.0.0';
   const builtAt = typeof obj.builtAt === 'string' ? obj.builtAt.trim() : '';
-  return { version, buildId, builtAt };
+  const releaseStage =
+    obj.releaseStage === 'development' ||
+    obj.releaseStage === 'testing' ||
+    obj.releaseStage === 'approved' ||
+    obj.releaseStage === 'published'
+      ? obj.releaseStage
+      : undefined;
+  const releaseTitle =
+    typeof obj.releaseTitle === 'string' && obj.releaseTitle.trim()
+      ? obj.releaseTitle.trim().slice(0, 120)
+      : undefined;
+  const releaseNotes =
+    typeof obj.releaseNotes === 'string' && obj.releaseNotes.trim()
+      ? obj.releaseNotes.trim().slice(0, 260)
+      : undefined;
+  const publishedAt =
+    typeof obj.publishedAt === 'string' && obj.publishedAt.trim()
+      ? obj.publishedAt.trim()
+      : undefined;
+  return { version, buildId, builtAt, releaseStage, releaseTitle, releaseNotes, publishedAt };
 }
 
 /**
  * Determines whether a genuinely newer production build is deployed on the server
  * compared to the currently running client bundle.
- * Never triggers when build IDs match or when either side is empty/invalid.
+ * - Never triggers when build IDs match or when either side is empty/invalid.
+ * - Never triggers if cached/stale server metadata has an older `builtAt` timestamp.
  */
 export function isNewerBuildAvailable(
-  runningBuildId: string,
+  runningBuildIdOrManifest: string | AppVersionManifest,
   remoteManifest: AppVersionManifest | null,
 ): boolean {
   if (!remoteManifest) return false;
-  const current = runningBuildId.trim();
-  const remote = remoteManifest.buildId.trim();
-  if (!current || !remote) return false;
-  return current !== remote;
+  const currentBuildId =
+    typeof runningBuildIdOrManifest === 'string'
+      ? runningBuildIdOrManifest.trim()
+      : runningBuildIdOrManifest.buildId.trim();
+  const remoteBuildId = remoteManifest.buildId.trim();
+  if (!currentBuildId || !remoteBuildId) return false;
+  if (currentBuildId === remoteBuildId) return false;
+
+  // Guard against stale/cached older version manifests triggering false updates
+  if (typeof runningBuildIdOrManifest !== 'string') {
+    const currentTs = runningBuildIdOrManifest.builtAt
+      ? Date.parse(runningBuildIdOrManifest.builtAt)
+      : NaN;
+    const remoteTs = remoteManifest.builtAt ? Date.parse(remoteManifest.builtAt) : NaN;
+    if (Number.isFinite(currentTs) && Number.isFinite(remoteTs) && remoteTs < currentTs) {
+      return false;
+    }
+  }
+
+  // Only notify users for approved or published stable releases (never development/testing drafts)
+  if (
+    remoteManifest.releaseStage &&
+    remoteManifest.releaseStage !== 'published' &&
+    remoteManifest.releaseStage !== 'approved'
+  ) {
+    return false;
+  }
+
+  return true;
 }
 
 /**
@@ -178,4 +252,47 @@ export function clearPendingUpdateRecord(): void {
   } catch {
     // Ignore storage errors
   }
+}
+
+export function readDismissedUpdateRecord(): DismissedUpdateRecord | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(DISMISSED_UPDATE_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<DismissedUpdateRecord>;
+    if (typeof parsed.updateId !== 'string' || !parsed.updateId.trim()) return null;
+    return {
+      updateId: parsed.updateId.trim(),
+      version: typeof parsed.version === 'string' ? parsed.version.trim() : '1.0.0',
+      dismissedAt: typeof parsed.dismissedAt === 'number' ? parsed.dismissedAt : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeDismissedUpdateRecord(record: DismissedUpdateRecord): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(DISMISSED_UPDATE_STORAGE_KEY, JSON.stringify(record));
+  } catch {
+    // Ignore storage quota/privacy mode errors
+  }
+}
+
+export function clearDismissedUpdateRecord(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(DISMISSED_UPDATE_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function isUpdateDismissed(
+  updateId: string | null | undefined,
+  record: DismissedUpdateRecord | null = readDismissedUpdateRecord(),
+): boolean {
+  if (!updateId || !record) return false;
+  return updateId.trim() === record.updateId.trim();
 }
