@@ -1,6 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { onIdTokenChanged, type User } from 'firebase/auth';
-import { auth, BOOTSTRAPPED_ADMIN_EMAIL, TEMPORARY_DEVELOPER_EMAIL } from '../firebase';
+import { onIdTokenChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  auth,
+  BOOTSTRAPPED_ADMIN_EMAIL,
+  googleProvider,
+  TEMPORARY_DEVELOPER_EMAIL,
+} from '../firebase';
 import { useLearnerAuth } from './LearnerAuthContext';
 import type {
   ContextualEditTarget,
@@ -21,6 +26,13 @@ import {
   applySavedGlobalAudioMix,
   setSoundDeveloperWriteAuthorized,
 } from '../utils/sound';
+
+export const DEVELOPER_ACCESS_DENIED_MESSAGE =
+  'Access denied. This Google account is not authorised for developer access.';
+
+export type DeveloperSignInResult =
+  | { ok: true; role: DeveloperRole }
+  | { ok: false; error: string };
 
 interface VerifiedDeveloperAccount {
   uid: string;
@@ -74,6 +86,10 @@ interface DeveloperModeContextValue {
   showOwnerApprovalDashboard: boolean;
   openOwnerApprovalDashboard: () => void;
   closeOwnerApprovalDashboard: () => void;
+  showDeveloperLoginModal: boolean;
+  openDeveloperLoginModal: () => void;
+  closeDeveloperLoginModal: () => void;
+  signInDeveloperWithGoogle: () => Promise<DeveloperSignInResult>;
   logoutDeveloper: () => Promise<void>;
   /** Auth headers strictly for SUPER_ADMIN routes */
   authHeaders: () => Record<string, string>;
@@ -103,24 +119,30 @@ interface DeveloperModeContextValue {
 
 const DeveloperModeContext = createContext<DeveloperModeContextValue | null>(null);
 
-function isCandidateAuthorizedGoogleUser(user: User | null): boolean {
+function isCandidateAuthorizedDeveloperUser(user: User | null): boolean {
   if (!user || !user.emailVerified || !user.email) return false;
-  const hasGoogleProvider = user.providerData.some((p) => p.providerId === 'google.com');
-  if (!hasGoogleProvider) return false;
   const email = user.email.trim().toLowerCase();
-  return (
-    email === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() ||
-    email === TEMPORARY_DEVELOPER_EMAIL.toLowerCase()
-  );
+  const hasGoogleProvider = user.providerData.some((p) => p.providerId === 'google.com');
+  const hasPasswordProvider = user.providerData.some((p) => p.providerId === 'password');
+
+  if (email === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
+    return hasGoogleProvider || hasPasswordProvider;
+  }
+  if (email === TEMPORARY_DEVELOPER_EMAIL.toLowerCase()) {
+    return hasGoogleProvider;
+  }
+  return false;
 }
 
 export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { signOutLearner } = useLearnerAuth();
+  const { signOutLearner, setSuppressAutoOnboarding } = useLearnerAuth();
 
   // Security: Hold active Firebase ID token strictly in React memory — NEVER localStorage/sessionStorage
   const [firebaseIdToken, setFirebaseIdToken] = useState<string | null>(null);
   const [verifiedDeveloper, setVerifiedDeveloper] = useState<VerifiedDeveloperAccount | null>(null);
   const [isVerifyingDeveloper, setIsVerifyingDeveloper] = useState<boolean>(false);
+  const [showDeveloperLoginModal, setShowDeveloperLoginModal] = useState<boolean>(false);
+  const [isDeveloperSigningIn, setIsDeveloperSigningIn] = useState<boolean>(false);
 
   const [overrides, setOverrides] = useState<Record<string, ContextualMediaOverride>>({});
   const [recycleBinCount, setRecycleBinCount] = useState<number>(0);
@@ -150,6 +172,7 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
   const initialNotifLoadDoneRef = useRef<boolean>(false);
 
   const verifySeqRef = useRef<number>(0);
+  const isDeveloperSignInInFlightRef = useRef<boolean>(false);
 
   // CRITICAL: isDeveloperAuthenticated stays strictly SUPER_ADMIN ONLY so zero owner controls render for TEMPORARY_DEVELOPER
   const isSuperAdmin = Boolean(firebaseIdToken && verifiedDeveloper?.role === 'SUPER_ADMIN');
@@ -192,12 +215,17 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
     clearDeveloperSession();
   }, [clearDeveloperSession]);
 
-  // Bind developer authorization strictly to Firebase Google Sign-In ID token verified on the backend
+  // Bind developer authorization strictly to verified Firebase ID token checked on the backend
   useEffect(() => {
     const unsubscribe = onIdTokenChanged(auth, (user) => {
+      // Yield to the explicit Developer Login popup flow so token refreshes cannot supersede it
+      if (isDeveloperSignInInFlightRef.current) {
+        return;
+      }
+
       const seq = ++verifySeqRef.current;
 
-      if (!user || !isCandidateAuthorizedGoogleUser(user)) {
+      if (!user || !isCandidateAuthorizedDeveloperUser(user)) {
         clearDeveloperSession();
         return;
       }
@@ -257,6 +285,14 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
       unsubscribe();
     };
   }, [clearDeveloperSession]);
+
+  // Prevent student onboarding modal from flashing during Developer Login Google Sign-In
+  useEffect(() => {
+    setSuppressAutoOnboarding(showDeveloperLoginModal || isDeveloperSigningIn);
+    return () => {
+      setSuppressAutoOnboarding(false);
+    };
+  }, [showDeveloperLoginModal, isDeveloperSigningIn, setSuppressAutoOnboarding]);
 
   const refreshContextualMedia = useCallback(async () => {
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -518,9 +554,10 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
       void refreshPendingApprovalCount();
       void refreshAudioNotifications();
       const timer = window.setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
         void refreshAudioNotifications();
         void refreshPendingApprovalCount();
-      }, 15000);
+      }, 60_000);
       return () => window.clearInterval(timer);
     } else {
       setRecycleBinCount(0);
@@ -636,6 +673,130 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
     void refreshPendingApprovalCount();
   }, [refreshPendingApprovalCount]);
 
+  const openDeveloperLoginModal = useCallback(() => {
+    setShowDeveloperLoginModal(true);
+  }, []);
+
+  const closeDeveloperLoginModal = useCallback(() => {
+    setShowDeveloperLoginModal(false);
+  }, []);
+
+  const signInDeveloperWithGoogle = useCallback(async (): Promise<DeveloperSignInResult> => {
+    isDeveloperSignInInFlightRef.current = true;
+    setIsDeveloperSigningIn(true);
+    setSuppressAutoOnboarding(true);
+    try {
+      // Cancel any older background token-verification call before starting popup sign-in
+      const seq = ++verifySeqRef.current;
+      const cred = await signInWithPopup(auth, googleProvider);
+      const user = cred.user;
+
+      setIsVerifyingDeveloper(true);
+      let token: string;
+      try {
+        token = await user.getIdToken(true);
+      } catch {
+        clearDeveloperSession();
+        await signOut(auth).catch(() => {});
+        return {
+          ok: false,
+          error: 'Could not verify your Google session. Please try again.',
+        };
+      }
+
+      let res: Response;
+      try {
+        res = await fetch('/api/dev/auth/verify', {
+          method: 'GET',
+          cache: 'no-store',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+      } catch {
+        clearDeveloperSession();
+        await signOut(auth).catch(() => {});
+        return {
+          ok: false,
+          error: 'Could not reach the server to verify developer access. Please try again.',
+        };
+      }
+
+      if (verifySeqRef.current !== seq) {
+        return { ok: false, error: 'Verification was superseded. Please try again.' };
+      }
+
+      if (!res.ok) {
+        clearDeveloperSession();
+        await signOut(auth).catch(() => {});
+        if (res.status === 403 || res.status === 401) {
+          return { ok: false, error: DEVELOPER_ACCESS_DENIED_MESSAGE };
+        }
+        return {
+          ok: false,
+          error: 'Could not verify developer access right now. Please try again.',
+        };
+      }
+
+      const data = (await res.json()) as {
+        authorized?: boolean;
+        role?: DeveloperRole;
+        uid?: string;
+        email?: string;
+        tempAccessEvaluation?: TempDeveloperAccessEvaluation;
+      };
+
+      if (
+        data.authorized !== true ||
+        data.uid !== user.uid ||
+        typeof data.email !== 'string' ||
+        (data.role !== 'SUPER_ADMIN' && data.role !== 'TEMPORARY_DEVELOPER')
+      ) {
+        clearDeveloperSession();
+        await signOut(auth).catch(() => {});
+        return { ok: false, error: DEVELOPER_ACCESS_DENIED_MESSAGE };
+      }
+
+      setFirebaseIdToken(token);
+      setVerifiedDeveloper({ uid: data.uid, email: data.email, role: data.role });
+      setTempAccessEvaluation(data.tempAccessEvaluation ?? null);
+      setIsVerifyingDeveloper(false);
+      setShowDeveloperLoginModal(false);
+      return { ok: true, role: data.role };
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code ?? '')
+          : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return {
+          ok: false,
+          error: 'Google sign-in was cancelled. Click Continue with Google to try again.',
+        };
+      }
+      if (code === 'auth/popup-blocked') {
+        return {
+          ok: false,
+          error: 'Your browser blocked the sign-in popup. Please allow popups and try again.',
+        };
+      }
+      if (code === 'auth/network-request-failed') {
+        return {
+          ok: false,
+          error: 'Network error during Google sign-in. Check your connection and try again.',
+        };
+      }
+      return {
+        ok: false,
+        error: 'Could not complete Google sign-in. Please try again.',
+      };
+    } finally {
+      isDeveloperSignInInFlightRef.current = false;
+      setIsVerifyingDeveloper(false);
+      setIsDeveloperSigningIn(false);
+    }
+  }, [clearDeveloperSession, setSuppressAutoOnboarding]);
+
   const value = useMemo<DeveloperModeContextValue>(
     () => ({
       isDeveloperAuthenticated,
@@ -665,6 +826,10 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
       showOwnerApprovalDashboard,
       openOwnerApprovalDashboard,
       closeOwnerApprovalDashboard,
+      showDeveloperLoginModal,
+      openDeveloperLoginModal,
+      closeDeveloperLoginModal,
+      signInDeveloperWithGoogle,
       logoutDeveloper,
       authHeaders,
       stagingAuthHeaders,
@@ -711,6 +876,10 @@ export const DeveloperModeProvider: React.FC<{ children: React.ReactNode }> = ({
       showOwnerApprovalDashboard,
       openOwnerApprovalDashboard,
       closeOwnerApprovalDashboard,
+      showDeveloperLoginModal,
+      openDeveloperLoginModal,
+      closeDeveloperLoginModal,
+      signInDeveloperWithGoogle,
       logoutDeveloper,
       authHeaders,
       stagingAuthHeaders,

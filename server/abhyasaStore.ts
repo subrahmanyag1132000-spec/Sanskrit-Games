@@ -129,12 +129,68 @@ export class AbhyasaStore {
           merged.push(seedEx);
           continue;
         }
+        // Migrate legacy Topic 3.2 (asti-nasti with locatives like उत्पीठिकायाम्) to simplified child-friendly questions
+        if (
+          seedEx.id === 'asti-nasti' &&
+          Array.isArray(diskItem.questions) &&
+          diskItem.questions.some(
+            (q) =>
+              (typeof q.id === 'string' && /^t32-q-/.test(q.id)) ||
+              (typeof q.questionSentence === 'string' && /उत्पीठिकाया|करण्डे|प्रकोष्ठे|सरोवरे|पात्रे|स्यूते|हस्ते|वृक्षे/.test(q.questionSentence)),
+          )
+        ) {
+          needsSave = true;
+          merged.push(seedEx);
+          continue;
+        }
+        // Migrate legacy Topic 3.3 (atra-tatra-kutra) to simplified child-friendly questions
+        if (
+          seedEx.id === 'atra-tatra-kutra' &&
+          Array.isArray(diskItem.questions) &&
+          diskItem.questions.some(
+            (q) =>
+              (typeof q.id === 'string' && /^t33-q-/.test(q.id)) ||
+              (typeof q.questionSentence === 'string' && q.questionSentence.includes('चित्रं दृष्ट्वा')),
+          )
+        ) {
+          needsSave = true;
+          merged.push(seedEx);
+          continue;
+        }
+        // Migrate legacy Topic 3.4 (tasya-etasya-kasya) to simplified child-friendly questions
+        if (
+          seedEx.id === 'tasya-etasya-kasya' &&
+          Array.isArray(diskItem.questions) &&
+          diskItem.questions.some(
+            (q) =>
+              (typeof q.id === 'string' && /^t34-q-/.test(q.id)) ||
+              (typeof q.questionSentence === 'string' && q.questionSentence.includes('चित्रं दृष्ट्वा')),
+          )
+        ) {
+          needsSave = true;
+          merged.push(seedEx);
+          continue;
+        }
+        // Migrate legacy Topic 3.5 (tasyah-etasyah-kasyah) to simplified child-friendly questions
+        if (
+          seedEx.id === 'tasyah-etasyah-kasyah' &&
+          Array.isArray(diskItem.questions) &&
+          diskItem.questions.some(
+            (q) =>
+              (typeof q.id === 'string' && /^t35-q-/.test(q.id)) ||
+              (typeof q.questionSentence === 'string' && q.questionSentence.includes('चित्रं दृष्ट्वा')),
+          )
+        ) {
+          needsSave = true;
+          merged.push(seedEx);
+          continue;
+        }
         // Non-destructively upgrade default media slots across ALL 24 seed lessons to genuine animated WebP URLs
         // (preserves any custom user uploads, Sanskrit text, options, answers, audio, scoring & ordering)
         let mergedQuestions = Array.isArray(diskItem.questions) ? diskItem.questions : seedEx.questions;
         const isBuiltInAnimUrl = (u?: string) =>
           !u ||
-          /^\/assets\/abhyasa-(anim|l1|l2|l3|l4|l5|l6|l7|l8|l9)\//i.test(u);
+          /^\/assets\/abhyasa-(anim|l\d+)\//i.test(u);
 
         if (Array.isArray(diskItem.questions)) {
           mergedQuestions = diskItem.questions.map((diskQ) => {

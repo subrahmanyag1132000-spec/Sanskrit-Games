@@ -254,8 +254,8 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => openAuthModal('login')}
-                aria-label="Sign in with Google to save progress"
-                title="Sign in with Google to sync progress across devices"
+                aria-label="Sign in to save progress"
+                title="Sign in to sync progress across devices"
                 className="glass-control arcade-press inline-flex items-center justify-center gap-1.5 min-w-[38px] min-h-[38px] px-2 sm:px-2.5 py-1.5 rounded-xl text-slate-800 dark:text-slate-100 text-xs font-bold cursor-pointer whitespace-nowrap"
               >
                 <LogIn className="w-4 h-4 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />

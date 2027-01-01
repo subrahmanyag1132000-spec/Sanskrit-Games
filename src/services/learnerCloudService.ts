@@ -487,28 +487,47 @@ export async function updateLearnerProfileSettings(
 
 async function upsertLeaderboardFromProfile(profile: LearnerProfile): Promise<void> {
   const exerciseBestScores: Record<string, number> = {};
+  const validTopicIds = new Set<string>(ABHYASA_TOPIC_IDS);
   for (const [exId, summary] of Object.entries(profile.exerciseSummaries || {})) {
-    if (summary && typeof summary.bestScore === 'number') {
-      exerciseBestScores[exId] = Math.max(0, Math.min(25, summary.bestScore));
+    if (
+      validTopicIds.has(exId) &&
+      Object.keys(exerciseBestScores).length < 24 &&
+      summary &&
+      typeof summary.bestScore === 'number'
+    ) {
+      exerciseBestScores[exId] = Math.max(0, Math.min(25, Math.round(summary.bestScore)));
     }
   }
 
+  const safeNickname = sanitizeNickname(profile.nickname);
+  const finalNickname = safeNickname.length >= 2 ? safeNickname.slice(0, 32) : 'Sanskrit Learner';
+  const safeAgeGroup: LearnerAgeGroup =
+    profile.ageGroup === '5-7' || profile.ageGroup === '11-14' ? profile.ageGroup : '8-10';
+  const dayKey = getUtcDayKey();
+  const weekKey = getUtcWeekKey();
+
   const entryPayload = {
     uid: profile.uid,
-    nickname: profile.nickname,
-    ageGroup: profile.ageGroup,
-    avatarSeed: profile.avatarSeed,
+    nickname: finalNickname,
+    ageGroup: safeAgeGroup,
+    avatarSeed: Math.max(0, Math.min(1000, Math.round(profile.avatarSeed ?? 0))),
     isPublic: Boolean(profile.leaderboardOptIn),
-    totalPoints: profile.totalPoints,
-    practicePoints: profile.practicePoints,
-    challengePoints: profile.challengePoints,
-    dailyPoints: profile.dailyKey === getUtcDayKey() ? profile.dailyPoints : 0,
-    dailyKey: getUtcDayKey(),
-    weeklyPoints: profile.weekKey === getUtcWeekKey() ? profile.weeklyPoints : 0,
-    weekKey: getUtcWeekKey(),
-    totalStars: profile.totalStars,
-    exercisesCompleted: profile.totalExercisesCompleted,
-    challengeWins: profile.challengeWins,
+    totalPoints: Math.max(0, Math.min(10000000, Math.round(profile.totalPoints ?? 0))),
+    practicePoints: Math.max(0, Math.min(5000000, Math.round(profile.practicePoints ?? 0))),
+    challengePoints: Math.max(0, Math.min(5000000, Math.round(profile.challengePoints ?? 0))),
+    dailyPoints: Math.max(
+      0,
+      Math.min(100000, Math.round(profile.dailyKey === dayKey ? profile.dailyPoints ?? 0 : 0)),
+    ),
+    dailyKey: dayKey,
+    weeklyPoints: Math.max(
+      0,
+      Math.min(500000, Math.round(profile.weekKey === weekKey ? profile.weeklyPoints ?? 0 : 0)),
+    ),
+    weekKey: weekKey,
+    totalStars: Math.max(0, Math.min(500000, Math.round(profile.totalStars ?? 0))),
+    exercisesCompleted: Math.max(0, Math.min(50000, Math.round(profile.totalExercisesCompleted ?? 0))),
+    challengeWins: Math.max(0, Math.min(50000, Math.round(profile.challengeWins ?? 0))),
     exerciseBestScores,
     updatedAt: serverTimestamp(),
   };
@@ -518,6 +537,11 @@ async function upsertLeaderboardFromProfile(profile: LearnerProfile): Promise<vo
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `leaderboardEntries/${profile.uid}`);
   }
+}
+
+export async function syncOwnLeaderboardEntry(profile: LearnerProfile): Promise<void> {
+  if (!profile.leaderboardOptIn || !profile.uid) return;
+  await upsertLeaderboardFromProfile(profile);
 }
 
 // =============================================================================
@@ -1417,12 +1441,12 @@ export async function fetchGlobalLeaderboard(params: {
 }): Promise<LeaderboardEntryRecord[]> {
   const q =
     params.ageGroupFilter === 'all'
-      ? query(collection(db, 'leaderboardEntries'), where('isPublic', '==', true), limit(200))
+      ? query(collection(db, 'leaderboardEntries'), where('isPublic', '==', true), limit(500))
       : query(
           collection(db, 'leaderboardEntries'),
           where('isPublic', '==', true),
           where('ageGroup', '==', params.ageGroupFilter),
-          limit(200),
+          limit(500),
         );
 
   try {
@@ -1792,7 +1816,7 @@ export interface AdminLearnerAnalytics {
 export async function fetchAdminLearnerAnalytics(): Promise<AdminLearnerAnalytics> {
   try {
     const [usersSnap, attemptsSnap] = await Promise.all([
-      getDocs(query(collection(db, 'users'), limit(200))),
+      getDocs(query(collection(db, 'users'), limit(500))),
       getDocs(query(collection(db, 'exerciseAttempts'), limit(400))),
     ]);
 

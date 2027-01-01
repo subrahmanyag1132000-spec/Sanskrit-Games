@@ -289,7 +289,7 @@ export const AbhyasaHubView: React.FC<AbhyasaHubViewProps> = ({
           className="arcade-press w-full text-left rounded-2xl bg-[#EFF6FF]/55 dark:bg-[#1E3A8A]/40 backdrop-blur-md border border-[#BFDBFE]/80 dark:border-[#3B82F6]/35 px-3.5 py-2.5 flex items-center justify-between gap-2.5 text-xs sm:text-sm cursor-pointer hover:border-[#3B82F6] transition-colors duration-300"
         >
           <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">
-            Sign in with Google to save &amp; resume अभ्यासः across devices
+            Sign in to save &amp; resume अभ्यासः across devices
           </span>
           <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#1D4ED8] dark:text-[#60A5FA] shrink-0 whitespace-nowrap">
             <UserCheck className="w-3.5 h-3.5" />

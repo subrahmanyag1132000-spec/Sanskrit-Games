@@ -197,6 +197,53 @@ export function markGuestProgressMigrated(uid: string): void {
   }
 }
 
+const GUEST_TRANSFER_PREF_KEY = 'shabdafun_guest_transfer_pref_v1';
+
+export interface GuestProgressSummary {
+  stars: number;
+  gamesCompleted: number;
+  learnedWords: number;
+  favoriteWords: number;
+}
+
+export function getGuestProgressSummary(): GuestProgressSummary | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const guest = parseProgressJson(window.localStorage.getItem(STORAGE_KEY));
+    if (!hasSubstantiveProgress(guest)) return null;
+    return {
+      stars: guest.stars,
+      gamesCompleted: guest.gamesCompleted,
+      learnedWords: guest.learnedWordIds.length,
+      favoriteWords: guest.favoriteWordIds.length,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function shouldTransferGuestProgress(): boolean {
+  if (typeof window === 'undefined') return true;
+  try {
+    return window.sessionStorage.getItem(GUEST_TRANSFER_PREF_KEY) !== 'skip';
+  } catch {
+    return true;
+  }
+}
+
+export function setGuestTransferPreference(shouldTransfer: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (shouldTransfer) {
+      window.sessionStorage.removeItem(GUEST_TRANSFER_PREF_KEY);
+    } else {
+      window.sessionStorage.setItem(GUEST_TRANSFER_PREF_KEY, 'skip');
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 /**
  * Returns guest favoriteWordIds that have NOT yet been merged into this signed-in account,
  * allowing safe union-merging into existing Google accounts without overwriting progress

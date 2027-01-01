@@ -1,6 +1,6 @@
 {
   "schemaVersion": "3.0",
-  "generatedAt": "2026-12-24T05:14:30.231Z",
+  "generatedAt": "2026-12-31T13:49:38.504Z",
   "voiceProfile": {
     "provider": "VEXYL_TTS (ai4bharat/indic-parler-tts)",
     "providerId": "vexyl-tts",
@@ -9,8 +9,8 @@
     "fallbackProvider": null
   },
   "summary": {
-    "totalCatalog": 5536,
-    "totalSanskrit": 2662,
+    "totalCatalog": 5755,
+    "totalSanskrit": 2829,
     "totalStored": 259,
     "totalSanskritStored": 256,
     "totalStorageBytes": 27217834,

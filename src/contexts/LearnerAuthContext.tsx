@@ -8,6 +8,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  confirmPasswordReset,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   reload,
@@ -16,6 +17,7 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  verifyPasswordResetCode,
   type User,
 } from 'firebase/auth';
 import { auth, BOOTSTRAPPED_ADMIN_EMAIL, googleProvider } from '../firebase';
@@ -65,7 +67,13 @@ import {
 } from '../../shared/wordRecognitionHistory';
 import type { AbhyasaExercise } from '../../shared/abhyasaTypes';
 
-export type AuthModalTab = 'login' | 'register' | 'reset' | 'onboarding' | 'settings';
+export type AuthModalTab =
+  | 'login'
+  | 'register'
+  | 'reset'
+  | 'confirm-reset'
+  | 'onboarding'
+  | 'settings';
 
 interface PendingOnboardingDraft {
   nickname: string;
@@ -100,6 +108,11 @@ interface LearnerAuthContextValue {
   needsEmailVerification: boolean;
   authModalOpen: boolean;
   authModalTab: AuthModalTab;
+  passwordResetCode: string | null;
+  authModalNotice: string | null;
+  clearAuthModalNotice: () => void;
+  clearPasswordResetCode: () => void;
+  setSuppressAutoOnboarding: (suppress: boolean) => void;
   openAuthModal: (tab?: AuthModalTab) => void;
   closeAuthModal: () => void;
   signInWithGoogle: () => Promise<void>;
@@ -114,6 +127,8 @@ interface LearnerAuthContextValue {
   }) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
+  verifyResetCode: (oobCode: string) => Promise<string>;
+  confirmResetPassword: (oobCode: string, newPassword: string) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
   refreshVerificationStatus: () => Promise<boolean>;
   completeOnboarding: (input: PendingOnboardingDraft) => Promise<void>;
@@ -243,9 +258,11 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const isAdmin = useMemo(() => {
     if (!firebaseUser) return false;
-    const isGoogleSignIn = firebaseUser.providerData.some((p) => p.providerId === 'google.com');
+    const hasAllowedProvider = firebaseUser.providerData.some(
+      (p) => p.providerId === 'google.com' || p.providerId === 'password',
+    );
     return Boolean(
-      isGoogleSignIn &&
+      hasAllowedProvider &&
         firebaseUser.emailVerified &&
         firebaseUser.email?.trim().toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase(),
     );
@@ -619,13 +636,66 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
     };
   }, [firebaseUser, profile, loadAccountData, markSyncedNow, syncOfflineQueueCount]);
 
+  // Password reset action code held strictly in React memory (never persisted or logged)
+  const [passwordResetCode, setPasswordResetCode] = useState<string | null>(null);
+  const [authModalNotice, setAuthModalNotice] = useState<string | null>(null);
+
+  const clearAuthModalNotice = useCallback(() => {
+    setAuthModalNotice(null);
+  }, []);
+
+  const clearPasswordResetCode = useCallback(() => {
+    setPasswordResetCode(null);
+  }, []);
+
+  // Intercept Firebase password-reset links (?mode=resetPassword&oobCode=...) or return redirect (?reset=done)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    const mode = url.searchParams.get('mode');
+    const resetFlag = url.searchParams.get('reset');
+
+    if (mode === 'resetPassword') {
+      const code = url.searchParams.get('oobCode') ?? '';
+      // Remove sensitive action parameters from the address bar and browser history immediately
+      ['mode', 'oobCode', 'apiKey', 'continueUrl', 'lang'].forEach((k) => url.searchParams.delete(k));
+      const cleanPath = url.pathname === '/reset-password' ? '/' : url.pathname;
+      const cleanUrl = `${cleanPath}${url.search}${url.hash}`;
+      window.history.replaceState({}, document.title, cleanUrl);
+      setPasswordResetCode(code);
+      setAuthModalNotice(null);
+      setAuthModalTab('confirm-reset');
+      setAuthModalOpen(true);
+      return;
+    }
+
+    if (resetFlag === 'done') {
+      url.searchParams.delete('reset');
+      const cleanUrl = `${url.pathname}${url.search}${url.hash}`;
+      window.history.replaceState({}, document.title, cleanUrl);
+      setAuthModalNotice(
+        'Your password has been updated. You can now sign in with your new password.',
+      );
+      setAuthModalTab('login');
+      setAuthModalOpen(true);
+    }
+  }, []);
+
+  // Suppress auto-opening student onboarding while dedicated Developer Login flow is active
+  const [suppressAutoOnboarding, setSuppressAutoOnboarding] = useState<boolean>(false);
+
   // Automatically open onboarding modal when a verified user has no profile yet
   useEffect(() => {
-    if (needsOnboarding && !authModalOpen) {
+    if (
+      needsOnboarding &&
+      !authModalOpen &&
+      authModalTab !== 'confirm-reset' &&
+      !suppressAutoOnboarding
+    ) {
       setAuthModalTab('onboarding');
       setAuthModalOpen(true);
     }
-  }, [needsOnboarding, authModalOpen]);
+  }, [needsOnboarding, authModalOpen, authModalTab, suppressAutoOnboarding]);
 
   const openAuthModal = useCallback(
     (tab?: AuthModalTab) => {
@@ -644,6 +714,8 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
   );
 
   const closeAuthModal = useCallback(() => {
+    setPasswordResetCode(null);
+    setAuthModalNotice(null);
     setAuthModalOpen(false);
   }, []);
 
@@ -697,8 +769,62 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, []);
 
   const sendPasswordReset = useCallback(async (email: string) => {
-    await sendPasswordResetEmail(auth, email.trim());
+    const trimmed = email.trim();
+    const canUseContinueUrl =
+      typeof window !== 'undefined' &&
+      /^https?:\/\//.test(window.location.origin);
+
+    try {
+      if (canUseContinueUrl) {
+        try {
+          await sendPasswordResetEmail(auth, trimmed, {
+            url: `${window.location.origin}/?reset=done`,
+            handleCodeInApp: false,
+          });
+          return;
+        } catch (err) {
+          const code =
+            err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
+              ? err.code.toLowerCase()
+              : '';
+          // If the current preview/host domain isn't allowlisted in Firebase Auth yet,
+          // fall back cleanly to Firebase's default hosted action link.
+          if (
+            code === 'auth/unauthorized-continue-uri' ||
+            code === 'auth/invalid-continue-uri' ||
+            code === 'auth/missing-continue-uri'
+          ) {
+            await sendPasswordResetEmail(auth, trimmed);
+            return;
+          }
+          throw err;
+        }
+      }
+      await sendPasswordResetEmail(auth, trimmed);
+    } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err && typeof err.code === 'string'
+          ? err.code.toLowerCase()
+          : '';
+      // Never reveal whether an email address is registered or disabled.
+      if (code === 'auth/user-not-found' || code === 'auth/user-disabled') {
+        return;
+      }
+      throw err;
+    }
   }, []);
+
+  const verifyResetCode = useCallback(async (oobCode: string): Promise<string> => {
+    return verifyPasswordResetCode(auth, oobCode);
+  }, []);
+
+  const confirmResetPassword = useCallback(
+    async (oobCode: string, newPassword: string): Promise<void> => {
+      await confirmPasswordReset(auth, oobCode, newPassword);
+      setPasswordResetCode(null);
+    },
+    [],
+  );
 
   const resendVerificationEmail = useCallback(async () => {
     if (!auth.currentUser) throw new Error('Not signed in.');
@@ -951,12 +1077,19 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
       needsEmailVerification,
       authModalOpen,
       authModalTab,
+      passwordResetCode,
+      authModalNotice,
+      clearAuthModalNotice,
+      clearPasswordResetCode,
+      setSuppressAutoOnboarding,
       openAuthModal,
       closeAuthModal,
       signInWithGoogle,
       registerWithEmail,
       signInWithEmail,
       sendPasswordReset,
+      verifyResetCode,
+      confirmResetPassword,
       resendVerificationEmail,
       refreshVerificationStatus,
       completeOnboarding,
@@ -994,12 +1127,19 @@ export const LearnerAuthProvider: React.FC<{ children: React.ReactNode }> = ({ c
       needsEmailVerification,
       authModalOpen,
       authModalTab,
+      passwordResetCode,
+      authModalNotice,
+      clearAuthModalNotice,
+      clearPasswordResetCode,
+      setSuppressAutoOnboarding,
       openAuthModal,
       closeAuthModal,
       signInWithGoogle,
       registerWithEmail,
       signInWithEmail,
       sendPasswordReset,
+      verifyResetCode,
+      confirmResetPassword,
       resendVerificationEmail,
       refreshVerificationStatus,
       completeOnboarding,

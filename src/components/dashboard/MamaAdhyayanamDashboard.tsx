@@ -988,7 +988,7 @@ export const MamaAdhyayanamDashboard: React.FC<MamaAdhyayanamDashboardProps> = (
               <span className="text-sm font-bold text-slate-500 dark:text-slate-400 tabular-nums">({pronunciationHistory.length})</span>
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Every spoken Sanskrit attempt is synced to your Google account across devices.
+              Every spoken Sanskrit attempt is synced to your account across devices.
             </p>
           </div>
         </div>

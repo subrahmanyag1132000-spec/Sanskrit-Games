@@ -10,9 +10,11 @@ import {
   Compass,
   Gamepad2,
   Info,
+  LogIn,
   RefreshCw,
   Star,
   Trophy,
+  UserPlus,
   VolumeX,
 } from 'lucide-react';
 import {
@@ -120,6 +122,11 @@ const OwnerApprovalDashboardModal = lazyWithRetry(() =>
     default: m.OwnerApprovalDashboardModal,
   })),
 );
+const DeveloperLoginModal = lazyWithRetry(() =>
+  import('./components/developer/DeveloperLoginModal').then((m) => ({
+    default: m.DeveloperLoginModal,
+  })),
+);
 import type { PublicSiteConfigResponse } from '../shared/developerTypes';
 import { StarConfettiOverlay, type CelebrationEvent } from './components/StarConfettiOverlay';
 import { HomeWordSpotlightCard } from './components/HomeWordSpotlightCard';
@@ -158,6 +165,7 @@ import {
   markGuestProgressMigrated,
   playerProgressToCloudPayload,
   saveProgress,
+  shouldTransferGuestProgress,
   type AdventureRealm,
   type PlayerProgress,
 } from './utils/progress';
@@ -255,22 +263,6 @@ const STAGE_VARIANTS = {
   },
 };
 
-function formatFrontPageGoogleError(err: unknown): string {
-  const raw = err instanceof Error ? err.message : String(err ?? '');
-  if (raw.includes('auth/popup-closed-by-user') || raw.includes('auth/cancelled-popup-request')) {
-    return 'Google sign-in window was closed. Tap Login with Google to try again, or Use as Guest right away.';
-  }
-  if (raw.includes('auth/popup-blocked')) {
-    return 'Pop-up was blocked by your browser. If you opened this inside WhatsApp or another app, open ShabdaFun in Chrome, or continue as Guest.';
-  }
-  if (raw.includes('auth/unauthorized-domain')) {
-    return 'Google sign-in is not enabled on this link yet. Please open the main ShabdaFun link in Chrome or continue as Guest.';
-  }
-  if (raw.includes('auth/network-request-failed')) {
-    return 'Unable to reach Google right now. Check your internet connection or play as Guest.';
-  }
-  return 'Could not sign in with Google right now. Try again or continue as Guest.';
-}
 
 function findExerciseSection(exerciseId: AbhyasaTopicId | null | undefined): 1 | 2 | 3 | 4 | null {
   if (!exerciseId) return null;
@@ -294,7 +286,6 @@ export default function App() {
     pendingArcadeSync,
     authModalOpen,
     openAuthModal,
-    signInWithGoogle,
     refreshLearnerData,
     syncArcadeProgressToCloud,
     recordPronunciationAttempt,
@@ -312,6 +303,8 @@ export default function App() {
     openBulkAudioUploader,
     openStagingWorkspace,
     openOwnerApprovalDashboard,
+    showDeveloperLoginModal,
+    openDeveloperLoginModal,
     logoutDeveloper,
     getItemOverride,
   } = useDeveloperMode();
@@ -362,8 +355,6 @@ export default function App() {
   const [dismissedAnnouncementKey, setDismissedAnnouncementKey] = useState<string | null>(null);
   const [transitionMode, setTransitionMode] = useState<RouteTransitionMode>('default');
   const [transitionDirection, setTransitionDirection] = useState<SlideDirection>(1);
-  const [homeGoogleBusy, setHomeGoogleBusy] = useState(false);
-  const [homeGoogleError, setHomeGoogleError] = useState<string | null>(null);
   const [guestSessionActive, setGuestSessionActive] = useState<boolean>(() => {
     try {
       return typeof window !== 'undefined' && window.sessionStorage.getItem(GUEST_SESSION_STORAGE_KEY) === '1';
@@ -396,7 +387,6 @@ export default function App() {
 
   useEffect(() => {
     if (firebaseUser) {
-      setHomeGoogleError(null);
       setGuestSessionActive(false);
       try {
         window.sessionStorage.removeItem(GUEST_SESSION_STORAGE_KEY);
@@ -767,23 +757,8 @@ export default function App() {
     };
   }, [clearExitConfirmation, navigateTo]);
 
-  const handleFrontPageGoogleLogin = useCallback(async () => {
-    if (homeGoogleBusy) return;
-    playPop();
-    setHomeGoogleError(null);
-    setHomeGoogleBusy(true);
-    try {
-      await signInWithGoogle();
-    } catch (err) {
-      setHomeGoogleError(formatFrontPageGoogleError(err));
-    } finally {
-      setHomeGoogleBusy(false);
-    }
-  }, [homeGoogleBusy, signInWithGoogle]);
-
   const handleUseAsGuest = useCallback(() => {
     playPop();
-    setHomeGoogleError(null);
     setGuestSessionActive(true);
     try {
       window.sessionStorage.setItem(GUEST_SESSION_STORAGE_KEY, '1');
@@ -1001,7 +976,9 @@ export default function App() {
       if (hasSubstantiveProgress(localUidCache)) {
         initialProgress = { ...localUidCache, studentName: profile.nickname };
       } else {
-        const migratableGuest = getMigratableGuestProgress(profile.uid);
+        const migratableGuest = shouldTransferGuestProgress()
+          ? getMigratableGuestProgress(profile.uid)
+          : null;
         if (migratableGuest) {
           markGuestProgressMigrated(profile.uid);
           if (migratableGuest.favoriteWordIds.length > 0) {
@@ -1622,6 +1599,18 @@ export default function App() {
             <TemporaryDeveloperWorkspaceModal />
           </Suspense>
         )}
+        {showDeveloperLoginModal && (
+          <Suspense fallback={null}>
+            <DeveloperLoginModal
+              onSuccess={(role) => {
+                navigateTo({ view: 'admin-audio' });
+                if (role === 'TEMPORARY_DEVELOPER') {
+                  openStagingWorkspace();
+                }
+              }}
+            />
+          </Suspense>
+        )}
         <StarConfettiOverlay event={celebration} onDone={() => setCelebration(null)} />
         <AnimatePresence>
           {voiceNotice &&
@@ -1896,47 +1885,60 @@ export default function App() {
                         <ArrowRight className="w-4.5 h-4.5 shrink-0 sf-arrow-nudge" aria-hidden="true" />
                       </button>
                     ) : !firebaseUser ? (
-                      <div className="space-y-2">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                           <motion.button
                             type="button"
-                            disabled={homeGoogleBusy}
-                            onClick={() => void handleFrontPageGoogleLogin()}
-                            whileHover={homeGoogleBusy ? undefined : { y: -2, scale: 1.01 }}
-                            whileTap={homeGoogleBusy ? undefined : { y: 2, scale: 0.98 }}
+                            onClick={() => {
+                              playPop();
+                              openAuthModal('login');
+                            }}
+                            whileHover={{ y: -2, scale: 1.01 }}
+                            whileTap={{ y: 2, scale: 0.98 }}
                             transition={MINI_TILE_SPRING}
-                            aria-label="Login with Google to save progress across devices"
-                            className="w-full min-h-[60px] px-3.5 py-2.5 rounded-2xl bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] disabled:opacity-65 text-white border border-blue-400/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_4px_0_#1E3A8A,0_10px_20px_-10px_rgba(29,78,216,0.45)] active:shadow-[0_2px_0_#1E3A8A] flex items-center gap-3 text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
+                            aria-label="Sign In to your ShabdaFun account"
+                            className="w-full min-h-[58px] px-3.5 py-2.5 rounded-2xl bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white border border-blue-400/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_4px_0_#1E3A8A,0_10px_20px_-10px_rgba(29,78,216,0.45)] active:shadow-[0_2px_0_#1E3A8A] flex items-center gap-2.5 text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D4ED8]"
                           >
                             <span
-                              className="w-9 h-9 rounded-xl bg-white shadow-xs flex items-center justify-center shrink-0"
+                              className="w-8 h-8 rounded-xl bg-white/20 border border-white/25 flex items-center justify-center shrink-0"
                               aria-hidden="true"
                             >
-                              <svg className="w-4.5 h-4.5" viewBox="0 0 24 24">
-                                <path
-                                  fill="#4285F4"
-                                  d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-                                />
-                                <path
-                                  fill="#34A853"
-                                  d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-                                />
-                                <path
-                                  fill="#FBBC05"
-                                  d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-                                />
-                                <path
-                                  fill="#EA4335"
-                                  d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-                                />
-                              </svg>
+                              <LogIn className="w-4.5 h-4.5 text-white" />
                             </span>
                             <span className="min-w-0 flex-1 flex flex-col">
                               <span className="font-display text-sm sm:text-[15px] font-extrabold leading-tight whitespace-nowrap truncate">
-                                {homeGoogleBusy ? 'Connecting…' : 'Login with Google'}
+                                Sign In
                               </span>
-                              <span className="text-[11px] font-semibold text-blue-100 leading-tight truncate mt-0.5">
-                                Save progress across devices
+                              <span className="text-[10.5px] font-semibold text-blue-100 leading-tight truncate mt-0.5">
+                                Existing account
+                              </span>
+                            </span>
+                          </motion.button>
+
+                          <motion.button
+                            type="button"
+                            onClick={() => {
+                              playPop();
+                              openAuthModal('register');
+                            }}
+                            whileHover={{ y: -2, scale: 1.01 }}
+                            whileTap={{ y: 2, scale: 0.98 }}
+                            transition={MINI_TILE_SPRING}
+                            aria-label="Sign Up to create a new learner account"
+                            className="w-full min-h-[58px] px-3.5 py-2.5 rounded-2xl bg-gradient-to-b from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white border border-emerald-300/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_4px_0_#047857,0_10px_20px_-10px_rgba(5,150,105,0.42)] active:shadow-[0_2px_0_#047857] flex items-center gap-2.5 text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
+                          >
+                            <span
+                              className="w-8 h-8 rounded-xl bg-white/20 border border-white/25 flex items-center justify-center shrink-0"
+                              aria-hidden="true"
+                            >
+                              <UserPlus className="w-4.5 h-4.5 text-white" />
+                            </span>
+                            <span className="min-w-0 flex-1 flex flex-col">
+                              <span className="font-display text-sm sm:text-[15px] font-extrabold leading-tight whitespace-nowrap truncate">
+                                Sign Up
+                              </span>
+                              <span className="text-[10.5px] font-semibold text-emerald-100 leading-tight truncate mt-0.5">
+                                New learner
                               </span>
                             </span>
                           </motion.button>
@@ -1948,44 +1950,28 @@ export default function App() {
                             whileTap={{ y: 2, scale: 0.98 }}
                             transition={MINI_TILE_SPRING}
                             aria-label="Use as Guest to start playing immediately without signing in"
-                            className="w-full min-h-[60px] px-3.5 py-2.5 rounded-2xl bg-gradient-to-b from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] text-white border border-orange-300/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_4px_0_#9A3412,0_10px_20px_-10px_rgba(234,88,12,0.42)] active:shadow-[0_2px_0_#9A3412] flex items-center gap-3 text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
+                            className="w-full min-h-[58px] px-3.5 py-2.5 rounded-2xl bg-gradient-to-b from-[#F97316] to-[#EA580C] hover:from-[#EA580C] hover:to-[#C2410C] text-white border border-orange-300/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.32),0_4px_0_#9A3412,0_10px_20px_-10px_rgba(234,88,12,0.42)] active:shadow-[0_2px_0_#9A3412] flex items-center gap-2.5 text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#EA580C]"
                           >
                             <span
-                              className="w-9 h-9 rounded-xl bg-white/20 border border-white/25 flex items-center justify-center shrink-0"
+                              className="w-8 h-8 rounded-xl bg-white/20 border border-white/25 flex items-center justify-center shrink-0"
                               aria-hidden="true"
                             >
-                              <Gamepad2 className="w-5 h-5 text-white" />
+                              <Gamepad2 className="w-4.5 h-4.5 text-white" />
                             </span>
                             <span className="min-w-0 flex-1 flex flex-col">
                               <span className="font-display text-sm sm:text-[15px] font-extrabold leading-tight whitespace-nowrap truncate">
                                 Use as Guest
                               </span>
-                              <span className="text-[11px] font-semibold text-orange-100 leading-tight truncate mt-0.5">
-                                Start playing right away
+                              <span className="text-[10.5px] font-semibold text-orange-100 leading-tight truncate mt-0.5">
+                                Play right away
                               </span>
                             </span>
                           </motion.button>
                         </div>
 
-                        {homeGoogleError && (
-                          <div
-                            role="alert"
-                            className="rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/35 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-rose-800 dark:text-rose-200"
-                          >
-                            <span>{homeGoogleError}</span>
-                            <button
-                              type="button"
-                              onClick={() => openAuthModal('login')}
-                              className="font-extrabold underline whitespace-nowrap cursor-pointer"
-                            >
-                              More sign-in options
-                            </button>
-                          </div>
-                        )}
-
-                        {guestSessionActive && !homeGoogleError && (
+                        {guestSessionActive && (
                           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                            Playing in Guest mode · Login with Google anytime to save your progress across devices.
+                            Playing in Guest mode · Sign In or Sign Up anytime to save your progress across devices.
                           </p>
                         )}
                       </div>
@@ -2901,6 +2887,17 @@ export default function App() {
             <p className="mt-1 text-[10px] leading-[1.4] tracking-[0.02em] text-slate-500/70 dark:text-slate-400/60 tabular-nums">
               Version {PUBLIC_APP_VERSION}
             </p>
+            {!isDeveloperAuthenticated && !isTemporaryDeveloper && (
+              <div className="mt-1.5">
+                <button
+                  type="button"
+                  onClick={openDeveloperLoginModal}
+                  className="text-[10px] leading-[1.4] tracking-[0.02em] text-slate-400/80 dark:text-slate-500/80 hover:text-slate-600 dark:hover:text-slate-300 underline-offset-2 hover:underline transition-colors cursor-pointer"
+                >
+                  Developer Login
+                </button>
+              </div>
+            )}
           </div>
         </footer>
         <PWAUpdateBanner

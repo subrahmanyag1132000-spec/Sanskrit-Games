@@ -36,12 +36,15 @@ service cloud.firestore {
 
     function isBootstrappedAdmin() {
       return isSignedIn()
-        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && (
+          request.auth.token.firebase.sign_in_provider == 'google.com'
+          || request.auth.token.firebase.sign_in_provider == 'password'
+        )
         && request.auth.token.email == 'subrahmanyag2000@gmail.com'
         && request.auth.token.email_verified == true;
     }
 
-    // Strict Single-Developer Policy: ONLY subrahmanyag2000@gmail.com via verified Google Sign-In.
+    // Strict Single-Developer Policy: ONLY subrahmanyag2000@gmail.com via verified Google or Email/Password sign-in.
     // Every other account is strictly learner-only.
     function isAdmin() {
       return isBootstrappedAdmin();

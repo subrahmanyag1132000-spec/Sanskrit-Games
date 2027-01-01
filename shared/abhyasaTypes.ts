@@ -296,6 +296,7 @@ export function isSafeMediaUrl(rawUrl: string): boolean {
   if (
     trimmed.startsWith('/api/abhyasa/media/') ||
     trimmed.startsWith('/src/assets/images/') ||
+    trimmed.startsWith('/assets/abhyasa-') ||
     trimmed.startsWith('/audio/')
   ) {
     return !trimmed.includes('..') && !trimmed.includes('\\');

@@ -254,13 +254,13 @@ export default defineConfig(({ command }) => {
               },
             },
             {
-              urlPattern: /\/assets\/abhyasa-(anim|l1|l2|l3|l4|l5|l6|l7|l8|l9)\/.*\.webp$/i,
-              handler: 'StaleWhileRevalidate',
+              urlPattern: /\/assets\/abhyasa-(anim|l1|l2|l3|l4|l5|l6|l7|l8|l9|l10|l11|l12|l13|l14|l15|l16|l17)\/.*\.webp$/i,
+              handler: 'CacheFirst',
               options: {
                 cacheName: 'shabdafun-sw-abhyasa-anim-v1',
                 expiration: {
                   maxEntries: 2000,
-                  maxAgeSeconds: 60 * 60 * 24 * 60,
+                  maxAgeSeconds: 60 * 60 * 24 * 14,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -363,8 +363,21 @@ export default defineConfig(({ command }) => {
           const distDir = path.resolve(ROOT_DIR, 'dist');
           const srcAssets = path.resolve(ROOT_DIR, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
+          const buildOnlyAssetPattern =
+            /(_sheet\d*_|_bg_|^opt_ganesha_boy_intro_|^asti_clean_stage_)/i;
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+            fs.cpSync(srcAssets, distAssets, {
+              recursive: true,
+              force: true,
+              filter: (sourcePath: string) => {
+                const base = path.basename(sourcePath);
+                return !buildOnlyAssetPattern.test(base);
+              },
+            });
+          }
+          const distAiStudioDir = path.resolve(distDir, 'assets', 'aistudio');
+          if (fs.existsSync(distAiStudioDir)) {
+            fs.rmSync(distAiStudioDir, { recursive: true, force: true });
           }
         },
       },

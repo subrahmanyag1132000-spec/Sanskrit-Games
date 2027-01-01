@@ -1,41 +1,10 @@
 {
-  "monthKey": "2026-12",
-  "totalRequests": 30,
-  "totalCharacters": 219,
-  "successfulGenerations": 24,
-  "failedGenerations": 6,
-  "cacheHits": 30,
+  "monthKey": "2027-01",
+  "totalRequests": 0,
+  "totalCharacters": 0,
+  "successfulGenerations": 0,
+  "failedGenerations": 0,
+  "cacheHits": 0,
   "estimatedSpendInr": 0,
-  "byDate": {
-    "2026-12-02": {
-      "requests": 2,
-      "characters": 14,
-      "successes": 2,
-      "failures": 0
-    },
-    "2026-12-04": {
-      "requests": 3,
-      "characters": 17,
-      "successes": 2,
-      "failures": 1
-    },
-    "2026-12-05": {
-      "requests": 2,
-      "characters": 9,
-      "successes": 1,
-      "failures": 1
-    },
-    "2026-12-08": {
-      "requests": 12,
-      "characters": 102,
-      "successes": 8,
-      "failures": 4
-    },
-    "2026-12-09": {
-      "requests": 11,
-      "characters": 77,
-      "successes": 11,
-      "failures": 0
-    }
-  }
+  "byDate": {}
 }

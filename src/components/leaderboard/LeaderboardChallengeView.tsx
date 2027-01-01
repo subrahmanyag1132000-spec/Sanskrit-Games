@@ -38,6 +38,7 @@ import {
   fetchGlobalLeaderboard,
   fetchMyChallengeMatches,
   respondToChallengeInvitation,
+  syncOwnLeaderboardEntry,
   type LeaderboardCategory,
   type LeaderboardTimeframe,
 } from '../../services/learnerCloudService';
@@ -47,7 +48,7 @@ import { playPop, playVictory } from '../../utils/sound';
 
 const AVATAR_EMBLEMS = ['🐸', '🪷', '☀️', '🦚', '🐘', '🌙', '⭐', '📚'];
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 25;
 
 interface LeaderboardChallengeViewProps {
   onOpenAbhyasa: (exerciseId?: AbhyasaTopicId) => void;
@@ -84,27 +85,23 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
   onOpenAbhyasa,
   onOpenDashboard,
 }) => {
-  const { firebaseUser, profile, openAuthModal, refreshLearnerData } = useLearnerAuth();
+  const {
+    firebaseUser,
+    authReady,
+    profile,
+    needsEmailVerification,
+    openAuthModal,
+    refreshLearnerData,
+  } = useLearnerAuth();
 
   const [exercises, setExercises] = useState<AbhyasaExercise[]>(() => createSeedAbhyasaExercises());
   const [activeTab, setActiveTab] = useState<'leaderboard' | 'challenges'>('leaderboard');
 
-  // Leaderboard filters — internally scope to learner's own age group when signed in
+  // Leaderboard filters — default to All Ages so every opted-in player's name and score is visible
   const [timeframe, setTimeframe] = useState<LeaderboardTimeframe>('all-time');
   const [category, setCategory] = useState<LeaderboardCategory>('overall');
   const [categorySection, setCategorySection] = useState<'all' | 1 | 2 | 3 | 4>('all');
-  const [ageGroupFilter, setAgeGroupFilter] = useState<LearnerAgeGroup | 'all'>(
-    () => profile?.ageGroup ?? 'all',
-  );
-  const [userChangedAgeFilter, setUserChangedAgeFilter] = useState(false);
-
-  useEffect(() => {
-    if (profile && !userChangedAgeFilter) {
-      setAgeGroupFilter(profile.ageGroup);
-    } else if (!profile && !userChangedAgeFilter) {
-      setAgeGroupFilter('all');
-    }
-  }, [profile, userChangedAgeFilter]);
+  const [ageGroupFilter, setAgeGroupFilter] = useState<LearnerAgeGroup | 'all'>('all');
 
   // Leaderboard state
   const [entries, setEntries] = useState<LeaderboardEntryRecord[]>([]);
@@ -179,6 +176,10 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
     : 25;
 
   const loadLeaderboard = useCallback(async () => {
+    if (!authReady) {
+      setLoadingBoard(true);
+      return;
+    }
     if (!firebaseUser) {
       setEntries([]);
       setBoardError(null);
@@ -188,11 +189,41 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
     setLoadingBoard(true);
     setBoardError(null);
     try {
-      const list = await fetchGlobalLeaderboard({
+      let list = await fetchGlobalLeaderboard({
         ageGroupFilter,
         timeframe,
         category,
       });
+
+      // Self-heal signed-in opted-in learner's own leaderboard row if missing or out of sync
+      const canSeeSelfInFilter =
+        timeframe === 'all-time' &&
+        category === 'overall' &&
+        (ageGroupFilter === 'all' || (profile && ageGroupFilter === profile.ageGroup));
+      if (firebaseUser.emailVerified && profile?.leaderboardOptIn && canSeeSelfInFilter) {
+        const mine = list.find((e) => e.uid === profile.uid);
+        const outOfSync =
+          !mine ||
+          mine.nickname !== profile.nickname ||
+          mine.ageGroup !== profile.ageGroup ||
+          mine.totalPoints !== profile.totalPoints ||
+          mine.totalStars !== profile.totalStars ||
+          mine.exercisesCompleted !== profile.totalExercisesCompleted ||
+          mine.challengeWins !== profile.challengeWins;
+        if (outOfSync) {
+          try {
+            await syncOwnLeaderboardEntry(profile);
+            list = await fetchGlobalLeaderboard({
+              ageGroupFilter,
+              timeframe,
+              category,
+            });
+          } catch {
+            // Keep fetched list visible even if self-sync write fails
+          }
+        }
+      }
+
       setEntries(list);
       setVisibleCount(PAGE_SIZE);
     } catch (err) {
@@ -200,7 +231,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
     } finally {
       setLoadingBoard(false);
     }
-  }, [firebaseUser, ageGroupFilter, timeframe, category]);
+  }, [authReady, firebaseUser, profile, ageGroupFilter, timeframe, category]);
 
   const loadChallenges = useCallback(async () => {
     if (!profile) {
@@ -388,7 +419,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
               <span lang="sa" className="sf-sanskrit-title">संस्कृतस्पर्धा</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              Compete fairly in your age group with verified अभ्यासः scores, climb the podium, or challenge another learner!
+              See all opted-in players&apos; names and verified अभ्यासः scores, filter by age group, climb the podium, or challenge another learner!
             </p>
           </div>
 
@@ -468,38 +499,70 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
       {/* ===================================================================== */}
       {activeTab === 'leaderboard' && (
         <div className="space-y-6">
-          {/* Controls Bar: Timeframe, Refresh & Topic */}
+          {/* Controls Bar: Timeframe, Age Group, Refresh & Topic */}
           <div className="glass-panel rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
               {/* Timeframe Switch (for Overall Points) */}
-              <div className="flex items-center justify-between w-full gap-2">
+              <div
+                role="group"
+                aria-label="Leaderboard timeframe"
+                className="glass-inset inline-flex p-1 rounded-xl gap-1"
+              >
+                {(
+                  [
+                    { id: 'daily', label: 'Daily' },
+                    { id: 'weekly', label: 'Weekly' },
+                    { id: 'all-time', label: 'All-Time' },
+                  ] as const
+                ).map((tf) => (
+                  <button
+                    key={tf.id}
+                    type="button"
+                    disabled={category !== 'overall'}
+                    onClick={() => {
+                      playPop();
+                      setTimeframe(tf.id);
+                    }}
+                    className={`min-h-[34px] px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
+                      timeframe === tf.id && category === 'overall'
+                        ? 'bg-white dark:bg-[#212A3E] text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {tf.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Age Group Filter (Visible so all players across every age group are easy to find) */}
+              <div className="flex flex-wrap items-center gap-2 ml-auto">
                 <div
                   role="group"
-                  aria-label="Leaderboard timeframe"
-                  className="glass-inset inline-flex p-1 rounded-xl gap-1"
+                  aria-label="Leaderboard age group filter"
+                  className="glass-inset inline-flex flex-wrap p-1 rounded-xl gap-1"
                 >
                   {(
                     [
-                      { id: 'daily', label: 'Daily' },
-                      { id: 'weekly', label: 'Weekly' },
-                      { id: 'all-time', label: 'All-Time' },
+                      { id: 'all', label: 'All Ages' },
+                      { id: '5-7', label: AGE_GROUP_LABELS['5-7'].label },
+                      { id: '8-10', label: AGE_GROUP_LABELS['8-10'].label },
+                      { id: '11-14', label: AGE_GROUP_LABELS['11-14'].label },
                     ] as const
-                  ).map((tf) => (
+                  ).map((ag) => (
                     <button
-                      key={tf.id}
+                      key={ag.id}
                       type="button"
-                      disabled={category !== 'overall'}
                       onClick={() => {
                         playPop();
-                        setTimeframe(tf.id);
+                        setAgeGroupFilter(ag.id);
                       }}
-                      className={`min-h-[34px] px-2.5 sm:px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
-                        timeframe === tf.id && category === 'overall'
-                          ? 'bg-white dark:bg-[#212A3E] text-slate-900 dark:text-white shadow-xs'
+                      className={`min-h-[34px] px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                        ageGroupFilter === ag.id
+                          ? 'bg-[#1D4ED8] dark:bg-blue-500 text-white shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
-                      {tf.label}
+                      {ag.label}
                     </button>
                   ))}
                 </div>
@@ -600,7 +663,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                         Your Current Standing
                       </span>
                       <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200">
-                        {AGE_GROUP_LABELS[profile.ageGroup].label}
+                        {AGE_GROUP_LABELS[profile.ageGroup]?.label ?? profile.ageGroup}
                       </span>
                     </div>
                     <p className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
@@ -664,16 +727,37 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                 </button>
               </div>
             )
+          ) : firebaseUser && needsEmailVerification ? (
+            <div className="rounded-2xl border-2 border-dashed border-amber-300 dark:border-amber-600/50 bg-amber-50/70 dark:bg-amber-950/30 p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <UserCheck className="w-6 h-6 text-amber-600 dark:text-amber-400 shrink-0" />
+                <div>
+                  <p className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Verify your email to add your own name &amp; scores to the leaderboard
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    You can view all ranked learners below right now. Complete email verification to save scores and join the podium.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => openAuthModal('onboarding')}
+                className="arcade-press bevel-highlight px-4 py-2.5 rounded-xl bg-gradient-to-b from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white text-xs font-extrabold shadow-[0_3px_0_#C2410C] cursor-pointer"
+              >
+                Check Verification
+              </button>
+            </div>
           ) : (
             <div className="rounded-2xl border-2 border-dashed border-blue-300 dark:border-blue-600/50 bg-blue-50/70 dark:bg-blue-950/30 p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <UserCheck className="w-6 h-6 text-[#1D4ED8] dark:text-[#60A5FA] shrink-0" />
                 <div>
                   <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                    Sign in to save your permanent rank &amp; challenge other learners
+                    Sign in to view all players&apos; rankings &amp; challenge learners
                   </p>
                   <p className="text-xs text-slate-600 dark:text-slate-300">
-                    Only your chosen Sanskrit nickname and age group ever appear on the leaderboard — never your email or real name.
+                    Only chosen Sanskrit nicknames and age groups ever appear on the leaderboard — never emails or real names.
                   </p>
                 </div>
               </div>
@@ -701,6 +785,32 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                 Loading verified Sanskrit rankings...
               </p>
             </div>
+          ) : !firebaseUser ? (
+            /* Honest Sign-In Gate — Never mislead guests with "0 players" */
+            <div className="bevel-highlight bg-white dark:bg-[#182030] border-2 border-slate-200 dark:border-slate-700/80 rounded-[28px] p-8 sm:p-12 text-center space-y-5">
+              <div className="w-24 h-24 rounded-3xl bg-blue-50 dark:bg-blue-950/40 border-2 border-blue-200 dark:border-blue-700/40 mx-auto flex items-center justify-center">
+                <Trophy className="w-11 h-11 text-[#1D4ED8] dark:text-[#60A5FA]" />
+              </div>
+              <div className="space-y-1.5 max-w-md mx-auto">
+                <h2 className="font-display text-2xl font-extrabold text-slate-900 dark:text-white">
+                  Sign In to View All Players &amp; Scores
+                </h2>
+                <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                  For child safety, player nicknames and scores on the global leaderboard are only
+                  shown to signed-in accounts.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('login')}
+                  className="arcade-press bevel-highlight inline-flex items-center gap-2 min-h-[44px] px-5 py-2.5 rounded-2xl bg-gradient-to-b from-[#1D4ED8] to-[#1E40AF] hover:from-[#1E40AF] hover:to-[#1E3A8A] text-white text-sm font-extrabold shadow-[0_4px_0_#1E3A8A] cursor-pointer"
+                >
+                  <UserCheck className="w-4 h-4" />
+                  Sign In / Create Account
+                </button>
+              </div>
+            </div>
           ) : entries.length === 0 ? (
             /* Honest Empty State — Zero Mock Learners */
             <div className="bevel-highlight bg-white dark:bg-[#182030] border-2 border-slate-200 dark:border-slate-700/80 rounded-[28px] p-8 sm:p-12 text-center space-y-5">
@@ -712,8 +822,9 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                   Be the First on This Podium!
                 </h2>
                 <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                  No opted-in learners have recorded a verified score in this filter yet. Complete
-                  any visual अभ्यासः while signed in to claim the Gold Trophy!
+                  No opted-in learners have recorded a verified score in this filter yet. Try
+                  switching to <strong>All Ages</strong> or <strong>All-Time</strong>, or complete an
+                  अभ्यासः while signed in to claim the Gold Trophy!
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-3">
@@ -732,7 +843,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                   <button
                     type="button"
                     onClick={() => {
-                      setUserChangedAgeFilter(true);
+                      playPop();
                       setAgeGroupFilter('all');
                     }}
                     className="arcade-press inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-[#212A3E] text-slate-700 dark:text-slate-200 text-sm font-bold cursor-pointer"
@@ -825,7 +936,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                             )}
                           </h3>
                           <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                            {AGE_GROUP_LABELS[entry.ageGroup].label}
+                            {AGE_GROUP_LABELS[entry.ageGroup]?.label ?? entry.ageGroup}
                           </p>
                         </div>
 
@@ -859,12 +970,12 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
 
               {/* Full Ranked List with Load More Pagination */}
               <section className="bevel-highlight bg-white dark:bg-[#182030] border border-slate-200 dark:border-slate-700/80 rounded-3xl overflow-hidden shadow-xs">
-                <div className="px-5 py-4 border-b border-slate-100 dark:border-white/10 flex items-center justify-between gap-3">
+                <div className="px-5 py-4 border-b border-slate-100 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
                   <h2 className="font-display text-lg font-extrabold text-slate-900 dark:text-white">
                     Verified Learner Standings ({entries.length})
                   </h2>
                   <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
-                    {metricLabel} · Server-Verified
+                    Showing {visibleEntries.length} of {entries.length} · {metricLabel}
                   </span>
                 </div>
 
@@ -914,7 +1025,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                               )}
                             </div>
                             <div className="text-xs font-semibold text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                              <span>{AGE_GROUP_LABELS[entry.ageGroup].label}</span>
+                              <span>{AGE_GROUP_LABELS[entry.ageGroup]?.label ?? entry.ageGroup}</span>
                               <span aria-hidden="true">·</span>
                               <span>{entry.exercisesCompleted} completed</span>
                               <span aria-hidden="true">·</span>
@@ -953,7 +1064,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                 </div>
 
                 {hasMore && (
-                  <div className="p-4 border-t border-slate-100 dark:border-white/10 text-center">
+                  <div className="p-4 border-t border-slate-100 dark:border-white/10 flex flex-wrap items-center justify-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => {
@@ -963,6 +1074,16 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                       className="arcade-press min-h-[40px] px-5 py-2 rounded-xl bg-slate-100 dark:bg-[#212A3E] hover:bg-slate-200 dark:hover:bg-[#2A364F] text-slate-800 dark:text-slate-100 text-xs font-extrabold cursor-pointer"
                     >
                       Load More Learners ({entries.length - visibleCount} remaining)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playPop();
+                        setVisibleCount(entries.length);
+                      }}
+                      className="arcade-press min-h-[40px] px-5 py-2 rounded-xl bg-[#1D4ED8] hover:bg-[#1E40AF] text-white text-xs font-extrabold cursor-pointer"
+                    >
+                      Show All ({entries.length})
                     </button>
                   </div>
                 )}
@@ -1405,7 +1526,7 @@ export const LeaderboardChallengeView: React.FC<LeaderboardChallengeViewProps> =
                     >
                       {eligibleOpponents.map((op) => (
                         <option key={op.uid} value={op.uid}>
-                          {op.nickname} ({AGE_GROUP_LABELS[op.ageGroup].label} · {op.totalPoints} pts)
+                          {op.nickname} ({AGE_GROUP_LABELS[op.ageGroup]?.label ?? op.ageGroup} · {op.totalPoints} pts)
                         </option>
                       ))}
                     </select>

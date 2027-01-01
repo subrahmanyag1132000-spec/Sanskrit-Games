@@ -569,6 +569,25 @@ export async function mountShabdaFunBackend(
     }),
   );
 
+  // Serve Abhyāsa animated WebP packs with strong browser caching so revisiting lessons doesn't burst the preview proxy
+  const publicAssetsDir = path.resolve(__dirname, 'public', 'assets');
+  if (fs.existsSync(publicAssetsDir)) {
+    for (const entry of fs.readdirSync(publicAssetsDir, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !entry.name.startsWith('abhyasa-')) continue;
+      app.use(
+        `/assets/${entry.name}`,
+        express.static(path.join(publicAssetsDir, entry.name), {
+          maxAge: '7d',
+          etag: true,
+          setHeaders: (res) => {
+            res.setHeader('X-Content-Type-Options', 'nosniff');
+            res.setHeader('Cache-Control', 'public, max-age=604800');
+          },
+        }),
+      );
+    }
+  }
+
   app.use(
     '/media/contextual/animations',
     express.static(contextualMediaStore.publicAnimationsDir, {
@@ -1856,8 +1875,22 @@ export async function mountShabdaFunBackend(
       tempDevStore.evaluateTempAccess(),
     );
     if (!decision.authorized) {
+      tempDevStore.recordAuditEvent({
+        action: 'unauthorized_action_blocked',
+        actorEmail: (verifiedUser?.email || 'unknown').trim().toLowerCase(),
+        actorUid: verifiedUser?.uid || 'unknown',
+        actorRole: decision.detectedRole,
+        allowed: false,
+        endpoint: req.originalUrl || req.path,
+        method: req.method,
+        summary: `Blocked developer login verification (${decision.code})`,
+        reason: decision.error,
+      });
       res.status(decision.status).json({
-        error: decision.error,
+        error:
+          decision.status === 403
+            ? 'Access denied. This Google account is not authorised for developer access.'
+            : decision.error,
         code: decision.code,
       });
       return;

@@ -14,7 +14,7 @@ import {
   Trophy,
   Users,
 } from 'lucide-react';
-import { collection, getDocs, limit, orderBy, query } from 'firebase/firestore';
+import { collection, getDocs, limit, query } from 'firebase/firestore';
 import { createSeedAbhyasaExercises } from '../../../shared/abhyasaSeedData';
 import type { AbhyasaExercise } from '../../../shared/abhyasaTypes';
 import {
@@ -34,9 +34,11 @@ interface LeaderboardEntry {
   uid: string;
   nickname: string;
   ageGroup: LearnerAgeGroup;
+  isPublic?: boolean;
   totalPoints: number;
-  overallAccuracy: number;
   totalStars: number;
+  exercisesCompleted?: number;
+  overallAccuracy?: number;
 }
 
 interface PronunciationHistoryRow {
@@ -97,21 +99,40 @@ export const AdminLearnerAnalyticsPanel: React.FC<{
     setLoading(true);
     setError(null);
     try {
-      const [data, lbSnap, chSnap] = await Promise.all([
+      const [data, lbResult, chResult] = await Promise.all([
         fetchAdminLearnerAnalytics(),
-        getDocs(query(collection(db, 'leaderboardEntries'), orderBy('totalPoints', 'desc'), limit(50))).catch(
-          () => null,
-        ),
-        getDocs(query(collection(db, 'challengeMatches'), limit(50))).catch(() => null),
+        getDocs(query(collection(db, 'leaderboardEntries'), limit(500)))
+          .then((snap) => ({ snap, err: null as Error | null }))
+          .catch((err: unknown) => ({
+            snap: null,
+            err: err instanceof Error ? err : new Error('Could not read leaderboard entries.'),
+          })),
+        getDocs(query(collection(db, 'challengeMatches'), limit(100)))
+          .then((snap) => ({ snap, err: null as Error | null }))
+          .catch((err: unknown) => ({
+            snap: null,
+            err: err instanceof Error ? err : new Error('Could not read challenge matches.'),
+          })),
       ]);
       setAnalytics(data);
-      if (lbSnap) {
-        setLeaderboardRows(lbSnap.docs.map((d) => d.data() as LeaderboardEntry));
+      const partialErrors: string[] = [];
+      if (lbResult.snap) {
+        const lbList = lbResult.snap.docs
+          .map((d) => d.data() as LeaderboardEntry)
+          .sort((a, b) => (b.totalPoints ?? 0) - (a.totalPoints ?? 0) || (b.totalStars ?? 0) - (a.totalStars ?? 0));
+        setLeaderboardRows(lbList);
+      } else if (lbResult.err) {
+        partialErrors.push(lbResult.err.message);
       }
-      if (chSnap) {
-        const list = chSnap.docs.map((d) => d.data() as ChallengeMatchRecord);
+      if (chResult.snap) {
+        const list = chResult.snap.docs.map((d) => d.data() as ChallengeMatchRecord);
         list.sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''));
         setChallengeRows(list);
+      } else if (chResult.err) {
+        partialErrors.push(chResult.err.message);
+      }
+      if (partialErrors.length > 0) {
+        setError(partialErrors.join(' · '));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not load learner analytics.');
@@ -184,6 +205,62 @@ export const AdminLearnerAnalyticsPanel: React.FC<{
     return analytics.attempts.filter((a) => a.userId === selectedLearnerUid);
   }, [analytics, selectedLearnerUid]);
 
+  const mergedAdminLeaderboardRows = useMemo(() => {
+    const byUid = new Map<
+      string,
+      {
+        uid: string;
+        nickname: string;
+        ageGroup: LearnerAgeGroup;
+        totalPoints: number;
+        overallAccuracy: number | null;
+        totalStars: number;
+        visibility: 'public' | 'private' | 'unsynced';
+      }
+    >();
+
+    for (const lb of leaderboardRows) {
+      byUid.set(lb.uid, {
+        uid: lb.uid,
+        nickname: lb.nickname || 'Learner',
+        ageGroup: lb.ageGroup,
+        totalPoints: Number(lb.totalPoints ?? 0),
+        overallAccuracy: typeof lb.overallAccuracy === 'number' ? lb.overallAccuracy : null,
+        totalStars: Number(lb.totalStars ?? 0),
+        visibility: lb.isPublic === false ? 'private' : 'public',
+      });
+    }
+
+    for (const learner of analytics?.learners ?? []) {
+      const existing = byUid.get(learner.uid);
+      if (existing) {
+        byUid.set(learner.uid, {
+          ...existing,
+          nickname: learner.nickname || existing.nickname,
+          ageGroup: learner.ageGroup || existing.ageGroup,
+          totalPoints: Math.max(existing.totalPoints, learner.totalPoints ?? 0),
+          overallAccuracy: learner.overallAccuracy,
+          totalStars: Math.max(existing.totalStars, learner.totalStars ?? 0),
+          visibility: learner.leaderboardOptIn ? existing.visibility : 'private',
+        });
+      } else {
+        byUid.set(learner.uid, {
+          uid: learner.uid,
+          nickname: learner.nickname || 'Learner',
+          ageGroup: learner.ageGroup,
+          totalPoints: learner.totalPoints ?? 0,
+          overallAccuracy: learner.overallAccuracy,
+          totalStars: learner.totalStars ?? 0,
+          visibility: learner.leaderboardOptIn ? 'unsynced' : 'private',
+        });
+      }
+    }
+
+    return Array.from(byUid.values()).sort(
+      (a, b) => b.totalPoints - a.totalPoints || b.totalStars - a.totalStars,
+    );
+  }, [leaderboardRows, analytics?.learners]);
+
   // Role-based access check: only verified Firebase admin may inspect learner analytics
   if (!firebaseUser || !isAdmin) {
     return (
@@ -247,28 +324,44 @@ export const AdminLearnerAnalyticsPanel: React.FC<{
           </button>
         </div>
 
+        {error && (
+          <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-700 p-3.5 text-xs font-semibold text-rose-700 dark:text-rose-200">
+            {error}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Global Leaderboard Rankings */}
+          {/* Global Leaderboard Rankings (All Registered Learners Merged) */}
           <section className="bg-white dark:bg-[#1C1C1E] border border-slate-200 dark:border-white/10 rounded-xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-100 dark:border-white/10 text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-              <Trophy className="w-4 h-4 text-amber-500" />
-              Global Leaderboard ({leaderboardRows.length})
+            <div className="px-4 py-3 border-b border-slate-100 dark:border-white/10 text-sm font-extrabold text-slate-900 dark:text-white flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2">
+                <Trophy className="w-4 h-4 text-amber-500" />
+                Global Leaderboard ({mergedAdminLeaderboardRows.length})
+              </span>
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400">
+                {leaderboardRows.length} public synced
+              </span>
             </div>
             <div className="divide-y divide-slate-100 dark:divide-white/10 max-h-[420px] overflow-y-auto tabular-nums">
-              {leaderboardRows.length === 0 ? (
+              {mergedAdminLeaderboardRows.length === 0 ? (
                 <div className="p-6 text-xs text-slate-500 text-center">No ranked learners yet.</div>
               ) : (
-                leaderboardRows.map((row, idx) => (
+                mergedAdminLeaderboardRows.map((row, idx) => (
                   <div key={row.uid} className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
-                    <div className="min-w-0">
-                      <span className="font-black text-[#007AFF] mr-2">#{idx + 1}</span>
+                    <div className="min-w-0 flex flex-wrap items-center gap-1.5">
+                      <span className="font-black text-[#007AFF]">#{idx + 1}</span>
                       <span className="font-extrabold text-slate-900 dark:text-white">{row.nickname}</span>
-                      <span className="text-[11px] text-slate-500 ml-2">
+                      <span className="text-[11px] text-slate-500">
                         ({AGE_GROUP_LABELS[row.ageGroup]?.label ?? row.ageGroup})
                       </span>
+                      {row.visibility !== 'public' && (
+                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300">
+                          {row.visibility === 'private' ? 'Private' : 'Needs Sync'}
+                        </span>
+                      )}
                     </div>
                     <div className="font-extrabold text-slate-800 dark:text-zinc-200 shrink-0">
-                      {row.totalPoints} pts · {row.overallAccuracy}% · {row.totalStars} ⭐
+                      {row.totalPoints} pts · {row.overallAccuracy ?? 0}% · {row.totalStars} ⭐
                     </div>
                   </div>
                 ))

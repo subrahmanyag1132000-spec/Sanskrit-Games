@@ -26,7 +26,7 @@ const TEMPORARY_DEVELOPER_ALLOWLIST: ReadonlySet<string> = new Set([TEMPORARY_DE
 export interface AuthorizedDeveloperIdentity {
   uid: string;
   email: string;
-  signInProvider: 'google.com';
+  signInProvider: 'google.com' | 'password';
   role: DeveloperRole;
 }
 
@@ -52,9 +52,13 @@ export interface ForbiddenAttemptContext {
   reason: string;
 }
 
+function isAllowedOwnerProvider(provider: string | undefined): provider is 'google.com' | 'password' {
+  return provider === 'google.com' || provider === 'password';
+}
+
 /**
  * Strict Super Admin evaluator (backwards-compatible name used by existing tests & routes).
- * ONLY `subrahmanyag2000@gmail.com` with verified Google Sign-In passes.
+ * ONLY `subrahmanyag2000@gmail.com` with verified Google or Email/Password sign-in passes.
  * `rimpacsumsp@gmail.com` is explicitly rejected with 403.
  */
 export function evaluateDeveloperAuthorization(
@@ -67,19 +71,19 @@ export function evaluateDeveloperAuthorization(
       authorized: false,
       status: 401,
       code: 'DEVELOPER_UNAUTHENTICATED',
-      error: 'Verified Google Sign-In is required.',
+      error: 'Verified owner sign-in is required.',
       detectedRole: 'ANONYMOUS',
     };
   }
 
   const normalizedEmail = (verifiedUser.email || '').trim().toLowerCase();
 
-  if (verifiedUser.signInProvider !== 'google.com') {
+  if (!isAllowedOwnerProvider(verifiedUser.signInProvider)) {
     return {
       authorized: false,
       status: 403,
       code: 'DEVELOPER_FORBIDDEN',
-      error: 'Access denied. Only verified Google Sign-In for the authorized owner account is permitted.',
+      error: 'Access denied. Only verified Google or Email/Password sign-in for the authorized owner account is permitted.',
       detectedRole: 'LEARNER',
     };
   }
@@ -89,7 +93,7 @@ export function evaluateDeveloperAuthorization(
       authorized: false,
       status: 403,
       code: 'DEVELOPER_FORBIDDEN',
-      error: 'Access denied. Verified Google email is required.',
+      error: 'Access denied. Verified email address is required.',
       detectedRole: 'LEARNER',
     };
   }
@@ -119,14 +123,16 @@ export function evaluateDeveloperAuthorization(
     developer: {
       uid: verifiedUser.uid,
       email: normalizedEmail,
-      signInProvider: 'google.com',
+      signInProvider: verifiedUser.signInProvider,
       role: 'SUPER_ADMIN',
     },
   };
 }
 
 /**
- * Evaluates verified Google Sign-In identity across both SUPER_ADMIN and TEMPORARY_DEVELOPER roles.
+ * Evaluates verified Firebase identity across both SUPER_ADMIN and TEMPORARY_DEVELOPER roles.
+ * SUPER_ADMIN (`subrahmanyag2000@gmail.com`) permits verified `google.com` or `password` sign-in.
+ * TEMPORARY_DEVELOPER (`rimpacsumsp@gmail.com`) strictly requires verified `google.com` sign-in.
  * Never trusts client-supplied role or email fields — uses cryptographically verified Firebase token only.
  */
 export function evaluateRoleAuthorization(
@@ -150,46 +156,56 @@ export function evaluateRoleAuthorization(
       authorized: false,
       status: 401,
       code: 'DEVELOPER_UNAUTHENTICATED',
-      error: 'Verified Google Sign-In is required.',
+      error: 'Verified sign-in is required.',
       detectedRole: 'ANONYMOUS',
     };
   }
 
   const normalizedEmail = (verifiedUser.email || '').trim().toLowerCase();
 
-  if (verifiedUser.signInProvider !== 'google.com') {
-    return {
-      authorized: false,
-      status: 403,
-      code: 'DEVELOPER_FORBIDDEN',
-      error: 'Access denied. Only verified Google Sign-In is permitted.',
-      detectedRole: 'LEARNER',
-    };
-  }
-
   if (!verifiedUser.emailVerified) {
     return {
       authorized: false,
       status: 403,
       code: 'DEVELOPER_FORBIDDEN',
-      error: 'Access denied. Verified Google email is required.',
+      error: 'Access denied. Verified email address is required.',
       detectedRole: 'LEARNER',
     };
   }
 
   if (SUPER_ADMIN_ALLOWLIST.has(normalizedEmail)) {
+    if (!isAllowedOwnerProvider(verifiedUser.signInProvider)) {
+      return {
+        authorized: false,
+        status: 403,
+        code: 'DEVELOPER_FORBIDDEN',
+        error: 'Access denied. Only verified Google or Email/Password sign-in is permitted for the owner account.',
+        detectedRole: 'LEARNER',
+      };
+    }
+
     return {
       authorized: true,
       developer: {
         uid: verifiedUser.uid,
         email: normalizedEmail,
-        signInProvider: 'google.com',
+        signInProvider: verifiedUser.signInProvider,
         role: 'SUPER_ADMIN',
       },
     };
   }
 
   if (TEMPORARY_DEVELOPER_ALLOWLIST.has(normalizedEmail)) {
+    if (verifiedUser.signInProvider !== 'google.com') {
+      return {
+        authorized: false,
+        status: 403,
+        code: 'DEVELOPER_FORBIDDEN',
+        error: 'Access denied. Only verified Google Sign-In is permitted for Temporary Developer access.',
+        detectedRole: 'LEARNER',
+      };
+    }
+
     const tempAccessEvaluation = getTempPolicyEval ? getTempPolicyEval() : undefined;
     return {
       authorized: true,
@@ -244,7 +260,7 @@ export function createRequireAuthorizedDeveloper(options: {
       verifiedUser = await verifier(bearer, options.rootDir);
     } catch {
       res.status(401).json({
-        error: 'Could not verify Google authentication token.',
+        error: 'Could not verify authentication token.',
         code: 'DEVELOPER_TOKEN_INVALID',
       });
       return;
@@ -285,7 +301,7 @@ export function createRequireAuthorizedDeveloper(options: {
 }
 
 /**
- * Middleware allowing EITHER SUPER_ADMIN or TEMPORARY_DEVELOPER (verified Google Sign-In).
+ * Middleware allowing EITHER SUPER_ADMIN (verified Google or Email/Password) or TEMPORARY_DEVELOPER (verified Google Sign-In).
  * - If `requireActiveTempPolicy: true`, TEMPORARY_DEVELOPER mutations/uploads/submissions are
  *   immediately blocked with 403 whenever revoked, disabled, or expired (while SUPER_ADMIN is unaffected).
  * - If `tempDeveloperOnly: true`, restricts route specifically to TEMPORARY_DEVELOPER mutations.
@@ -309,7 +325,7 @@ export function createRequireStagingRole(options: {
     const bearer = extractBearerFromRequest(req);
     if (!bearer) {
       res.status(401).json({
-        error: 'Verified Google Sign-In is required.',
+        error: 'Verified developer sign-in is required.',
         code: 'DEVELOPER_UNAUTHENTICATED',
       });
       return;
@@ -320,7 +336,7 @@ export function createRequireStagingRole(options: {
       verifiedUser = await verifier(bearer, options.rootDir);
     } catch {
       res.status(401).json({
-        error: 'Could not verify Google authentication token.',
+        error: 'Could not verify authentication token.',
         code: 'DEVELOPER_TOKEN_INVALID',
       });
       return;

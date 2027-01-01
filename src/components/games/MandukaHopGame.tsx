@@ -1154,7 +1154,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
               type="button"
               onClick={() => openAuthModal('login')}
               className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-50/85 hover:bg-amber-100/90 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-500/35 text-amber-800 dark:text-amber-200 font-bold transition-colors cursor-pointer"
-              title="Sign in with Google to use your earned stars"
+              title="Sign in to use your earned stars"
             >
               <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
               <span>Sign in</span>
@@ -1333,7 +1333,7 @@ export const MandukaHopGame: React.FC<MandukaHopGameProps> = ({ onComplete }) =>
                   {!isSignedIn ? (
                     <>
                       <p className="text-xs sm:text-sm font-semibold text-amber-950">
-                        Sign in with Google to use your ⭐ stars for Sanskrit clues.
+                        Sign in to use your ⭐ stars for Sanskrit clues.
                       </p>
                       <div className="mt-2 flex items-center justify-center gap-2">
                         <button

@@ -838,10 +838,7 @@ function buildTopic31Questions(): AbhyasaQuestion[] {
 // =============================================================================
 
 interface PresenceSeed {
-  containerId: AbhyasaContainerId;
-  locativeDev: string;
-  locativeIast: string;
-  locativeEn: string;
+  useAtra: boolean;
   subjectId: string;
   subjectDev: string;
   subjectIast: string;
@@ -854,132 +851,154 @@ interface PresenceSeed {
 }
 
 const PRESENCE_SEEDS_32: PresenceSeed[] = [
-  { containerId: 'table', locativeDev: 'उत्पीठिकायां', locativeIast: 'utpīṭhikāyāṁ', locativeEn: 'on the table', subjectId: 'obj-pustakam', subjectDev: 'पुस्तकम्', subjectIast: 'pustakam', subjectEn: 'book', altSubjectId: 'obj-phalam', altSubjectDev: 'फलम्', altSubjectIast: 'phalam', altSubjectEn: 'fruit', present: true },
-  { containerId: 'table', locativeDev: 'उत्पीठिकायां', locativeIast: 'utpīṭhikāyāṁ', locativeEn: 'on the table', subjectId: 'obj-dipah', subjectDev: 'दीपः', subjectIast: 'dīpaḥ', subjectEn: 'lamp', altSubjectId: 'obj-ghati', altSubjectDev: 'घटी', altSubjectIast: 'ghaṭī', altSubjectEn: 'clock', present: false },
-  { containerId: 'bowl', locativeDev: 'पात्रे', locativeIast: 'pātre', locativeEn: 'in the bowl', subjectId: 'obj-jalam', subjectDev: 'जलम्', subjectIast: 'jalam', subjectEn: 'water', altSubjectId: 'obj-phalam', altSubjectDev: 'फलम्', altSubjectIast: 'phalam', altSubjectEn: 'fruit', present: true },
-  { containerId: 'bowl', locativeDev: 'पात्रे', locativeIast: 'pātre', locativeEn: 'in the bowl', subjectId: 'obj-bhojanam', subjectDev: 'भोजनम्', subjectIast: 'bhojanam', subjectEn: 'meal', altSubjectId: 'obj-jalam', altSubjectDev: 'जलम्', altSubjectIast: 'jalam', altSubjectEn: 'water', present: false },
-  { containerId: 'basket', locativeDev: 'करण्डे', locativeIast: 'karaṇḍe', locativeEn: 'in the basket', subjectId: 'obj-phalam', subjectDev: 'फलम्', subjectIast: 'phalam', subjectEn: 'fruit', altSubjectId: 'obj-pushpam', altSubjectDev: 'पुष्पम्', altSubjectIast: 'puṣpam', altSubjectEn: 'flower', present: true },
-  { containerId: 'basket', locativeDev: 'करण्डे', locativeIast: 'karaṇḍe', locativeEn: 'in the basket', subjectId: 'obj-pushpam', subjectDev: 'पुष्पम्', subjectIast: 'puṣpam', subjectEn: 'flower', altSubjectId: 'obj-kandukam', altSubjectDev: 'कन्दुकम्', altSubjectIast: 'kandukam', altSubjectEn: 'ball', present: false },
-  { containerId: 'pond', locativeDev: 'सरोवरे', locativeIast: 'sarovare', locativeEn: 'in the pond', subjectId: 'obj-kamalam', subjectDev: 'कमलम्', subjectIast: 'kamalam', subjectEn: 'lotus', altSubjectId: 'obj-naukah', altSubjectDev: 'नौका', altSubjectIast: 'naukā', altSubjectEn: 'boat', present: true },
-  { containerId: 'pond', locativeDev: 'सरोवरे', locativeIast: 'sarovare', locativeEn: 'in the pond', subjectId: 'obj-naukah', subjectDev: 'नौका', subjectIast: 'naukā', subjectEn: 'boat', altSubjectId: 'obj-kamalam', altSubjectDev: 'कमलम्', altSubjectIast: 'kamalam', altSubjectEn: 'lotus', present: false },
-  { containerId: 'bag', locativeDev: 'स्यूते', locativeIast: 'syūte', locativeEn: 'in the bag', subjectId: 'obj-lekhani', subjectDev: 'लेखनी', subjectIast: 'lekhanī', subjectEn: 'pen', altSubjectId: 'obj-pustakam', altSubjectDev: 'पुस्तकम्', altSubjectIast: 'pustakam', altSubjectEn: 'book', present: true },
-  { containerId: 'bag', locativeDev: 'स्यूते', locativeIast: 'syūte', locativeEn: 'in the bag', subjectId: 'obj-upanetram', subjectDev: 'उपनेत्रम्', subjectIast: 'upanetram', subjectEn: 'eyeglasses', altSubjectId: 'obj-kunchika', altSubjectDev: 'कुञ्चिका', altSubjectIast: 'kuñcikā', altSubjectEn: 'key', present: false },
-  { containerId: 'room', locativeDev: 'प्रकोष्ठे', locativeIast: 'prakoṣṭhe', locativeEn: 'in the room', subjectId: 'male-shikshakah', subjectDev: 'शिक्षकः', subjectIast: 'śikṣakaḥ', subjectEn: 'teacher', altSubjectId: 'male-balakah', altSubjectDev: 'बालकः', altSubjectIast: 'bālakaḥ', altSubjectEn: 'boy', present: true },
-  { containerId: 'room', locativeDev: 'प्रकोष्ठे', locativeIast: 'prakoṣṭhe', locativeEn: 'in the room', subjectId: 'obj-sanganakam', subjectDev: 'सङ्गणकम्', subjectIast: 'saṅgaṇakam', subjectEn: 'computer', altSubjectId: 'obj-vyajanam', altSubjectDev: 'व्यजनम्', altSubjectIast: 'vyajanam', altSubjectEn: 'fan', present: false },
-  { containerId: 'tree', locativeDev: 'वृक्षे', locativeIast: 'vṛkṣe', locativeEn: 'on the tree', subjectId: 'obj-patram', subjectDev: 'पत्रम्', subjectIast: 'patram', subjectEn: 'leaf', altSubjectId: 'obj-phalam', altSubjectDev: 'फलम्', altSubjectIast: 'phalam', altSubjectEn: 'fruit', present: true },
-  { containerId: 'tree', locativeDev: 'वृक्षे', locativeIast: 'vṛkṣe', locativeEn: 'on the tree', subjectId: 'obj-phalam', subjectDev: 'फलम्', subjectIast: 'phalam', subjectEn: 'fruit', altSubjectId: 'obj-pushpam', altSubjectDev: 'पुष्पम्', altSubjectIast: 'puṣpam', altSubjectEn: 'flower', present: false },
-  { containerId: 'hand', locativeDev: 'हस्ते', locativeIast: 'haste', locativeEn: 'in the hand', subjectId: 'obj-kunchika', subjectDev: 'कुञ्चिका', subjectIast: 'kuñcikā', subjectEn: 'key', altSubjectId: 'obj-kankanam', altSubjectDev: 'कङ्कणम्', altSubjectIast: 'kaṅkaṇam', altSubjectEn: 'bangle', present: true },
-  { containerId: 'hand', locativeDev: 'हस्ते', locativeIast: 'haste', locativeEn: 'in the hand', subjectId: 'obj-chamasah', subjectDev: 'चमसः', subjectIast: 'camasaḥ', subjectEn: 'spoon', altSubjectId: 'obj-lekhani', altSubjectDev: 'लेखनी', altSubjectIast: 'lekhanī', altSubjectEn: 'pen', present: false },
-  { containerId: 'table', locativeDev: 'उत्पीठिकायां', locativeIast: 'utpīṭhikāyāṁ', locativeEn: 'on the table', subjectId: 'obj-ghati', subjectDev: 'घटी', subjectIast: 'ghaṭī', subjectEn: 'clock', altSubjectId: 'obj-darpana', altSubjectDev: 'दर्पणः', altSubjectIast: 'darpaṇaḥ', altSubjectEn: 'mirror', present: true },
-  { containerId: 'table', locativeDev: 'उत्पीठिकायां', locativeIast: 'utpīṭhikāyāṁ', locativeEn: 'on the table', subjectId: 'obj-chhatram', subjectDev: 'छत्रम्', subjectIast: 'chatram', subjectEn: 'umbrella', altSubjectId: 'obj-pustakam', altSubjectDev: 'पुस्तकम्', altSubjectIast: 'pustakam', altSubjectEn: 'book', present: false },
-  { containerId: 'room', locativeDev: 'प्रकोष्ठे', locativeIast: 'prakoṣṭhe', locativeEn: 'in the room', subjectId: 'obj-asanam', subjectDev: 'आसनम्', subjectIast: 'āsanam', subjectEn: 'chair', altSubjectId: 'obj-chitram', altSubjectDev: 'चित्रम्', altSubjectIast: 'citram', altSubjectEn: 'painting', present: true },
-  { containerId: 'room', locativeDev: 'प्रकोष्ठे', locativeIast: 'prakoṣṭhe', locativeEn: 'in the room', subjectId: 'female-balika', subjectDev: 'बालिका', subjectIast: 'bālikā', subjectEn: 'girl', altSubjectId: 'female-shikshika', altSubjectDev: 'शिक्षिका', altSubjectIast: 'śikṣikā', altSubjectEn: 'teacher', present: false },
-  { containerId: 'bag', locativeDev: 'स्यूते', locativeIast: 'syūte', locativeEn: 'in the bag', subjectId: 'obj-kandukam', subjectDev: 'कन्दुकम्', subjectIast: 'kandukam', subjectEn: 'ball', altSubjectId: 'obj-vastram', altSubjectDev: 'वस्त्रम्', altSubjectIast: 'vastram', altSubjectEn: 'cloth', present: true },
-  { containerId: 'bag', locativeDev: 'स्यूते', locativeIast: 'syūte', locativeEn: 'in the bag', subjectId: 'obj-darpana', subjectDev: 'दर्पणः', subjectIast: 'darpaṇaḥ', subjectEn: 'mirror', altSubjectId: 'obj-lekhani', altSubjectDev: 'लेखनी', altSubjectIast: 'lekhanī', altSubjectEn: 'pen', present: false },
-  { containerId: 'basket', locativeDev: 'करण्डे', locativeIast: 'karaṇḍe', locativeEn: 'in the basket', subjectId: 'obj-mala', subjectDev: 'माला', subjectIast: 'mālā', subjectEn: 'garland', altSubjectId: 'obj-patram', altSubjectDev: 'पत्रम्', altSubjectIast: 'patram', altSubjectEn: 'leaf', present: true },
-  { containerId: 'bowl', locativeDev: 'पात्रे', locativeIast: 'pātre', locativeEn: 'in the bowl', subjectId: 'obj-chamasah', subjectDev: 'चमसः', subjectIast: 'camasaḥ', subjectEn: 'spoon', altSubjectId: 'obj-jalam', altSubjectDev: 'जलम्', altSubjectIast: 'jalam', altSubjectEn: 'water', present: false },
-  { containerId: 'hand', locativeDev: 'हस्ते', locativeIast: 'haste', locativeEn: 'in the hand', subjectId: 'obj-dipah', subjectDev: 'दीपः', subjectIast: 'dīpaḥ', subjectEn: 'lamp', altSubjectId: 'obj-pushpam', altSubjectDev: 'पुष्पम्', altSubjectIast: 'puṣpam', altSubjectEn: 'flower', present: true },
+  // 15 familiar everyday objects + 10 cute animals/birds = 25 unique targets (13 अस्ति, 12 नास्ति)
+  // Direct pattern (<subj> अस्ति वा?) & simple अत्र pattern (अत्र <subj> अस्ति वा?) — NO locatives, NO dvivachana!
+  { useAtra: false, subjectId: 'obj-pustakam', subjectDev: 'पुस्तकम्', subjectIast: 'pustakam', subjectEn: 'book', altSubjectId: 'obj-lekhani', altSubjectDev: 'लेखनी', altSubjectIast: 'lekhanī', altSubjectEn: 'pen', present: true },
+  { useAtra: false, subjectId: 'obj-lekhani', subjectDev: 'लेखनी', subjectIast: 'lekhanī', subjectEn: 'pen', altSubjectId: 'obj-pustakam', altSubjectDev: 'पुस्तकम्', altSubjectIast: 'pustakam', altSubjectEn: 'book', present: false },
+  { useAtra: true, subjectId: 'obj-phalam', subjectDev: 'फलम्', subjectIast: 'phalam', subjectEn: 'fruit', altSubjectId: 'obj-pushpam', altSubjectDev: 'पुष्पम्', altSubjectIast: 'puṣpam', altSubjectEn: 'flower', present: true },
+  { useAtra: false, subjectId: 'obj-ghatah', subjectDev: 'घटः', subjectIast: 'ghaṭaḥ', subjectEn: 'pot', altSubjectId: 'obj-dipah', altSubjectDev: 'दीपः', altSubjectIast: 'dīpaḥ', altSubjectEn: 'lamp', present: false },
+  { useAtra: false, subjectId: 'obj-kandukam', subjectDev: 'कन्दुकः', subjectIast: 'kandukaḥ', subjectEn: 'ball', altSubjectId: 'obj-chakram', altSubjectDev: 'चक्रम्', altSubjectIast: 'cakram', altSubjectEn: 'wheel', present: true },
+  { useAtra: false, subjectId: 'ani-shunakah', subjectDev: 'शुनकः', subjectIast: 'śunakaḥ', subjectEn: 'dog', altSubjectId: 'ani-bidalah', altSubjectDev: 'बिडालः', altSubjectIast: 'biḍālaḥ', altSubjectEn: 'cat', present: true },
+  { useAtra: true, subjectId: 'ani-bidalah', subjectDev: 'बिडालः', subjectIast: 'biḍālaḥ', subjectEn: 'cat', altSubjectId: 'ani-shunakah', altSubjectDev: 'शुनकः', altSubjectIast: 'śunakaḥ', altSubjectEn: 'dog', present: false },
+  { useAtra: true, subjectId: 'obj-pushpam', subjectDev: 'पुष्पम्', subjectIast: 'puṣpam', subjectEn: 'flower', altSubjectId: 'obj-kamalam', altSubjectDev: 'कमलम्', altSubjectIast: 'kamalam', altSubjectEn: 'lotus', present: false },
+  { useAtra: false, subjectId: 'ani-gajah', subjectDev: 'गजः', subjectIast: 'gajaḥ', subjectEn: 'elephant', altSubjectId: 'ani-simhah', altSubjectDev: 'सिंहः', altSubjectIast: 'siṁhaḥ', altSubjectEn: 'lion', present: true },
+  { useAtra: false, subjectId: 'obj-dipah', subjectDev: 'दीपः', subjectIast: 'dīpaḥ', subjectEn: 'lamp', altSubjectId: 'obj-ghatah', altSubjectDev: 'घटः', altSubjectIast: 'ghaṭaḥ', altSubjectEn: 'pot', present: false },
+  { useAtra: true, subjectId: 'ani-dhenuh', subjectDev: 'धेनुः', subjectIast: 'dhenuḥ', subjectEn: 'cow', altSubjectId: 'ani-ashvah', altSubjectDev: 'अश्वः', altSubjectIast: 'aśvaḥ', altSubjectEn: 'horse', present: true },
+  { useAtra: false, subjectId: 'obj-chhatram', subjectDev: 'छत्रम्', subjectIast: 'chatram', subjectEn: 'umbrella', altSubjectId: 'obj-syutah', altSubjectDev: 'स्यूतः', altSubjectIast: 'syūtaḥ', altSubjectEn: 'bag', present: false },
+  { useAtra: false, subjectId: 'ani-mayurah', subjectDev: 'मयूरः', subjectIast: 'mayūraḥ', subjectEn: 'peacock', altSubjectId: 'ani-shukah', altSubjectDev: 'शुकः', altSubjectIast: 'śukaḥ', altSubjectEn: 'parrot', present: true },
+  { useAtra: true, subjectId: 'obj-chamasah', subjectDev: 'चमसः', subjectIast: 'camasaḥ', subjectEn: 'spoon', altSubjectId: 'obj-kunchika', altSubjectDev: 'कुञ्चिका', altSubjectIast: 'kuñcikā', altSubjectEn: 'key', present: true },
+  { useAtra: false, subjectId: 'ani-ashvah', subjectDev: 'अश्वः', subjectIast: 'aśvaḥ', subjectEn: 'horse', altSubjectId: 'ani-dhenuh', altSubjectDev: 'धेनुः', altSubjectIast: 'dhenuḥ', altSubjectEn: 'cow', present: false },
+  { useAtra: false, subjectId: 'obj-syutah', subjectDev: 'स्यूतः', subjectIast: 'syūtaḥ', subjectEn: 'bag', altSubjectId: 'obj-chhatram', altSubjectDev: 'छत्रम्', altSubjectIast: 'chatram', altSubjectEn: 'umbrella', present: false },
+  { useAtra: true, subjectId: 'ani-shashakah', subjectDev: 'शशकः', subjectIast: 'śaśakaḥ', subjectEn: 'rabbit', altSubjectId: 'ani-vanarah', altSubjectDev: 'वानरः', altSubjectIast: 'vānaraḥ', altSubjectEn: 'monkey', present: true },
+  { useAtra: false, subjectId: 'obj-ghati', subjectDev: 'घटी', subjectIast: 'ghaṭī', subjectEn: 'clock', altSubjectId: 'obj-darpana', altSubjectDev: 'दर्पणः', altSubjectIast: 'darpaṇaḥ', altSubjectEn: 'mirror', present: true },
+  { useAtra: false, subjectId: 'ani-simhah', subjectDev: 'सिंहः', subjectIast: 'siṁhaḥ', subjectEn: 'lion', altSubjectId: 'ani-gajah', altSubjectDev: 'गजः', altSubjectIast: 'gajaḥ', altSubjectEn: 'elephant', present: false },
+  { useAtra: true, subjectId: 'obj-naukah', subjectDev: 'नौका', subjectIast: 'naukā', subjectEn: 'boat', altSubjectId: 'obj-vimanam', altSubjectDev: 'विमानम्', altSubjectIast: 'vimānam', altSubjectEn: 'airplane', present: false },
+  { useAtra: false, subjectId: 'ani-shukah', subjectDev: 'शुकः', subjectIast: 'śukaḥ', subjectEn: 'parrot', altSubjectId: 'ani-mayurah', altSubjectDev: 'मयूरः', altSubjectIast: 'mayūraḥ', altSubjectEn: 'peacock', present: true },
+  { useAtra: false, subjectId: 'obj-darpana', subjectDev: 'दर्पणः', subjectIast: 'darpaṇaḥ', subjectEn: 'mirror', altSubjectId: 'obj-ghati', altSubjectDev: 'घटी', altSubjectIast: 'ghaṭī', altSubjectEn: 'clock', present: false },
+  { useAtra: true, subjectId: 'ani-vanarah', subjectDev: 'वानरः', subjectIast: 'vānaraḥ', subjectEn: 'monkey', altSubjectId: 'ani-shashakah', altSubjectDev: 'शशकः', altSubjectIast: 'śaśakaḥ', altSubjectEn: 'rabbit', present: true },
+  { useAtra: false, subjectId: 'obj-kamalam', subjectDev: 'कमलम्', subjectIast: 'kamalam', subjectEn: 'lotus', altSubjectId: 'obj-patram', altSubjectDev: 'पत्रम्', altSubjectIast: 'patram', altSubjectEn: 'leaf', present: false },
+  { useAtra: true, subjectId: 'obj-vrkshah', subjectDev: 'वृक्षः', subjectIast: 'vṛkṣaḥ', subjectEn: 'tree', altSubjectId: 'obj-griham', altSubjectDev: 'गृहम्', altSubjectIast: 'gṛham', altSubjectEn: 'house', present: true },
 ];
 
 function buildTopic32Questions(): AbhyasaQuestion[] {
   return PRESENCE_SEEDS_32.map((item, i) => {
     const qNum = i + 1;
-    const setting = BACKDROPS[i % BACKDROPS.length];
-    const presentSent = `${item.locativeDev} ${finalMSandhi(item.subjectDev, 'अस्ति।')}`;
-    const absentSent = `${item.locativeDev} ${finalMSandhi(item.subjectDev, 'नास्ति।')}`;
-    const altPresentSent = `${item.locativeDev} ${finalMSandhi(item.altSubjectDev, 'अस्ति।')}`;
-    const altAbsentSent = `${item.locativeDev} ${finalMSandhi(item.altSubjectDev, 'नास्ति।')}`;
+    const prefixDev = item.useAtra ? 'अत्र ' : '';
+    const prefixIast = item.useAtra ? 'atra ' : '';
+    const whereEn = item.useAtra ? ' here' : '';
+    const prox = item.useAtra ? ('near' as const) : undefined;
+    const setting = 'courtyard' as const;
+
+    const presentSent = `आम्, ${prefixDev}${finalMSandhi(item.subjectDev, 'अस्ति।')}`;
+    const absentSent = `न, ${prefixDev}${finalMSandhi(item.subjectDev, 'नास्ति।')}`;
+    const altPresentSent = `आम्, ${prefixDev}${finalMSandhi(item.altSubjectDev, 'अस्ति।')}`;
+    const altAbsentSent = `न, ${prefixDev}${finalMSandhi(item.altSubjectDev, 'नास्ति।')}`;
 
     const correctSent = item.present ? presentSent : absentSent;
     const oppositeSent = item.present ? absentSent : presentSent;
 
+    const qUrl = `/assets/abhyasa-l9/s-q-t32s-q-${qNum}.webp`;
+    const tag = item.useAtra ? 'here' : 'std';
+    const optUrl = (yes: boolean, subjId: string) =>
+      `/assets/abhyasa-l9/s-opt-${yes ? 'yes' : 'no'}-${tag}-${subjId}.webp`;
+
     const rawOptions: AbhyasaOption[] = [
       {
-        id: `t32-q${qNum}-a`,
+        id: `t32s-q${qNum}-a`,
         sentence: correctSent,
-        iast: `${item.locativeIast} ${item.subjectIast} ${item.present ? 'asti' : 'nāsti'}.`,
+        iast: `${item.present ? 'ām' : 'na'}, ${prefixIast}${item.subjectIast} ${item.present ? 'asti' : 'nāsti'}.`,
         englishHint: item.present
-          ? `There is a ${item.subjectEn} ${item.locativeEn}.`
-          : `There is no ${item.subjectEn} ${item.locativeEn}.`,
+          ? `Yes, the ${item.subjectEn} is${whereEn}.`
+          : `No, the ${item.subjectEn} is not${whereEn}.`,
         media: {
-          type: 'illustration',
+          type: 'image',
+          url: optUrl(item.present, item.subjectId),
           spatialMode: item.present ? 'presence-yes' : 'presence-no',
-          containerId: item.containerId,
+          proximity: prox,
           subjectId: item.subjectId,
           settingId: setting,
-          alt: `${item.subjectEn} ${item.present ? 'present' : 'absent'} ${item.locativeEn}`,
+          alt: `${item.subjectEn} ${item.present ? 'present' : 'absent'}${whereEn}`,
+          animatedClip: true,
         },
       },
       {
-        id: `t32-q${qNum}-b`,
+        id: `t32s-q${qNum}-b`,
         sentence: oppositeSent,
-        iast: `${item.locativeIast} ${item.subjectIast} ${item.present ? 'nāsti' : 'asti'}.`,
+        iast: `${item.present ? 'na' : 'ām'}, ${prefixIast}${item.subjectIast} ${item.present ? 'nāsti' : 'asti'}.`,
         englishHint: item.present
-          ? `There is no ${item.subjectEn} ${item.locativeEn}.`
-          : `There is a ${item.subjectEn} ${item.locativeEn}.`,
+          ? `No, the ${item.subjectEn} is not${whereEn}.`
+          : `Yes, the ${item.subjectEn} is${whereEn}.`,
         media: {
-          type: 'illustration',
+          type: 'image',
+          url: optUrl(!item.present, item.subjectId),
           spatialMode: item.present ? 'presence-no' : 'presence-yes',
-          containerId: item.containerId,
+          proximity: prox,
           subjectId: item.subjectId,
-          settingId: 'courtyard',
-          alt: `${item.subjectEn} ${item.present ? 'absent' : 'present'} ${item.locativeEn}`,
+          settingId: setting,
+          alt: `${item.subjectEn} ${item.present ? 'absent' : 'present'}${whereEn}`,
+          animatedClip: true,
         },
       },
       {
-        id: `t32-q${qNum}-c`,
+        id: `t32s-q${qNum}-c`,
         sentence: altPresentSent,
-        iast: `${item.locativeIast} ${item.altSubjectIast} asti.`,
-        englishHint: `There is a ${item.altSubjectEn} ${item.locativeEn}.`,
+        iast: `ām, ${prefixIast}${item.altSubjectIast} asti.`,
+        englishHint: `Yes, the ${item.altSubjectEn} is${whereEn}.`,
         media: {
-          type: 'illustration',
+          type: 'image',
+          url: optUrl(true, item.altSubjectId),
           spatialMode: 'presence-yes',
-          containerId: item.containerId,
+          proximity: prox,
           subjectId: item.altSubjectId,
-          settingId: 'garden',
-          alt: `${item.altSubjectEn} present ${item.locativeEn}`,
+          settingId: setting,
+          alt: `${item.altSubjectEn} present${whereEn}`,
+          animatedClip: true,
         },
       },
       {
-        id: `t32-q${qNum}-d`,
+        id: `t32s-q${qNum}-d`,
         sentence: altAbsentSent,
-        iast: `${item.locativeIast} ${item.altSubjectIast} nāsti.`,
-        englishHint: `There is no ${item.altSubjectEn} ${item.locativeEn}.`,
+        iast: `na, ${prefixIast}${item.altSubjectIast} nāsti.`,
+        englishHint: `No, the ${item.altSubjectEn} is not${whereEn}.`,
         media: {
-          type: 'illustration',
+          type: 'image',
+          url: optUrl(false, item.altSubjectId),
           spatialMode: 'presence-no',
-          containerId: item.containerId,
+          proximity: prox,
           subjectId: item.altSubjectId,
-          settingId: 'park',
-          alt: `${item.altSubjectEn} absent ${item.locativeEn}`,
+          settingId: setting,
+          alt: `${item.altSubjectEn} absent${whereEn}`,
+          animatedClip: true,
         },
       },
     ];
 
     const { options, correctIndex } = rotateOptions(rawOptions, i);
+    const questionSentence = `${prefixDev}${finalMSandhi(item.subjectDev, 'अस्ति वा?')}`;
     return {
-      id: `t32-q-${qNum}`,
+      id: `t32s-q-${qNum}`,
       order: qNum,
-      questionSentence: `${item.locativeDev} ${finalMSandhi(item.subjectDev, 'अस्ति वा?')}`,
-      questionIast: `${item.locativeIast} ${item.subjectIast} asti vā?`,
+      questionSentence,
+      questionIast: `${prefixIast}${item.subjectIast} asti vā?`,
       instructionEn: item.present
-        ? `Look closely: the ${item.subjectEn} IS there! Choose the matching "अस्ति" sentence.`
-        : `Look closely: the spot is EMPTY — no ${item.subjectEn}! Choose the matching "नास्ति" sentence.`,
-      audioText: `${item.locativeDev} ${finalMSandhi(item.subjectDev, 'अस्ति वा?')}`,
+        ? `Look! The ${item.subjectEn} IS${whereEn}. Choose the matching "आम् ... अस्ति" answer.`
+        : `Look! The ${item.subjectEn} is NOT${whereEn}. Choose the matching "न ... नास्ति" answer.`,
+      audioText: questionSentence,
       questionMedia: {
-        type: 'illustration',
+        type: 'image',
+        url: qUrl,
         spatialMode: item.present ? 'presence-yes' : 'presence-no',
-        containerId: item.containerId,
+        proximity: prox,
         subjectId: item.subjectId,
         settingId: setting,
-        alt: `Visual scene showing ${item.subjectEn} ${item.present ? 'present' : 'absent'} ${item.locativeEn}`,
-        animatedClip: i === 0,
+        alt: `Clear scene showing ${item.subjectEn} ${item.present ? 'present' : 'absent'}${whereEn}`,
+        animatedClip: true,
       },
       options,
       correctIndex,
       grammarNote: item.present
-        ? `अस्ति means "is present": "${correctSent}"`
-        : `नास्ति (न + अस्ति) means "is not present": "${correctSent}"`,
+        ? `अस्ति means "is": "${correctSent}"`
+        : `नास्ति means "is not": "${correctSent}"`,
     };
   });
 }
@@ -988,99 +1007,110 @@ function buildTopic32Questions(): AbhyasaQuestion[] {
 // SECTION 3.3: अत्र, तत्र, कुत्र, अन्यत्र, सर्वत्र (25 Location & Position Scenes)
 // =============================================================================
 
-interface LocTarget {
+interface LocSeed33 {
   id: string;
   dev: string;
   iast: string;
   en: string;
+  modeKey: 'location-here' | 'location-there' | 'location-where' | 'location-elsewhere' | 'location-everywhere';
+  setting: AbhyasaBackdropId;
 }
 
-const LOC_TARGETS_33: LocTarget[] = [
-  { id: 'obj-pustakam', dev: 'पुस्तकम्', iast: 'pustakam', en: 'book' },
-  { id: 'obj-griham', dev: 'गृहम्', iast: 'gṛham', en: 'house' },
-  { id: 'obj-kandukam', dev: 'कन्दुकम्', iast: 'kandukam', en: 'ball' },
-  { id: 'obj-chhatram', dev: 'छत्रम्', iast: 'chatram', en: 'umbrella' },
-  { id: 'obj-vayuh', dev: 'वायुः', iast: 'vāyuḥ', en: 'air' },
-  { id: 'obj-dipah', dev: 'दीपः', iast: 'dīpaḥ', en: 'lamp' },
-  { id: 'obj-mandiram', dev: 'मन्दिरम्', iast: 'mandiram', en: 'temple' },
-  { id: 'obj-lekhani', dev: 'लेखनी', iast: 'lekhanī', en: 'pen' },
-  { id: 'obj-syutah', dev: 'स्यूतः', iast: 'syūtaḥ', en: 'bag' },
-  { id: 'obj-akasha', dev: 'आकाशः', iast: 'ākāśaḥ', en: 'sky' },
-  { id: 'obj-ghati', dev: 'घटी', iast: 'ghaṭī', en: 'clock' },
-  { id: 'obj-vrkshah', dev: 'वृक्षः', iast: 'vṛkṣaḥ', en: 'tree' },
-  { id: 'obj-kunchika', dev: 'कुञ्चिका', iast: 'kuñcikā', en: 'key' },
-  { id: 'obj-upanetram', dev: 'उपनेत्रम्', iast: 'upanetram', en: 'eyeglasses' },
-  { id: 'obj-jalam', dev: 'जलम्', iast: 'jalam', en: 'water' },
-  { id: 'obj-phalam', dev: 'फलम्', iast: 'phalam', en: 'fruit' },
-  { id: 'obj-vahanam', dev: 'वाहनम्', iast: 'vāhanam', en: 'car' },
-  { id: 'obj-ghatah', dev: 'घटः', iast: 'ghaṭaḥ', en: 'pot' },
-  { id: 'obj-petika', dev: 'पेटिका', iast: 'peṭikā', en: 'box' },
-  { id: 'obj-suryah', dev: 'सूर्यः', iast: 'sūryaḥ', en: 'sunlight / sun' },
-  { id: 'obj-pushpam', dev: 'पुष्पम्', iast: 'puṣpam', en: 'flower' },
-  { id: 'obj-naukah', dev: 'नौका', iast: 'naukā', en: 'boat' },
-  { id: 'obj-chamasah', dev: 'चमसः', iast: 'camasaḥ', en: 'spoon' },
-  { id: 'obj-darpana', dev: 'दर्पणः', iast: 'darpaṇaḥ', en: 'mirror' },
-  { id: 'obj-patram', dev: 'पत्रम्', iast: 'patram', en: 'leaf' },
+const LOC_SEEDS_33: LocSeed33[] = [
+  // 18 familiar everyday objects/nature + 7 adorable animals = 25 unique targets
+  // Balanced: 6 अत्र, 6 तत्र, 5 कुत्र, 5 अन्यत्र, 3 सर्वत्र (all logically natural & child-true!)
+  { id: 'obj-pustakam', dev: 'पुस्तकम्', iast: 'pustakam', en: 'book', modeKey: 'location-here', setting: 'garden' },
+  { id: 'obj-griham', dev: 'गृहम्', iast: 'gṛham', en: 'house', modeKey: 'location-there', setting: 'courtyard' },
+  { id: 'obj-kandukam', dev: 'कन्दुकः', iast: 'kandukaḥ', en: 'ball', modeKey: 'location-where', setting: 'schoolyard' },
+  { id: 'obj-chhatram', dev: 'छत्रम्', iast: 'chatram', en: 'umbrella', modeKey: 'location-elsewhere', setting: 'village' },
+  { id: 'obj-vayuh', dev: 'वायुः', iast: 'vāyuḥ', en: 'air', modeKey: 'location-everywhere', setting: 'riverside' },
+  { id: 'ani-shunakah', dev: 'शुनकः', iast: 'śunakaḥ', en: 'dog', modeKey: 'location-here', setting: 'park' },
+  { id: 'obj-vrkshah', dev: 'वृक्षः', iast: 'vṛkṣaḥ', en: 'tree', modeKey: 'location-there', setting: 'garden' },
+  { id: 'obj-lekhani', dev: 'लेखनी', iast: 'lekhanī', en: 'pen', modeKey: 'location-where', setting: 'classroom' },
+  { id: 'obj-syutah', dev: 'स्यूतः', iast: 'syūtaḥ', en: 'bag', modeKey: 'location-elsewhere', setting: 'schoolyard' },
+  { id: 'obj-phalam', dev: 'फलम्', iast: 'phalam', en: 'fruit', modeKey: 'location-here', setting: 'market' },
+  { id: 'ani-dhenuh', dev: 'धेनुः', iast: 'dhenuḥ', en: 'cow', modeKey: 'location-there', setting: 'village' },
+  { id: 'obj-kunchika', dev: 'कुञ्चिका', iast: 'kuñcikā', en: 'key', modeKey: 'location-where', setting: 'courtyard' },
+  { id: 'ani-bidalah', dev: 'बिडालः', iast: 'biḍālaḥ', en: 'cat', modeKey: 'location-elsewhere', setting: 'park' },
+  { id: 'obj-dipah', dev: 'दीपः', iast: 'dīpaḥ', en: 'lamp', modeKey: 'location-here', setting: 'courtyard' },
+  { id: 'obj-akasha', dev: 'आकाशः', iast: 'ākāśaḥ', en: 'sky', modeKey: 'location-everywhere', setting: 'riverside' },
+  { id: 'ani-gajah', dev: 'गजः', iast: 'gajaḥ', en: 'elephant', modeKey: 'location-there', setting: 'village' },
+  { id: 'obj-ghatah', dev: 'घटः', iast: 'ghaṭaḥ', en: 'pot', modeKey: 'location-where', setting: 'market' },
+  { id: 'obj-ghati', dev: 'घटी', iast: 'ghaṭī', en: 'clock', modeKey: 'location-elsewhere', setting: 'classroom' },
+  { id: 'obj-pushpam', dev: 'पुष्पम्', iast: 'puṣpam', en: 'flower', modeKey: 'location-here', setting: 'garden' },
+  { id: 'obj-naukah', dev: 'नौका', iast: 'naukā', en: 'boat', modeKey: 'location-there', setting: 'riverside' },
+  { id: 'obj-chamasah', dev: 'चमसः', iast: 'camasaḥ', en: 'spoon', modeKey: 'location-where', setting: 'courtyard' },
+  { id: 'ani-mayurah', dev: 'मयूरः', iast: 'mayūraḥ', en: 'peacock', modeKey: 'location-elsewhere', setting: 'garden' },
+  { id: 'ani-shashakah', dev: 'शशकः', iast: 'śaśakaḥ', en: 'rabbit', modeKey: 'location-here', setting: 'park' },
+  { id: 'ani-ashvah', dev: 'अश्वः', iast: 'aśvaḥ', en: 'horse', modeKey: 'location-there', setting: 'schoolyard' },
+  { id: 'obj-prakashah', dev: 'प्रकाशः', iast: 'prakāśaḥ', en: 'light', modeKey: 'location-everywhere', setting: 'village' },
 ];
 
 const LOC_MODES_33 = [
-  { key: 'location-here' as const, word: 'अत्र', iast: 'atra', en: 'here', q: false },
-  { key: 'location-there' as const, word: 'तत्र', iast: 'tatra', en: 'there', q: false },
-  { key: 'location-where' as const, word: 'कुत्र', iast: 'kutra', en: 'where?', q: true },
-  { key: 'location-elsewhere' as const, word: 'अन्यत्र', iast: 'anyatra', en: 'elsewhere', q: false },
-  { key: 'location-everywhere' as const, word: 'सर्वत्र', iast: 'sarvatra', en: 'everywhere', q: false },
+  { key: 'location-here' as const, short: 'here', word: 'अत्र', iast: 'atra', en: 'here', q: false },
+  { key: 'location-there' as const, short: 'there', word: 'तत्र', iast: 'tatra', en: 'there', q: false },
+  { key: 'location-where' as const, short: 'where', word: 'कुत्र', iast: 'kutra', en: 'where?', q: true },
+  { key: 'location-elsewhere' as const, short: 'else', word: 'अन्यत्र', iast: 'anyatra', en: 'elsewhere', q: false },
+  { key: 'location-everywhere' as const, short: 'every', word: 'सर्वत्र', iast: 'sarvatra', en: 'everywhere', q: false },
 ];
 
 function buildTopic33Questions(): AbhyasaQuestion[] {
-  return LOC_TARGETS_33.map((target, i) => {
+  return LOC_SEEDS_33.map((target, i) => {
     const qNum = i + 1;
-    const setting = BACKDROPS[i % BACKDROPS.length];
-    const correctLoc = LOC_MODES_33[i % 5];
-    const distractors = LOC_MODES_33.filter((m) => m.key !== correctLoc.key).slice(0, 3);
+    const correctLoc = LOC_MODES_33.find((m) => m.key === target.modeKey)!;
+    // Choose natural distractors (avoid सर्वत्र distractors on regular toys so options stay realistic)
+    const pool =
+      correctLoc.key === 'location-everywhere'
+        ? LOC_MODES_33.filter((m) => m.key !== correctLoc.key).slice(0, 3)
+        : LOC_MODES_33.filter((m) => m.key !== correctLoc.key && m.key !== 'location-everywhere');
+    const distractors = pool.slice(0, 3);
 
     const makeSentence = (loc: (typeof LOC_MODES_33)[number]) => {
       const joined = finalMSandhi(target.dev, loc.word);
       return loc.q ? `${joined} अस्ति?` : `${joined} अस्ति।`;
     };
 
+    const qUrl = `/assets/abhyasa-l10/s-q-t33s-q-${qNum}.webp`;
     const rawOptions: AbhyasaOption[] = [correctLoc, ...distractors].map((loc, idx) => ({
-      id: `t33-q${qNum}-${String.fromCharCode(97 + idx)}`,
+      id: `t33s-q${qNum}-${String.fromCharCode(97 + idx)}`,
       sentence: makeSentence(loc),
       iast: `${target.iast} ${loc.iast} asti${loc.q ? '?' : '.'}`,
       englishHint: loc.q
         ? `Where is the ${target.en}?`
         : `The ${target.en} is ${loc.en}.`,
       media: {
-        type: 'illustration',
+        type: 'image',
+        url: `/assets/abhyasa-l10/s-opt-${loc.short}-${target.id}.webp`,
         spatialMode: loc.key,
         subjectId: target.id,
-        settingId: setting,
+        settingId: target.setting,
         alt: `Scene showing ${target.en} ${loc.en}`,
+        animatedClip: true,
       },
     }));
 
     const { options, correctIndex } = rotateOptions(rawOptions, i);
-    const questionSentence =
-      correctLoc.q
-        ? 'चित्रं दृष्ट्वा प्रश्नं चिनुत।'
-        : `${finalMSandhi(target.dev, 'कुत्र')} अस्ति?`;
+    const questionSentence = correctLoc.q
+      ? 'प्रश्नः कः?'
+      : `${finalMSandhi(target.dev, 'कुत्र')} अस्ति?`;
 
     return {
-      id: `t33-q-${qNum}`,
+      id: `t33s-q-${qNum}`,
       order: qNum,
       questionSentence,
-      questionIast: correctLoc.q
-        ? 'citraṁ dṛṣṭvā praśnaṁ cinuta.'
-        : `${target.iast} kutra asti?`,
-      instructionEn: `Look at where the ${target.en} is placed in the scene (${correctLoc.en}). Tap the matching location card.`,
+      questionIast: correctLoc.q ? 'praśnaḥ kaḥ?' : `${target.iast} kutra asti?`,
+      instructionEn: correctLoc.q
+        ? `The boy is looking for the ${target.en}. Pick the matching "कुत्र" question!`
+        : `Look at where the ${target.en} is (${correctLoc.en}). Choose the matching sentence!`,
       audioText: questionSentence,
       questionMedia: {
-        type: 'illustration',
+        type: 'image',
+        url: qUrl,
         spatialMode: correctLoc.key,
         subjectId: target.id,
-        settingId: setting,
-        alt: `Location diagram for ${target.en} (${correctLoc.en})`,
-        animatedClip: i === 0,
+        settingId: target.setting,
+        alt: `Clear scene showing ${target.en} (${correctLoc.en})`,
+        animatedClip: true,
       },
       options,
       correctIndex,
@@ -1093,350 +1123,406 @@ function buildTopic33Questions(): AbhyasaQuestion[] {
 // SECTION 3.4: तस्य, एतस्य, कस्य (25 Masculine/Neuter Genitive Scenes)
 // =============================================================================
 
-interface OwnerSeed {
-  id: string;
+interface PossSeed34 {
+  ownerId: string;
+  ownerEn: string;
+  subjectId: string;
   dev: string;
-  genDev: string;
-  genIast: string;
+  iast: string;
   en: string;
+  altId: string;
+  altDev: string;
+  altIast: string;
+  altEn: string;
+  mode: 'far' | 'near' | 'ask';
+  setting: AbhyasaBackdropId;
 }
 
-const MALE_OWNERS_34: OwnerSeed[] = [
-  { id: 'male-balakah', dev: 'बालकः', genDev: 'बालकस्य', genIast: 'bālakasya', en: 'boy' },
-  { id: 'male-shikshakah', dev: 'शिक्षकः', genDev: 'शिक्षकस्य', genIast: 'śikṣakasya', en: 'teacher' },
-  { id: 'male-vaidyah', dev: 'वैद्यः', genDev: 'वैद्यस्य', genIast: 'vaidyasya', en: 'doctor' },
-  { id: 'male-krishakah', dev: 'कृषकः', genDev: 'कृषकस्य', genIast: 'kṛṣakasya', en: 'farmer' },
-  { id: 'male-gayakah', dev: 'गायकः', genDev: 'गायकस्य', genIast: 'gāyakasya', en: 'singer' },
-  { id: 'male-lekhakah', dev: 'लेखकः', genDev: 'लेखकस्य', genIast: 'lekhakasya', en: 'writer' },
-  { id: 'male-chalakah', dev: 'चालकः', genDev: 'चालकस्य', genIast: 'cālakasya', en: 'driver' },
-  { id: 'male-pachakah', dev: 'पाचकः', genDev: 'पाचकस्य', genIast: 'pācakasya', en: 'chef' },
-  { id: 'male-chitrakarah', dev: 'चित्रकारः', genDev: 'चित्रकारस्य', genIast: 'citrakārasya', en: 'painter' },
-  { id: 'male-sainikah', dev: 'सैनिकः', genDev: 'सैनिकस्य', genIast: 'sainikasya', en: 'soldier' },
-  { id: 'male-arakshakah', dev: 'आरक्षकः', genDev: 'आरक्षकस्य', genIast: 'ārakṣakasya', en: 'police officer' },
-  { id: 'male-kridakah', dev: 'क्रीडकः', genDev: 'क्रीडकस्य', genIast: 'krīḍakasya', en: 'player' },
-  { id: 'male-vaijnanikah', dev: 'वैज्ञानिकः', genDev: 'वैज्ञानिकस्य', genIast: 'vaijñānikasya', en: 'scientist' },
+const POSS_SEEDS_34: PossSeed34[] = [
+  // 25 unique familiar everyday items paired naturally with male owners
+  // Balanced: 9 तस्य (far), 9 एतस्य (near), 7 कस्य (ask)
+  { ownerId: 'male-balakah', ownerEn: 'boy', subjectId: 'obj-pustakam', dev: 'पुस्तकम्', iast: 'pustakam', en: 'book', altId: 'obj-kandukam', altDev: 'कन्दुकः', altIast: 'kandukaḥ', altEn: 'ball', mode: 'far', setting: 'garden' },
+  { ownerId: 'male-shikshakah', ownerEn: 'teacher', subjectId: 'obj-lekhani', dev: 'लेखनी', iast: 'lekhanī', en: 'pen', altId: 'obj-pustakam', altDev: 'पुस्तकम्', altIast: 'pustakam', altEn: 'book', mode: 'near', setting: 'classroom' },
+  { ownerId: 'male-kridakah', ownerEn: 'player', subjectId: 'obj-kandukam', dev: 'कन्दुकः', iast: 'kandukaḥ', en: 'ball', altId: 'obj-chhatram', altDev: 'छत्रम्', altIast: 'chatram', altEn: 'umbrella', mode: 'ask', setting: 'schoolyard' },
+  { ownerId: 'male-krishakah', ownerEn: 'farmer', subjectId: 'obj-phalam', dev: 'फलम्', iast: 'phalam', en: 'fruit', altId: 'obj-ghatah', altDev: 'घटः', altIast: 'ghaṭaḥ', altEn: 'pot', mode: 'far', setting: 'village' },
+  { ownerId: 'male-balakah', ownerEn: 'boy', subjectId: 'obj-syutah', dev: 'स्यूतः', iast: 'syūtaḥ', en: 'bag', altId: 'obj-lekhani', altDev: 'लेखनी', altIast: 'lekhanī', altEn: 'pen', mode: 'near', setting: 'courtyard' },
+  { ownerId: 'male-vaidyah', ownerEn: 'doctor', subjectId: 'obj-chhatram', dev: 'छत्रम्', iast: 'chatram', en: 'umbrella', altId: 'obj-ghati', altDev: 'घटी', altIast: 'ghaṭī', altEn: 'clock', mode: 'ask', setting: 'park' },
+  { ownerId: 'male-chalakah', ownerEn: 'driver', subjectId: 'obj-vahanam', dev: 'वाहनम्', iast: 'vāhanam', en: 'car', altId: 'obj-kunchika', altDev: 'कुञ्चिका', altIast: 'kuñcikā', altEn: 'key', mode: 'far', setting: 'market' },
+  { ownerId: 'male-pachakah', ownerEn: 'chef', subjectId: 'obj-chamasah', dev: 'चमसः', iast: 'camasaḥ', en: 'spoon', altId: 'obj-phalam', altDev: 'फलम्', altIast: 'phalam', altEn: 'fruit', mode: 'near', setting: 'courtyard' },
+  { ownerId: 'male-arakshakah', ownerEn: 'police officer', subjectId: 'obj-kunchika', dev: 'कुञ्चिका', iast: 'kuñcikā', en: 'key', altId: 'obj-dipah', altDev: 'दीपः', altIast: 'dīpaḥ', altEn: 'lamp', mode: 'ask', setting: 'village' },
+  { ownerId: 'male-chitrakarah', ownerEn: 'painter', subjectId: 'obj-chitram', dev: 'चित्रम्', iast: 'citram', en: 'picture', altId: 'obj-pushpam', altDev: 'पुष्पम्', altIast: 'puṣpam', altEn: 'flower', mode: 'far', setting: 'classroom' },
+  { ownerId: 'male-gayakah', ownerEn: 'singer', subjectId: 'obj-mala', dev: 'माला', iast: 'mālā', en: 'garland', altId: 'obj-pushpam', altDev: 'पुष्पम्', altIast: 'puṣpam', altEn: 'flower', mode: 'near', setting: 'garden' },
+  { ownerId: 'male-shikshakah', ownerEn: 'teacher', subjectId: 'obj-ghati', dev: 'घटी', iast: 'ghaṭī', en: 'clock', altId: 'obj-syutah', altDev: 'स्यूतः', altIast: 'syūtaḥ', altEn: 'bag', mode: 'ask', setting: 'schoolyard' },
+  { ownerId: 'male-krishakah', ownerEn: 'farmer', subjectId: 'obj-ghatah', dev: 'घटः', iast: 'ghaṭaḥ', en: 'pot', altId: 'obj-phalam', altDev: 'फलम्', altIast: 'phalam', altEn: 'fruit', mode: 'far', setting: 'riverside' },
+  { ownerId: 'male-sainikah', ownerEn: 'soldier', subjectId: 'obj-dipah', dev: 'दीपः', iast: 'dīpaḥ', en: 'lamp', altId: 'obj-vastram', altDev: 'वस्त्रम्', altIast: 'vastram', altEn: 'cloth', mode: 'near', setting: 'courtyard' },
+  { ownerId: 'male-balakah', ownerEn: 'boy', subjectId: 'obj-naukah', dev: 'नौका', iast: 'naukā', en: 'boat', altId: 'obj-kandukam', altDev: 'कन्दुकः', altIast: 'kandukaḥ', altEn: 'ball', mode: 'ask', setting: 'riverside' },
+  { ownerId: 'male-lekhakah', ownerEn: 'writer', subjectId: 'obj-asanam', dev: 'आसनम्', iast: 'āsanam', en: 'chair', altId: 'obj-pustakam', altDev: 'पुस्तकम्', altIast: 'pustakam', altEn: 'book', mode: 'far', setting: 'classroom' },
+  { ownerId: 'male-chitrakarah', ownerEn: 'painter', subjectId: 'obj-pushpam', dev: 'पुष्पम्', iast: 'puṣpam', en: 'flower', altId: 'obj-kamalam', altDev: 'कमलम्', altIast: 'kamalam', altEn: 'lotus', mode: 'near', setting: 'park' },
+  { ownerId: 'male-chalakah', ownerEn: 'driver', subjectId: 'obj-chakram', dev: 'चक्रम्', iast: 'cakram', en: 'wheel', altId: 'obj-vahanam', altDev: 'वाहनम्', altIast: 'vāhanam', altEn: 'car', mode: 'ask', setting: 'market' },
+  { ownerId: 'male-kridakah', ownerEn: 'player', subjectId: 'obj-vastram', dev: 'वस्त्रम्', iast: 'vastram', en: 'cloth', altId: 'obj-kandukam', altDev: 'कन्दुकः', altIast: 'kandukaḥ', altEn: 'ball', mode: 'far', setting: 'park' },
+  { ownerId: 'male-vaijnanikah', ownerEn: 'scientist', subjectId: 'obj-vyajanam', dev: 'व्यजनम्', iast: 'vyajanam', en: 'fan', altId: 'obj-dipah', altDev: 'दीपः', altIast: 'dīpaḥ', altEn: 'lamp', mode: 'near', setting: 'classroom' },
+  { ownerId: 'male-gayakah', ownerEn: 'singer', subjectId: 'obj-kamalam', dev: 'कमलम्', iast: 'kamalam', en: 'lotus', altId: 'obj-mala', altDev: 'माला', altIast: 'mālā', altEn: 'garland', mode: 'ask', setting: 'riverside' },
+  { ownerId: 'male-vaidyah', ownerEn: 'doctor', subjectId: 'obj-griham', dev: 'गृहम्', iast: 'gṛham', en: 'house', altId: 'obj-chhatram', altDev: 'छत्रम्', altIast: 'chatram', altEn: 'umbrella', mode: 'far', setting: 'village' },
+  { ownerId: 'male-arakshakah', ownerEn: 'police officer', subjectId: 'obj-darpana', dev: 'दर्पणः', iast: 'darpaṇaḥ', en: 'mirror', altId: 'obj-ghati', altDev: 'घटी', altIast: 'ghaṭī', altEn: 'clock', mode: 'near', setting: 'courtyard' },
+  { ownerId: 'male-pachakah', ownerEn: 'chef', subjectId: 'obj-bhojanam', dev: 'भोजनम्', iast: 'bhojanam', en: 'food', altId: 'obj-chamasah', altDev: 'चमसः', altIast: 'camasaḥ', altEn: 'spoon', mode: 'far', setting: 'market' },
+  { ownerId: 'male-sainikah', ownerEn: 'soldier', subjectId: 'obj-jalam', dev: 'जलम्', iast: 'jalam', en: 'water', altId: 'obj-ghatah', altDev: 'घटः', altIast: 'ghaṭaḥ', altEn: 'pot', mode: 'near', setting: 'garden' },
 ];
 
-const OWNED_ITEMS_34 = EVERYDAY_OBJECTS.slice(0, 25);
-
 function buildTopic34Questions(): AbhyasaQuestion[] {
-  const questions: AbhyasaQuestion[] = [];
-  for (let i = 0; i < 25; i++) {
+  return POSS_SEEDS_34.map((s, i) => {
     const qNum = i + 1;
-    const owner = MALE_OWNERS_34[i % MALE_OWNERS_34.length];
-    const item = OWNED_ITEMS_34[i % OWNED_ITEMS_34.length];
-    const altItem = OWNED_ITEMS_34[(i + 5) % OWNED_ITEMS_34.length];
-    const setting = BACKDROPS[i % BACKDROPS.length];
-    const pattern = i % 3; // 0 = तस्य (far), 1 = एतस्य (near), 2 = कस्य (whose?)
+    const qId = `t34s-q-${qNum}`;
+    const qUrl = `/assets/abhyasa-l11/s-q-${qId}.webp`;
+    const optUrl = (kind: 'far' | 'near' | 'ask', subjId: string) =>
+      kind === 'ask'
+        ? `/assets/abhyasa-l11/s-opt-ask-${s.setting}-${subjId}.webp`
+        : `/assets/abhyasa-l11/s-opt-${kind}-${s.setting}-${s.ownerId}-${subjId}.webp`;
 
-    if (pattern === 0) {
-      const correctSent = `तस्य ${finalMSandhi(item.devanagari, 'अस्ति।')}`;
+    if (s.mode === 'far') {
+      const correctSent = `तस्य ${finalMSandhi(s.dev, 'अस्ति।')}`;
       const rawOptions: AbhyasaOption[] = [
         {
-          id: `t34-q${qNum}-a`,
+          id: `t34s-q${qNum}-a`,
           sentence: correctSent,
-          iast: `tasya ${item.iast} asti.`,
-          englishHint: `That is his (far) ${item.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'far', ownerId: owner.id, subjectId: item.id, settingId: setting, alt: `Distant ${owner.en} with ${item.english}` },
+          iast: `tasya ${s.iast} asti.`,
+          englishHint: `That is his (far) ${s.en}.`,
+          media: { type: 'image', url: optUrl('far', s.subjectId), spatialMode: 'possession', proximity: 'far', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Far ${s.ownerEn} with ${s.en}`, animatedClip: true },
         },
         {
-          id: `t34-q${qNum}-b`,
-          sentence: `एतस्य ${finalMSandhi(item.devanagari, 'अस्ति।')}`,
-          iast: `etasya ${item.iast} asti.`,
-          englishHint: `This is his (near) ${item.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'near', ownerId: owner.id, subjectId: item.id, settingId: 'courtyard', alt: `Nearby ${owner.en} with ${item.english}` },
+          id: `t34s-q${qNum}-b`,
+          sentence: `एतस्य ${finalMSandhi(s.dev, 'अस्ति।')}`,
+          iast: `etasya ${s.iast} asti.`,
+          englishHint: `This is his (near) ${s.en}.`,
+          media: { type: 'image', url: optUrl('near', s.subjectId), spatialMode: 'possession', proximity: 'near', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Nearby ${s.ownerEn} with ${s.en}`, animatedClip: true },
         },
         {
-          id: `t34-q${qNum}-c`,
-          sentence: `कस्य ${finalMSandhi(item.devanagari, 'अस्ति?')}`,
-          iast: `kasya ${item.iast} asti?`,
-          englishHint: `Whose ${item.english} is it?`,
-          media: { type: 'illustration', spatialMode: 'possession-ask', speakerRole: 'boy', subjectId: item.id, settingId: 'park', alt: `Question whose ${item.english}` },
+          id: `t34s-q${qNum}-c`,
+          sentence: `कस्य ${finalMSandhi(s.dev, 'अस्ति?')}`,
+          iast: `kasya ${s.iast} asti?`,
+          englishHint: `Whose ${s.en} is it?`,
+          media: { type: 'image', url: optUrl('ask', s.subjectId), spatialMode: 'possession-ask', speakerRole: 'boy', subjectId: s.subjectId, settingId: s.setting, alt: `Asking whose ${s.en}`, animatedClip: true },
         },
         {
-          id: `t34-q${qNum}-d`,
-          sentence: `तस्य ${finalMSandhi(altItem.devanagari, 'अस्ति।')}`,
-          iast: `tasya ${altItem.iast} asti.`,
-          englishHint: `That is his (far) ${altItem.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'far', ownerId: owner.id, subjectId: altItem.id, settingId: 'garden', alt: `Distant ${owner.en} with ${altItem.english}` },
+          id: `t34s-q${qNum}-d`,
+          sentence: `तस्य ${finalMSandhi(s.altDev, 'अस्ति।')}`,
+          iast: `tasya ${s.altIast} asti.`,
+          englishHint: `That is his (far) ${s.altEn}.`,
+          media: { type: 'image', url: optUrl('far', s.altId), spatialMode: 'possession', proximity: 'far', ownerId: s.ownerId, subjectId: s.altId, settingId: s.setting, alt: `Far ${s.ownerEn} with ${s.altEn}`, animatedClip: true },
         },
       ];
       const { options, correctIndex } = rotateOptions(rawOptions, i);
-      questions.push({
-        id: `t34-q-${qNum}`,
+      const qSent = `कस्य ${finalMSandhi(s.dev, 'अस्ति?')}`;
+      return {
+        id: qId,
         order: qNum,
-        questionSentence: `कस्य ${finalMSandhi(item.devanagari, 'अस्ति?')}`,
-        questionIast: `kasya ${item.iast} asti?`,
-        instructionEn: `The ${owner.en} is FAR away with his ${item.english}. Pick the matching "तस्य" sentence.`,
-        audioText: `कस्य ${finalMSandhi(item.devanagari, 'अस्ति?')}`,
-        questionMedia: { type: 'illustration', spatialMode: 'possession', proximity: 'far', ownerId: owner.id, subjectId: item.id, settingId: setting, alt: `Far ${owner.en} owning ${item.english}`, animatedClip: i === 0 },
+        questionSentence: qSent,
+        questionIast: `kasya ${s.iast} asti?`,
+        instructionEn: `The ${s.ownerEn} is FAR away with his ${s.en}. Pick the matching "तस्य" sentence.`,
+        audioText: qSent,
+        questionMedia: { type: 'image', url: qUrl, spatialMode: 'possession', proximity: 'far', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Far ${s.ownerEn} owning ${s.en}`, animatedClip: true },
         options,
         correctIndex,
-        grammarNote: `Use तस्य for a distant boy/man/neuter object ("his / its"): "${correctSent}"`,
-      });
-    } else if (pattern === 1) {
-      const correctSent = `एतस्य ${finalMSandhi(item.devanagari, 'अस्ति।')}`;
+        grammarNote: `तस्य means "his" (far away): "${correctSent}"`,
+      };
+    }
+
+    if (s.mode === 'near') {
+      const correctSent = `एतस्य ${finalMSandhi(s.dev, 'अस्ति।')}`;
       const rawOptions: AbhyasaOption[] = [
         {
-          id: `t34-q${qNum}-a`,
+          id: `t34s-q${qNum}-a`,
           sentence: correctSent,
-          iast: `etasya ${item.iast} asti.`,
-          englishHint: `This is his (nearby) ${item.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'near', ownerId: owner.id, subjectId: item.id, settingId: setting, alt: `Nearby ${owner.en} with ${item.english}` },
+          iast: `etasya ${s.iast} asti.`,
+          englishHint: `This is his (near) ${s.en}.`,
+          media: { type: 'image', url: optUrl('near', s.subjectId), spatialMode: 'possession', proximity: 'near', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Nearby ${s.ownerEn} with ${s.en}`, animatedClip: true },
         },
         {
-          id: `t34-q${qNum}-b`,
-          sentence: `तस्य ${finalMSandhi(item.devanagari, 'अस्ति।')}`,
-          iast: `tasya ${item.iast} asti.`,
-          englishHint: `That is his (distant) ${item.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'far', ownerId: owner.id, subjectId: item.id, settingId: 'village', alt: `Distant ${owner.en} with ${item.english}` },
+          id: `t34s-q${qNum}-b`,
+          sentence: `तस्य ${finalMSandhi(s.dev, 'अस्ति।')}`,
+          iast: `tasya ${s.iast} asti.`,
+          englishHint: `That is his (far) ${s.en}.`,
+          media: { type: 'image', url: optUrl('far', s.subjectId), spatialMode: 'possession', proximity: 'far', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Far ${s.ownerEn} with ${s.en}`, animatedClip: true },
         },
         {
-          id: `t34-q${qNum}-c`,
-          sentence: `कस्य ${finalMSandhi(item.devanagari, 'अस्ति?')}`,
-          iast: `kasya ${item.iast} asti?`,
-          englishHint: `Whose ${item.english} is it?`,
-          media: { type: 'illustration', spatialMode: 'possession-ask', speakerRole: 'boy', subjectId: item.id, settingId: 'schoolyard', alt: `Question whose ${item.english}` },
+          id: `t34s-q${qNum}-c`,
+          sentence: `कस्य ${finalMSandhi(s.dev, 'अस्ति?')}`,
+          iast: `kasya ${s.iast} asti?`,
+          englishHint: `Whose ${s.en} is it?`,
+          media: { type: 'image', url: optUrl('ask', s.subjectId), spatialMode: 'possession-ask', speakerRole: 'boy', subjectId: s.subjectId, settingId: s.setting, alt: `Asking whose ${s.en}`, animatedClip: true },
         },
         {
-          id: `t34-q${qNum}-d`,
-          sentence: `एतस्य ${finalMSandhi(altItem.devanagari, 'अस्ति।')}`,
-          iast: `etasya ${altItem.iast} asti.`,
-          englishHint: `This is his (nearby) ${altItem.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'near', ownerId: owner.id, subjectId: altItem.id, settingId: 'classroom', alt: `Nearby ${owner.en} with ${altItem.english}` },
+          id: `t34s-q${qNum}-d`,
+          sentence: `एतस्य ${finalMSandhi(s.altDev, 'अस्ति।')}`,
+          iast: `etasya ${s.altIast} asti.`,
+          englishHint: `This is his (near) ${s.altEn}.`,
+          media: { type: 'image', url: optUrl('near', s.altId), spatialMode: 'possession', proximity: 'near', ownerId: s.ownerId, subjectId: s.altId, settingId: s.setting, alt: `Nearby ${s.ownerEn} with ${s.altEn}`, animatedClip: true },
         },
       ];
       const { options, correctIndex } = rotateOptions(rawOptions, i + 1);
-      questions.push({
-        id: `t34-q-${qNum}`,
+      const qSent = `कस्य ${finalMSandhi(s.dev, 'अस्ति?')}`;
+      return {
+        id: qId,
         order: qNum,
-        questionSentence: `कस्य ${finalMSandhi(item.devanagari, 'अस्ति?')}`,
-        questionIast: `kasya ${item.iast} asti?`,
-        instructionEn: `The ${owner.en} is RIGHT HERE nearby with his ${item.english}. Pick the matching "एतस्य" sentence.`,
-        audioText: `कस्य ${finalMSandhi(item.devanagari, 'अस्ति?')}`,
-        questionMedia: { type: 'illustration', spatialMode: 'possession', proximity: 'near', ownerId: owner.id, subjectId: item.id, settingId: setting, alt: `Nearby ${owner.en} owning ${item.english}` },
+        questionSentence: qSent,
+        questionIast: `kasya ${s.iast} asti?`,
+        instructionEn: `The ${s.ownerEn} is RIGHT HERE nearby with his ${s.en}. Pick the matching "एतस्य" sentence.`,
+        audioText: qSent,
+        questionMedia: { type: 'image', url: qUrl, spatialMode: 'possession', proximity: 'near', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Nearby ${s.ownerEn} owning ${s.en}`, animatedClip: true },
         options,
         correctIndex,
-        grammarNote: `Use एतस्य for a nearby boy/man/neuter object ("this one's"): "${correctSent}"`,
-      });
-    } else {
-      const correctSent = `कस्य ${finalMSandhi(item.devanagari, 'अस्ति?')}`;
-      const rawOptions: AbhyasaOption[] = [
-        {
-          id: `t34-q${qNum}-a`,
-          sentence: correctSent,
-          iast: `kasya ${item.iast} asti?`,
-          englishHint: `Whose ${item.english} is this?`,
-          media: { type: 'illustration', spatialMode: 'possession-ask', speakerRole: 'boy', subjectId: item.id, settingId: setting, alt: `Asking whose ${item.english}` },
-        },
-        {
-          id: `t34-q${qNum}-b`,
-          sentence: `कस्य ${finalMSandhi(altItem.devanagari, 'अस्ति?')}`,
-          iast: `kasya ${altItem.iast} asti?`,
-          englishHint: `Whose ${altItem.english} is this?`,
-          media: { type: 'illustration', spatialMode: 'possession-ask', speakerRole: 'boy', subjectId: altItem.id, settingId: 'garden', alt: `Asking whose ${altItem.english}` },
-        },
-        {
-          id: `t34-q${qNum}-c`,
-          sentence: `तस्य ${finalMSandhi(item.devanagari, 'अस्ति।')}`,
-          iast: `tasya ${item.iast} asti.`,
-          englishHint: `That is his ${item.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'far', ownerId: owner.id, subjectId: item.id, settingId: 'courtyard', alt: `Distant ${owner.en} with ${item.english}` },
-        },
-        {
-          id: `t34-q${qNum}-d`,
-          sentence: `एतस्य ${finalMSandhi(item.devanagari, 'अस्ति।')}`,
-          iast: `etasya ${item.iast} asti.`,
-          englishHint: `This is his ${item.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'near', ownerId: owner.id, subjectId: item.id, settingId: 'park', alt: `Nearby ${owner.en} with ${item.english}` },
-        },
-      ];
-      const { options, correctIndex } = rotateOptions(rawOptions, i + 2);
-      questions.push({
-        id: `t34-q-${qNum}`,
-        order: qNum,
-        questionSentence: 'चित्रं दृष्ट्वा प्रश्नं चिनुत।',
-        questionIast: 'citraṁ dṛṣṭvā praśnaṁ cinuta.',
-        instructionEn: `We see a mystery "?" linked to a ${item.english}. Choose the matching "कस्य (whose?)" question.`,
-        audioText: 'चित्रं दृष्ट्वा प्रश्नं चिनुत।',
-        questionMedia: { type: 'illustration', spatialMode: 'possession-ask', speakerRole: 'boy', subjectId: item.id, settingId: setting, alt: `Mystery male owner asking whose ${item.english}` },
-        options,
-        correctIndex,
-        grammarNote: `Use कस्य ("whose?") when asking about a masculine or neuter owner: "${correctSent}"`,
-      });
+        grammarNote: `एतस्य means "his" (nearby): "${correctSent}"`,
+      };
     }
-  }
-  return questions;
+
+    // ask (कस्य)
+    const correctSent = `कस्य ${finalMSandhi(s.dev, 'अस्ति?')}`;
+    const rawOptions: AbhyasaOption[] = [
+      {
+        id: `t34s-q${qNum}-a`,
+        sentence: correctSent,
+        iast: `kasya ${s.iast} asti?`,
+        englishHint: `Whose ${s.en} is this?`,
+        media: { type: 'image', url: optUrl('ask', s.subjectId), spatialMode: 'possession-ask', speakerRole: 'boy', subjectId: s.subjectId, settingId: s.setting, alt: `Asking whose ${s.en}`, animatedClip: true },
+      },
+      {
+        id: `t34s-q${qNum}-b`,
+        sentence: `कस्य ${finalMSandhi(s.altDev, 'अस्ति?')}`,
+        iast: `kasya ${s.altIast} asti?`,
+        englishHint: `Whose ${s.altEn} is this?`,
+        media: { type: 'image', url: optUrl('ask', s.altId), spatialMode: 'possession-ask', speakerRole: 'boy', subjectId: s.altId, settingId: s.setting, alt: `Asking whose ${s.altEn}`, animatedClip: true },
+      },
+      {
+        id: `t34s-q${qNum}-c`,
+        sentence: `तस्य ${finalMSandhi(s.dev, 'अस्ति।')}`,
+        iast: `tasya ${s.iast} asti.`,
+        englishHint: `That is his (far) ${s.en}.`,
+        media: { type: 'image', url: optUrl('far', s.subjectId), spatialMode: 'possession', proximity: 'far', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Far ${s.ownerEn} with ${s.en}`, animatedClip: true },
+      },
+      {
+        id: `t34s-q${qNum}-d`,
+        sentence: `एतस्य ${finalMSandhi(s.dev, 'अस्ति।')}`,
+        iast: `etasya ${s.iast} asti.`,
+        englishHint: `This is his (near) ${s.en}.`,
+        media: { type: 'image', url: optUrl('near', s.subjectId), spatialMode: 'possession', proximity: 'near', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Nearby ${s.ownerEn} with ${s.en}`, animatedClip: true },
+      },
+    ];
+    const { options, correctIndex } = rotateOptions(rawOptions, i + 2);
+    return {
+      id: qId,
+      order: qNum,
+      questionSentence: 'प्रश्नः कः?',
+      questionIast: 'praśnaḥ kaḥ?',
+      instructionEn: `Pick the matching "कस्य" (whose?) question for the ${s.en}!`,
+      audioText: 'प्रश्नः कः?',
+      questionMedia: { type: 'image', url: qUrl, spatialMode: 'possession-ask', speakerRole: 'boy', subjectId: s.subjectId, settingId: s.setting, alt: `Mystery owner asking whose ${s.en}`, animatedClip: true },
+      options,
+      correctIndex,
+      grammarNote: `कस्य means "whose?": "${correctSent}"`,
+    };
+  });
 }
 
 // =============================================================================
 // SECTION 3.5: तस्याः, एतस्याः, कस्याः (25 Feminine Genitive Scenes)
 // =============================================================================
 
-const FEMALE_OWNERS_35: OwnerSeed[] = [
-  { id: 'female-balika', dev: 'बालिका', genDev: 'बालिकायाः', genIast: 'bālikāyāḥ', en: 'girl' },
-  { id: 'female-shikshika', dev: 'शिक्षिका', genDev: 'शिक्षिकायाः', genIast: 'śikṣikāyāḥ', en: 'teacher' },
-  { id: 'female-vaidya', dev: 'वैद्या', genDev: 'वैद्यायाः', genIast: 'vaidyāyāḥ', en: 'doctor' },
-  { id: 'female-gayika', dev: 'गायिका', genDev: 'गायिकायाः', genIast: 'gāyikāyāḥ', en: 'singer' },
-  { id: 'female-nartaki', dev: 'नर्तकी', genDev: 'नर्तक्याः', genIast: 'nartakyāḥ', en: 'dancer' },
-  { id: 'female-chhatra', dev: 'छात्रा', genDev: 'छात्रायाः', genIast: 'chātrāyāḥ', en: 'student' },
-  { id: 'female-lekhika', dev: 'लेखिका', genDev: 'लेखिकायाः', genIast: 'lekhikāyāḥ', en: 'writer' },
-  { id: 'female-pachika', dev: 'पाचिका', genDev: 'पाचिकायाः', genIast: 'pācikāyāḥ', en: 'chef' },
-  { id: 'female-rajni', dev: 'राज्ञी', genDev: 'राज्ञ्याः', genIast: 'rājñyāḥ', en: 'queen' },
-  { id: 'female-sakhi', dev: 'सखी', genDev: 'सख्याः', genIast: 'sakhyāḥ', en: 'friend' },
-  { id: 'female-bhagini', dev: 'भगिनी', genDev: 'भगिन्याः', genIast: 'bhaginyāḥ', en: 'sister' },
-  { id: 'female-pitamahi', dev: 'पितामही', genDev: 'पितामह्याः', genIast: 'pitāmahyāḥ', en: 'grandmother' },
-  { id: 'female-malini', dev: 'मालिनी', genDev: 'मालिन्याः', genIast: 'mālinyāḥ', en: 'gardener' },
+interface PossSeed35 {
+  ownerId: string;
+  ownerEn: string;
+  subjectId: string;
+  dev: string;
+  iast: string;
+  en: string;
+  altId: string;
+  altDev: string;
+  altIast: string;
+  altEn: string;
+  mode: 'far' | 'near' | 'ask';
+  setting: AbhyasaBackdropId;
+}
+
+const POSS_SEEDS_35: PossSeed35[] = [
+  // 25 unique familiar everyday items paired naturally with female owners
+  // Balanced: 9 तस्याः (far), 9 एतस्याः (near), 7 कस्याः (ask)
+  { ownerId: 'female-balika', ownerEn: 'girl', subjectId: 'obj-pustakam', dev: 'पुस्तकम्', iast: 'pustakam', en: 'book', altId: 'obj-kandukam', altDev: 'कन्दुकः', altIast: 'kandukaḥ', altEn: 'ball', mode: 'far', setting: 'garden' },
+  { ownerId: 'female-shikshika', ownerEn: 'teacher', subjectId: 'obj-lekhani', dev: 'लेखनी', iast: 'lekhanī', en: 'pen', altId: 'obj-pustakam', altDev: 'पुस्तकम्', altIast: 'pustakam', altEn: 'book', mode: 'near', setting: 'classroom' },
+  { ownerId: 'female-chhatra', ownerEn: 'student', subjectId: 'obj-syutah', dev: 'स्यूतः', iast: 'syūtaḥ', en: 'bag', altId: 'obj-lekhani', altDev: 'लेखनी', altIast: 'lekhanī', altEn: 'pen', mode: 'ask', setting: 'schoolyard' },
+  { ownerId: 'female-pachika', ownerEn: 'chef', subjectId: 'obj-chamasah', dev: 'चमसः', iast: 'camasaḥ', en: 'spoon', altId: 'obj-bhojanam', altDev: 'भोजनम्', altIast: 'bhojanam', altEn: 'food', mode: 'far', setting: 'courtyard' },
+  { ownerId: 'female-malini', ownerEn: 'gardener', subjectId: 'obj-pushpam', dev: 'पुष्पम्', iast: 'puṣpam', en: 'flower', altId: 'obj-kamalam', altDev: 'कमलम्', altIast: 'kamalam', altEn: 'lotus', mode: 'near', setting: 'garden' },
+  { ownerId: 'female-sakhi', ownerEn: 'friend', subjectId: 'obj-kandukam', dev: 'कन्दुकः', iast: 'kandukaḥ', en: 'ball', altId: 'obj-chhatram', altDev: 'छत्रम्', altIast: 'chatram', altEn: 'umbrella', mode: 'ask', setting: 'park' },
+  { ownerId: 'female-vaidya', ownerEn: 'doctor', subjectId: 'obj-chhatram', dev: 'छत्रम्', iast: 'chatram', en: 'umbrella', altId: 'obj-ghati', altDev: 'घटी', altIast: 'ghaṭī', altEn: 'clock', mode: 'far', setting: 'village' },
+  { ownerId: 'female-gayika', ownerEn: 'singer', subjectId: 'obj-mala', dev: 'माला', iast: 'mālā', en: 'garland', altId: 'obj-pushpam', altDev: 'पुष्पम्', altIast: 'puṣpam', altEn: 'flower', mode: 'near', setting: 'courtyard' },
+  { ownerId: 'female-mata', ownerEn: 'mother', subjectId: 'obj-kunchika', dev: 'कुञ्चिका', iast: 'kuñcikā', en: 'key', altId: 'obj-dipah', altDev: 'दीपः', altIast: 'dīpaḥ', altEn: 'lamp', mode: 'ask', setting: 'market' },
+  { ownerId: 'female-chitrakartri', ownerEn: 'painter', subjectId: 'obj-chitram', dev: 'चित्रम्', iast: 'citram', en: 'picture', altId: 'obj-pushpam', altDev: 'पुष्पम्', altIast: 'puṣpam', altEn: 'flower', mode: 'far', setting: 'classroom' },
+  { ownerId: 'female-nartaki', ownerEn: 'dancer', subjectId: 'obj-vastram', dev: 'वस्त्रम्', iast: 'vastram', en: 'cloth', altId: 'obj-mala', altDev: 'माला', altIast: 'mālā', altEn: 'garland', mode: 'near', setting: 'schoolyard' },
+  { ownerId: 'female-pitamahi', ownerEn: 'grandmother', subjectId: 'obj-ghati', dev: 'घटी', iast: 'ghaṭī', en: 'clock', altId: 'obj-dipah', altDev: 'दीपः', altIast: 'dīpaḥ', altEn: 'lamp', mode: 'ask', setting: 'courtyard' },
+  { ownerId: 'female-bhagini', ownerEn: 'sister', subjectId: 'obj-darpana', dev: 'दर्पणः', iast: 'darpaṇaḥ', en: 'mirror', altId: 'obj-vastram', altDev: 'वस्त्रम्', altIast: 'vastram', altEn: 'cloth', mode: 'far', setting: 'village' },
+  { ownerId: 'female-lekhika', ownerEn: 'writer', subjectId: 'obj-asanam', dev: 'आसनम्', iast: 'āsanam', en: 'chair', altId: 'obj-pustakam', altDev: 'पुस्तकम्', altIast: 'pustakam', altEn: 'book', mode: 'near', setting: 'classroom' },
+  { ownerId: 'female-rajni', ownerEn: 'queen', subjectId: 'obj-vahanam', dev: 'वाहनम्', iast: 'vāhanam', en: 'car', altId: 'obj-griham', altDev: 'गृहम्', altIast: 'gṛham', altEn: 'house', mode: 'ask', setting: 'market' },
+  { ownerId: 'female-mata', ownerEn: 'mother', subjectId: 'obj-bhojanam', dev: 'भोजनम्', iast: 'bhojanam', en: 'food', altId: 'obj-phalam', altDev: 'फलम्', altIast: 'phalam', altEn: 'fruit', mode: 'far', setting: 'courtyard' },
+  { ownerId: 'female-pachika', ownerEn: 'chef', subjectId: 'obj-jalam', dev: 'जलम्', iast: 'jalam', en: 'water', altId: 'obj-ghatah', altDev: 'घटः', altIast: 'ghaṭaḥ', altEn: 'pot', mode: 'near', setting: 'market' },
+  { ownerId: 'female-balika', ownerEn: 'girl', subjectId: 'obj-phalam', dev: 'फलम्', iast: 'phalam', en: 'fruit', altId: 'obj-bhojanam', altDev: 'भोजनम्', altIast: 'bhojanam', altEn: 'food', mode: 'ask', setting: 'garden' },
+  { ownerId: 'female-sevika', ownerEn: 'helper', subjectId: 'obj-ghatah', dev: 'घटः', iast: 'ghaṭaḥ', en: 'pot', altId: 'obj-jalam', altDev: 'जलम्', altIast: 'jalam', altEn: 'water', mode: 'far', setting: 'riverside' },
+  { ownerId: 'female-pitamahi', ownerEn: 'grandmother', subjectId: 'obj-dipah', dev: 'दीपः', iast: 'dīpaḥ', en: 'lamp', altId: 'obj-mala', altDev: 'माला', altIast: 'mālā', altEn: 'garland', mode: 'near', setting: 'village' },
+  { ownerId: 'female-sakhi', ownerEn: 'friend', subjectId: 'obj-naukah', dev: 'नौका', iast: 'naukā', en: 'boat', altId: 'obj-kandukam', altDev: 'कन्दुकः', altIast: 'kandukaḥ', altEn: 'ball', mode: 'ask', setting: 'riverside' },
+  { ownerId: 'female-adhyapika', ownerEn: 'teacher', subjectId: 'obj-vyajanam', dev: 'व्यजनम्', iast: 'vyajanam', en: 'fan', altId: 'obj-asanam', altDev: 'आसनम्', altIast: 'āsanam', altEn: 'chair', mode: 'far', setting: 'classroom' },
+  { ownerId: 'female-malini', ownerEn: 'gardener', subjectId: 'obj-kamalam', dev: 'कमलम्', iast: 'kamalam', en: 'lotus', altId: 'obj-pushpam', altDev: 'पुष्पम्', altIast: 'puṣpam', altEn: 'flower', mode: 'near', setting: 'riverside' },
+  { ownerId: 'female-rajni', ownerEn: 'queen', subjectId: 'obj-griham', dev: 'गृहम्', iast: 'gṛham', en: 'house', altId: 'obj-vahanam', altDev: 'वाहनम्', altIast: 'vāhanam', altEn: 'car', mode: 'far', setting: 'park' },
+  { ownerId: 'female-malini', ownerEn: 'gardener', subjectId: 'obj-patram', dev: 'पत्रम्', iast: 'patram', en: 'leaf', altId: 'obj-pushpam', altDev: 'पुष्पम्', altIast: 'puṣpam', altEn: 'flower', mode: 'near', setting: 'garden' },
 ];
 
 function buildTopic35Questions(): AbhyasaQuestion[] {
-  const questions: AbhyasaQuestion[] = [];
-  for (let i = 0; i < 25; i++) {
+  return POSS_SEEDS_35.map((s, i) => {
     const qNum = i + 1;
-    const owner = FEMALE_OWNERS_35[i % FEMALE_OWNERS_35.length];
-    const item = OWNED_ITEMS_34[(i + 7) % OWNED_ITEMS_34.length];
-    const altItem = OWNED_ITEMS_34[(i + 12) % OWNED_ITEMS_34.length];
-    const setting = BACKDROPS[i % BACKDROPS.length];
-    const pattern = i % 3; // 0 = तस्याः (far), 1 = एतस्याः (near), 2 = कस्याः (whose?)
+    const qId = `t35s-q-${qNum}`;
+    const qUrl = `/assets/abhyasa-l12/s-q-${qId}.webp`;
+    const optUrl = (kind: 'far' | 'near' | 'ask', subjId: string) =>
+      kind === 'ask'
+        ? `/assets/abhyasa-l12/s-opt-ask-${s.setting}-${subjId}.webp`
+        : `/assets/abhyasa-l12/s-opt-${kind}-${s.setting}-${s.ownerId}-${subjId}.webp`;
 
-    if (pattern === 0) {
-      const correctSent = `तस्याः ${finalMSandhi(item.devanagari, 'अस्ति।')}`;
+    if (s.mode === 'far') {
+      const correctSent = `तस्याः ${finalMSandhi(s.dev, 'अस्ति।')}`;
       const rawOptions: AbhyasaOption[] = [
         {
-          id: `t35-q${qNum}-a`,
+          id: `t35s-q${qNum}-a`,
           sentence: correctSent,
-          iast: `tasyāḥ ${item.iast} asti.`,
-          englishHint: `That is her (far) ${item.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'far', ownerId: owner.id, subjectId: item.id, settingId: setting, alt: `Distant female ${owner.en} with ${item.english}` },
+          iast: `tasyāḥ ${s.iast} asti.`,
+          englishHint: `That is her (far) ${s.en}.`,
+          media: { type: 'image', url: optUrl('far', s.subjectId), spatialMode: 'possession', proximity: 'far', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Far ${s.ownerEn} with ${s.en}`, animatedClip: true },
         },
         {
-          id: `t35-q${qNum}-b`,
-          sentence: `एतस्याः ${finalMSandhi(item.devanagari, 'अस्ति।')}`,
-          iast: `etasyāḥ ${item.iast} asti.`,
-          englishHint: `This is her (nearby) ${item.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'near', ownerId: owner.id, subjectId: item.id, settingId: 'courtyard', alt: `Nearby female ${owner.en} with ${item.english}` },
+          id: `t35s-q${qNum}-b`,
+          sentence: `एतस्याः ${finalMSandhi(s.dev, 'अस्ति।')}`,
+          iast: `etasyāḥ ${s.iast} asti.`,
+          englishHint: `This is her (near) ${s.en}.`,
+          media: { type: 'image', url: optUrl('near', s.subjectId), spatialMode: 'possession', proximity: 'near', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Nearby ${s.ownerEn} with ${s.en}`, animatedClip: true },
         },
         {
-          id: `t35-q${qNum}-c`,
-          sentence: `कस्याः ${finalMSandhi(item.devanagari, 'अस्ति?')}`,
-          iast: `kasyāḥ ${item.iast} asti?`,
-          englishHint: `Whose (female) ${item.english} is it?`,
-          media: { type: 'illustration', spatialMode: 'possession-ask', speakerRole: 'girl', subjectId: item.id, settingId: 'garden', alt: `Asking whose female ${item.english}` },
+          id: `t35s-q${qNum}-c`,
+          sentence: `कस्याः ${finalMSandhi(s.dev, 'अस्ति?')}`,
+          iast: `kasyāḥ ${s.iast} asti?`,
+          englishHint: `Whose ${s.en} is it?`,
+          media: { type: 'image', url: optUrl('ask', s.subjectId), spatialMode: 'possession-ask', speakerRole: 'girl', subjectId: s.subjectId, settingId: s.setting, alt: `Asking whose ${s.en}`, animatedClip: true },
         },
         {
-          id: `t35-q${qNum}-d`,
-          sentence: `तस्याः ${finalMSandhi(altItem.devanagari, 'अस्ति।')}`,
-          iast: `tasyāḥ ${altItem.iast} asti.`,
-          englishHint: `That is her (far) ${altItem.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'far', ownerId: owner.id, subjectId: altItem.id, settingId: 'park', alt: `Distant female ${owner.en} with ${altItem.english}` },
+          id: `t35s-q${qNum}-d`,
+          sentence: `तस्याः ${finalMSandhi(s.altDev, 'अस्ति।')}`,
+          iast: `tasyāḥ ${s.altIast} asti.`,
+          englishHint: `That is her (far) ${s.altEn}.`,
+          media: { type: 'image', url: optUrl('far', s.altId), spatialMode: 'possession', proximity: 'far', ownerId: s.ownerId, subjectId: s.altId, settingId: s.setting, alt: `Far ${s.ownerEn} with ${s.altEn}`, animatedClip: true },
         },
       ];
       const { options, correctIndex } = rotateOptions(rawOptions, i);
-      questions.push({
-        id: `t35-q-${qNum}`,
+      const qSent = `कस्याः ${finalMSandhi(s.dev, 'अस्ति?')}`;
+      return {
+        id: qId,
         order: qNum,
-        questionSentence: `कस्याः ${finalMSandhi(item.devanagari, 'अस्ति?')}`,
-        questionIast: `kasyāḥ ${item.iast} asti?`,
-        instructionEn: `The ${owner.en} is FAR away with her ${item.english}. Pick the matching "तस्याः" sentence.`,
-        audioText: `कस्याः ${finalMSandhi(item.devanagari, 'अस्ति?')}`,
-        questionMedia: { type: 'illustration', spatialMode: 'possession', proximity: 'far', ownerId: owner.id, subjectId: item.id, settingId: setting, alt: `Far ${owner.en} owning ${item.english}`, animatedClip: i === 0 },
+        questionSentence: qSent,
+        questionIast: `kasyāḥ ${s.iast} asti?`,
+        instructionEn: `The ${s.ownerEn} is FAR away with her ${s.en}. Pick the matching "तस्याः" sentence.`,
+        audioText: qSent,
+        questionMedia: { type: 'image', url: qUrl, spatialMode: 'possession', proximity: 'far', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Far ${s.ownerEn} owning ${s.en}`, animatedClip: true },
         options,
         correctIndex,
-        grammarNote: `Use तस्याः ("her") for a distant girl or woman: "${correctSent}"`,
-      });
-    } else if (pattern === 1) {
-      const correctSent = `एतस्याः ${finalMSandhi(item.devanagari, 'अस्ति।')}`;
+        grammarNote: `तस्याः means "her" (far away): "${correctSent}"`,
+      };
+    }
+
+    if (s.mode === 'near') {
+      const correctSent = `एतस्याः ${finalMSandhi(s.dev, 'अस्ति।')}`;
       const rawOptions: AbhyasaOption[] = [
         {
-          id: `t35-q${qNum}-a`,
+          id: `t35s-q${qNum}-a`,
           sentence: correctSent,
-          iast: `etasyāḥ ${item.iast} asti.`,
-          englishHint: `This is her (nearby) ${item.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'near', ownerId: owner.id, subjectId: item.id, settingId: setting, alt: `Nearby ${owner.en} with ${item.english}` },
+          iast: `etasyāḥ ${s.iast} asti.`,
+          englishHint: `This is her (near) ${s.en}.`,
+          media: { type: 'image', url: optUrl('near', s.subjectId), spatialMode: 'possession', proximity: 'near', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Nearby ${s.ownerEn} with ${s.en}`, animatedClip: true },
         },
         {
-          id: `t35-q${qNum}-b`,
-          sentence: `तस्याः ${finalMSandhi(item.devanagari, 'अस्ति।')}`,
-          iast: `tasyāḥ ${item.iast} asti.`,
-          englishHint: `That is her (far) ${item.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'far', ownerId: owner.id, subjectId: item.id, settingId: 'village', alt: `Far ${owner.en} with ${item.english}` },
+          id: `t35s-q${qNum}-b`,
+          sentence: `तस्याः ${finalMSandhi(s.dev, 'अस्ति।')}`,
+          iast: `tasyāḥ ${s.iast} asti.`,
+          englishHint: `That is her (far) ${s.en}.`,
+          media: { type: 'image', url: optUrl('far', s.subjectId), spatialMode: 'possession', proximity: 'far', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Far ${s.ownerEn} with ${s.en}`, animatedClip: true },
         },
         {
-          id: `t35-q${qNum}-c`,
-          sentence: `कस्याः ${finalMSandhi(item.devanagari, 'अस्ति?')}`,
-          iast: `kasyāḥ ${item.iast} asti?`,
-          englishHint: `Whose (female) ${item.english} is it?`,
-          media: { type: 'illustration', spatialMode: 'possession-ask', speakerRole: 'girl', subjectId: item.id, settingId: 'classroom', alt: `Asking whose female ${item.english}` },
+          id: `t35s-q${qNum}-c`,
+          sentence: `कस्याः ${finalMSandhi(s.dev, 'अस्ति?')}`,
+          iast: `kasyāḥ ${s.iast} asti?`,
+          englishHint: `Whose ${s.en} is it?`,
+          media: { type: 'image', url: optUrl('ask', s.subjectId), spatialMode: 'possession-ask', speakerRole: 'girl', subjectId: s.subjectId, settingId: s.setting, alt: `Asking whose ${s.en}`, animatedClip: true },
         },
         {
-          id: `t35-q${qNum}-d`,
-          sentence: `एतस्याः ${finalMSandhi(altItem.devanagari, 'अस्ति।')}`,
-          iast: `etasyāḥ ${altItem.iast} asti.`,
-          englishHint: `This is her (nearby) ${altItem.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'near', ownerId: owner.id, subjectId: altItem.id, settingId: 'schoolyard', alt: `Nearby ${owner.en} with ${altItem.english}` },
+          id: `t35s-q${qNum}-d`,
+          sentence: `एतस्याः ${finalMSandhi(s.altDev, 'अस्ति।')}`,
+          iast: `etasyāḥ ${s.altIast} asti.`,
+          englishHint: `This is her (near) ${s.altEn}.`,
+          media: { type: 'image', url: optUrl('near', s.altId), spatialMode: 'possession', proximity: 'near', ownerId: s.ownerId, subjectId: s.altId, settingId: s.setting, alt: `Nearby ${s.ownerEn} with ${s.altEn}`, animatedClip: true },
         },
       ];
       const { options, correctIndex } = rotateOptions(rawOptions, i + 1);
-      questions.push({
-        id: `t35-q-${qNum}`,
+      const qSent = `कस्याः ${finalMSandhi(s.dev, 'अस्ति?')}`;
+      return {
+        id: qId,
         order: qNum,
-        questionSentence: `कस्याः ${finalMSandhi(item.devanagari, 'अस्ति?')}`,
-        questionIast: `kasyāḥ ${item.iast} asti?`,
-        instructionEn: `The ${owner.en} is RIGHT HERE nearby with her ${item.english}. Pick the matching "एतस्याः" sentence.`,
-        audioText: `कस्याः ${finalMSandhi(item.devanagari, 'अस्ति?')}`,
-        questionMedia: { type: 'illustration', spatialMode: 'possession', proximity: 'near', ownerId: owner.id, subjectId: item.id, settingId: setting, alt: `Nearby ${owner.en} owning ${item.english}` },
+        questionSentence: qSent,
+        questionIast: `kasyāḥ ${s.iast} asti?`,
+        instructionEn: `The ${s.ownerEn} is RIGHT HERE nearby with her ${s.en}. Pick the matching "एतस्याः" sentence.`,
+        audioText: qSent,
+        questionMedia: { type: 'image', url: qUrl, spatialMode: 'possession', proximity: 'near', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Nearby ${s.ownerEn} owning ${s.en}`, animatedClip: true },
         options,
         correctIndex,
-        grammarNote: `Use एतस्याः ("this girl's / this woman's") when she is nearby: "${correctSent}"`,
-      });
-    } else {
-      const correctSent = `कस्याः ${finalMSandhi(item.devanagari, 'अस्ति?')}`;
-      const rawOptions: AbhyasaOption[] = [
-        {
-          id: `t35-q${qNum}-a`,
-          sentence: correctSent,
-          iast: `kasyāḥ ${item.iast} asti?`,
-          englishHint: `Whose (female) ${item.english} is this?`,
-          media: { type: 'illustration', spatialMode: 'possession-ask', speakerRole: 'girl', subjectId: item.id, settingId: setting, alt: `Asking whose female ${item.english}` },
-        },
-        {
-          id: `t35-q${qNum}-b`,
-          sentence: `कस्याः ${finalMSandhi(altItem.devanagari, 'अस्ति?')}`,
-          iast: `kasyāḥ ${altItem.iast} asti?`,
-          englishHint: `Whose (female) ${altItem.english} is this?`,
-          media: { type: 'illustration', spatialMode: 'possession-ask', speakerRole: 'girl', subjectId: altItem.id, settingId: 'garden', alt: `Asking whose female ${altItem.english}` },
-        },
-        {
-          id: `t35-q${qNum}-c`,
-          sentence: `तस्याः ${finalMSandhi(item.devanagari, 'अस्ति।')}`,
-          iast: `tasyāḥ ${item.iast} asti.`,
-          englishHint: `That is her ${item.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'far', ownerId: owner.id, subjectId: item.id, settingId: 'courtyard', alt: `Distant ${owner.en} with ${item.english}` },
-        },
-        {
-          id: `t35-q${qNum}-d`,
-          sentence: `एतस्याः ${finalMSandhi(item.devanagari, 'अस्ति।')}`,
-          iast: `etasyāḥ ${item.iast} asti.`,
-          englishHint: `This is her ${item.english}.`,
-          media: { type: 'illustration', spatialMode: 'possession', proximity: 'near', ownerId: owner.id, subjectId: item.id, settingId: 'park', alt: `Nearby ${owner.en} with ${item.english}` },
-        },
-      ];
-      const { options, correctIndex } = rotateOptions(rawOptions, i + 2);
-      questions.push({
-        id: `t35-q-${qNum}`,
-        order: qNum,
-        questionSentence: 'चित्रं दृष्ट्वा प्रश्नं चिनुत।',
-        questionIast: 'citraṁ dṛṣṭvā praśnaṁ cinuta.',
-        instructionEn: `A rose mystery "?" asks which girl or woman owns the ${item.english}. Pick the matching "कस्याः" question.`,
-        audioText: 'चित्रं दृष्ट्वा प्रश्नं चिनुत।',
-        questionMedia: { type: 'illustration', spatialMode: 'possession-ask', speakerRole: 'girl', subjectId: item.id, settingId: setting, alt: `Mystery female owner asking whose ${item.english}` },
-        options,
-        correctIndex,
-        grammarNote: `Use कस्याः ("whose?") when asking about a female owner: "${correctSent}"`,
-      });
+        grammarNote: `एतस्याः means "her" (nearby): "${correctSent}"`,
+      };
     }
-  }
-  return questions;
+
+    // ask (कस्याः)
+    const correctSent = `कस्याः ${finalMSandhi(s.dev, 'अस्ति?')}`;
+    const rawOptions: AbhyasaOption[] = [
+      {
+        id: `t35s-q${qNum}-a`,
+        sentence: correctSent,
+        iast: `kasyāḥ ${s.iast} asti?`,
+        englishHint: `Whose ${s.en} is this?`,
+        media: { type: 'image', url: optUrl('ask', s.subjectId), spatialMode: 'possession-ask', speakerRole: 'girl', subjectId: s.subjectId, settingId: s.setting, alt: `Asking whose ${s.en}`, animatedClip: true },
+      },
+      {
+        id: `t35s-q${qNum}-b`,
+        sentence: `कस्याः ${finalMSandhi(s.altDev, 'अस्ति?')}`,
+        iast: `kasyāḥ ${s.altIast} asti?`,
+        englishHint: `Whose ${s.altEn} is this?`,
+        media: { type: 'image', url: optUrl('ask', s.altId), spatialMode: 'possession-ask', speakerRole: 'girl', subjectId: s.altId, settingId: s.setting, alt: `Asking whose ${s.altEn}`, animatedClip: true },
+      },
+      {
+        id: `t35s-q${qNum}-c`,
+        sentence: `तस्याः ${finalMSandhi(s.dev, 'अस्ति।')}`,
+        iast: `tasyāḥ ${s.iast} asti.`,
+        englishHint: `That is her (far) ${s.en}.`,
+        media: { type: 'image', url: optUrl('far', s.subjectId), spatialMode: 'possession', proximity: 'far', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Far ${s.ownerEn} with ${s.en}`, animatedClip: true },
+      },
+      {
+        id: `t35s-q${qNum}-d`,
+        sentence: `एतस्याः ${finalMSandhi(s.dev, 'अस्ति।')}`,
+        iast: `etasyāḥ ${s.iast} asti.`,
+        englishHint: `This is her (near) ${s.en}.`,
+        media: { type: 'image', url: optUrl('near', s.subjectId), spatialMode: 'possession', proximity: 'near', ownerId: s.ownerId, subjectId: s.subjectId, settingId: s.setting, alt: `Nearby ${s.ownerEn} with ${s.en}`, animatedClip: true },
+      },
+    ];
+    const { options, correctIndex } = rotateOptions(rawOptions, i + 2);
+    return {
+      id: qId,
+      order: qNum,
+      questionSentence: 'प्रश्नः कः?',
+      questionIast: 'praśnaḥ kaḥ?',
+      instructionEn: `Pick the matching "कस्याः" (whose?) question for the ${s.en}!`,
+      audioText: 'प्रश्नः कः?',
+      questionMedia: { type: 'image', url: qUrl, spatialMode: 'possession-ask', speakerRole: 'girl', subjectId: s.subjectId, settingId: s.setting, alt: `Mystery female owner asking whose ${s.en}`, animatedClip: true },
+      options,
+      correctIndex,
+      grammarNote: `कस्याः means "whose?" (female): "${correctSent}"`,
+    };
+  });
 }
 
 // =============================================================================
@@ -1680,7 +1766,7 @@ export function createSection3Exercises(): AbhyasaExercise[] {
       code: '3.2',
       titleDevanagari: 'अस्ति, नास्ति',
       titleEnglish: 'Presence and Absence (Is / Is Not)',
-      subtitle: '25 clear visual container scenes teaching अस्ति (present) and नास्ति (absent)',
+      subtitle: '25 simple scenes with everyday objects and animals teaching अस्ति (is) and नास्ति (is not)',
       coverImageUrl: '/src/assets/images/abhyasa_asti_nasti_compare_1798080229740.jpg',
       accentTheme: 'emerald',
       status: 'draft',
@@ -1695,7 +1781,7 @@ export function createSection3Exercises(): AbhyasaExercise[] {
       code: '3.3',
       titleDevanagari: 'अत्र, तत्र, कुत्र, अन्यत्र, सर्वत्र',
       titleEnglish: 'Here, There, Where, Elsewhere, Everywhere',
-      subtitle: '25 spatial location scenes contrasting अत्र, तत्र, कुत्र, अन्यत्र, and सर्वत्र',
+      subtitle: '25 simple scenes with objects and animals teaching अत्र (here), तत्र (there), कुत्र (where?), अन्यत्र (elsewhere), and सर्वत्र (everywhere)',
       coverImageUrl: '/src/assets/images/abhyasa_atra_tatra_kutra_1798080229504.jpg',
       accentTheme: 'sky',
       status: 'draft',
@@ -1710,7 +1796,7 @@ export function createSection3Exercises(): AbhyasaExercise[] {
       code: '3.4',
       titleDevanagari: 'तस्य, एतस्य, कस्य',
       titleEnglish: 'His / Its (Far, Near & Whose?)',
-      subtitle: '25 visual ownership scenes teaching masculine & neuter genitives तस्य, एतस्य, and कस्य',
+      subtitle: '25 simple picture scenes teaching तस्य (his, far), एतस्य (his, near), and कस्य (whose?)',
       coverImageUrl: '/src/assets/images/abhyasa_possession_link_1798087529963.jpg',
       accentTheme: 'violet',
       status: 'draft',
@@ -1725,7 +1811,7 @@ export function createSection3Exercises(): AbhyasaExercise[] {
       code: '3.5',
       titleDevanagari: 'तस्याः, एतस्याः, कस्याः',
       titleEnglish: 'Her (Far, Near & Whose?)',
-      subtitle: '25 visual ownership scenes teaching feminine genitives तस्याः, एतस्याः, and कस्याः',
+      subtitle: '25 simple picture scenes teaching तस्याः (her, far), एतस्याः (her, near), and कस्याः (whose?)',
       coverImageUrl: '/src/assets/images/abhyasa_possession_link_1798087529963.jpg',
       accentTheme: 'rose',
       status: 'draft',
