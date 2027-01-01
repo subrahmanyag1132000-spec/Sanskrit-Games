@@ -144,13 +144,42 @@ function pickFourVerbs(mainIdx: number, seed: number): VerbSeed[] {
 // 4.1A: क्रियापदानि – वर्तमानकालः (25 Questions covering ALL 10 verbs)
 // =============================================================================
 
+const ACTORS_41A: ActorSeed[] = [
+  { id: 'male-balakah', dev: 'बालकः', iast: 'bālakaḥ', en: 'boy', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-balika', dev: 'बालिका', iast: 'bālikā', en: 'girl', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-shikshakah', dev: 'शिक्षकः', iast: 'śikṣakaḥ', en: 'teacher', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-chhatra', dev: 'छात्रा', iast: 'chātrā', en: 'girl student', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-vaidyah', dev: 'वैद्यः', iast: 'vaidyaḥ', en: 'doctor', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-shikshika', dev: 'शिक्षिका', iast: 'śikṣikā', en: 'female teacher', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-kridakah', dev: 'क्रीडकः', iast: 'krīḍakaḥ', en: 'player', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-gayika', dev: 'गायिका', iast: 'gāyikā', en: 'singer', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-lekhakah', dev: 'लेखकः', iast: 'lekhakaḥ', en: 'writer', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-lekhika', dev: 'लेखिका', iast: 'lekhikā', en: 'female writer', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-krishakah', dev: 'कृषकः', iast: 'kṛṣakaḥ', en: 'farmer', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-pachika', dev: 'पाचिका', iast: 'pācikā', en: 'chef', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-chalakah', dev: 'चालकः', iast: 'cālakaḥ', en: 'driver', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-nartaki', dev: 'नर्तकी', iast: 'nartakī', en: 'dancer', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-arakshakah', dev: 'आरक्षकः', iast: 'ārakṣakaḥ', en: 'police officer', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-vaidya', dev: 'वैद्या', iast: 'vaidyā', en: 'doctor', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-gayakah', dev: 'गायकः', iast: 'gāyakaḥ', en: 'singer', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-pitamahi', dev: 'पितामही', iast: 'pitāmahī', en: 'grandmother', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-chitrakarah', dev: 'चित्रकारः', iast: 'citrakāraḥ', en: 'painter', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-kridika', dev: 'क्रीडिका', iast: 'krīḍikā', en: 'athlete', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-pachakah', dev: 'पाचकः', iast: 'pācakaḥ', en: 'chef', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-malini', dev: 'मालिनी', iast: 'mālinī', en: 'gardener', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-navikah', dev: 'नाविकः', iast: 'nāvikaḥ', en: 'boatman', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-vadika', dev: 'वादिका', iast: 'vādikā', en: 'musician', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-sainikah', dev: 'सैनिकः', iast: 'sainikaḥ', en: 'soldier', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+];
+
 function buildTopic41AQuestions(): AbhyasaQuestion[] {
   const questions: AbhyasaQuestion[] = [];
   for (let i = 0; i < 25; i++) {
     const qNum = i + 1;
+    const qId = `t41as-q-${qNum}`;
     const verbIdx = i % TEN_VERBS.length; // Cycles through all 10 verbs 2–3 times each
     const verb = TEN_VERBS[verbIdx];
-    const actor = VERB_ACTORS[i % VERB_ACTORS.length];
+    const actor = ACTORS_41A[i];
     const setting = BACKDROPS[i % BACKDROPS.length];
     const fourVerbs = pickFourVerbs(verbIdx, i);
 
@@ -158,46 +187,54 @@ function buildTopic41AQuestions(): AbhyasaQuestion[] {
     const subjectIast = i >= 15 ? (actor.isFemale ? 'sā' : 'saḥ') : actor.iast;
     const subjectEn = i >= 15 ? (actor.isFemale ? 'She' : 'He') : `The ${actor.en}`;
 
+    const optUrl = (v: VerbSeed) =>
+      `/assets/abhyasa-l15/s-opt-${v.key}-${setting}-${actor.id}.webp`;
+    const qUrl = `/assets/abhyasa-l15/s-q-${qId}.webp`;
+
     const rawOptions: AbhyasaOption[] = fourVerbs.map((v, idx) => ({
-      id: `t41a-q${qNum}-${String.fromCharCode(97 + idx)}`,
+      id: `t41as-q${qNum}-${String.fromCharCode(97 + idx)}`,
       sentence: `${subjectWord} ${v.present}।`,
       iast: `${subjectIast} ${v.presentIast}.`,
       englishHint: `${subjectEn} ${v.englishPresent}.`,
       media: {
-        type: 'illustration',
+        type: 'image',
+        url: optUrl(v),
         spatialMode: 'action-present',
         actionVerb: v.key,
         subjectId: actor.id,
         settingId: setting,
         alt: `${subjectEn} performing action: ${v.englishBase}`,
+        animatedClip: true,
       },
     }));
 
     const { options, correctIndex } = rotateOptions(rawOptions, i);
-    const qSentence =
-      i % 2 === 0
-        ? `${subjectWord} किं करोति?`
-        : `${subjectWord} ______। (योग्यं क्रियापदं चिनुत)`;
+    const isAsk = i % 2 === 0;
+    const qSentence = isAsk
+      ? `${subjectWord} किं करोति?`
+      : `${subjectWord} ______। (योग्यं क्रियापदं चिनुत)`;
+    const qIast = isAsk
+      ? `${subjectIast} kiṁ karoti?`
+      : `${subjectIast} ______. (yogyaṁ kriyāpadaṁ cinuta)`;
 
     questions.push({
-      id: `t41a-q-${qNum}`,
+      id: qId,
       order: qNum,
       questionSentence: qSentence,
-      questionIast: `${subjectIast} kiṁ karoti?`,
+      questionIast: qIast,
       instructionEn: `Watch the action in the picture (${verb.englishBase}). Pick the matching present-tense (-ति) sentence.`,
-      audioText:
-        i % 2 === 0
-          ? `${subjectWord} किं करोति?`
-          : `${subjectWord}। योग्यं क्रियापदं चिनुत।`,
+      audioText: isAsk
+        ? `${subjectWord} किं करोति?`
+        : `${subjectWord}। योग्यं क्रियापदं चिनुत।`,
       questionMedia: {
-        type: 'illustration',
+        type: 'image',
+        url: qUrl,
         spatialMode: 'action-present',
         actionVerb: verb.key,
-        subjectId: pickDiverseActorId(actor, i, i >= 15),
+        subjectId: actor.id,
         settingId: setting,
-        characterVariant: i,
         alt: `Visual scene showing ${subjectEn} ${verb.englishPresent}`,
-        animatedClip: i === 0,
+        animatedClip: true,
       },
       options,
       correctIndex,
@@ -211,13 +248,42 @@ function buildTopic41AQuestions(): AbhyasaQuestion[] {
 // 4.1B: क्रियापदानि – आदेशात्मकं रूपम् (25 Questions covering ALL 10 verbs)
 // =============================================================================
 
+const ACTORS_41B: ActorSeed[] = [
+  { id: 'male-sevakah', dev: 'सेवकः', iast: 'sevakaḥ', en: 'helper', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-sakhi', dev: 'सखी', iast: 'sakhī', en: 'friend', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-adhyapika', dev: 'अध्यापिका', iast: 'adhyāpikā', en: 'professor', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-lekhakah', dev: 'लेखकः', iast: 'lekhakaḥ', en: 'writer', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-kumbhakarah', dev: 'कुम्भकारः', iast: 'kumbhakāraḥ', en: 'potter', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-sevika', dev: 'सेविका', iast: 'sevikā', en: 'helper', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-rajni', dev: 'राज्ञी', iast: 'rājñī', en: 'queen', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-vyapari', dev: 'व्यापारी', iast: 'vyāpārī', en: 'shopkeeper', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-kridakah', dev: 'क्रीडकः', iast: 'krīḍakaḥ', en: 'player', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-kridika', dev: 'क्रीडिका', iast: 'krīḍikā', en: 'athlete', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-chalika', dev: 'चालिका', iast: 'cālikā', en: 'driver', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-navikah', dev: 'नाविकः', iast: 'nāvikaḥ', en: 'boatman', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-shikshakah', dev: 'शिक्षकः', iast: 'śikṣakaḥ', en: 'teacher', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-vaijnanika', dev: 'वैज्ञानिका', iast: 'vaijñānikā', en: 'scientist', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-pachika', dev: 'पाचिका', iast: 'pācikā', en: 'chef', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-vaidyah', dev: 'वैद्यः', iast: 'vaidyaḥ', en: 'doctor', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-arakshakah', dev: 'आरक्षकः', iast: 'ārakṣakaḥ', en: 'police officer', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-pitamahi', dev: 'पितामही', iast: 'pitāmahī', en: 'grandmother', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-balika', dev: 'बालिका', iast: 'bālikā', en: 'girl', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-balakah', dev: 'बालकः', iast: 'bālakaḥ', en: 'boy', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-chalakah', dev: 'चालकः', iast: 'cālakaḥ', en: 'driver', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-bhagini', dev: 'भगिनी', iast: 'bhaginī', en: 'sister', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-lekhika', dev: 'लेखिका', iast: 'lekhikā', en: 'female writer', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-chitrakarah', dev: 'चित्रकारः', iast: 'citrakāraḥ', en: 'painter', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-krishakah', dev: 'कृषकः', iast: 'kṛṣakaḥ', en: 'farmer', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+];
+
 function buildTopic41BQuestions(): AbhyasaQuestion[] {
   const questions: AbhyasaQuestion[] = [];
   for (let i = 0; i < 25; i++) {
     const qNum = i + 1;
+    const qId = `t41bs-q-${qNum}`;
     const verbIdx = i % TEN_VERBS.length;
     const verb = TEN_VERBS[verbIdx];
-    const actor = VERB_ACTORS[i % VERB_ACTORS.length];
+    const actor = ACTORS_41B[i];
     const setting = BACKDROPS[(i + 2) % BACKDROPS.length];
     const fourVerbs = pickFourVerbs(verbIdx, i + 1);
 
@@ -225,44 +291,53 @@ function buildTopic41BQuestions(): AbhyasaQuestion[] {
     const subjectWord = usePolite ? actor.politeYou : actor.dev;
     const subjectIast = usePolite ? actor.politeYouIast : actor.iast;
 
+    const optUrl = (v: VerbSeed) =>
+      `/assets/abhyasa-l16/s-opt-${v.key}-${setting}-${actor.id}.webp`;
+    const qUrl = `/assets/abhyasa-l16/s-q-${qId}.webp`;
+
     const rawOptions: AbhyasaOption[] = fourVerbs.map((v, idx) => ({
-      id: `t41b-q${qNum}-${String.fromCharCode(97 + idx)}`,
+      id: `t41bs-q${qNum}-${String.fromCharCode(97 + idx)}`,
       sentence: `${subjectWord} ${v.imperative}।`,
       iast: `${subjectIast} ${v.imperativeIast}.`,
       englishHint: `${usePolite ? 'Please' : `Let the ${actor.en}`} ${v.englishBase}.`,
       media: {
-        type: 'illustration',
+        type: 'image',
+        url: optUrl(v),
         spatialMode: 'action-imperative',
         actionVerb: v.key,
         subjectId: actor.id,
         settingId: setting,
         alt: `Teacher politely instructing ${actor.en} to ${v.englishBase}`,
+        animatedClip: true,
       },
     }));
 
     const { options, correctIndex } = rotateOptions(rawOptions, i + 1);
+    const qSentence = usePolite
+      ? 'आदेशात्मकं वाक्यं चिनुत।'
+      : `${subjectWord} ______। (आदेशरूपं चिनुत)`;
+    const qIast = usePolite
+      ? 'ādeśātmakaṁ vākyaṁ cinuta.'
+      : `${subjectIast} ______. (ādeśarūpaṁ cinuta)`;
+
     questions.push({
-      id: `t41b-q-${qNum}`,
+      id: qId,
       order: qNum,
-      questionSentence:
-        i % 2 === 0
-          ? 'आदेशात्मकं वाक्यं चिनुत।'
-          : `${subjectWord} ______। (आदेशरूपं चिनुत)`,
-      questionIast: 'ādeśātmakaṁ vākyaṁ cinuta.',
-      instructionEn: `The guide politely instructs the person to "${verb.englishBase}". Pick the matching imperative (-तु) card.`,
-      audioText:
-        i % 2 === 0
-          ? 'आदेशात्मकं वाक्यं चिनुत।'
-          : `${subjectWord}। आदेशरूपं चिनुत।`,
+      questionSentence: qSentence,
+      questionIast: qIast,
+      instructionEn: `The guide politely instructs the ${actor.en} to "${verb.englishBase}". Pick the matching imperative (-तु) card.`,
+      audioText: usePolite
+        ? 'आदेशात्मकं वाक्यं चिनुत।'
+        : `${subjectWord}। आदेशरूपं चिनुत।`,
       questionMedia: {
-        type: 'illustration',
+        type: 'image',
+        url: qUrl,
         spatialMode: 'action-imperative',
         actionVerb: verb.key,
-        subjectId: pickDiverseActorId(actor, i, i % 2 === 0),
+        subjectId: actor.id,
         settingId: setting,
-        characterVariant: i,
         alt: `Imperative scene instructing ${actor.en} to ${verb.englishBase}`,
-        animatedClip: i === 0,
+        animatedClip: true,
       },
       options,
       correctIndex,
@@ -276,60 +351,99 @@ function buildTopic41BQuestions(): AbhyasaQuestion[] {
 // 4.1C: क्रियापदानि – उत्तमपुरुषः (25 Questions covering ALL 10 verbs)
 // =============================================================================
 
+const ACTORS_41C: ActorSeed[] = [
+  { id: 'male-raja', dev: 'नृपः', iast: 'nṛpaḥ', en: 'king', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-mata', dev: 'जननी', iast: 'jananī', en: 'mother', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-kavayitri', dev: 'कवयित्री', iast: 'kavayitrī', en: 'poet', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-vaijnanikah', dev: 'वैज्ञानिकः', iast: 'vaijñānikaḥ', en: 'scientist', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-dhivarah', dev: 'धीवरः', iast: 'dhīvaraḥ', en: 'fisherman', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-nayika', dev: 'नायिका', iast: 'nāyikā', en: 'actress', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-arakshika', dev: 'आरक्षिका', iast: 'ārakṣikā', en: 'police officer', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-mali', dev: 'माली', iast: 'mālī', en: 'gardener', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-balakah', dev: 'बालकः', iast: 'bālakaḥ', en: 'boy', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-kridika', dev: 'क्रीडिका', iast: 'krīḍikā', en: 'athlete', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-bhagini', dev: 'भगिनी', iast: 'bhaginī', en: 'sister', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-sainikah', dev: 'सैनिकः', iast: 'sainikaḥ', en: 'soldier', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-lekhakah', dev: 'लेखकः', iast: 'lekhakaḥ', en: 'writer', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-lekhika', dev: 'लेखिका', iast: 'lekhikā', en: 'female writer', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-pachika', dev: 'पाचिका', iast: 'pācikā', en: 'chef', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-pachakah', dev: 'पाचकः', iast: 'pācakaḥ', en: 'chef', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-takshakah', dev: 'तक्षकः', iast: 'takṣakaḥ', en: 'carpenter', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-pitamahi', dev: 'पितामही', iast: 'pitāmahī', en: 'grandmother', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-sakhi', dev: 'सखी', iast: 'sakhī', en: 'friend', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-kridakah', dev: 'क्रीडकः', iast: 'krīḍakaḥ', en: 'player', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-napitah', dev: 'नापितः', iast: 'nāpitaḥ', en: 'barber', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-krishika', dev: 'कृषिका', iast: 'kṛṣikā', en: 'farmer', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-chhatra', dev: 'छात्रा', iast: 'chātrā', en: 'girl student', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-sauchikah', dev: 'सौचिकः', iast: 'saucikaḥ', en: 'tailor', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-shilpi', dev: 'शिल्पी', iast: 'śilpī', en: 'sculptor', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+];
+
 function buildTopic41CQuestions(): AbhyasaQuestion[] {
   const questions: AbhyasaQuestion[] = [];
   for (let i = 0; i < 25; i++) {
     const qNum = i + 1;
+    const qId = `t41cs-q-${qNum}`;
     const verbIdx = i % TEN_VERBS.length;
     const verb = TEN_VERBS[verbIdx];
-    const actor = VERB_ACTORS[i % VERB_ACTORS.length];
+    const actor = ACTORS_41C[i];
     const setting = BACKDROPS[(i + 4) % BACKDROPS.length];
     const fourVerbs = pickFourVerbs(verbIdx, i + 2);
 
+    const optUrl = (v: VerbSeed) =>
+      `/assets/abhyasa-l17/s-opt-${v.key}-${setting}-${actor.id}.webp`;
+    const qUrl = `/assets/abhyasa-l17/s-q-${qId}.webp`;
+
     const rawOptions: AbhyasaOption[] = fourVerbs.map((v, idx) => ({
-      id: `t41c-q${qNum}-${String.fromCharCode(97 + idx)}`,
+      id: `t41cs-q${qNum}-${String.fromCharCode(97 + idx)}`,
       sentence: `${ahamJoin(v.firstPerson)}।`,
-      iast: `aham ${v.firstPersonIast}.`,
+      iast: `${ahamJoinIast(v.firstPersonIast)}.`,
       englishHint: `${v.englishFirstPerson}.`,
       media: {
-        type: 'illustration',
+        type: 'image',
+        url: optUrl(v),
         spatialMode: 'action-self',
         actionVerb: v.key,
         subjectId: actor.id,
         settingId: setting,
         alt: `Self-focused speaker saying ${v.englishFirstPerson}`,
+        animatedClip: true,
       },
     }));
 
     const { options, correctIndex } = rotateOptions(rawOptions, i + 2);
-    const qPrompt =
-      i % 2 === 0
+    const isAsk = i % 2 === 0;
+    const qPrompt = isAsk
+      ? actor.isFemale
+        ? 'भवती किं करोति?'
+        : 'भवान् किं करोति?'
+      : 'अहं ______। (उत्तमपुरुषरूपं चिनुत)';
+    const qIast = isAsk
+      ? actor.isFemale
+        ? 'bhavatī kiṁ karoti?'
+        : 'bhavān kiṁ karoti?'
+      : 'ahaṁ ______. (uttamapuruṣarūpaṁ cinuta)';
+
+    questions.push({
+      id: qId,
+      order: qNum,
+      questionSentence: qPrompt,
+      questionIast: qIast,
+      instructionEn: `Look at the golden self-focus halo ("I / अहम्") performing "${verb.englishBase}". Pick the matching "-मि" sentence.`,
+      audioText: isAsk
         ? actor.isFemale
           ? 'भवती किं करोति?'
           : 'भवान् किं करोति?'
-        : 'अहं ______। (उत्तमपुरुषरूपं चिनुत)';
-
-    questions.push({
-      id: `t41c-q-${qNum}`,
-      order: qNum,
-      questionSentence: qPrompt,
-      questionIast: actor.isFemale ? 'bhavatī kiṁ karoti?' : 'bhavān kiṁ karoti?',
-      instructionEn: `Look at the golden self-focus halo ("I / अहम्") performing "${verb.englishBase}". Pick the matching "-मि" sentence.`,
-      audioText:
-        i % 2 === 0
-          ? actor.isFemale
-            ? 'भवती किं करोति?'
-            : 'भवान् किं करोति?'
-          : 'अहम्। उत्तमपुरुषरूपं चिनुत।',
+        : 'अहम्। उत्तमपुरुषरूपं चिनुत।',
       questionMedia: {
-        type: 'illustration',
+        type: 'image',
+        url: qUrl,
         spatialMode: 'action-self',
         actionVerb: verb.key,
-        subjectId: pickDiverseActorId(actor, i, true),
+        subjectId: actor.id,
         settingId: setting,
-        characterVariant: i,
         alt: `Speaker inside golden self halo showing ${verb.englishFirstPerson}`,
-        animatedClip: i === 0,
+        animatedClip: true,
       },
       options,
       correctIndex,
@@ -363,110 +477,254 @@ const GO_PLACES_42: GoPlace[] = [
   { loc: 'पुस्तकालयं', iast: 'pustakālayaṁ', en: 'to the library', backdrop: 'classroom' },
 ];
 
+const ACTORS_42: ActorSeed[] = [
+  { id: 'male-balakah', dev: 'बालकः', iast: 'bālakaḥ', en: 'boy', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-balika', dev: 'बालिका', iast: 'bālikā', en: 'girl', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-shikshakah', dev: 'शिक्षकः', iast: 'śikṣakaḥ', en: 'teacher', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-krishakah', dev: 'कृषकः', iast: 'kṛṣakaḥ', en: 'farmer', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-chhatra', dev: 'छात्रा', iast: 'chātrā', en: 'girl student', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-vaidyah', dev: 'वैद्यः', iast: 'vaidyaḥ', en: 'doctor', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-shikshika', dev: 'शिक्षिका', iast: 'śikṣikā', en: 'female teacher', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-gayika', dev: 'गायिका', iast: 'gāyikā', en: 'singer', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-kridakah', dev: 'क्रीडकः', iast: 'krīḍakaḥ', en: 'player', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-lekhika', dev: 'लेखिका', iast: 'lekhikā', en: 'female writer', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-lekhakah', dev: 'लेखकः', iast: 'lekhakaḥ', en: 'writer', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-chalakah', dev: 'चालकः', iast: 'cālakaḥ', en: 'driver', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-pachika', dev: 'पाचिका', iast: 'pācikā', en: 'chef', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-arakshakah', dev: 'आरक्षकः', iast: 'ārakṣakaḥ', en: 'police officer', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-nartaki', dev: 'नर्तकी', iast: 'nartakī', en: 'dancer', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-vaidya', dev: 'वैद्या', iast: 'vaidyā', en: 'doctor', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-gayakah', dev: 'गायकः', iast: 'gāyakaḥ', en: 'singer', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-kridika', dev: 'क्रीडिका', iast: 'krīḍikā', en: 'athlete', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-chitrakarah', dev: 'चित्रकारः', iast: 'citrakāraḥ', en: 'painter', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'male-pachakah', dev: 'पाचकः', iast: 'pācakaḥ', en: 'chef', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-malini', dev: 'मालिनी', iast: 'mālinī', en: 'gardener', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-navikah', dev: 'नाविकः', iast: 'nāvikaḥ', en: 'boatman', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+  { id: 'female-vadika', dev: 'वादिका', iast: 'vādikā', en: 'musician', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'female-sakhi', dev: 'सखी', iast: 'sakhī', en: 'friend', politeYou: 'भवती', politeYouIast: 'bhavatī', isFemale: true },
+  { id: 'male-sainikah', dev: 'सैनिकः', iast: 'sainikaḥ', en: 'soldier', politeYou: 'भवान्', politeYouIast: 'bhavān', isFemale: false },
+];
+
 function buildTopic42Questions(): AbhyasaQuestion[] {
   const questions: AbhyasaQuestion[] = [];
+  const optUrl = (mode: 'self' | 'imp' | 'pres', verb: 'go' | 'come', setting: AbhyasaBackdropId, subjId: string) =>
+    `/assets/abhyasa-l18/s-opt-${mode}-${verb}-${setting}-${subjId}.webp`;
+
   for (let i = 0; i < 25; i++) {
     const qNum = i + 1;
-    const actor = VERB_ACTORS[i % VERB_ACTORS.length];
-    const otherActor = VERB_ACTORS[(i + 3) % VERB_ACTORS.length];
+    const qId = `t42s-q-${qNum}`;
+    const qUrl = `/assets/abhyasa-l18/s-q-${qId}.webp`;
+    const actor = ACTORS_42[i];
+    const otherActor = ACTORS_42[(i + 5) % ACTORS_42.length];
     const place = GO_PLACES_42[i % GO_PLACES_42.length];
-    const isSelf = i % 2 === 0; // Alternate अहं ... गच्छामि vs भवान्/भवती/सः/सा ... गच्छतु
+    const isSelf = i % 2 === 0; // 13 अहं ... गच्छामि, 12 भवान्/भवती/सः/सा ... गच्छतु
+    const hasPlace = i >= 6;
+    const pLoc = hasPlace ? `${place.loc} ` : '';
+    const pIast = hasPlace ? `${place.iast} ` : '';
+    const pEn = hasPlace ? ` ${place.en}` : '';
 
     if (isSelf) {
-      const correctSent = i < 6 ? 'अहं गच्छामि।' : `${ahamJoin(`${place.loc} गच्छामि`)}।`;
+      const correctSent = hasPlace ? `${ahamJoin(`${place.loc} गच्छामि`)}।` : 'अहं गच्छामि।';
+      const correctIast = hasPlace ? `${ahamJoinIast(`${place.iast} gacchāmi`)}.` : 'ahaṁ gacchāmi.';
       const rawOptions: AbhyasaOption[] = [
         {
-          id: `t42-q${qNum}-a`,
+          id: `t42s-q${qNum}-a`,
           sentence: correctSent,
-          iast: i < 6 ? 'ahaṁ gacchāmi.' : `${ahamJoinIast(`${place.iast} gacchāmi`)}.`,
-          englishHint: i < 6 ? 'I go.' : `I go ${place.en}.`,
-          media: { type: 'illustration', spatialMode: 'action-self', actionVerb: 'go', subjectId: actor.id, settingId: place.backdrop, alt: `Speaker pointing to self going ${place.en}` },
+          iast: correctIast,
+          englishHint: hasPlace ? `I go ${place.en}.` : 'I go.',
+          media: {
+            type: 'image',
+            url: optUrl('self', 'go', place.backdrop, actor.id),
+            spatialMode: 'action-self',
+            actionVerb: 'go',
+            subjectId: actor.id,
+            settingId: place.backdrop,
+            alt: `Speaker inside golden self halo going${pEn}`,
+            animatedClip: true,
+          },
         },
         {
-          id: `t42-q${qNum}-b`,
-          sentence: `${actor.politeYou} ${place.loc} गच्छतु।`,
-          iast: `${actor.politeYouIast} ${place.iast} gacchatu.`,
-          englishHint: `Please go ${place.en}.`,
-          media: { type: 'illustration', spatialMode: 'action-imperative', actionVerb: 'go', subjectId: actor.id, settingId: place.backdrop, alt: `Guide instructing someone to go ${place.en}` },
+          id: `t42s-q${qNum}-b`,
+          sentence: `${actor.politeYou} ${pLoc}गच्छतु।`,
+          iast: `${actor.politeYouIast} ${pIast}gacchatu.`,
+          englishHint: `Please go${pEn}.`,
+          media: {
+            type: 'image',
+            url: optUrl('imp', 'go', place.backdrop, actor.id),
+            spatialMode: 'action-imperative',
+            actionVerb: 'go',
+            subjectId: actor.id,
+            settingId: place.backdrop,
+            alt: `Guide instructing ${actor.en} to go${pEn}`,
+            animatedClip: true,
+          },
         },
         {
-          id: `t42-q${qNum}-c`,
-          sentence: `${actor.dev} ${place.loc} गच्छति।`,
-          iast: `${actor.iast} ${place.iast} gacchati.`,
-          englishHint: `The ${actor.en} goes ${place.en}.`,
-          media: { type: 'illustration', spatialMode: 'action-present', actionVerb: 'go', subjectId: actor.id, settingId: place.backdrop, alt: `${actor.en} going ${place.en}` },
+          id: `t42s-q${qNum}-c`,
+          sentence: `${actor.dev} ${pLoc}गच्छति।`,
+          iast: `${actor.iast} ${pIast}gacchati.`,
+          englishHint: `The ${actor.en} goes${pEn}.`,
+          media: {
+            type: 'image',
+            url: optUrl('pres', 'go', place.backdrop, actor.id),
+            spatialMode: 'action-present',
+            actionVerb: 'go',
+            subjectId: actor.id,
+            settingId: place.backdrop,
+            alt: `${actor.en} going${pEn}`,
+            animatedClip: true,
+          },
         },
         {
-          id: `t42-q${qNum}-d`,
-          sentence: `${otherActor.politeYou} गच्छतु।`,
-          iast: `${otherActor.politeYouIast} gacchatu.`,
-          englishHint: `Let them / please go.`,
-          media: { type: 'illustration', spatialMode: 'action-imperative', actionVerb: 'go', subjectId: otherActor.id, settingId: 'courtyard', alt: `Guide asking ${otherActor.en} to go` },
+          id: `t42s-q${qNum}-d`,
+          sentence: hasPlace ? `${otherActor.politeYou} गच्छतु।` : 'अहम् आगच्छामि।',
+          iast: hasPlace ? `${otherActor.politeYouIast} gacchatu.` : 'aham āgacchāmi.',
+          englishHint: hasPlace ? `Please go (${otherActor.en}).` : 'I come.',
+          media: hasPlace
+            ? {
+                type: 'image',
+                url: optUrl('imp', 'go', 'courtyard', otherActor.id),
+                spatialMode: 'action-imperative',
+                actionVerb: 'go',
+                subjectId: otherActor.id,
+                settingId: 'courtyard',
+                alt: `Guide asking ${otherActor.en} to go`,
+                animatedClip: true,
+              }
+            : {
+                type: 'image',
+                url: optUrl('self', 'come', 'garden', otherActor.id),
+                spatialMode: 'action-self',
+                actionVerb: 'come',
+                subjectId: otherActor.id,
+                settingId: 'garden',
+                alt: `${otherActor.en} coming toward home`,
+                animatedClip: true,
+              },
         },
       ];
       const { options, correctIndex } = rotateOptions(rawOptions, i);
       questions.push({
-        id: `t42-q-${qNum}`,
+        id: qId,
         order: qNum,
-        questionSentence: i < 6 ? 'अहं ______।' : `${ahamJoin(`${place.loc} ______`)}।`,
-        questionIast: i < 6 ? 'ahaṁ ______.' : `${ahamJoinIast(`${place.iast} ______`)}.`,
+        questionSentence: hasPlace ? `${ahamJoin(`${place.loc} ______`)}।` : 'अहं ______।',
+        questionIast: hasPlace ? `${ahamJoinIast(`${place.iast} ______`)}.` : 'ahaṁ ______.',
         instructionEn: 'Golden self-focus halo means "I (अहम्)". Does "I" use गच्छामि or गच्छतु?',
-        audioText:
-          i < 6
-            ? 'अहम्। योग्यं क्रियापदं चिनुत।'
-            : `${ahamJoin(place.loc)}। योग्यं क्रियापदं चिनुत।`,
-        questionMedia: { type: 'illustration', spatialMode: 'action-self', actionVerb: 'go', subjectId: pickDiverseActorId(actor, i, true), settingId: place.backdrop, characterVariant: i, alt: `Self-focused speaker going ${place.en}`, animatedClip: i === 0 },
+        audioText: hasPlace
+          ? `${ahamJoin(place.loc)}। योग्यं क्रियापदं चिनुत।`
+          : 'अहम्। योग्यं क्रियापदं चिनुत।',
+        questionMedia: {
+          type: 'image',
+          url: qUrl,
+          spatialMode: 'action-self',
+          actionVerb: 'go',
+          subjectId: actor.id,
+          settingId: place.backdrop,
+          alt: `Self-focused speaker going${pEn}`,
+          animatedClip: true,
+        },
         options,
         correctIndex,
         grammarNote: `गच्छामि always pairs with अहम् ("I go"): "${correctSent}"`,
       });
     } else {
-      const subj = i % 4 === 1 ? actor.politeYou : actor.isFemale ? 'सा' : 'सः';
-      const subjIast = i % 4 === 1 ? actor.politeYouIast : actor.isFemale ? 'sā' : 'saḥ';
-      const correctSent = i < 6 ? `${subj} गच्छतु।` : `${subj} ${place.loc} गच्छतु।`;
+      const isPolite = i % 4 === 1;
+      const subj = isPolite ? actor.politeYou : actor.isFemale ? 'सा' : 'सः';
+      const subjIast = isPolite ? actor.politeYouIast : actor.isFemale ? 'sā' : 'saḥ';
+      const correctSent = `${subj} ${pLoc}गच्छतु।`;
+      const correctIast = `${subjIast} ${pIast}gacchatu.`;
+      const engHint = isPolite
+        ? `Please go${pEn}.`
+        : actor.isFemale
+          ? `Let her go${pEn}.`
+          : `Let him go${pEn}.`;
 
       const rawOptions: AbhyasaOption[] = [
         {
-          id: `t42-q${qNum}-a`,
+          id: `t42s-q${qNum}-a`,
           sentence: correctSent,
-          iast: i < 6 ? `${subjIast} gacchatu.` : `${subjIast} ${place.iast} gacchatu.`,
-          englishHint: i < 6 ? 'Let him/her go / Please go.' : `Let him/her go ${place.en}.`,
-          media: { type: 'illustration', spatialMode: 'action-imperative', actionVerb: 'go', subjectId: actor.id, settingId: place.backdrop, alt: `Guide telling ${actor.en} to go ${place.en}` },
+          iast: correctIast,
+          englishHint: engHint,
+          media: {
+            type: 'image',
+            url: optUrl('imp', 'go', place.backdrop, actor.id),
+            spatialMode: 'action-imperative',
+            actionVerb: 'go',
+            subjectId: actor.id,
+            settingId: place.backdrop,
+            alt: `Guide telling ${actor.en} to go${pEn}`,
+            animatedClip: true,
+          },
         },
         {
-          id: `t42-q${qNum}-b`,
-          sentence: `${ahamJoin(`${place.loc} गच्छामि`)}।`,
-          iast: `${ahamJoinIast(`${place.iast} gacchāmi`)}.`,
-          englishHint: `I go ${place.en}.`,
-          media: { type: 'illustration', spatialMode: 'action-self', actionVerb: 'go', subjectId: actor.id, settingId: place.backdrop, alt: `Speaker pointing to self going ${place.en}` },
+          id: `t42s-q${qNum}-b`,
+          sentence: hasPlace ? `${ahamJoin(`${place.loc} गच्छामि`)}।` : 'अहं गच्छामि।',
+          iast: hasPlace ? `${ahamJoinIast(`${place.iast} gacchāmi`)}.` : 'ahaṁ gacchāmi.',
+          englishHint: hasPlace ? `I go ${place.en}.` : 'I go.',
+          media: {
+            type: 'image',
+            url: optUrl('self', 'go', place.backdrop, actor.id),
+            spatialMode: 'action-self',
+            actionVerb: 'go',
+            subjectId: actor.id,
+            settingId: place.backdrop,
+            alt: `Speaker inside golden self halo going${pEn}`,
+            animatedClip: true,
+          },
         },
         {
-          id: `t42-q${qNum}-c`,
-          sentence: `${actor.dev} ${place.loc} गच्छति।`,
-          iast: `${actor.iast} ${place.iast} gacchati.`,
-          englishHint: `The ${actor.en} goes ${place.en}.`,
-          media: { type: 'illustration', spatialMode: 'action-present', actionVerb: 'go', subjectId: actor.id, settingId: place.backdrop, alt: `${actor.en} walking ${place.en}` },
+          id: `t42s-q${qNum}-c`,
+          sentence: `${actor.dev} ${pLoc}गच्छति।`,
+          iast: `${actor.iast} ${pIast}gacchati.`,
+          englishHint: `The ${actor.en} goes${pEn}.`,
+          media: {
+            type: 'image',
+            url: optUrl('pres', 'go', place.backdrop, actor.id),
+            spatialMode: 'action-present',
+            actionVerb: 'go',
+            subjectId: actor.id,
+            settingId: place.backdrop,
+            alt: `${actor.en} walking${pEn}`,
+            animatedClip: true,
+          },
         },
         {
-          id: `t42-q${qNum}-d`,
+          id: `t42s-q${qNum}-d`,
           sentence: 'अहम् आगच्छामि।',
           iast: 'aham āgacchāmi.',
           englishHint: 'I come.',
-          media: { type: 'illustration', spatialMode: 'action-self', actionVerb: 'come', subjectId: otherActor.id, settingId: 'garden', alt: `Speaker coming toward home` },
+          media: {
+            type: 'image',
+            url: optUrl('self', 'come', 'garden', otherActor.id),
+            spatialMode: 'action-self',
+            actionVerb: 'come',
+            subjectId: otherActor.id,
+            settingId: 'garden',
+            alt: `${otherActor.en} coming toward home`,
+            animatedClip: true,
+          },
         },
       ];
       const { options, correctIndex } = rotateOptions(rawOptions, i + 1);
       questions.push({
-        id: `t42-q-${qNum}`,
+        id: qId,
         order: qNum,
-        questionSentence: i < 6 ? `${subj} ______।` : `${subj} ${place.loc} ______।`,
-        questionIast: `${subjIast} ______.`,
-        instructionEn: 'The teacher politely tells the other person to go. Does this use गच्छामि or गच्छतु?',
-        audioText:
-          i < 6
-            ? `${subj}। योग्यं क्रियापदं चिनुत।`
-            : `${subj} ${place.loc}। योग्यं क्रियापदं चिनुत।`,
-        questionMedia: { type: 'illustration', spatialMode: 'action-imperative', actionVerb: 'go', subjectId: pickDiverseActorId(actor, i, true), settingId: place.backdrop, characterVariant: i, alt: `Guide respectfully telling ${actor.en} to go ${place.en}` },
+        questionSentence: hasPlace ? `${subj} ${place.loc} ______।` : `${subj} ______।`,
+        questionIast: hasPlace ? `${subjIast} ${place.iast} ______.` : `${subjIast} ______.`,
+        instructionEn: 'The golden speech bubble politely asks the other person to go. Does this use गच्छामि or गच्छतु?',
+        audioText: hasPlace
+          ? `${subj} ${place.loc}। योग्यं क्रियापदं चिनुत।`
+          : `${subj}। योग्यं क्रियापदं चिनुत।`,
+        questionMedia: {
+          type: 'image',
+          url: qUrl,
+          spatialMode: 'action-imperative',
+          actionVerb: 'go',
+          subjectId: actor.id,
+          settingId: place.backdrop,
+          alt: `Guide respectfully telling ${actor.en} to go${pEn}`,
+          animatedClip: true,
+        },
         options,
         correctIndex,
         grammarNote: `गच्छतु means "Please go / Let him or her go" (imperative): "${correctSent}"`,
@@ -821,7 +1079,7 @@ export function createSection4Exercises(): AbhyasaExercise[] {
       code: '4.1A',
       titleDevanagari: 'क्रियापदानि (चयनितानि दश) – वर्तमानकालः',
       titleEnglish: 'Ten Selected Verbs — Present Tense (-ति)',
-      subtitle: '25 action scenes covering all 10 present-tense verbs: गच्छति–आगच्छति, पठति–लिखति, खादति–पिबति, उत्तिष्ठति–उपविशति, क्रीडति–धावति',
+      subtitle: '25 unique action scenes covering all 10 present-tense verbs: गच्छति–आगच्छति, पठति–लिखति, खादति–पिबति, उत्तिष्ठति–उपविशति, क्रीडति–धावति',
       coverImageUrl: '/src/assets/images/abhyasa_kriyapadani_actions_1798080231541.jpg',
       accentTheme: 'sky',
       status: 'draft',
@@ -836,7 +1094,7 @@ export function createSection4Exercises(): AbhyasaExercise[] {
       code: '4.1B',
       titleDevanagari: 'क्रियापदानि (चयनितानि दश) – आदेशात्मकं रूपम्',
       titleEnglish: 'Ten Selected Verbs — Imperative Form (-तु)',
-      subtitle: '25 interactive scenes covering all 10 imperative verbs: गच्छतु–आगच्छतु, पठतु–लिखतु, खादतु–पिबतु, उत्तिष्ठतु–उपविशतु, क्रीडतु–धावतु',
+      subtitle: '25 unique interactive scenes covering all 10 imperative verbs: गच्छतु–आगच्छतु, पठतु–लिखतु, खादतु–पिबतु, उत्तिष्ठतु–उपविशतु, क्रीडतु–धावतु',
       coverImageUrl: '/src/assets/images/abhyasa_imperative_guide_1798087529990.jpg',
       accentTheme: 'violet',
       status: 'draft',
@@ -851,7 +1109,7 @@ export function createSection4Exercises(): AbhyasaExercise[] {
       code: '4.1C',
       titleDevanagari: 'क्रियापदानि (चयनितानि दश) – उत्तमपुरुषः',
       titleEnglish: 'Ten Selected Verbs — First Person (-मि)',
-      subtitle: '25 self-action scenes covering all 10 first-person verbs: गच्छामि–आगच्छामि, पठामि–लिखामि, खादामि–पिबामि, उत्तिष्ठामि–उपविशामि, क्रीडामि–धावामि',
+      subtitle: '25 unique self-action scenes covering all 10 first-person verbs: गच्छामि–आगच्छामि, पठामि–लिखामि, खादामि–पिबामि, उत्तिष्ठामि–उपविशामि, क्रीडामि–धावामि',
       coverImageUrl: '/src/assets/images/abhyasa_kriyapadani_actions_1798080231541.jpg',
       accentTheme: 'emerald',
       status: 'draft',
@@ -866,7 +1124,7 @@ export function createSection4Exercises(): AbhyasaExercise[] {
       code: '4.2',
       titleDevanagari: 'गच्छामि, गच्छतु',
       titleEnglish: 'I Go vs. Please Go / Let Him or Her Go',
-      subtitle: '25 visual contrast scenes distinguishing अहं गच्छामि (I go) from भवान्/सः/सा गच्छतु (Let him/her go)',
+      subtitle: '25 unique contrast scenes distinguishing अहं गच्छामि (I go) from भवान्/भवती/सः/सा गच्छतु (Please go / Let him or her go)',
       coverImageUrl: '/src/assets/images/abhyasa_imperative_guide_1798087529990.jpg',
       accentTheme: 'amber',
       status: 'draft',

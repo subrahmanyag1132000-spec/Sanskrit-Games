@@ -185,6 +185,66 @@ export class AbhyasaStore {
           merged.push(seedEx);
           continue;
         }
+        // Migrate legacy Topic 3.6 (ramah-ramasya-pustakam-pustakasya) to 25 unique owner-belonging HD scenes
+        if (
+          seedEx.id === 'ramah-ramasya-pustakam-pustakasya' &&
+          Array.isArray(diskItem.questions) &&
+          diskItem.questions.some((q) => typeof q.id === 'string' && /^t36-q-/.test(q.id))
+        ) {
+          needsSave = true;
+          merged.push(seedEx);
+          continue;
+        }
+        // Migrate legacy Topic 3.7 (sita-sitayah-janani-jananyah) to 25 unique feminine owner-belonging HD scenes
+        if (
+          seedEx.id === 'sita-sitayah-janani-jananyah' &&
+          Array.isArray(diskItem.questions) &&
+          diskItem.questions.some((q) => typeof q.id === 'string' && /^t37-q-/.test(q.id))
+        ) {
+          needsSave = true;
+          merged.push(seedEx);
+          continue;
+        }
+        // Migrate legacy Topic 4.1A (kriyapadani-vartamana) to 25 unique matched actor-action HD scenes
+        if (
+          seedEx.id === 'kriyapadani-vartamana' &&
+          Array.isArray(diskItem.questions) &&
+          diskItem.questions.some((q) => typeof q.id === 'string' && /^t41a-q-/.test(q.id))
+        ) {
+          needsSave = true;
+          merged.push(seedEx);
+          continue;
+        }
+        // Migrate legacy Topic 4.1B (kriyapadani-adeshatmaka) to 25 unique matched actor-imperative HD scenes
+        if (
+          seedEx.id === 'kriyapadani-adeshatmaka' &&
+          Array.isArray(diskItem.questions) &&
+          diskItem.questions.some((q) => typeof q.id === 'string' && /^t41b-q-/.test(q.id))
+        ) {
+          needsSave = true;
+          merged.push(seedEx);
+          continue;
+        }
+        // Migrate legacy Topic 4.1C (kriyapadani-uttamapurusha) to 25 unique matched self-action HD scenes
+        if (
+          seedEx.id === 'kriyapadani-uttamapurusha' &&
+          Array.isArray(diskItem.questions) &&
+          diskItem.questions.some((q) => typeof q.id === 'string' && /^t41c-q-/.test(q.id))
+        ) {
+          needsSave = true;
+          merged.push(seedEx);
+          continue;
+        }
+        // Migrate legacy Topic 4.2 (gacchami-gacchatu) to 25 unique 3-mode contrast HD scenes
+        if (
+          seedEx.id === 'gacchami-gacchatu' &&
+          Array.isArray(diskItem.questions) &&
+          diskItem.questions.some((q) => typeof q.id === 'string' && /^t42-q-/.test(q.id))
+        ) {
+          needsSave = true;
+          merged.push(seedEx);
+          continue;
+        }
         // Non-destructively upgrade default media slots across ALL 24 seed lessons to genuine animated WebP URLs
         // (preserves any custom user uploads, Sanskrit text, options, answers, audio, scoring & ordering)
         let mergedQuestions = Array.isArray(diskItem.questions) ? diskItem.questions : seedEx.questions;

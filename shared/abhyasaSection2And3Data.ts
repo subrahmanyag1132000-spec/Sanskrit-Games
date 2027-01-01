@@ -1532,6 +1532,7 @@ function buildTopic35Questions(): AbhyasaQuestion[] {
 interface GenPair36 {
   ownerId: string;
   nomDev: string;
+  nomIast?: string;
   genDev: string;
   genIast: string;
   ownerEn: string;
@@ -1542,76 +1543,97 @@ interface GenPair36 {
 }
 
 const GEN_PAIRS_36: GenPair36[] = [
-  { ownerId: 'male-balakah', nomDev: 'रामः', genDev: 'रामस्य', genIast: 'rāmasya', ownerEn: 'Rāma', itemId: 'obj-kandukam', itemDev: 'कन्दुकम्', itemIast: 'kandukam', itemEn: 'ball' },
-  { ownerId: 'obj-pustakam', nomDev: 'पुस्तकम्', genDev: 'पुस्तकस्य', genIast: 'pustakasya', ownerEn: 'book', itemId: 'obj-patram', itemDev: 'पत्रम्', itemIast: 'patram', itemEn: 'page / leaf' },
-  { ownerId: 'male-shikshakah', nomDev: 'शिक्षकः', genDev: 'शिक्षकस्य', genIast: 'śikṣakasya', ownerEn: 'teacher', itemId: 'obj-lekhani', itemDev: 'लेखनी', itemIast: 'lekhanī', itemEn: 'pen' },
-  { ownerId: 'obj-vahanam', nomDev: 'वाहनम्', genDev: 'वाहनस्य', genIast: 'vāhanasya', ownerEn: 'car', itemId: 'obj-chakram', itemDev: 'चक्रम्', itemIast: 'cakram', itemEn: 'wheel' },
-  { ownerId: 'male-vaidyah', nomDev: 'वैद्यः', genDev: 'वैद्यस्य', genIast: 'vaidyasya', ownerEn: 'doctor', itemId: 'obj-syutah', itemDev: 'स्यूतः', itemIast: 'syūtaḥ', itemEn: 'bag' },
-  { ownerId: 'obj-griham', nomDev: 'गृहम्', genDev: 'गृहस्य', genIast: 'gṛhasya', ownerEn: 'house', itemId: 'obj-dvaram', itemDev: 'द्वारम्', itemIast: 'dvāram', itemEn: 'door' },
-  { ownerId: 'male-balakah', nomDev: 'कृष्णः', genDev: 'कृष्णस्य', genIast: 'kṛṣṇasya', ownerEn: 'Kṛṣṇa', itemId: 'obj-pustakam', itemDev: 'पुस्तकम्', itemIast: 'pustakam', itemEn: 'book' },
-  { ownerId: 'obj-vrkshah', nomDev: 'वृक्षः', genDev: 'वृक्षस्य', genIast: 'vṛkṣasya', ownerEn: 'tree', itemId: 'obj-phalam', itemDev: 'फलम्', itemIast: 'phalam', itemEn: 'fruit' },
-  { ownerId: 'male-krishakah', nomDev: 'कृषकः', genDev: 'कृषकस्य', genIast: 'kṛṣakasya', ownerEn: 'farmer', itemId: 'obj-chhatram', itemDev: 'छत्रम्', itemIast: 'chatram', itemEn: 'umbrella' },
-  { ownerId: 'obj-mandiram', nomDev: 'मन्दिरम्', genDev: 'मन्दिरस्य', genIast: 'mandirasya', ownerEn: 'temple', itemId: 'obj-dipah', itemDev: 'दीपः', itemIast: 'dīpaḥ', itemEn: 'lamp' },
-  { ownerId: 'male-balakah', nomDev: 'अर्जुनः', genDev: 'अर्जुनस्य', genIast: 'arjunasya', ownerEn: 'Arjuna', itemId: 'obj-sanganakam', itemDev: 'सङ्गणकम्', itemIast: 'saṅgaṇakam', itemEn: 'computer' },
-  { ownerId: 'obj-udyanam', nomDev: 'उद्यानम्', genDev: 'उद्यानस्य', genIast: 'udyānasya', ownerEn: 'garden', itemId: 'obj-pushpam', itemDev: 'पुष्पम्', itemIast: 'puṣpam', itemEn: 'flower' },
-  { ownerId: 'male-pachakah', nomDev: 'पाचकः', genDev: 'पाचकस्य', genIast: 'pācakasya', ownerEn: 'chef', itemId: 'obj-chamasah', itemDev: 'चमसः', itemIast: 'camasaḥ', itemEn: 'spoon' },
-  { ownerId: 'obj-ghatah', nomDev: 'घटः', genDev: 'घटस्य', genIast: 'ghaṭasya', ownerEn: 'water pot', itemId: 'obj-jalam', itemDev: 'जलम्', itemIast: 'jalam', itemEn: 'water' },
-  { ownerId: 'male-chalakah', nomDev: 'चालकः', genDev: 'चालकस्य', genIast: 'cālakasya', ownerEn: 'driver', itemId: 'obj-vahanam', itemDev: 'वाहनम्', itemIast: 'vāhanam', itemEn: 'car' },
-  { ownerId: 'obj-syutah', nomDev: 'स्यूतः', genDev: 'स्यूतस्य', genIast: 'syūtasya', ownerEn: 'school bag', itemId: 'obj-pustakam', itemDev: 'पुस्तकम्', itemIast: 'pustakam', itemEn: 'book' },
-  { ownerId: 'male-lekhakah', nomDev: 'लेखकः', genDev: 'लेखकस्य', genIast: 'lekhakasya', ownerEn: 'writer', itemId: 'obj-upanetram', itemDev: 'उपनेत्रम्', itemIast: 'upanetram', itemEn: 'eyeglasses' },
-  { ownerId: 'obj-kamalam', nomDev: 'कमलम्', genDev: 'कमलस्य', genIast: 'kamalasya', ownerEn: 'lotus', itemId: 'obj-patram', itemDev: 'पत्रम्', itemIast: 'patram', itemEn: 'leaf' },
-  { ownerId: 'male-chitrakarah', nomDev: 'चित्रकारः', genDev: 'चित्रकारस्य', genIast: 'citrakārasya', ownerEn: 'painter', itemId: 'obj-chitram', itemDev: 'चित्रम्', itemIast: 'citram', itemEn: 'painting' },
-  { ownerId: 'obj-patram-vessel', nomDev: 'पात्रम्', genDev: 'पात्रस्य', genIast: 'pātrasya', ownerEn: 'bowl', itemId: 'obj-bhojanam', itemDev: 'भोजनम्', itemIast: 'bhojanam', itemEn: 'meal' },
-  { ownerId: 'male-balakah', nomDev: 'मोहनः', genDev: 'मोहनस्य', genIast: 'mohanasya', ownerEn: 'Mohana', itemId: 'obj-ghati', itemDev: 'घटी', itemIast: 'ghaṭī', itemEn: 'clock' },
-  { ownerId: 'obj-vimanam', nomDev: 'विमानम्', genDev: 'विमानस्य', genIast: 'vimānasya', ownerEn: 'airplane', itemId: 'obj-chakram', itemDev: 'चक्रम्', itemIast: 'cakram', itemEn: 'wheel' },
-  { ownerId: 'male-arakshakah', nomDev: 'आरक्षकः', genDev: 'आरक्षकस्य', genIast: 'ārakṣakasya', ownerEn: 'police officer', itemId: 'obj-kunchika', itemDev: 'कुञ्चिका', itemIast: 'kuñcikā', itemEn: 'key' },
-  { ownerId: 'obj-vrkshah', nomDev: 'वृक्षः', genDev: 'वृक्षस्य', genIast: 'vṛkṣasya', ownerEn: 'tree', itemId: 'obj-pushpam', itemDev: 'पुष्पम्', itemIast: 'puṣpam', itemEn: 'flower' },
-  { ownerId: 'male-balakah', nomDev: 'गणेशः', genDev: 'गणेशस्य', genIast: 'gaṇeśasya', ownerEn: 'Gaṇeśa', itemId: 'obj-mala', itemDev: 'माला', itemIast: 'mālā', itemEn: 'garland' },
+  { ownerId: 'male-balakah', nomDev: 'रामः', nomIast: 'rāmaḥ', genDev: 'रामस्य', genIast: 'rāmasya', ownerEn: 'Rāma', itemId: 'obj-kandukam', itemDev: 'कन्दुकः', itemIast: 'kandukaḥ', itemEn: 'ball' },
+  { ownerId: 'obj-pustakam', nomDev: 'पुस्तकम्', nomIast: 'pustakam', genDev: 'पुस्तकस्य', genIast: 'pustakasya', ownerEn: 'book', itemId: 'obj-chitram', itemDev: 'चित्रम्', itemIast: 'citram', itemEn: 'picture' },
+  { ownerId: 'male-shikshakah', nomDev: 'शिक्षकः', nomIast: 'śikṣakaḥ', genDev: 'शिक्षकस्य', genIast: 'śikṣakasya', ownerEn: 'teacher', itemId: 'obj-lekhani', itemDev: 'लेखनी', itemIast: 'lekhanī', itemEn: 'pen' },
+  { ownerId: 'obj-vahanam', nomDev: 'वाहनम्', nomIast: 'vāhanam', genDev: 'वाहनस्य', genIast: 'vāhanasya', ownerEn: 'car', itemId: 'obj-chakram', itemDev: 'चक्रम्', itemIast: 'cakram', itemEn: 'wheel' },
+  { ownerId: 'male-vaidyah', nomDev: 'वैद्यः', nomIast: 'vaidyaḥ', genDev: 'वैद्यस्य', genIast: 'vaidyasya', ownerEn: 'doctor', itemId: 'obj-syutah', itemDev: 'स्यूतः', itemIast: 'syūtaḥ', itemEn: 'bag' },
+  { ownerId: 'obj-griham', nomDev: 'गृहम्', nomIast: 'gṛham', genDev: 'गृहस्य', genIast: 'gṛhasya', ownerEn: 'house', itemId: 'obj-dvaram', itemDev: 'द्वारम्', itemIast: 'dvāram', itemEn: 'door' },
+  { ownerId: 'male-krishakah', nomDev: 'कृषकः', nomIast: 'kṛṣakaḥ', genDev: 'कृषकस्य', genIast: 'kṛṣakasya', ownerEn: 'farmer', itemId: 'obj-phalam', itemDev: 'फलम्', itemIast: 'phalam', itemEn: 'fruit' },
+  { ownerId: 'obj-vrkshah', nomDev: 'वृक्षः', nomIast: 'vṛkṣaḥ', genDev: 'वृक्षस्य', genIast: 'vṛkṣasya', ownerEn: 'tree', itemId: 'obj-patram', itemDev: 'पत्रम्', itemIast: 'patram', itemEn: 'leaf' },
+  { ownerId: 'male-gayakah', nomDev: 'गायकः', nomIast: 'gāyakaḥ', genDev: 'गायकस्य', genIast: 'gāyakasya', ownerEn: 'singer', itemId: 'obj-mala', itemDev: 'माला', itemIast: 'mālā', itemEn: 'garland' },
+  { ownerId: 'obj-mandiram', nomDev: 'मन्दिरम्', nomIast: 'mandiram', genDev: 'मन्दिरस्य', genIast: 'mandirasya', ownerEn: 'temple', itemId: 'obj-dipah', itemDev: 'दीपः', itemIast: 'dīpaḥ', itemEn: 'lamp' },
+  { ownerId: 'male-lekhakah', nomDev: 'लेखकः', nomIast: 'lekhakaḥ', genDev: 'लेखकस्य', genIast: 'lekhakasya', ownerEn: 'writer', itemId: 'obj-upanetram', itemDev: 'उपनेत्रम्', itemIast: 'upanetram', itemEn: 'eyeglasses' },
+  { ownerId: 'obj-udyanam', nomDev: 'उद्यानम्', nomIast: 'udyānam', genDev: 'उद्यानस्य', genIast: 'udyānasya', ownerEn: 'garden', itemId: 'obj-pushpam', itemDev: 'पुष्पम्', itemIast: 'puṣpam', itemEn: 'flower' },
+  { ownerId: 'male-pachakah', nomDev: 'पाचकः', nomIast: 'pācakaḥ', genDev: 'पाचकस्य', genIast: 'pācakasya', ownerEn: 'chef', itemId: 'obj-chamasah', itemDev: 'चमसः', itemIast: 'camasaḥ', itemEn: 'spoon' },
+  { ownerId: 'obj-ghatah', nomDev: 'घटः', nomIast: 'ghaṭaḥ', genDev: 'घटस्य', genIast: 'ghaṭasya', ownerEn: 'water pot', itemId: 'obj-jalam', itemDev: 'जलम्', itemIast: 'jalam', itemEn: 'water' },
+  { ownerId: 'male-chalakah', nomDev: 'चालकः', nomIast: 'cālakaḥ', genDev: 'चालकस्य', genIast: 'cālakasya', ownerEn: 'driver', itemId: 'obj-vahanam', itemDev: 'वाहनम्', itemIast: 'vāhanam', itemEn: 'car' },
+  { ownerId: 'obj-syutah', nomDev: 'स्यूतः', nomIast: 'syūtaḥ', genDev: 'स्यूतस्य', genIast: 'syūtasya', ownerEn: 'school bag', itemId: 'obj-pustakam', itemDev: 'पुस्तकम्', itemIast: 'pustakam', itemEn: 'book' },
+  { ownerId: 'male-chitrakarah', nomDev: 'चित्रकारः', nomIast: 'citrakāraḥ', genDev: 'चित्रकारस्य', genIast: 'citrakārasya', ownerEn: 'painter', itemId: 'obj-chitram', itemDev: 'चित्रम्', itemIast: 'citram', itemEn: 'painting' },
+  { ownerId: 'obj-kamalam', nomDev: 'कमलम्', nomIast: 'kamalam', genDev: 'कमलस्य', genIast: 'kamalasya', ownerEn: 'lotus', itemId: 'obj-patram', itemDev: 'पत्रम्', itemIast: 'patram', itemEn: 'leaf' },
+  { ownerId: 'male-raja', nomDev: 'नृपः', nomIast: 'nṛpaḥ', genDev: 'नृपस्य', genIast: 'nṛpasya', ownerEn: 'king', itemId: 'obj-asanam', itemDev: 'आसनम्', itemIast: 'āsanam', itemEn: 'seat' },
+  { ownerId: 'obj-patram-vessel', nomDev: 'पात्रम्', nomIast: 'pātram', genDev: 'पात्रस्य', genIast: 'pātrasya', ownerEn: 'bowl', itemId: 'obj-bhojanam', itemDev: 'भोजनम्', itemIast: 'bhojanam', itemEn: 'meal' },
+  { ownerId: 'male-arakshakah', nomDev: 'आरक्षकः', nomIast: 'ārakṣakaḥ', genDev: 'आरक्षकस्य', genIast: 'ārakṣakasya', ownerEn: 'police officer', itemId: 'obj-kunchika', itemDev: 'कुञ्चिका', itemIast: 'kuñcikā', itemEn: 'key' },
+  { ownerId: 'obj-vimanam', nomDev: 'विमानम्', nomIast: 'vimānam', genDev: 'विमानस्य', genIast: 'vimānasya', ownerEn: 'airplane', itemId: 'obj-chakram', itemDev: 'चक्रम्', itemIast: 'cakram', itemEn: 'wheel' },
+  { ownerId: 'male-sevakah', nomDev: 'सेवकः', nomIast: 'sevakaḥ', genDev: 'सेवकस्य', genIast: 'sevakasya', ownerEn: 'helper', itemId: 'obj-chhatram', itemDev: 'छत्रम्', itemIast: 'chatram', itemEn: 'umbrella' },
+  { ownerId: 'male-sainikah', nomDev: 'सैनिकः', nomIast: 'sainikaḥ', genDev: 'सैनिकस्य', genIast: 'sainikasya', ownerEn: 'soldier', itemId: 'obj-ghati', itemDev: 'घटी', itemIast: 'ghaṭī', itemEn: 'watch' },
+  { ownerId: 'male-takshakah', nomDev: 'तक्षकः', nomIast: 'takṣakaḥ', genDev: 'तक्षकस्य', genIast: 'takṣakasya', ownerEn: 'carpenter', itemId: 'obj-utpithika', itemDev: 'उत्पीठिका', itemIast: 'utpīṭhikā', itemEn: 'table' },
 ];
+
+function pickDistinctDistractors36(index: number): [GenPair36, GenPair36, GenPair36] {
+  const chosen: GenPair36[] = [GEN_PAIRS_36[index]];
+  const usedItems = new Set<string>([GEN_PAIRS_36[index].itemId]);
+  const usedOwners = new Set<string>([GEN_PAIRS_36[index].ownerId]);
+  const offsets = [5, 11, 17, 7, 13, 19, 3, 9, 15, 21, 2, 4, 6, 8, 10, 12];
+  for (const off of offsets) {
+    if (chosen.length === 4) break;
+    const cand = GEN_PAIRS_36[(index + off) % GEN_PAIRS_36.length];
+    if (usedOwners.has(cand.ownerId) || usedItems.has(cand.itemId)) continue;
+    chosen.push(cand);
+    usedOwners.add(cand.ownerId);
+    usedItems.add(cand.itemId);
+  }
+  return [chosen[1], chosen[2], chosen[3]];
+}
 
 function buildTopic36Questions(): AbhyasaQuestion[] {
   return GEN_PAIRS_36.map((pair, i) => {
     const qNum = i + 1;
+    const qId = `t36s-q-${qNum}`;
     const setting = BACKDROPS[i % BACKDROPS.length];
-    const d1 = GEN_PAIRS_36[(i + 3) % GEN_PAIRS_36.length];
-    const d2 = GEN_PAIRS_36[(i + 9) % GEN_PAIRS_36.length];
-    const d3 = GEN_PAIRS_36[(i + 15) % GEN_PAIRS_36.length];
+    const [d1, d2, d3] = pickDistinctDistractors36(i);
+    const optUrl = (p: GenPair36) =>
+      `/assets/abhyasa-l13/s-opt-pair-${setting}-${p.ownerId}-${p.itemId}.webp`;
+    const qUrl = `/assets/abhyasa-l13/s-q-${qId}.webp`;
 
     const makeSent = (p: GenPair36) => `${p.genDev} ${finalMSandhi(p.itemDev, 'अस्ति।')}`;
     const rawOptions: AbhyasaOption[] = [pair, d1, d2, d3].map((p, idx) => ({
-      id: `t36-q${qNum}-${String.fromCharCode(97 + idx)}`,
+      id: `t36s-q${qNum}-${String.fromCharCode(97 + idx)}`,
       sentence: makeSent(p),
       iast: `${p.genIast} ${p.itemIast} asti.`,
       englishHint: `It is ${p.ownerEn}'s ${p.itemEn}.`,
       media: {
-        type: 'illustration',
+        type: 'image',
+        url: optUrl(p),
         spatialMode: 'possession',
         proximity: 'pair',
         ownerId: p.ownerId,
         subjectId: p.itemId,
         settingId: setting,
-        characterVariant: idx,
         alt: `${p.ownerEn} linked to ${p.itemEn}`,
+        animatedClip: true,
       },
     }));
 
     const { options, correctIndex } = rotateOptions(rawOptions, i);
+    const qSent = `${pair.nomDev} — कस्य ${finalMSandhi(pair.itemDev, 'अस्ति?')}`;
     return {
-      id: `t36-q-${qNum}`,
+      id: qId,
       order: qNum,
-      questionSentence: `${pair.nomDev} — कस्य ${finalMSandhi(pair.itemDev, 'अस्ति?')}`,
-      questionIast: `${pair.genIast.replace(/sya$/, '')} — kasya ${pair.itemIast} asti?`,
-      instructionEn: `Change "${pair.nomDev}" to its "-स्य" (of / belonging to) form and pick the matching picture card.`,
+      questionSentence: qSent,
+      questionIast: `${pair.nomIast} — kasya ${pair.itemIast} asti?`,
+      instructionEn: `Change "${pair.nomDev}" to its "-स्य" (belonging to) form and pick the matching picture!`,
       audioText: `${pair.nomDev}। कस्य ${finalMSandhi(pair.itemDev, 'अस्ति?')}`,
       questionMedia: {
-        type: 'illustration',
+        type: 'image',
+        url: qUrl,
         spatialMode: 'possession',
         proximity: 'pair',
         ownerId: pair.ownerId,
         subjectId: pair.itemId,
         settingId: setting,
-        alt: `Relationship showing ${pair.ownerEn} -> ${pair.itemEn}`,
-        animatedClip: i === 0,
+        alt: `Relationship showing ${pair.ownerEn} to ${pair.itemEn}`,
+        animatedClip: true,
       },
       options,
       correctIndex,
@@ -1625,80 +1647,102 @@ function buildTopic36Questions(): AbhyasaQuestion[] {
 // =============================================================================
 
 const GEN_PAIRS_37: GenPair36[] = [
-  { ownerId: 'female-balika', nomDev: 'सीता', genDev: 'सीतायाः', genIast: 'sītāyāḥ', ownerEn: 'Sītā', itemId: 'obj-pushpam', itemDev: 'पुष्पम्', itemIast: 'puṣpam', itemEn: 'flower' },
-  { ownerId: 'female-mata', nomDev: 'जननी', genDev: 'जनन्याः', genIast: 'jananyāḥ', ownerEn: 'mother', itemId: 'obj-bhojanam', itemDev: 'भोजनम्', itemIast: 'bhojanam', itemEn: 'meal' },
-  { ownerId: 'female-shikshika', nomDev: 'शिक्षिका', genDev: 'शिक्षिकायाः', genIast: 'śikṣikāyāḥ', ownerEn: 'teacher', itemId: 'obj-pustakam', itemDev: 'पुस्तकम्', itemIast: 'pustakam', itemEn: 'book' },
-  { ownerId: 'female-bhagini', nomDev: 'भगिनी', genDev: 'भगिन्याः', genIast: 'bhaginyāḥ', ownerEn: 'sister', itemId: 'obj-kankanam', itemDev: 'कङ्कणम्', itemIast: 'kaṅkaṇam', itemEn: 'bangle' },
-  { ownerId: 'female-balika', nomDev: 'राधा', genDev: 'राधायाः', genIast: 'rādhāyāḥ', ownerEn: 'Rādhā', itemId: 'obj-mala', itemDev: 'माला', itemIast: 'mālā', itemEn: 'garland' },
-  { ownerId: 'female-nartaki', nomDev: 'नर्तकी', genDev: 'नर्तक्याः', genIast: 'nartakyāḥ', ownerEn: 'dancer', itemId: 'obj-vastram', itemDev: 'वस्त्रम्', itemIast: 'vastram', itemEn: 'dress / cloth' },
-  { ownerId: 'female-chhatra', nomDev: 'छात्रा', genDev: 'छात्रायाः', genIast: 'chātrāyāḥ', ownerEn: 'girl student', itemId: 'obj-syutah', itemDev: 'स्यूतः', itemIast: 'syūtaḥ', itemEn: 'school bag' },
-  { ownerId: 'female-rajni', nomDev: 'राज्ञी', genDev: 'राज्ञ्याः', genIast: 'rājñyāḥ', ownerEn: 'queen', itemId: 'obj-griham', itemDev: 'गृहम्', itemIast: 'gṛham', itemEn: 'palace / house' },
-  { ownerId: 'female-balika', nomDev: 'गीता', genDev: 'गीतायाः', genIast: 'gītāyāḥ', ownerEn: 'Gītā', itemId: 'obj-lekhani', itemDev: 'लेखनी', itemIast: 'lekhanī', itemEn: 'pen' },
-  { ownerId: 'female-sakhi', nomDev: 'सखी', genDev: 'सख्याः', genIast: 'sakhyāḥ', ownerEn: 'friend', itemId: 'obj-chhatram', itemDev: 'छत्रम्', itemIast: 'chatram', itemEn: 'umbrella' },
-  { ownerId: 'female-vaidya', nomDev: 'वैद्या', genDev: 'वैद्यायाः', genIast: 'vaidyāyāḥ', ownerEn: 'doctor', itemId: 'obj-ghati', itemDev: 'घटी', itemIast: 'ghaṭī', itemEn: 'clock' },
-  { ownerId: 'female-pitamahi', nomDev: 'पितामही', genDev: 'पितामह्याः', genIast: 'pitāmahyāḥ', ownerEn: 'grandmother', itemId: 'obj-upanetram', itemDev: 'उपनेत्रम्', itemIast: 'upanetram', itemEn: 'eyeglasses' },
-  { ownerId: 'female-balika', nomDev: 'लता', genDev: 'लतायाः', genIast: 'latāyāḥ', ownerEn: 'Latā', itemId: 'obj-phalam', itemDev: 'फलम्', itemIast: 'phalam', itemEn: 'fruit' },
-  { ownerId: 'female-malini', nomDev: 'मालिनी', genDev: 'मालिन्याः', genIast: 'mālinyāḥ', ownerEn: 'gardener', itemId: 'obj-kamalam', itemDev: 'कमलम्', itemIast: 'kamalam', itemEn: 'lotus' },
-  { ownerId: 'female-gayika', nomDev: 'गायिका', genDev: 'गायिकायाः', genIast: 'gāyikāyāḥ', ownerEn: 'singer', itemId: 'obj-dipah', itemDev: 'दीपः', itemIast: 'dīpaḥ', itemEn: 'lamp' },
-  { ownerId: 'female-mata', nomDev: 'जननी', genDev: 'जनन्याः', genIast: 'jananyāḥ', ownerEn: 'mother', itemId: 'obj-petika', itemDev: 'पेटिका', itemIast: 'peṭikā', itemEn: 'box' },
-  { ownerId: 'female-pachika', nomDev: 'पाचिका', genDev: 'पाचिकायाः', genIast: 'pācikāyāḥ', ownerEn: 'chef', itemId: 'obj-patram-vessel', itemDev: 'पात्रम्', itemIast: 'pātram', itemEn: 'bowl' },
-  { ownerId: 'obj-ghati', nomDev: 'घटी', genDev: 'घट्याः', genIast: 'ghaṭyāḥ', ownerEn: 'clock', itemId: 'obj-chakram', itemDev: 'चक्रम्', itemIast: 'cakram', itemEn: 'wheel' },
-  { ownerId: 'female-lekhika', nomDev: 'लेखिका', genDev: 'लेखिकायाः', genIast: 'lekhikāyāḥ', ownerEn: 'writer', itemId: 'obj-sanganakam', itemDev: 'सङ्गणकम्', itemIast: 'saṅgaṇakam', itemEn: 'computer' },
-  { ownerId: 'female-bhagini', nomDev: 'भगिनी', genDev: 'भगिन्याः', genIast: 'bhaginyāḥ', ownerEn: 'sister', itemId: 'obj-kandukam', itemDev: 'कन्दुकम्', itemIast: 'kandukam', itemEn: 'ball' },
-  { ownerId: 'female-balika', nomDev: 'मीरा', genDev: 'मीरायाः', genIast: 'mīrāyāḥ', ownerEn: 'Mīrā', itemId: 'obj-chitram', itemDev: 'चित्रम्', itemIast: 'citram', itemEn: 'painting' },
-  { ownerId: 'obj-naukah', nomDev: 'नौका', genDev: 'नौकायाः', genIast: 'naukāyāḥ', ownerEn: 'boat', itemId: 'obj-jalam', itemDev: 'जलम्', itemIast: 'jalam', itemEn: 'water' },
-  { ownerId: 'female-adhyapika', nomDev: 'अध्यापिका', genDev: 'अध्यापिकायाः', genIast: 'adhyāpikāyāḥ', ownerEn: 'professor', itemId: 'obj-utpithika', itemDev: 'उत्पीठिका', itemIast: 'utpīṭhikā', itemEn: 'table' },
-  { ownerId: 'female-nartaki', nomDev: 'नर्तकी', genDev: 'नर्तक्याः', genIast: 'nartakyāḥ', ownerEn: 'dancer', itemId: 'obj-mala', itemDev: 'माला', itemIast: 'mālā', itemEn: 'garland' },
-  { ownerId: 'female-balika', nomDev: 'बालिका', genDev: 'बालिकायाः', genIast: 'bālikāyāḥ', ownerEn: 'girl', itemId: 'obj-darpana', itemDev: 'दर्पणः', itemIast: 'darpaṇaḥ', itemEn: 'mirror' },
+  { ownerId: 'female-balika', nomDev: 'सीता', nomIast: 'sītā', genDev: 'सीतायाः', genIast: 'sītāyāḥ', ownerEn: 'Sītā', itemId: 'obj-pushpam', itemDev: 'पुष्पम्', itemIast: 'puṣpam', itemEn: 'flower' },
+  { ownerId: 'female-mata', nomDev: 'जननी', nomIast: 'jananī', genDev: 'जनन्याः', genIast: 'jananyāḥ', ownerEn: 'mother', itemId: 'obj-bhojanam', itemDev: 'भोजनम्', itemIast: 'bhojanam', itemEn: 'meal' },
+  { ownerId: 'female-shikshika', nomDev: 'शिक्षिका', nomIast: 'śikṣikā', genDev: 'शिक्षिकायाः', genIast: 'śikṣikāyāḥ', ownerEn: 'teacher', itemId: 'obj-pustakam', itemDev: 'पुस्तकम्', itemIast: 'pustakam', itemEn: 'book' },
+  { ownerId: 'female-bhagini', nomDev: 'भगिनी', nomIast: 'bhaginī', genDev: 'भगिन्याः', genIast: 'bhaginyāḥ', ownerEn: 'sister', itemId: 'obj-petika', itemDev: 'पेटिका', itemIast: 'peṭikā', itemEn: 'box' },
+  { ownerId: 'female-nartaki', nomDev: 'नर्तकी', nomIast: 'nartakī', genDev: 'नर्तक्याः', genIast: 'nartakyāḥ', ownerEn: 'dancer', itemId: 'obj-vastram', itemDev: 'वस्त्रम्', itemIast: 'vastram', itemEn: 'dress' },
+  { ownerId: 'female-chhatra', nomDev: 'छात्रा', nomIast: 'chātrā', genDev: 'छात्रायाः', genIast: 'chātrāyāḥ', ownerEn: 'girl student', itemId: 'obj-syutah', itemDev: 'स्यूतः', itemIast: 'syūtaḥ', itemEn: 'school bag' },
+  { ownerId: 'female-rajni', nomDev: 'राज्ञी', nomIast: 'rājñī', genDev: 'राज्ञ्याः', genIast: 'rājñyāḥ', ownerEn: 'queen', itemId: 'obj-griham', itemDev: 'गृहम्', itemIast: 'gṛham', itemEn: 'palace' },
+  { ownerId: 'female-vaidya', nomDev: 'वैद्या', nomIast: 'vaidyā', genDev: 'वैद्यायाः', genIast: 'vaidyāyāḥ', ownerEn: 'doctor', itemId: 'obj-ghati', itemDev: 'घटी', itemIast: 'ghaṭī', itemEn: 'watch' },
+  { ownerId: 'female-sakhi', nomDev: 'सखी', nomIast: 'sakhī', genDev: 'सख्याः', genIast: 'sakhyāḥ', ownerEn: 'friend', itemId: 'obj-chhatram', itemDev: 'छत्रम्', itemIast: 'chatram', itemEn: 'umbrella' },
+  { ownerId: 'female-pitamahi', nomDev: 'पितामही', nomIast: 'pitāmahī', genDev: 'पितामह्याः', genIast: 'pitāmahyāḥ', ownerEn: 'grandmother', itemId: 'obj-upanetram', itemDev: 'उपनेत्रम्', itemIast: 'upanetram', itemEn: 'eyeglasses' },
+  { ownerId: 'female-malini', nomDev: 'मालिनी', nomIast: 'mālinī', genDev: 'मालिन्याः', genIast: 'mālinyāḥ', ownerEn: 'gardener', itemId: 'obj-kamalam', itemDev: 'कमलम्', itemIast: 'kamalam', itemEn: 'lotus' },
+  { ownerId: 'female-gayika', nomDev: 'गायिका', nomIast: 'gāyikā', genDev: 'गायिकायाः', genIast: 'gāyikāyāḥ', ownerEn: 'singer', itemId: 'obj-mala', itemDev: 'माला', itemIast: 'mālā', itemEn: 'garland' },
+  { ownerId: 'female-pachika', nomDev: 'पाचिका', nomIast: 'pācikā', genDev: 'पाचिकायाः', genIast: 'pācikāyāḥ', ownerEn: 'chef', itemId: 'obj-chamasah', itemDev: 'चमसः', itemIast: 'camasaḥ', itemEn: 'spoon' },
+  { ownerId: 'female-lekhika', nomDev: 'लेखिका', nomIast: 'lekhikā', genDev: 'लेखिकायाः', genIast: 'lekhikāyāḥ', ownerEn: 'writer', itemId: 'obj-lekhani', itemDev: 'लेखनी', itemIast: 'lekhanī', itemEn: 'pen' },
+  { ownerId: 'female-sevika', nomDev: 'सेविका', nomIast: 'sevikā', genDev: 'सेविकायाः', genIast: 'sevikāyāḥ', ownerEn: 'helper', itemId: 'obj-patram-vessel', itemDev: 'पात्रम्', itemIast: 'pātram', itemEn: 'vessel' },
+  { ownerId: 'female-krishika', nomDev: 'कृषिका', nomIast: 'kṛṣikā', genDev: 'कृषिकायाः', genIast: 'kṛṣikāyāḥ', ownerEn: 'farmer', itemId: 'obj-phalam', itemDev: 'फलम्', itemIast: 'phalam', itemEn: 'fruit' },
+  { ownerId: 'female-chalika', nomDev: 'चालिका', nomIast: 'cālikā', genDev: 'चालिकायाः', genIast: 'cālikāyāḥ', ownerEn: 'driver', itemId: 'obj-vahanam', itemDev: 'वाहनम्', itemIast: 'vāhanam', itemEn: 'car' },
+  { ownerId: 'female-kridika', nomDev: 'क्रीडिका', nomIast: 'krīḍikā', genDev: 'क्रीडिकायाः', genIast: 'krīḍikāyāḥ', ownerEn: 'athlete', itemId: 'obj-kandukam', itemDev: 'कन्दुकः', itemIast: 'kandukaḥ', itemEn: 'ball' },
+  { ownerId: 'female-vaijnanika', nomDev: 'वैज्ञानिका', nomIast: 'vaijñānikā', genDev: 'वैज्ञानिकायाः', genIast: 'vaijñānikāyāḥ', ownerEn: 'scientist', itemId: 'obj-sanganakam', itemDev: 'सङ्गणकम्', itemIast: 'saṅgaṇakam', itemEn: 'computer' },
+  { ownerId: 'female-arakshika', nomDev: 'आरक्षिका', nomIast: 'ārakṣikā', genDev: 'आरक्षिकायाः', genIast: 'ārakṣikāyāḥ', ownerEn: 'police officer', itemId: 'obj-kunchika', itemDev: 'कुञ्चिका', itemIast: 'kuñcikā', itemEn: 'key' },
+  { ownerId: 'female-adhyapika', nomDev: 'अध्यापिका', nomIast: 'adhyāpikā', genDev: 'अध्यापिकायाः', genIast: 'adhyāpikāyāḥ', ownerEn: 'professor', itemId: 'obj-utpithika', itemDev: 'उत्पीठिका', itemIast: 'utpīṭhikā', itemEn: 'table' },
+  { ownerId: 'female-vadika', nomDev: 'वादिका', nomIast: 'vādikā', genDev: 'वादिकायाः', genIast: 'vādikāyāḥ', ownerEn: 'musician', itemId: 'obj-dipah', itemDev: 'दीपः', itemIast: 'dīpaḥ', itemEn: 'lamp' },
+  { ownerId: 'female-nayika', nomDev: 'नायिका', nomIast: 'nāyikā', genDev: 'नायिकायाः', genIast: 'nāyikāyāḥ', ownerEn: 'actress', itemId: 'obj-darpana', itemDev: 'दर्पणः', itemIast: 'darpaṇaḥ', itemEn: 'mirror' },
+  { ownerId: 'obj-ghati', nomDev: 'घटी', nomIast: 'ghaṭī', genDev: 'घट्याः', genIast: 'ghaṭyāḥ', ownerEn: 'clock', itemId: 'obj-chakram', itemDev: 'चक्रम्', itemIast: 'cakram', itemEn: 'wheel' },
+  { ownerId: 'obj-naukah', nomDev: 'नौका', nomIast: 'naukā', genDev: 'नौकायाः', genIast: 'naukāyāḥ', ownerEn: 'boat', itemId: 'obj-jalam', itemDev: 'जलम्', itemIast: 'jalam', itemEn: 'water' },
 ];
+
+function pickDistinctDistractors37(index: number): [GenPair36, GenPair36, GenPair36] {
+  const target = GEN_PAIRS_37[index];
+  const chosen: GenPair36[] = [target];
+  const usedEntities = new Set<string>([target.ownerId, target.itemId]);
+  const offsets = [5, 11, 17, 7, 13, 19, 3, 9, 15, 21, 2, 4, 6, 8, 10, 12];
+  for (const off of offsets) {
+    if (chosen.length === 4) break;
+    const cand = GEN_PAIRS_37[(index + off) % GEN_PAIRS_37.length];
+    if (usedEntities.has(cand.ownerId) || usedEntities.has(cand.itemId)) continue;
+    chosen.push(cand);
+    usedEntities.add(cand.ownerId);
+    usedEntities.add(cand.itemId);
+  }
+  return [chosen[1], chosen[2], chosen[3]];
+}
 
 function buildTopic37Questions(): AbhyasaQuestion[] {
   return GEN_PAIRS_37.map((pair, i) => {
     const qNum = i + 1;
+    const qId = `t37s-q-${qNum}`;
     const setting = BACKDROPS[i % BACKDROPS.length];
-    const d1 = GEN_PAIRS_37[(i + 4) % GEN_PAIRS_37.length];
-    const d2 = GEN_PAIRS_37[(i + 10) % GEN_PAIRS_37.length];
-    const d3 = GEN_PAIRS_37[(i + 16) % GEN_PAIRS_37.length];
+    const [d1, d2, d3] = pickDistinctDistractors37(i);
+    const optUrl = (p: GenPair36) =>
+      `/assets/abhyasa-l14/s-opt-pair-${setting}-${p.ownerId}-${p.itemId}.webp`;
+    const qUrl = `/assets/abhyasa-l14/s-q-${qId}.webp`;
 
     const makeSent = (p: GenPair36) => `${p.genDev} ${finalMSandhi(p.itemDev, 'अस्ति।')}`;
     const rawOptions: AbhyasaOption[] = [pair, d1, d2, d3].map((p, idx) => ({
-      id: `t37-q${qNum}-${String.fromCharCode(97 + idx)}`,
+      id: `t37s-q${qNum}-${String.fromCharCode(97 + idx)}`,
       sentence: makeSent(p),
       iast: `${p.genIast} ${p.itemIast} asti.`,
       englishHint: `It is ${p.ownerEn}'s ${p.itemEn}.`,
       media: {
-        type: 'illustration',
+        type: 'image',
+        url: optUrl(p),
         spatialMode: 'possession',
         proximity: 'pair',
         ownerId: p.ownerId,
         subjectId: p.itemId,
         settingId: setting,
-        characterVariant: idx,
         alt: `${p.ownerEn} linked to ${p.itemEn}`,
+        animatedClip: true,
       },
     }));
 
     const { options, correctIndex } = rotateOptions(rawOptions, i);
     const isIka = pair.nomDev.endsWith('ी');
+    const qSent = `${pair.nomDev} — कस्याः ${finalMSandhi(pair.itemDev, 'अस्ति?')}`;
     return {
-      id: `t37-q-${qNum}`,
+      id: qId,
       order: qNum,
-      questionSentence: `${pair.nomDev} — कस्याः ${finalMSandhi(pair.itemDev, 'अस्ति?')}`,
-      instructionEn: `Change "${pair.nomDev}" to its feminine possessive form (${isIka ? '-ई → -्याः' : '-आ → -आयाः'}) and tap the matching card.`,
+      questionSentence: qSent,
+      questionIast: `${pair.nomIast} — kasyāḥ ${pair.itemIast} asti?`,
+      instructionEn: `Change "${pair.nomDev}" to its feminine possessive form (${isIka ? '-ई → -्याः' : '-आ → -आयाः'}) and pick the matching picture!`,
       audioText: `${pair.nomDev}। कस्याः ${finalMSandhi(pair.itemDev, 'अस्ति?')}`,
       questionMedia: {
-        type: 'illustration',
+        type: 'image',
+        url: qUrl,
         spatialMode: 'possession',
         proximity: 'pair',
         ownerId: pair.ownerId,
         subjectId: pair.itemId,
         settingId: setting,
-        alt: `Relationship showing ${pair.ownerEn} -> ${pair.itemEn}`,
-        animatedClip: i === 0,
+        alt: `Relationship showing ${pair.ownerEn} to ${pair.itemEn}`,
+        animatedClip: true,
       },
       options,
       correctIndex,
-      grammarNote: `${pair.nomDev} → ${pair.genDev} (${isIka ? 'ई-ending feminine nouns take -्याः' : 'आ-ending feminine nouns take -याः'}): "${makeSent(pair)}"`,
+      grammarNote: `${pair.nomDev} → ${pair.genDev} (${isIka ? 'feminine -ई takes -्याः' : 'feminine -आ takes -आयाः'}): "${makeSent(pair)}"`,
     };
   });
 }
@@ -1826,7 +1870,7 @@ export function createSection3Exercises(): AbhyasaExercise[] {
       code: '3.6',
       titleDevanagari: 'रामः – रामस्य, पुस्तकम् – पुस्तकस्य',
       titleEnglish: 'Masculine & Neuter Nominative to Genitive (-स्य)',
-      subtitle: '25 visual relationship scenes teaching रामः → रामस्य and पुस्तकम् → पुस्तकस्य',
+      subtitle: '25 unique relationship scenes teaching रामः → रामस्य and पुस्तकम् → पुस्तकस्य',
       coverImageUrl: '/src/assets/images/abhyasa_possession_link_1798087529963.jpg',
       accentTheme: 'teal',
       status: 'draft',
@@ -1841,7 +1885,7 @@ export function createSection3Exercises(): AbhyasaExercise[] {
       code: '3.7',
       titleDevanagari: 'सीता – सीतायाः, जननी – जनन्याः',
       titleEnglish: 'Feminine Nominative to Genitive (-आयाः / -्याः)',
-      subtitle: '25 visual relationship scenes teaching सीता → सीतायाः and जननी → जनन्याः',
+      subtitle: '25 unique relationship scenes teaching सीता → सीतायाः and जननी → जनन्याः',
       coverImageUrl: '/src/assets/images/abhyasa_possession_link_1798087529963.jpg',
       accentTheme: 'orange',
       status: 'draft',

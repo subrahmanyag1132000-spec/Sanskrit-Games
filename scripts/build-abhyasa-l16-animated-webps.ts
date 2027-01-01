@@ -71,10 +71,22 @@ const SHEETS: SheetSpec[] = [
     subjects: ['female-gayika', 'female-nartaki', 'female-mata', 'female-chitrakartri', 'female-pachika'],
   },
   {
+    src: 'src/assets/images/saa_sheet3_chars_1798597859621.jpg',
+    kind: 'female',
+    bottomCropRatio: 0.985,
+    subjects: ['female-krishika', 'female-chalika', 'female-kridika', 'female-vaijnanika', 'female-arakshika'],
+  },
+  {
     src: 'src/assets/images/saa_sheet4_chars_1798597861801.jpg',
     kind: 'female',
     bottomCropRatio: 0.905,
     subjects: ['female-rajni', 'female-adhyapika', 'female-chhatra', 'female-sakhi', 'female-bhagini'],
+  },
+  {
+    src: 'src/assets/images/saa_sheet5_chars_1798597861619.jpg',
+    kind: 'female',
+    bottomCropRatio: 0.985,
+    subjects: ['female-pitamahi', 'female-kavayitri', 'female-vadika', 'female-malini', 'female-nayika'],
   },
   // 10 crisp Pixar action props (pastel-lilac bg, zero text!)
   {
@@ -961,6 +973,7 @@ async function main() {
   }
 
   let totalBytes = 0;
+  const keptFiles = new Set<string>();
 
   // 2. Encode all unique option scenes
   const optList = [...optMap.values()].sort((a, b) => a.key.localeCompare(b.key));
@@ -968,12 +981,14 @@ async function main() {
   const optPathByKey = new Map<string, string>();
   for (let i = 0; i < optList.length; i++) {
     const it = optList[i];
-    const outPath = path.join(OUT_DIR, `opt-${it.key}.webp`);
+    const fname = `s-opt-${it.key}.webp`;
+    const outPath = path.join(OUT_DIR, fname);
     const sz = await renderScene(outPath, it, 46);
     optPathByKey.set(it.key, outPath);
+    keptFiles.add(fname);
     totalBytes += sz;
     if ((i + 1) % 20 === 0 || i === optList.length - 1) {
-      console.log(`  [${i + 1}/${optList.length}] opt-${it.key}.webp (${(sz / 1024).toFixed(1)} KB)`);
+      console.log(`  [${i + 1}/${optList.length}] ${fname} (${(sz / 1024).toFixed(1)} KB)`);
     }
   }
 
@@ -983,7 +998,8 @@ async function main() {
     const q = l16.questions[i];
     const m = q.questionMedia;
     const key = sceneKeyOf(m);
-    const qPath = path.join(OUT_DIR, `q-${q.id}.webp`);
+    const qFname = `s-q-${q.id}.webp`;
+    const qPath = path.join(OUT_DIR, qFname);
     const srcOpt = optPathByKey.get(key);
     let sz: number;
     if (srcOpt && fs.existsSync(srcOpt)) {
@@ -1001,15 +1017,25 @@ async function main() {
         48,
       );
     }
+    keptFiles.add(qFname);
     totalBytes += sz;
     if ((i + 1) % 5 === 0 || i === l16.questions.length - 1) {
-      console.log(`  [${i + 1}/${l16.questions.length}] q-${q.id}.webp [${key}] (${(sz / 1024).toFixed(1)} KB)`);
+      console.log(`  [${i + 1}/${l16.questions.length}] ${qFname} [${key}] (${(sz / 1024).toFixed(1)} KB)`);
+    }
+  }
+
+  // Clean up any stale WebP files left over from earlier versions of Lesson 16
+  let removed = 0;
+  for (const entry of fs.readdirSync(OUT_DIR)) {
+    if (entry.endsWith('.webp') && !keptFiles.has(entry)) {
+      fs.unlinkSync(path.join(OUT_DIR, entry));
+      removed++;
     }
   }
 
   const totalFiles = optList.length + l16.questions.length;
   console.log(
-    `DONE! ${totalFiles} HD (${W}x${H}) animated WebPs in ${OUT_DIR} — ${(totalBytes / (1024 * 1024)).toFixed(2)} MiB total (${(totalBytes / totalFiles / 1024).toFixed(1)} KB avg) in ${((Date.now() - t0) / 1000).toFixed(1)}s`,
+    `DONE! ${totalFiles} HD (${W}x${H}) animated WebPs in ${OUT_DIR} (removed ${removed} stale) — ${(totalBytes / (1024 * 1024)).toFixed(2)} MiB total (${(totalBytes / totalFiles / 1024).toFixed(1)} KB avg) in ${((Date.now() - t0) / 1000).toFixed(1)}s`,
   );
 }
 

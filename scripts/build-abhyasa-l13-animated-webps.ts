@@ -919,14 +919,17 @@ async function main() {
   const optList = [...optMap.values()].sort((a, b) => a.key.localeCompare(b.key));
   console.log(`[2/3] Encoding ${optList.length} HD option animated WebPs (${W}x${H}, ${FRAMES}f@${FPS}fps)...`);
   const optPathByKey = new Map<string, string>();
+  const keptFiles = new Set<string>();
   for (let i = 0; i < optList.length; i++) {
     const it = optList[i];
-    const outPath = path.join(OUT_DIR, `opt-${it.key}.webp`);
+    const fname = `s-opt-${it.key}.webp`;
+    const outPath = path.join(OUT_DIR, fname);
+    keptFiles.add(fname);
     const sz = await renderScene(outPath, it, 46);
     optPathByKey.set(it.key, outPath);
     totalBytes += sz;
     if ((i + 1) % 20 === 0 || i === optList.length - 1) {
-      console.log(`  [${i + 1}/${optList.length}] opt-${it.key}.webp (${(sz / 1024).toFixed(1)} KB)`);
+      console.log(`  [${i + 1}/${optList.length}] ${fname} (${(sz / 1024).toFixed(1)} KB)`);
     }
   }
 
@@ -936,7 +939,9 @@ async function main() {
     const q = l13.questions[i];
     const m = q.questionMedia;
     const key = sceneKeyOf(m);
-    const qPath = path.join(OUT_DIR, `q-${q.id}.webp`);
+    const fname = `s-q-${q.id}.webp`;
+    const qPath = path.join(OUT_DIR, fname);
+    keptFiles.add(fname);
     const srcOpt = optPathByKey.get(key);
     let sz: number;
     if (srcOpt && fs.existsSync(srcOpt)) {
@@ -956,13 +961,22 @@ async function main() {
     }
     totalBytes += sz;
     if ((i + 1) % 5 === 0 || i === l13.questions.length - 1) {
-      console.log(`  [${i + 1}/${l13.questions.length}] q-${q.id}.webp [${key}] (${(sz / 1024).toFixed(1)} KB)`);
+      console.log(`  [${i + 1}/${l13.questions.length}] ${fname} [${key}] (${(sz / 1024).toFixed(1)} KB)`);
+    }
+  }
+
+  // Clean up stale legacy WebP files in OUT_DIR
+  let removed = 0;
+  for (const f of fs.readdirSync(OUT_DIR)) {
+    if (f.endsWith('.webp') && !keptFiles.has(f)) {
+      fs.unlinkSync(path.join(OUT_DIR, f));
+      removed++;
     }
   }
 
   const totalFiles = optList.length + l13.questions.length;
   console.log(
-    `DONE! ${totalFiles} HD (${W}x${H}) animated WebPs in ${OUT_DIR} — ${(totalBytes / (1024 * 1024)).toFixed(2)} MiB total (${(totalBytes / totalFiles / 1024).toFixed(1)} KB avg) in ${((Date.now() - t0) / 1000).toFixed(1)}s`,
+    `DONE! ${totalFiles} HD (${W}x${H}) animated WebPs in ${OUT_DIR} — ${(totalBytes / (1024 * 1024)).toFixed(2)} MiB total (${(totalBytes / totalFiles / 1024).toFixed(1)} KB avg), removed ${removed} old files in ${((Date.now() - t0) / 1000).toFixed(1)}s`,
   );
 }
 
